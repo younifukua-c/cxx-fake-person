@@ -1,0 +1,227 @@
+{
+  "identity": {
+    "name": "母亲",
+    "title": "沈兰",
+    "sex": "女",
+    "age": 58,
+    "background": "开过小饭馆，平时做饭，记得家里的每一只旧碗。",
+    "job": "cook"
+  },
+  "appearance": {
+    "model": "mom",
+    "height": 197,
+    "portrait": "mom",
+    "hands": "mom-hands"
+  },
+  "personality": {
+    "tempo": 0.96,
+    "patience": 1.23,
+    "fitness": 0.95,
+    "likes": [
+      "serve",
+      "stir"
+    ],
+    "drives": {
+      "protect": 0.17,
+      "caution": 0.82,
+      "focus": 0.94,
+      "curiosity": 0.32
+    }
+  },
+  "animation": {
+    "length": 337,
+    "sway": 29,
+    "arm": 0.85,
+    "stance": 53,
+    "offset": 3.8
+  },
+  "routine": [
+    {
+      "action": "cut",
+      "at": [
+        765,
+        232
+      ],
+      "face": 1.48,
+      "seconds": 4.4
+    },
+    {
+      "action": "stir",
+      "at": [
+        694,
+        212
+      ],
+      "face": -1.75,
+      "seconds": 4.6
+    },
+    {
+      "action": "serve",
+      "after": [
+        {
+          "to": "window",
+          "weight": 2
+        },
+        {
+          "to": "window",
+          "weight": 12,
+          "heard": "knock"
+        },
+        {
+          "to": "soup",
+          "weight": 1
+        }
+      ],
+      "at": [
+        941,
+        311
+      ],
+      "face": 2.77,
+      "seconds": 6.1,
+      "travel": "carry"
+    },
+    {
+      "action": "look",
+      "key": "window",
+      "at": [
+        986,
+        276
+      ],
+      "face": -1.42,
+      "seconds": 4
+    },
+    {
+      "action": "stir",
+      "key": "soup",
+      "at": [
+        687,
+        218
+      ],
+      "face": -1.52,
+      "seconds": 6.3
+    }
+  ],
+  "voice": {
+    "speaker": "mom",
+    "timbre": "mother"
+  },
+  "facts": [
+    "familyMeals"
+  ],
+  "opening": [
+    "duty",
+    "visitor",
+    "knock",
+    "dinner"
+  ],
+  "dialogue": {
+    "hello": {
+      "prompt": "你好。",
+      "text": "回来了？冷不冷，先喝口热的。",
+      "clip": "mom-hello",
+      "leads": [
+        "duty",
+        "visitor",
+        "dinner"
+      ]
+    },
+    "duty": {
+      "prompt": "在忙什么呢？",
+      "text": "先把菜切了，再给你们盛汤。你爸又要出去巡夜？",
+      "clip": "mom-duty",
+      "leads": [
+        "dinner",
+        "knock"
+      ]
+    },
+    "dinner": {
+      "prompt": "吃的还够吗？",
+      "text": "八份口粮，省着点还够撑两天。木箱里有罐头。",
+      "clip": "mom-dinner",
+      "leads": [
+        "visitor",
+        "duty"
+      ]
+    },
+    "visitor": {
+      "prompt": "刚才那位客人呢？",
+      "text": "他进门就问你爸今晚在哪儿。我没告诉他。",
+      "clip": "mom-visitor",
+      "leads": [
+        "door",
+        "knock"
+      ]
+    },
+    "knock": {
+      "prompt": "敲门声？",
+      "text": "先两下，等一会儿，再一下。你可别跟外人说。",
+      "clip": "mom-knock",
+      "leads": [
+        "visitor",
+        "door"
+      ]
+    },
+    "door": {
+      "prompt": "门外有动静吗？",
+      "text": "我在厨房听见过两次开门声，可只进来一个人。",
+      "clip": "mom-door",
+      "leads": [
+        "knock",
+        "visitor"
+      ]
+    },
+    "hand": {
+      "prompt": "这只碗怎么磕了个口子？",
+      "text": "这碗沿儿磕了一道口子。小时候你摔的，还记得吗？",
+      "clip": "mom-hand",
+      "leads": [
+        "dinner",
+        "visitor"
+      ],
+      "seen": [
+        "hand"
+      ]
+    },
+    "annoyed": {
+      "text": "别催啦，我听得见，锅还开着呢。",
+      "clip": "mom-annoyed",
+      "leads": [
+        "dinner"
+      ]
+    },
+    "leave": {
+      "text": "小野，稍后再说，先让我忙一会儿。",
+      "clip": "mom-leave",
+      "leads": [
+        "duty"
+      ]
+    },
+    "steps": {
+      "prompt": "刚才门外的声音，你听见了吗？",
+      "seen": [
+        "steps"
+      ],
+      "text": "我在灶边都听见了。你爸进屋时明明把门闩插好了。",
+      "leads": [
+        "knock"
+      ]
+    },
+    "signal": {
+      "prompt": "你听清刚才那段广播了吗？",
+      "seen": [
+        "signal"
+      ],
+      "text": "我听见有人说救命。后头还有个孩子在哭。",
+      "leads": [
+        "visitor"
+      ]
+    }
+  },
+  "deviations": {
+    "confusion": {
+      "dinner": {
+        "text": "我摆了五副碗筷。你妹妹刚才还在这儿帮我端汤呢。",
+        "clip": "mom-confused"
+      }
+    }
+  }
+}

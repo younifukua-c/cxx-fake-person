@@ -1,0 +1,53 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
+const page=await browser.newPage({viewport:{width:1440,height:810}})
+page.setDefaultTimeout(13000)
+const faults=[]
+page.on('pageerror',e=>{faults.push(e.message);console.error(e.stack)})
+page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,300))})
+page.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
+const wait=n=>page.waitForTimeout(n)
+const shot=name=>page.screenshot({path:'.work/'+name+'.jpg',quality:95})
+const press=k=>page.keyboard.press(k)
+const click=act=>page.locator('button[data-do="'+act+'"]:visible').first().click()
+const person=id=>page.locator('[data-person="'+id+'"]')
+async function select(id){
+  const point=await person(id).boundingBox()
+  await page.mouse.click(point.x+point.width/2,point.y+.47*point.height)
+  await page.locator('#verbs strong').getByText(id==='mom'?'母亲':id==='dad'?'父亲':'来客').waitFor()
+}
+try{
+  await page.goto('http://127.0.0.1:2050/?seed=0')
+  await page.waitForSelector('body[data-view=room]')
+  await wait(800)
+  await shot('live')
+  const dad=await person('dad').boundingBox(),mom=await person('mom').boundingBox()
+  await wait(4900);await shot('dinner')
+  await wait(3670);await shot('fireplace')
+  assert.notEqual((await person('mom').boundingBox()).x,mom.x)
+  assert.notEqual((await person('dad').boundingBox()).x,dad.x)
+  for(const id of ['dad','mom']){
+    await select(id)
+    await shot(id+'-talk')
+    await click('watch')
+    await wait(650);await shot(id+'-close')
+    await press('ArrowDown');await wait(470);await shot(id+'-detail')
+    await page.mouse.click(721,441);await click('ask-hand')
+    await wait(650)
+    assert.match(await page.locator('#line').textContent(),id==='mom'?/碗/:/钥匙/)
+    await press('Escape');await press('t');await click('ask-duty')
+    await wait(500)
+    assert.match(await page.locator('#line').textContent(),id==='mom'?/切/:/枪/)
+    await page.mouse.click(660,633)
+    await wait(2200)
+  }
+  await shot('after')
+  await select('gu');await click('watch');await wait(520)
+  await shot('guest-inspection');await press('Escape')
+  assert.deepEqual(faults,[])
+  console.log('PASS autonomous activities, selected both parents, family portraits, close inspection and distinct lines, return to guest')
+}catch(e){
+  console.log((await page.locator('body').innerText()).slice(0,400))
+  await shot('household-error');throw e
+}finally{await browser.close()}

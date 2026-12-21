@@ -1,0 +1,79 @@
+{
+  "identity": {
+    "name": "周野",
+    "title": "庄园管理员",
+    "sex": "男",
+    "age": 29,
+    "background": "接手父母的山庄，负责核对证件和账本。",
+    "job": "keeper"
+  },
+  "appearance": {
+    "model": "zhou",
+    "height": 225
+  },
+  "personality": {
+    "tempo": 1.08,
+    "patience": 1.03,
+    "fitness": 1.03,
+    "likes": [
+      "inspect",
+      "search"
+    ],
+    "drives": {
+      "protect": 0.9,
+      "caution": 0.5,
+      "focus": 0.6,
+      "curiosity": 0.45
+    }
+  },
+  "animation": {
+    "length": 405,
+    "sway": 28,
+    "arm": 1,
+    "stance": 66,
+    "offset": 0.6
+  },
+  "routine": [],
+  "voice": {
+    "speaker": "zhou",
+    "timbre": "young"
+  },
+  "facts": [
+    "registration"
+  ],
+  "opening": [
+    "duty"
+  ],
+  "dialogue": {
+    "duty": {
+      "prompt": "在忙什么呢？",
+      "text": "我在前台核对证件。",
+      "clip": "zhou-duty",
+      "leads": [
+        "duty"
+      ]
+    },
+    "annoyed": {
+      "text": "我记住了。",
+      "clip": "zhou-annoyed",
+      "leads": [
+        "duty"
+      ]
+    },
+    "leave": {
+      "text": "待会儿再聊。",
+      "clip": "zhou-leave",
+      "leads": [
+        "duty"
+      ]
+    }
+  },
+  "deviations": {
+    "confusion": {
+      "duty": {
+        "text": "今天是五号。我记得父亲刚送我来这里上班。",
+        "clip": "zhou-confused"
+      }
+    }
+  }
+}

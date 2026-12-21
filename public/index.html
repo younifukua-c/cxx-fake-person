@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#070a0c">
+<title>雾松庄园 · 第一夜 · 夜雨来客</title>
+<link rel="icon" href="/mark.svg">
+<link rel="preload" href="/art/interior.webp" as="image">
+<link rel="stylesheet" href="/vigil.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="stage" aria-label="雾松庄园，点击地面走动，点击来客互动"></canvas>
+  <div id="blend"></div>
+  <div id="props"></div>
+  <div id="residents"></div>
+  <div id="work"></div>
+  <header>
+    <div id="brand"><img src="/mark.svg" alt=""><b>雾松庄园</b></div>
+    <button data-do="back" id="return"><i data-icon="back"></i>回大厅 <kbd>Esc</kbd></button>
+    <div id="time">第 1 天　<time>20:47</time><i data-icon="rain"></i></div>
+    <div id="tools">
+      <span id="population" title="住客与床位"><i data-icon="group"></i>3/6</span>
+      <span id="food" title="剩余口粮"><i data-icon="rice"></i>8</span>
+      <span id="cash" title="现金"><i data-icon="coin"></i>260</span>
+      <button title="暂停 / 玩法" aria-label="暂停" data-do="pause"><i data-icon="pause"></i></button>
+    </div>
+  </header>
+  <div id="arrows">
+    <button data-do="left" aria-label="向左环视">‹</button>
+    <button data-do="right" aria-label="向右环视">›</button>
+    <button data-do="up" aria-label="向上看">‹</button>
+    <button data-do="down" aria-label="向下看">›</button>
+  </div>
+  <div id="verbs">
+    <button data-do="talk"><i data-icon="talk"></i>交谈</button>
+    <button data-do="watch"><i data-icon="eye"></i>观察</button>
+    <button data-do="sign"><i data-icon="pen"></i>登记</button>
+  </div>
+  <div id="speed">
+    <button data-speed="1" title="正常速度" aria-label="正常速度">▶</button>
+    <button data-speed="2" title="两倍速度" aria-label="两倍速度">»</button>
+    <button data-speed="4" title="四倍速度" aria-label="四倍速度">»»</button>
+  </div>
+  <div id="aim"></div>
+  <div id="hud"></div>
+  <div id="incident" role="status" hidden></div>
+  <div id="line" aria-live="polite" hidden></div>
+  <div id="aside" hidden></div>
+  <nav id="choices" hidden></nav>
+  <footer>
+    <div id="help"></div>
+    <div id="action"></div>
+  </footer>
+  <section id="scrim" hidden><article></article></section>
+  <div id="opening"><img src="/mark.svg" alt=""><p>雾 松 庄 园</p></div>
+</main>
+<script type="module" src="/src/vigil.js"></script>
+</body>
+</html>

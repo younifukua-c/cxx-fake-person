@@ -1,0 +1,104 @@
+import {advanceGait,angle,depth,height,makeGait} from './gait.js'
+import {plan} from './navigation.js'
+
+// The polygons describe the floor at boot height, independent of camera zoom.
+const floor=[
+  [290,513],[510,456],[607,437],[696,402],[664,345],[875,300],
+  [866,235],[662,237],[655,201],[879,193],[1023,245],[1068,279],[1049,311],
+  [949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],[1275,504],
+  [1384,563],[1364,639],[1316,714],[1225,737],[701,837],
+  [655,826],[592,810],[502,846],[335,887],[275,897],[261,870],[309,854],
+  [414,834],[508,776],[590,749],[600,708],[513,633],[450,576],[330,581],
+]
+const objects=[
+  [[485,562],[561,530],[668,531],[780,485],[845,609],[596,689]],
+  [[751,348],[904,304],[934,322],[850,385],[782,400]],
+  [[1055,575],[1158,545],[1316,592],[1327,661],[1215,701],[1062,640]],
+]
+export const level=plan(floor,objects)
+export const stops={
+  visitor:[1197,530],rates:[1288,542],ledger:[1184,534],drawer:[1003,548],
+  stove:[395,528],radio:[1337,573],father:[634,490],mother:[717,352],
+  exit:[1300,691],store:[442,842],phone:[1294,565],map:[801,437]
+}
+// Heading at the contact point, separate from the direction of travel.
+export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
+  ledger:1.83,rates:-.82,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49}
+export const fixtures=[
+  ['rates',1310,360,1420,498],
+  ['ledger',1105,495,1234,565],['phone',1235,511,1292,574],
+  ['radio',1292,487,1376,559],['drawer',941,367,1071,490],
+  ['stove',336,368,494,491],
+  ['kitchen',644,138,837,281],['store',274,647,424,821],
+  ['exit',1420,612,1640,822],['map',730,273,943,371],
+]
+export function target(x,y){
+  return fixtures.find(([,l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
+}
+// The stove and counter hide the last part of the floor at their bases.
+export function feet(p){
+  const limit=n=>Math.min(1,Math.max(0,n))
+  return p.y+59*limit((345-p.y)/117)*limit((1004-p.x)/150)+
+    35*limit((p.x-1014)/153)*limit((1394-p.x)/119)*limit((654-p.y)/113)
+}
+export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189){
+  let route=[],next
+  const person={id,x:at[0],y:at[1],dir:-1,heading,walking:false,pace:0,speed:0,task:'idle',target:heading}
+  function stop(){route=[];next=null;person.walking=false;person.speed=0}
+  function go(u,v,then){
+    route=level.route([person.x,person.y],[u,v])
+    next=then
+    person.walking=true
+    return route.at(-1)
+  }
+  function tick(dt,footstep){
+    const p=person
+    p.gait??=makeGait(p,feet(p))
+    const goal=route[0]
+    let remaining=0
+    if(goal){
+      const dx=goal[0]-p.x,dy=(goal[1]-p.y)/depth
+      const distance=Math.hypot(dx,dy)
+      if(distance>.01){
+        // At the counter the floor runs behind the tabletop. Aim along
+        // the projected path so the support foot stays beside the hip.
+        const look=Math.min(1,38/distance)
+        const ahead=feet({x:p.x+dx*look,y:p.y+dy*depth*look})
+        p.target=Math.atan2((ahead-feet(p))/depth,dx*look)
+      }
+      remaining=distance
+      let corner=1
+      // Look past the next corner before arriving. The path itself stays
+      // inside the room, even at a sharp furniture edge.
+      if(route.length>1){
+        const [x,y]=route[1]
+        const turn=angle(Math.atan2((y-goal[1])/depth,x-goal[0])-p.target)
+        const lead=Math.max(0,1-distance/61)
+        corner=1-.68*lead*Math.min(1,Math.abs(turn))
+        p.target+=turn*lead*.44
+        remaining+=Math.hypot(x-goal[0],(y-goal[1])/depth)
+      }
+      const pivot=Math.max(0,Math.cos(p.target-p.heading))
+      const pace=maxSpeed*Math.min(1.06,height(p)/195)*p.actionStyle.pace
+      const targetSpeed=Math.min(Math.sqrt(2*520*remaining),pace*corner*(.06+.94*pivot))
+      const accel=dt*(targetSpeed>p.speed?550:850)
+      p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
+      if(Math.abs(dx)>1)p.dir=Math.sign(dx)
+      const travel=Math.min(distance,dt*p.speed)
+      remaining=Math.max(0,remaining-travel)
+      p.pace+=travel
+      if(distance-travel>.012){
+        p.x+=dx*travel/distance
+        p.y+=dy*depth*travel/distance
+      }else{
+        p.x=goal[0];p.y=goal[1]
+        route.shift()
+        if(!route.length){const fn=next;stop();fn?.()}
+      }
+    }
+    const yaw=angle(p.target-p.heading)*(1-Math.exp(-dt*10))
+    p.heading+=Math.max(-dt*5.6,Math.min(dt*5.6,yaw))
+    advanceGait(p,feet(p),dt,remaining,footstep)
+  }
+  return {person,go,stop,tick}
+}

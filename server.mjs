@@ -1,0 +1,19 @@
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {extname} from 'node:path'
+
+const types = {'.json':'application/json; charset=utf-8', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.webp':'image/webp', '.mp3':'audio/mpeg', '.svg':'image/svg+xml'}
+const port = Number(process.env.PORT || 2050)
+const server = createServer(async (req, res) => {
+  try {
+    const path = new URL(req.url, 'http://localhost').pathname
+    let file = path === '/' ? 'public/index.html' : 'public' + path
+    if (/^\/src\/(?:[\w-]+\.js|stories\/[\w-]+\.json)$/.test(path)) file = path.slice(1)
+    if (/^\/three\/(three.core|three.module).js$/.test(path)) file = 'node_modules/three/build/' + path.split('/').pop()
+    if (!/^[a-zA-Z0-9_./-]+$/.test(file) || file.includes('..') || !types[extname(file)]) throw Error()
+    const bytes = await readFile(new URL(file, import.meta.url))
+    res.writeHead(200, {'Content-Type': types[extname(file)], 'Content-Length':bytes.length, 'Cache-Control':'no-cache'})
+    res.end(bytes)
+  } catch { res.writeHead(404).end() }
+})
+server.listen(port,'127.0.0.1',()=>console.log('Pineveil Manor | http://127.0.0.1:'+port+'/'))

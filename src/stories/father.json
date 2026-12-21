@@ -1,0 +1,209 @@
+{
+  "identity": {
+    "name": "父亲",
+    "title": "周建山",
+    "sex": "男",
+    "age": 64,
+    "background": "退休巡山员，和家人商定过回家敲门的暗号。",
+    "job": "watchman"
+  },
+  "appearance": {
+    "model": "dad",
+    "height": 217,
+    "portrait": "dad",
+    "hands": "dad-hands"
+  },
+  "personality": {
+    "tempo": 0.91,
+    "patience": 0.92,
+    "fitness": 0.89,
+    "likes": [
+      "clean",
+      "watch"
+    ],
+    "drives": {
+      "protect": 0.97,
+      "caution": 0.34,
+      "focus": 0.45,
+      "curiosity": 0.6
+    }
+  },
+  "animation": {
+    "length": 344,
+    "sway": 34,
+    "arm": 0.77,
+    "stance": 80,
+    "offset": 1.9
+  },
+  "routine": [
+    {
+      "action": "clean",
+      "at": [
+        567,
+        517
+      ],
+      "face": 1.08,
+      "seconds": 6
+    },
+    {
+      "action": "warm",
+      "at": [
+        410,
+        509
+      ],
+      "face": -1.4,
+      "seconds": 7
+    },
+    {
+      "action": "watch",
+      "at": [
+        1304,
+        702
+      ],
+      "face": 0.42,
+      "seconds": 8
+    },
+    {
+      "action": "look",
+      "at": [
+        682,
+        784
+      ],
+      "face": 1.54,
+      "seconds": 5
+    },
+    {
+      "action": "clean",
+      "at": [
+        567,
+        517
+      ],
+      "face": 1.08,
+      "seconds": 9
+    }
+  ],
+  "voice": {
+    "speaker": "dad",
+    "timbre": "dad"
+  },
+  "facts": [
+    "knockCode"
+  ],
+  "opening": [
+    "duty",
+    "visitor",
+    "knock",
+    "door"
+  ],
+  "dialogue": {
+    "hello": {
+      "prompt": "你好。",
+      "text": "小野，过来。别站在窗户跟前。",
+      "clip": "dad-hello",
+      "leads": [
+        "duty",
+        "knock",
+        "visitor"
+      ]
+    },
+    "duty": {
+      "prompt": "在忙什么呢？",
+      "text": "我先把枪擦干净，再到后门看看。门闩有点松。",
+      "clip": "dad-duty",
+      "leads": [
+        "knock",
+        "visitor"
+      ]
+    },
+    "knock": {
+      "prompt": "敲门声？",
+      "text": "两下，停一会儿，再敲一下。你妈和我记着呢。",
+      "clip": "dad-knock",
+      "leads": [
+        "door",
+        "visitor"
+      ]
+    },
+    "visitor": {
+      "prompt": "刚才那位客人呢？",
+      "text": "他说他是护林员？林场上周就撤空了。问问他打哪条路来的。",
+      "clip": "dad-visitor",
+      "leads": [
+        "bridge",
+        "door"
+      ]
+    },
+    "bridge": {
+      "prompt": "北桥怎么了？",
+      "text": "十月五号发大水，北桥就塌了。我亲眼见的。",
+      "clip": "dad-bridge",
+      "leads": [
+        "door",
+        "visitor"
+      ]
+    },
+    "door": {
+      "prompt": "门外有动静吗？",
+      "text": "刚才门外有人叫你的名字，声音跟我一模一样。",
+      "clip": "dad-door",
+      "leads": [
+        "knock",
+        "visitor"
+      ]
+    },
+    "hand": {
+      "prompt": "这把钥匙开哪扇门？",
+      "text": "钥匙是谷仓的。我还有把备用的，红线是你妈给系的。",
+      "clip": "dad-hand",
+      "leads": [
+        "door",
+        "knock"
+      ],
+      "seen": [
+        "hand"
+      ]
+    },
+    "annoyed": {
+      "text": "刚说过，你倒是往心里记啊。",
+      "clip": "dad-annoyed",
+      "leads": [
+        "duty"
+      ]
+    },
+    "leave": {
+      "text": "让我先把活儿做完，等会儿再说吧。",
+      "clip": "dad-leave",
+      "leads": [
+        "duty"
+      ]
+    },
+    "steps": {
+      "prompt": "刚才门外的声音，你听见了吗？",
+      "seen": [
+        "steps"
+      ],
+      "text": "两下，停一会儿，再一下。门外那位怎么知道咱家的暗号？",
+      "leads": [
+        "knock"
+      ]
+    },
+    "signal": {
+      "prompt": "你听清刚才那段广播了吗？",
+      "seen": [
+        "signal"
+      ],
+      "text": "听着像北桥的守夜人。可他昨天就撤到山里了。",
+      "leads": [
+        "visitor"
+      ]
+    }
+  },
+  "deviations": {
+    "confusion": {
+      "knock": {
+        "text": "敲三下就行，别停。你妈从没说过要停。",
+        "clip": "dad-confused"
+      }
+    }
+  }
+}

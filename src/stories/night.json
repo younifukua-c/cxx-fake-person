@@ -1,0 +1,46 @@
+{
+  "cast": {
+    "zhou": [
+      "keeper"
+    ],
+    "dad": [
+      "father"
+    ],
+    "mom": [
+      "mother"
+    ],
+    "gu": [
+      "ranger"
+    ]
+  },
+  "risk": {
+    "zhou": 0.08,
+    "dad": 0.18,
+    "mom": 0.18,
+    "gu": 0.62
+  },
+  "extraChance": 0.23,
+  "limit": 2,
+  "traits": {
+    "confusion": {
+      "label": "意识不清",
+      "icon": "eye",
+      "weight": 5,
+      "storyHook": "confusion",
+      "reaction": 0.55,
+      "hesitation": 0.18
+    },
+    "six": {
+      "label": "六指",
+      "icon": "hand",
+      "weight": 3,
+      "fingers": 6
+    },
+    "stutter": {
+      "label": "语音卡顿",
+      "icon": "sound",
+      "weight": 2,
+      "stutter": 0.21
+    }
+  }
+}
