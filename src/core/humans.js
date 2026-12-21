@@ -161,5 +161,25 @@ export function human(id,options={},routine){
       }
     }
   }
-  return {person:p,changeRoutine,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
+  function activity(){
+    const {x,y,heading,seat}=p
+    const current=routine[duty]
+    return {x,y,heading,seat,sequence,cycle,duty,jobDuration,jobTime,job:current?.key||current?.location||current?.action}
+  }
+  // Restore a resident at their saved spot and resume the scheduled activity.
+  // Never replay a completed hand-off, conversation or event callback.
+  function restoreActivity(data){
+    const job=routine[data?.duty]
+    if(!job||data.job!==(job.key||job.location||job.action))return
+    interrupt()
+    ;({sequence,cycle,duty,jobTime,jobDuration}=data)
+    const {x,y,heading}=data
+    const seated=job.seat&&data.seat===job.seat&&Math.hypot(x-job.at[0],y-job.at[1])<.1
+    Object.assign(p,{x,y,heading,target:heading,seat:seated?job.seat:null,seatTask:seated?job.action:null})
+    p.actionStyle=spec.action(job.action,sequence)
+    unfinished=false
+    previous=job.travel||''
+    resume()
+  }
+  return {person:p,activity,restoreActivity,changeRoutine,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
 }

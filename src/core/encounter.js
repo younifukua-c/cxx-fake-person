@@ -63,5 +63,22 @@ export function newEncounter(spec){
       if(state.seconds>=at&&!asked.has(id))return say(id,true)
     }
   }
-  return {state,mayAsk,topics,relatedTopics,notice,say,wait,history}
+  function snapshot(){
+    return {...state,asked:[...asked],clues:[...clues],noticed:[...noticed],
+      lines:history.map(({topic,key})=>[topic,key])}
+  }
+  function restore(saved){
+    const {asked:a,clues:c,noticed:n,lines,...flags}=saved
+    Object.assign(state,flags)
+    for(const [set,items] of [[asked,a],[clues,c],[noticed,n]]){
+      set.clear();for(const key of items)set.add(key)
+    }
+    history.length=0
+    for(const [topic,key] of lines){
+      const line={...dialogue[topic],...effect.storyHook[topic]}
+      if(key.endsWith('.repeat'))Object.assign(line,line.repeat)
+      history.push({...line,leads:line.leads||[],topic,key})
+    }
+  }
+  return {snapshot,restore,state,mayAsk,topics,relatedTopics,notice,say,wait,history}
 }

@@ -13,6 +13,7 @@
     "rounds": "node tests/rounds.mjs",
     "furniture": "node tests/furniture.mjs",
     "household": "node tests/household.mjs",
+    "campaign": "node tests/campaign.mjs",
     "smoke": "node tests/vigil.mjs",
     "legacy": "node tests/play.mjs",
     "probe": "node tests/probe.mjs"

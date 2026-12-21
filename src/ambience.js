@@ -1,6 +1,6 @@
 let ctx, output, white, weather, muted = false
 let room='room'
-const interior={room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
+const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
 export function setAmbience(location){
   room=location
   if(weather)weather.gain.setTargetAtTime(interior[room]??1,ctx.currentTime,.28)
@@ -114,4 +114,19 @@ export function fx(id) {
     case 'knock':
       noise(470,.65,.23); tone(133,82,.26,.22,0,'triangle'); break
   }
+}
+
+export function nightSound(type,gain){
+  if(!ctx||muted||gain<=0)return
+  if(type==='gun'){
+    noise(3900,1.2*gain,.73);noise(310,1.65*gain,1.7,.05);tone(150,37,.48*gain,.42)
+  }else if(type==='glass'){
+    noise(5600,.9*gain,.49)
+    for(let i=0;i<6;i++)tone(1770+i*430,1750+i*420,.16*gain,.44,i*.063)
+  }else if(type==='help'){
+    // Alarm cue under the written cry, never synthesize a voice.
+    tone(360,562,.1*gain,.31);tone(427,681,.11*gain,.53,.35)
+  }else if(type==='crash'){
+    noise(370,.98*gain,.81);tone(112,54,.48*gain,.62)
+  }else for(let i=0;i<3;i++)noise(600,.65*gain,.32,i*.33)
 }

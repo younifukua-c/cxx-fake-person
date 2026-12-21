@@ -1,3 +1,5 @@
+import {drawClock} from './clock.js'
+import {lamp} from './sight.js'
 import {assetFor} from '../languages.js'
 import scenes from '../stories/scenes.json' with {type:'json'}
 import {writingStand} from './porch.js'
@@ -60,6 +62,7 @@ export async function picture(canvas){
   const furnishingsLayer=furnishings(c,art.lodge)
   const stand=writingStand(c,art.lodge)
   const actors=await cast()
+  const coverNight=lamp()
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
     const rect=canvas.getBoundingClientRect()
@@ -96,6 +99,9 @@ export async function picture(canvas){
     actors.frame(people)
     const cover=shape=>{c.save();c.clip(shape);c.drawImage(furnishingsLayer.floor,0,0);c.restore()}
     for(const p of [...people].sort((a,b)=>a.y-b.y)){
+      if(p.absent||p.visibility===0)continue
+      c.save()
+      c.globalAlpha=p.visibility??1
       const {x,y}=p
       const h=p.height+(y-627)*.104
       c.save()
@@ -114,7 +120,7 @@ export async function picture(canvas){
         c.save()
         c.translate(x-50*Math.cos(p.heading),feet(p)-73)
         c.scale(1,.31)
-        c.globalAlpha=p.gait.seat
+        c.globalAlpha*=p.gait.seat
         const contact=c.createRadialGradient(0,0,7,0,0,55)
         contact.addColorStop(0,'#0b0402d0');contact.addColorStop(1,'#0b040200')
         c.fillStyle=contact;c.fillRect(-55,-55,110,110)
@@ -126,7 +132,7 @@ export async function picture(canvas){
           c.translate(leg.x,leg.y)
           c.scale(1,.46)
           c.rotate(leg.yaw)
-          c.globalAlpha=.53*(1-Math.min(1,leg.lift/104))
+          c.globalAlpha*=.53*(1-Math.min(1,leg.lift/104))
           c.scale(1,.52)
           const shade=c.createRadialGradient(6,0,0,6,0,27)
           shade.addColorStop(0,'#0c0500');shade.addColorStop(1,'#12040000')
@@ -146,6 +152,7 @@ export async function picture(canvas){
       if(x<711&&y<768&&y>493)cover(storeWall)
       if(x>1240&&y<762)cover(entries)
       if(x>1160&&y<739)cover(entryLeg)
+      c.restore()
     }
   }
   // New eyelids and lip shadows are drawn in the coordinates of each shot.
@@ -204,7 +211,7 @@ export async function picture(canvas){
     c.fillStyle=grad;c.fill(path)
     c.restore()
   }
-  function render(frame,t,person,articulation,allowGlance,subject,facts,props){
+  function render(frame,t,person,articulation,allowGlance,subject,facts,props,darkness=0){
     const {scale,x,y,shot}=frame
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     c.translate(x,y);c.scale(scale,scale)
@@ -246,9 +253,11 @@ export async function picture(canvas){
     if(subject.effect.fingers===6&&id===subject.profile.appearance.hands)extraDigit(id)
     atmosphere(id,t)
     if(id==='lodge'){
+      if(props.clock!=null)drawClock(c,props.clock)
       drawPeople(person)
       stand()
       furnishingsLayer.objects(props,person,t)
+      coverNight(c,person.find(p=>p.id==='zhou'),darkness)
     }
   }
   render.prepare=async shot=>{

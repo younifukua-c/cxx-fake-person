@@ -56,7 +56,7 @@ export function eventLoop(seed,people,config=deck){
       return
     }
     const choices={},occupied=new Set()
-    const residents=Object.values(people)
+    const residents=Object.values(people).filter(h=>!h.person.absent)
     // An available position is reserved by the first person to react.
     const latency=h=>h.person.offsets.response+.35*draw(seed,turn,id,h.person.id)
     residents.sort((a,b)=>latency(a)-latency(b))
@@ -94,5 +94,14 @@ export function eventLoop(seed,people,config=deck){
     if(id)return fire(id)
     next=now+1
   }
-  return {tick,fire,apply,facts,log}
+  const snapshot=()=>({now,turn,next,previous,log:log.slice(-80),pending:[...pending],facts:[...facts],occurrences:[...occurrences]})
+  function restore(data){
+    now=data.now;turn=data.turn;next=data.next;previous=data.previous
+    pending.splice(0,pending.length,...data.pending)
+    log.splice(0,log.length,...data.log)
+    facts.clear();occurrences.clear()
+    for(const id of data.facts)facts.add(id)
+    for(const [id,n] of data.occurrences)occurrences.set(id,n)
+  }
+  return {snapshot,restore,tick,fire,apply,facts,log}
 }

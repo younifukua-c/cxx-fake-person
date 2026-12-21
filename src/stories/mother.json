@@ -13,6 +13,7 @@
     "husbandry": 1
   },
   "appearance": {
+    "tread": "wave",
     "model": "mom",
     "height": 197,
     "portrait": "mom",

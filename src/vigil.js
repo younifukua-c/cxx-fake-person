@@ -1,3 +1,10 @@
+import {estate,record} from './core/estate.js'
+import {checkpoint,restoreWorld} from './core/checkpoint.js'
+import {lightLevel} from './render/sight.js'
+import {campaign} from './ui/campaign.js'
+import {learn,lookAt} from './ui/findings.js'
+import {toast,time} from './ui/paper.js'
+import {titleScreen} from './ui/title.js'
 import {patrol} from './core/rounds.js'
 import {describeVisit} from './ui/rounds.js'
 import {icon} from './icons.js'
@@ -25,19 +32,27 @@ let seed=/^\d{1,9}$/.test(query.searchParams.get('seed'))?Number(query.searchPar
 document.documentElement.lang=await loadLanguage(query.searchParams.get('lang'))
 document.title=msg('title')
 mountOverlay(Object.keys(night.cast))
+const classic=query.searchParams.has('seed')&&!query.searchParams.has('campaign')
+const start=classic||query.searchParams.has('new')?{}:await titleScreen()
+if(query.searchParams.has('new')){query.searchParams.delete('new');history.replaceState(null,'',query)}
+if(start.save)seed=start.save.estate.seed
+else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
 const draw=await picture(stage)
 const room=lens(),camera=lens(),insert=lens()
 room.cut('lodge')
+let camp,run
 let world,actor,scene,subject='gu',pointed='',clock=0,view='room',film=null,elapsed=0,until=0,lastSpeech=-10
 let rounds=null,pendingVisit=false
 let panel='',paused=false,ended=false,pauseAt=0
 let talking=0,lastLook=0,seen=false,radio=false,coals=false,hasKey=false
 let speakingUntil=0,standby='',dwell=0
-let speed=1,lastBehind=false,muted=false,showVerbs=true,props
+let speed=1,lastBehind=false,muted=!!start.muted,showVerbs=true,props
 const person=()=>world.people[subject].person
 const memory=()=>person().memory
 
-const near=()=>subject==='gu'&&!rounds?Math.hypot(actor.person.x-stops.visitor[0],actor.person.y-stops.visitor[1])<40:
+const left=()=>run&&(!run.people.gu.alive||['refuse','leave'].includes(run.guest))
+const near=()=>!person().absent&&nearPerson()
+const nearPerson=()=>subject==='gu'&&!rounds?Math.hypot(actor.person.x-stops.visitor[0],actor.person.y-stops.visitor[1])<40:
   Math.hypot(actor.person.x-person().x,actor.person.y-person().y)<305
 function behind(){
   const p=person(),viewer=actor.person
@@ -56,15 +71,20 @@ function setSpeed(n){
   for(const button of document.querySelectorAll('[data-speed]'))button.setAttribute('aria-pressed',Number(button.dataset.speed)===n)
 }
 function stock(){
+  if(run){camp?.changed();return}
   $('#food').innerHTML=icon('rice')+(8+Number(props.box.taken)-Number(props.soup.delivered))
 }
 function signal(item){
   if(item==='hinge')fx('page')
   if(item==='clink')fx('tick')
-  if(item==='supply'){stock();fx('accept')}
+  if(item==='supply'){
+    if(run){run.stock.food++;record(run,{kind:'supply'})}
+    stock();fx('accept')}
+  if(run&&(item==='empty'||item==='stored')){camp.show('warehouse');return}
   if(item==='empty')note(msg('supplyBox'),msg('emptyBox'))
   if(item==='stored')note(msg('supplyBox'),msg('stored'))
   if(item==='served'){
+    if(run)run.stock.food=Math.max(0,run.stock.food-1)
     stock();awaken()
     scene.state.patience=Math.max(0,scene.state.patience-3)
     showVerbs=true;align()
@@ -77,6 +97,10 @@ function align(){
 }
 function hud(){
   describeView(view,film,rounds)
+  if(run&&!film&&(world.people.gu.person.absent||rounds&&!rounds.next||rounds&&run.day>1)){
+    const decide=$('#action [data-do=decide]')
+    if(decide)decide.innerHTML=icon('moon')+' 过夜 <kbd>Q</kbd>'
+  }
   align()
 }
 function shade(){
@@ -138,6 +162,7 @@ function showLine(data){
   if(!data)return
   const {topic}=data
   world.events.apply(data.effects,subject)
+  if(run){learn(run,person(),topic);camp.save()}
   lastSpeech=elapsed
   subtitle(caption(person(),data),displayName(person()),topic==='contact'?7:6)
   speakingUntil=elapsed+clamp(data.text.length*.14,1.2,5.4)
@@ -153,7 +178,7 @@ function showLine(data){
   if(topic==='leave'){pauseAt=elapsed+3.7;hidePanel();if(subject!=='gu')world.people[subject].resume()}
 }
 function ask(t){
-  if(scene.state.over)return
+  if(scene.state.over&&!left())return
   hidePanel()
 
   world.people[subject].attend(actor.person,6)
@@ -170,7 +195,13 @@ function approach(fn){
 function talkMenu(tab='talk'){
   hidePanel()
   panel=tab
+  const frame=room.frame()
+  choices.classList.toggle('atLeft',view==='room'&&frame.x+person().x*frame.scale>W*.55)
   choices.innerHTML=conversation(tab,person(),hasKey,view==='patrol'?rounds.topics():null)
+  if(run&&tab==='talk'){
+    const last=run.cases.find(c=>c.accounts[subject])
+    if(last)choices.querySelector('.head').insertAdjacentHTML('afterend',btn('question','第 '+last.day+' 夜，你在做什么？','next'))
+  }
   choices.hidden=false
   choices.scrollTop=0
 }
@@ -180,7 +211,9 @@ function awaken(){
   showLine(memory().say('hello',true))
 }
 function walkTo(id){
-  if(view!=='room'||scene.state.over)return
+  if(view!=='room'||scene.state.over&&!left())return
+  if((left()||world.people.gu.person.absent)&&['visitor','ledger','rates'].includes(id)){camp.show('log');return}
+  if(run&&id==='kitchen'&&(world.people.mom.person.absent||world.people.gu.person.absent)){camp.show('warehouse');return}
   hidePanel()
   props.cancel()
   if(actor.person.holding){
@@ -219,7 +252,9 @@ function walkTo(id){
     }
     fx('page')
     if(id==='drawer'){
-      note(msg('drawer'),hasKey?msg('emptyDrawer'):msg('keyDetail'),hasKey?'':btn('take',msg('takeKey')))
+      const clockReady=run&&!run.clock&&!run.foundClock
+      note(msg('drawer'),(hasKey?msg('emptyDrawer'):msg('keyDetail'))+(clockReady?'<br>绒布底下还压着一座停摆的小钟。':''),
+        (hasKey?'':btn('take',msg('takeKey')))+(clockReady?btn('clock','取出座钟，拧紧发条'):''))
     }
     if(id==='stove'){
       coals=!coals
@@ -232,8 +267,10 @@ function walkTo(id){
       scene.notice('bridge')
       note(msg('station'),msg('bulletin'))
     }
-    if(id==='map'){scene.notice('water');note(msg('tableMap'),msg('route')+(radio?msg('bridgeClosed'):''))}
+    if(id==='map'){scene.notice('water');if(run){camp.show('map');return}note(msg('tableMap'),msg('route')+(radio?msg('bridgeClosed'):''))}
+    if(id==='kitchen'&&run&&(left()||!run.stock.food))return camp.show('warehouse')
     if(id==='kitchen')note(msg('mother'),props.soup.delivered?msg('warmSoup'):msg('giveSoup'),props.soup.delivered?'':btn('soup',msg('sendSoup')))
+    if(id==='phone'&&world.people.dad.person.absent){note(msg('switchboard'),'听筒里只有电流声。');return}
     if(id==='phone'){fx('radio');note(msg('switchboard'),msg('dadDuty')+(world.people.dad.person.walking?msg('walkingIndoor'):tasks[world.people.dad.person.task])+'。',btn('call',msg('call')))}
     if(id==='exit'){
       const facts=world.events.facts
@@ -260,7 +297,7 @@ function callResident(){
 }
 async function nextVisit(visit=rounds.next){
   const activePatrol=rounds
-  if(!visit){end('admit');return}
+  if(!visit){if(run)camp.show('night');else end('admit');return}
   select('gu')
   pendingVisit=true
   hidePanel();clearLine()
@@ -275,20 +312,24 @@ async function nextVisit(visit=rounds.next){
   }
   if(rounds!==activePatrol)return
   const opening=rounds.enter(visit)
-  if(visit.time)clock=Math.max(clock,visitTime(visit.time))
+  if(visit.time&&(!run||run.day===1)){
+    clock=Math.max(clock,visitTime(visit.time))
+    if(run)run.minute=Math.max(run.minute,1247+visitTime(visit.time)/18)
+  }
   $('#incident').hidden=true
   setAmbience(visit.location)
   view='patrol'
   camera.cut(visit.portrait.shot)
-  describeVisit(visit,rounds.next)
+  describeVisit(visit,run?.day>1?null:rounds.next,run?(run.clock?time(run.minute):''):undefined)
   shade();showLine(opening)
 }
 function admit(){
   if(!world.admit())return
   rounds=patrol(person())
   if(!rounds){end('admit');return}
-  $('#cash').innerHTML=icon('coin')+'350'
-  $('#population').innerHTML=icon('group')+'4/6'
+  if(run)camp.resolve('admit')
+  else $('#cash').innerHTML=icon('coin')+'350'
+  if(!run)$('#population').innerHTML=icon('group')+'4/6'
   $('#incident').hidden=true
   fx('accept')
   hidePanel();clearLine();view='room';showVerbs=true
@@ -297,11 +338,22 @@ function admit(){
   subtitle(msg('paid'),msg('barnRoom'),5)
 }
 function pause(){
+  if(camp){camp.show('pause');return}
   paused=true
   scrim.hidden=false
   $('article').innerHTML=pauseMenu(seed,muted)
 }
 function end(result){
+  if(run){
+    if(result==='admit'){camp.show('night');return}
+    props.putAway();actor.stop();hidePanel();clearLine()
+    view='room';film=null;showVerbs=false
+    camp.resolve(result)
+    $('#hud').textContent=''
+    document.body.dataset.admitted='true'
+    setAmbience('room');hud();shade()
+    return
+  }
   ended=true;paused=true
   if(!rounds)fx(result==='admit'?'accept':'reject')
   hidePanel();clearLine()
@@ -314,19 +366,72 @@ function reset(){
   setAmbience('room');document.body.dataset.admitted='false'
   $('#population').innerHTML=icon('group')+'3/6'
   $('#incident').hidden=true
-  query.searchParams.set('seed',seed)
+  if(classic)query.searchParams.set('seed',seed)
   history.replaceState(null,'',query)
   paused=ended=radio=coals=seen=hasKey=false
   scrim.hidden=true;hidePanel();clearLine()
-  film=null;view='room';world=household(seed);actor=world.player;scene=world.people.gu.person.memory;subject='gu';document.body.dataset.family='false';clock=0
+  film=null;view='room'
+  world=start.save?restoreWorld(start.save):household(seed,classic?{}:{zhou:{traits:[]}})
+  actor=world.player;scene=world.people.gu.person.memory;subject='gu';document.body.dataset.family='false';clock=0
   room.cut('lodge');camera.cut('gu')
   elapsed=0;lastSpeech=-10;standby=''
   $('#cash').innerHTML=icon('coin')+'260'
   props=handling(world,signal)
-  showVerbs=true;lastBehind=false;stock();setSpeed(1)
+  if(!classic)beginCampaign(start.save)
+  showVerbs=!left();lastBehind=false;stock();setSpeed(1)
   hud();shade()
+  if(run&&!start.save)subtitle('点人交谈或观察　·　按住 Shift 移动鼠标，转身看向屋内','',7)
+}
+function beginCampaign(saved){
+  run=saved?.estate??estate(world)
+  if(saved){
+    const flags=saved.flags
+    ;({radio,coals,hasKey}=flags)
+    props.box.taken=saved.box;props.box.lid=Number(saved.box)
+    props.soup.delivered=saved.soup
+    if(run.guest==='admit')rounds=patrol(world.people.gu.person,flags.completed)
+    document.body.dataset.admitted=String(run.guest!=='waiting')
+  }
+  function returnHome(){
+    props.putAway();actor.stop();hidePanel();clearLine();film=null
+    showVerbs=false;view='room';setAmbience('room');hud()
+    $('#incident').hidden=true
+  }
+  camp=campaign(run,world,()=>checkpoint(run,world,props,{radio,coals,hasKey,completed:rounds?.completed||0}),{
+    pack:()=>props.putAway(),
+    roster(){
+      if(person().absent){
+        showVerbs=false;hidePanel();clearLine();actor.stop()
+      }
+      hud()
+    },
+    morning(){
+      for(const p of world.all)p.memory.state.patience=0
+      returnHome()
+      for(const h of Object.values(world.people))h.resume()
+    },
+    returned:returnHome,
+    decide:()=>{returnHome();act('decide')},
+    interview:id=>{returnHome();select(id);act('talk')}
+  },muted)
 }
 function act(id,value){
+  if(camp?.blocked())return
+  if(run&&id==='clock'){
+    run.foundClock=true;run.clock=true
+    camp.changed('座钟恢复走动，时间已显示在右上角')
+    note(msg('drawer'),'滴答声重新响了起来。',hasKey?'':btn('take',msg('takeKey')))
+    return
+  }
+  if(run&&id==='question'){
+    const last=run.cases.find(c=>c.accounts[subject])
+    if(last){hidePanel();camp.openCase(last,subject)}
+    return
+  }
+  if(run&&id==='decide'&&(world.people.gu.person.absent||rounds&&(!rounds.next||run.day>1))){camp.show('night');return}
+  if(run&&person().absent&&['talk','watch','observe','more','notes'].includes(id)&&view==='room'){
+    toast('先点一位在场的住户');return
+  }
   if(id==='escape'){
     if(paused)act('resume')
     else if(panel||!aside.hidden)hidePanel()
@@ -380,7 +485,7 @@ function act(id,value){
       if(id==='sign'||id.startsWith('ask-'))return
     }
   }
-  if(film||scene.state.over)return
+  if(film||scene.state.over&&!left())return
   if(id==='secure'){
     hidePanel()
     actor.person.target=.2
@@ -391,8 +496,10 @@ function act(id,value){
     })
     return
   }
-  if(id==='take'){hasKey=true;fx('accept');note(msg('keyName'),msg('storedKey'));return}
+  if(id==='take'){hasKey=true;fx('accept');camp?.save()
+    note(msg('keyName'),msg('storedKey'),run&&!run.clock&&!run.foundClock?btn('clock','取出座钟，拧紧发条'):'');return}
   if(id==='soup'){
+    if(run&&(!run.stock.food||world.people.gu.person.absent||world.people.mom.person.absent)){camp.show('warehouse');return}
     hidePanel()
     select('gu')
     props.deliver()
@@ -403,7 +510,7 @@ function act(id,value){
     const own=actor.person
     const reply=own.memory.say('duty',true)
     if(reply)subtitle(caption(own,reply),own.name)
-    note(msg('attendance'),world.all.filter(p=>p.id!=='gu').map(p=>p.name+'　·　'+(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))).join('<br>'))
+    note(msg('attendance'),world.all.filter(p=>!p.absent&&(p.id!=='gu'||run?.guest==='admit')).map(p=>p.name+'　·　'+(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))).join('<br>'))
     return
   }
   if(id==='decide'){
@@ -435,6 +542,7 @@ function examine(topic){
   if(topic==='hand'&&camera.frame().shot!==shot){
     camera.cut(shot);shade()
   }
+  if(run){lookAt(run,person(),topic,camera.frame().shot);camp.save()}
   const related=memory().relatedTopics(topic)
   if(!related.length)return
   choices.innerHTML=followUps(person(),related)
@@ -483,26 +591,33 @@ function point(u,v){
   props.cancel()
   markDestination(room.frame(),actor.go([x,y]))
 }
-const dragging=bindInput(stage,{active,paused:()=>paused,act,hover,point,moveCamera})
+const dragging=bindInput(stage,{active,paused:()=>paused||camp?.blocked(),act,hover,point,moveCamera})
+stage.addEventListener('pointermove',e=>{
+  if(!run||view!=='room'||!e.shiftKey||camp.blocked()||actor.person.walking||actor.person.active)return
+  const box=stage.getBoundingClientRect()
+  const [x,y]=room.point((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height)
+  actor.face({x,y})
+})
 let then=performance.now()
 function tick(now){
   const dt=clamp((now-then)/1000,0,.15)
   then=now
   requestAnimationFrame(tick)
-  if(paused)return
+  if(paused||camp?.blocked())return
   elapsed+=dt
   if(view==='patrol'||pendingVisit){
     if(elapsed>until)line.hidden=true
-    if(scene.state.over&&pauseAt<=elapsed){end('admit');return}
+    if(!left()&&scene.state.over&&pauseAt<=elapsed){end('admit');return}
     if(view==='patrol')renderFrame(dt)
     return
   }
   const rate=view==='room'?speed:1
   clock+=dt*rate
+  camp?.step(dt*rate)
   if((view!=='room'||panel)&&person().focus)person().attention=Math.max(person().attention,.38)
   world.tick(dt*rate,()=>fx('step'))
   props.tick(dt*rate)
-  const news=world.events.tick(dt*rate,view==='room'&&!panel&&aside.hidden&&!scene.state.over)
+  const news=world.events.tick(dt*rate,view==='room'&&!panel&&aside.hidden&&(!scene.state.over||left()))
   if(news){
     const notice=$('#incident')
     notice.textContent=msg('event.'+news.id,news.message)
@@ -512,12 +627,12 @@ function tick(now){
   }
   if(!$('#incident').hidden&&elapsed>Number($('#incident').dataset.until))$('#incident').hidden=true
   if(view==='room'){positions(room.frame(),world,pointed,panel,elapsed);if(showVerbs||actor.person.task==='rummage')align()}
-  $('#verbs').hidden=!!props.pass||!showVerbs||actor.person.walking||!near()||!!panel||!aside.hidden||scene.state.over
+  $('#verbs').hidden=!!props.pass||!showVerbs||actor.person.walking||!near()||!!panel||!aside.hidden||scene.state.over&&!left()
   if(film&&film.at<elapsed)back()
-  if(scene.state.over&&pauseAt<=elapsed){end('leave');return}
+  if(!left()&&scene.state.over&&pauseAt<=elapsed){end('leave');return}
   if(elapsed>pauseAt)aside.hidden=true
   if(elapsed>until)line.hidden=true
-  const wait=scene.wait(dt*rate,film||elapsed-lastSpeech<6)
+  const wait=!world.people.gu.person.absent&&scene.wait(dt*rate,film||elapsed-lastSpeech<6)
   if(wait){
     if(subject==='gu')showLine(wait)
     else if(wait.topic==='leave'){pauseAt=elapsed+3.7;subtitle(caption(world.people.gu.person,wait),msg('visitor'))}
@@ -530,14 +645,17 @@ function tick(now){
     if(topic&&!dragging()&&elapsed-dwell>.55)memory().notice(topic)
   }
   renderFrame(dt)
-  updateTime(clock,scene.state)
+  updateTime(clock,scene.state,run?.minute)
+  if(world.people.gu.person.absent)$('#hud').textContent=''
 }
 function renderFrame(dt){
   const f=active().frame()
   const articulation=elapsed<speakingUntil?Math.max(0,.35+.27*Math.sin(21*elapsed)+.22*Math.sin(35*elapsed)):0
   talking+=(articulation-talking)*(1-Math.exp(-18*dt))
-  draw(f,elapsed,world.all,talking,f.scale<1.2&&!dragging()&&elapsed-lastLook>.5,person(),world.events.facts,props)
+  props.clock=run?.clock?run.minute:null
+  draw(f,elapsed,world.all,talking,f.scale<1.2&&!dragging()&&elapsed-lastLook>.5,person(),world.events.facts,props,lightLevel(run))
 }
 reset()
+$('#cover').hidden=true
 $('#opening').hidden=true
 requestAnimationFrame(tick)

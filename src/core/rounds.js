@@ -10,14 +10,14 @@ export function routeFor(profile){
   })
 }
 
-export function patrol(person){
+export function patrol(person,completed=0){
   const {profile,memory}=person
   if(!memory.state.admitted||memory.state.over)return
   const itinerary=routeFor(profile)
   if(!itinerary.length)return
   const stops=itinerary.filter(item=>item.time)
   const at=location=>itinerary.find(item=>item.location===location)
-  let index=-1,visit
+  let index=completed-1,visit
   const current=()=>visit
   const topics=()=>current().topics.filter(topic=>memory.mayAsk(topic))
   function enter(destination){
@@ -34,5 +34,5 @@ export function patrol(person){
     memory.notice(clue)
     return topics().filter(t=>profile.dialogue[t].seen?.includes(clue))
   }
-  return {at,current,enter,topics,examine,get next(){return stops[index+1]}}
+  return {at,current,enter,topics,examine,get completed(){return index+1},get next(){return stops[index+1]}}
 }

@@ -17,11 +17,11 @@ export function household(seed=0,roles={}){
   function tick(dt,step){
     const slices=Math.ceil(dt/(1/90))
     for(let i=0;i<slices;i++){
-      for(const h of Object.values(people))h.tick(dt/slices,h===player?step:null)
+      for(const h of Object.values(people))if(!h.person.absent)h.tick(dt/slices,h===player?step:null)
     }
   }
   function pick(x,y){
-    return all.filter(p=>p!==player.person).sort((a,b)=>b.y-a.y)
+    return all.filter(p=>p!==player.person&&!p.absent&&!(p.visibility<.42)).sort((a,b)=>b.y-a.y)
       .find(p=>Math.abs(p.x-x)<44&&y>feet(p)-p.height*.94&&y<feet(p)+10)
   }
   function admit(){

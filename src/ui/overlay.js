@@ -33,6 +33,8 @@ export function positions(frame,world,pointed,panel,elapsed){
   const {x,y,scale}=frame
   for(const p of world.all){
     const el=subjects[p.id]
+    el.hidden=!!p.absent||p.visibility<.42
+    if(el.hidden)continue
     el.style.left=(x+p.x*scale)/W*100+'%'
     el.style.top=(y+feet(p)*scale)/H*100+'%'
     el.style.width=82*scale/W*100+'%'
@@ -93,12 +95,12 @@ export function visitTime(time){
   const [hours,minutes]=time.split(':').map(Number)
   return (hours*60+minutes-openingMinute)*secondsPerMinute
 }
-export function updateTime(clock,state){
+export function updateTime(clock,state,minute){
   if(state.started&&!state.admitted){
     const left=Math.max(0,240-Math.floor(state.seconds))
     const timer=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
     $('#hud').textContent=(state.patience>6?msg('impatient'):'')+timer
   }
-  const minutes=openingMinute+Math.floor(clock/secondsPerMinute)
-  $('time').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+  const minutes=minute??openingMinute+Math.floor(clock/secondsPerMinute)
+  $('time').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(Math.floor(minutes%60)).padStart(2,'0')
 }

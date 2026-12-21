@@ -1,0 +1,71 @@
+import {jobs,goods,members,drain,prepareTrader,overnight} from './provisions.js'
+import {forecast,weatherLoss} from './weather.js'
+import {incident} from './inquiry.js'
+
+export function estate(world){
+  const people={}
+  for(const p of world.all){
+    const {skills={},equipment=[],personality}=p.profile
+    people[p.id]={profile:p.profileId,traits:[...p.traits],skills,armed:equipment.includes('rifle')&&!!skills.firearms,
+      courage:personality.drives?.protect??.4,health:100,energy:88,full:74,water:72,
+      job:'rest',home:p.id!=='gu',alive:true,rations:true}
+  }
+  const stock=Object.fromEntries(Object.entries(goods).map(([id,item])=>[id,item.start]))
+  const s={seed:world.seed,day:1,minute:1247,people,stock,guest:'waiting',land:[],cases:[],explored:[],
+    clock:false,watch:'hall',ending:'',journal:[],discoveries:['prologue','ratio','keeper']}
+  prepareTrader(s)
+  return s
+}
+export function discover(s,...ids){
+  for(const id of ids)if(!s.discoveries.includes(id))s.discoveries.push(id)
+}
+export function record(s,entry){
+  s.journal.unshift({day:s.day,...entry})
+  s.journal.length=Math.min(s.journal.length,80)
+}
+export function decision(s,result){
+  if(s.guest!=='waiting'||!['admit','refuse','leave'].includes(result))return false
+  s.guest=result
+  if(result==='admit'){
+    s.people.gu.home=true;s.stock.cash+=90
+    discover(s,'ranger','shelter')
+  }else discover(s,'shut')
+  record(s,{kind:result})
+  return true
+}
+export function advance(s,minutes){
+  if(s.ending||!Number.isFinite(minutes)||minutes<=0)return
+  const next=Math.min(1439,s.minute+minutes)
+  const hours=(next-s.minute)/60
+  s.minute=next
+  for(const id of members(s))drain(s.people[id],hours*1.35,hours*.85,hours*1.15)
+}
+export function dawn(s){
+  if(s.ending||s.guest==='waiting')return
+  const before={...s.stock}
+  const weather=weatherLoss(s)
+  const detail=incident(s)
+  const lines=overnight(s)
+  const delta=Object.fromEntries(Object.keys(before).filter(k=>s.stock[k]!==before[k]).map(k=>[k,s.stock[k]-before[k]]))
+  const result={...detail,lines,delta,weather}
+  s.cases.unshift(result)
+  for(const row of lines)if(row.amount&&jobs[row.job].skill)discover(s,jobs[row.job].skill)
+  if(detail.outcome!=='quiet')discover(s,'incident')
+  if(detail.outcome==='damage')discover(s,'spoiled')
+  if(detail.outcome==='counter')discover(s,'defence')
+  if(!s.people.zhou.alive)s.ending=detail.dead==='zhou'?'death':'famine'
+  if(!s.ending&&s.day===1)discover(s,'dawn')
+  if(s.land.length===3&&lines.some(line=>line.amount))discover(s,'harvest')
+  record(s,{kind:'night',outcome:detail.outcome,amount:delta})
+  s.day++;s.minute=420;s.explored=[]
+  prepareTrader(s)
+  s.weather=forecast(s)
+  if(s.ending)discover(s,s.ending)
+  return result
+}
+export function depart(s){
+  if(s.ending||s.day<7)return false
+  s.ending=members(s).some(k=>s.people[k].traits.length&&s.people[k].job!=='isolate')?'stowaway':'rescue'
+  discover(s,s.ending)
+  return true
+}

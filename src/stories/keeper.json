@@ -12,6 +12,7 @@
     "husbandry": 1
   },
   "appearance": {
+    "tread": "wave",
     "model": "zhou",
     "height": 225
   },

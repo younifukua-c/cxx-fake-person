@@ -1,0 +1,39 @@
+import hazards from '../stories/hazards.json' with {type:'json'}
+import {draw} from './random.js'
+import {canPay,change,clamp,members} from './provisions.js'
+
+export {hazards}
+
+// Draw once for each two-day window, cycling the deck before reusing a card.
+export function forecast(s){
+  if(s.day%2||s.ending)return
+  const ids=Object.keys(hazards)
+  const turn=s.day/2-1,block=Math.floor(turn/ids.length)
+  const rank=id=>draw(s.seed,'weather',block,id)
+  return {id:ids.sort((a,b)=>rank(a)-rank(b))[turn%ids.length],prepared:false}
+}
+export function prepare(s){
+  const h=s.weather
+  if(!h||h.prepared||s.ending)return false
+  const {cost}=hazards[h.id]
+  if(!canPay(s,cost))return false
+  change(s,cost,-1)
+  h.prepared=true
+  return true
+}
+export function weatherLoss(s){
+  const h=s.weather
+  if(!h)return
+  if(h.prepared)return {...h}
+  const rule=hazards[h.id],loss={}
+  for(const [key,n] of Object.entries(rule.loss||{})){
+    loss[key]=Math.min(n,s.stock[key])
+    s.stock[key]-=loss[key]
+  }
+  if(rule.fatigue)for(const id of members(s)){
+    const p=s.people[id]
+    p.energy=clamp(p.energy-rule.fatigue)
+    p.health=Math.max(1,p.health-rule.chill)
+  }
+  return {...h,loss}
+}

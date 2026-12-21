@@ -1,5 +1,10 @@
 {
   "messages": {
+    "estate.new": "新的故事",
+    "estate.continue": "继续游戏",
+    "estate.saves": "游戏记录",
+    "estate.album": "收藏册",
+    "estate.options": "游戏设置",
     "brand": "雾松庄园",
     "day": "第 1 天",
     "watch": "观察",

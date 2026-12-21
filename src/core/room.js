@@ -79,7 +79,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
         remaining+=Math.hypot(x-goal[0],(y-goal[1])/depth)
       }
       const pivot=Math.max(0,Math.cos(p.target-p.heading))
-      const pace=maxSpeed*Math.min(1.06,height(p)/195)*p.actionStyle.pace
+      const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace
       const targetSpeed=Math.min(Math.sqrt(2*520*remaining),pace*corner*(.06+.94*pivot))
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))

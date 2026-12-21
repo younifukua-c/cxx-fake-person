@@ -40,6 +40,17 @@ export function handling(world,signal=()=>{}){
       player.stop()
     }
   }
+  // Settle a completed hand-off before skipping time. An unserved bowl
+  // goes back to the kitchen, without spending a second portion.
+  function putAway(){
+    cancel()
+    if(drink>0){
+      drink=0;people.gu.person.sip=0
+      free(people.gu)
+    }
+    soup.owner=null;soup.blend=0
+    hero.holding=false;hero.transfer=null
+  }
   function openBox(){
     cancel()
     if(hero.holding)return
@@ -131,5 +142,5 @@ export function handling(world,signal=()=>{}){
       }
     }
   }
-  return {tick,openBox,cancel,deliver,box,soup,get pass(){return pass}}
+  return {tick,openBox,cancel,putAway,deliver,box,soup,get pass(){return pass}}
 }

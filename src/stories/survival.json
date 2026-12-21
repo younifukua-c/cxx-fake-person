@@ -1,0 +1,42 @@
+{
+  "goods":{
+    "food":{"name":"口粮","icon":"rice","start":8,"price":10,"use":"饱食 +42"},
+    "water":{"name":"净水","icon":"drop","start":8,"price":8,"use":"水分 +46"},
+    "wood":{"name":"木材","icon":"axe","start":5,"price":12,"use":"拓地、烹饪"},
+    "med":{"name":"药箱","icon":"heart","start":2,"price":30,"use":"生命 +38"},
+    "ammo":{"name":"子弹","icon":"aim","start":4,"price":16,"use":"狩猎和反击"},
+    "seed":{"name":"种子","icon":"leaf","start":2,"price":14,"use":"开垦菜地"},
+    "hen":{"name":"母鸡","icon":"feather","start":1,"price":34,"use":"开办鸡舍"},
+    "clock":{"name":"座钟","icon":"clock","start":0,"price":42,"use":"摆在屋里显示时间"},
+    "cash":{"name":"钱币","icon":"coin","start":260}
+  },
+  "places":{
+    "pine":{"name":"西岭松林","image":0,"x":20,"y":29,"best":"chop","desc":"雷击劈开了几棵老松，山坡背面有座废弃的伐木屋。","choices":["林务员的铁柜","倒伏的松木","山脚的鹿径"]},
+    "lake":{"name":"白鹿湖","image":1,"x":79,"y":31,"best":"hunt","desc":"雨后有新鲜的蹄印。溪口的猎棚还留着干燥的苔藓。","choices":["搁浅的木舟","折断的白桦","水边的鹿群"]},
+    "ford":{"name":"北桥遗址","image":2,"x":74,"y":73,"best":"search","desc":"洪水冲散了物资车队。封存的货箱卡在断桥下。","choices":["车厢里的货箱","冲上岸的浮木","灌木里的野兔"]}
+  },
+  "pursuits":{
+    "search":{"name":"搜索","icon":"eye","effort":14,"hours":2,"verb":"翻找"},
+    "chop":{"name":"伐木","icon":"axe","effort":21,"hours":2,"verb":"劈柴"},
+    "hunt":{"name":"狩猎","icon":"aim","effort":22,"hours":3,"verb":"追踪"}
+  },
+  "plots":{
+    "garden":{"name":"南坡菜地","image":3,"build":"开垦菜地","cost":{"wood":3,"seed":1,"cash":30},"post":"grow","desc":"翻土、播种。每位种植者消耗 1 份水，收获 4 份口粮。"},
+    "coop":{"name":"旧棚鸡舍","image":4,"build":"修建鸡舍","cost":{"wood":5,"hen":1,"cash":45},"post":"raise","desc":"安置母鸡。每位饲养员带回 3 份口粮和 1 只母鸡。"},
+    "well":{"name":"石岸水井","image":"well","build":"打井取水","cost":{"wood":4,"cash":40},"post":"pump","desc":"清通地下水道。每位取水员收获 6 份净水。"}
+  },
+  "jobs":{
+    "rest":{"name":"休息","icon":"moon","place":"bed","desc":"恢复 68 精力"},
+    "watch":{"name":"守夜","icon":"eye","place":"hall","desc":"巡逻并尝试救援"},
+    "cook":{"name":"烹饪","icon":"stove","place":"kitchen","skill":"cooking","cost":{"wood":1},"yield":{"food":2},"desc":"用 1 木材煮 2 份汤"},
+    "pump":{"name":"取水","icon":"drop","place":"well","plot":"well","yield":{"water":6},"desc":"取 6 份净水"},
+    "grow":{"name":"种植","icon":"leaf","place":"garden","skill":"planting","plot":"garden","cost":{"water":1},"yield":{"food":4},"desc":"1 净水换 4 口粮"},
+    "raise":{"name":"养殖","icon":"feather","place":"coop","skill":"husbandry","plot":"coop","yield":{"food":3,"hen":1},"desc":"收鸡蛋和母鸡"},
+    "isolate":{"name":"单独留置","icon":"lock","place":"shed","desc":"隔离观察，不参加工作"}
+  },
+  "rooms":{"bed":["卧室",0],"hall":["客厅",0.32],"kitchen":["厨房",0.53],"well":["井边",1.25],"garden":["菜地",0.97],"coop":["鸡舍",0.82],"shed":["柴房",1.15],"store":["仓库",0.68]},
+  "traders":[
+    {"name":"玛拉 · 河谷商队","text":"“我是从西岸原住民社区来的。桥断了，大家都在找药。你要是有木料，我能给个好价钱。”","want":"wood","offer":"water","image":5},
+    {"name":"山口物资站 · 电台换货","text":"“物资放门廊上。山口的车队趁雨小就走。这趟缺吃的，子弹倒还有几盒。”","want":"food","offer":"ammo","image":2}
+  ]
+}

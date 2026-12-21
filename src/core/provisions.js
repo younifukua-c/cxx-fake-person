@@ -1,0 +1,101 @@
+import rules from '../stories/survival.json' with {type:'json'}
+import {qualified} from './skills.js'
+import {draw} from './random.js'
+
+export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
+export const members=s=>Object.keys(s.people).filter(id=>s.people[id].alive&&s.people[id].home)
+export const clamp=n=>Math.min(100,Math.max(0,n))
+export const canPay=(s,cost)=>Object.entries(cost).every(([k,n])=>s.stock[k]>=n)
+export function change(s,items,sign=1){
+  for(const [k,n] of Object.entries(items))s.stock[k]+=n*sign
+}
+export function condition(p){
+  return Math.min(1,.42+.58*Math.min(p.health/55,p.energy/36,p.full/36,p.water/36))
+}
+export function drain(p,effort,food,water){
+  if(!p.alive)return
+  p.energy=clamp(p.energy-effort)
+  p.full=clamp(p.full-food)
+  p.water=clamp(p.water-water)
+  p.health=clamp(p.health-(p.full?0:food*1.15)-(p.water?0:water*1.3)-(p.energy?0:Math.max(0,effort*.6)))
+  if(!p.health)p.alive=false
+}
+export function feed(s,id,key){
+  const p=s.people[id],item={food:['full',42],water:['water',46],med:['health',38]}[key]
+  if(s.ending||!item||!members(s).includes(id)||s.stock[key]<1||p[item[0]]>=100)return false
+  s.stock[key]--
+  p[item[0]]=clamp(p[item[0]]+item[1])
+  return true
+}
+export function prepareTrader(s){
+  const r=key=>draw(s.seed,'caravan',s.day,key)
+  // A missed visit makes the next road opening certain.
+  const visit=!s.missed&&r('arrival')>.63?null:{
+    id:r('merchant')<.74?0:1,
+    stock:Object.fromEntries(Object.keys(goods).filter(k=>k!=='cash').map(k=>[k,k==='clock'?1:2+Math.floor(6*r(k))]))
+  }
+  s.trader=visit
+  s.missed=!visit
+}
+export function price(s,key,buy){
+  const t=traders[s.trader?.id],rate=buy?(t?.offer===key?.76:1):(t?.want===key?.86:.54)
+  return Math.round(goods[key].price*rate)
+}
+export function transact(s,key,buy){
+  const t=s.trader
+  if(typeof buy!=='boolean'||!t||!Object.hasOwn(t.stock,key)||!goods[key].price||s.ending)return false
+  const n=price(s,key,buy)
+  if(buy?(t.stock[key]<1||s.stock.cash<n):s.stock[key]<1)return false
+  const delta=buy?1:-1
+  t.stock[key]-=delta
+  change(s,{[key]:delta,cash:-n*delta})
+  return true
+}
+export function build(s,id){
+  const plot=plots[id]
+  if(!plot||s.land.includes(id)||!canPay(s,plot.cost)||s.ending)return false
+  change(s,plot.cost,-1)
+  s.land.push(id)
+  return true
+}
+export function jobIssue(s,id,job){
+  const p=s.people[id],j=jobs[job]
+  if(!j||!members(s).includes(id)||s.ending)return 'absent'
+  if(job==='isolate'&&(id==='zhou'||members(s).some(k=>k!==id&&s.people[k].job===job)))return 'cell'
+  if(j.plot&&!s.land.includes(j.plot))return 'plot'
+  if(j.skill&&!qualified(p,{[j.skill]:1}))return 'skill'
+  if(!['rest','isolate'].includes(job)&&p.energy<18)return 'tired'
+  return ''
+}
+export function assign(s,id,job){
+  if(jobIssue(s,id,job))return false
+  s.people[id].job=job
+  return true
+}
+export function overnight(s){
+  const lines=[]
+  const team=members(s)
+  // Producers run in dependency order so that water reaches the fields.
+  for(const job of ['pump','grow','raise','cook']){
+    const j=jobs[job]
+    for(const id of team.filter(k=>s.people[k].job===job)){
+      const p=s.people[id]
+      if(jobIssue(s,id,job)||!canPay(s,j.cost||{})){lines.push({id,job,missed:true});continue}
+      change(s,j.cost||{},-1)
+      const amount=Object.fromEntries(Object.entries(j.yield).map(([k,n])=>[k,Math.max(1,Math.round(n*condition(p)))]))
+      change(s,amount);lines.push({id,job,amount})
+    }
+  }
+  for(const id of team){
+    const p=s.people[id],rest=['rest','isolate'].includes(p.job)
+    if(p.rations){
+      if(p.full<86)feed(s,id,'food')
+      if(p.water<91)feed(s,id,'water')
+    }
+    drain(p,rest?-68:p.job==='watch'?22:14,32,39)
+    if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)
+    if(!p.alive)lines.push({id,starved:true})
+    if(p.energy<18&&p.job!=='isolate')p.job='rest'
+  }
+  return lines
+}

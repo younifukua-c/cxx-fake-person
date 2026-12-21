@@ -14,6 +14,7 @@
     "husbandry": 1
   },
   "appearance": {
+    "tread": "block",
     "model": "dad",
     "height": 217,
     "portrait": "dad",
