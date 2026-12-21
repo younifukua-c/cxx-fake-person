@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {household} from '../src/humans.js'
-import {handling} from '../src/handling.js'
-import {stops,facing} from '../src/room.js'
-import {angle} from '../src/gait.js'
+import {household} from '../src/core/household.js'
+import {handling} from '../src/core/handling.js'
+import {stops,facing} from '../src/core/room.js'
+import {angle} from '../src/core/gait.js'
 
 function session(){
   const world=household(0)

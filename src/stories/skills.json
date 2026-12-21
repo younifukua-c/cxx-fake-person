@@ -1,0 +1,7 @@
+{
+  "firearms":   {"label":"枪械使用"},
+  "cooking":    {"label":"烹饪"},
+  "planting":   {"label":"种植"},
+  "husbandry":  {"label":"养殖"},
+  "furnishing": {"label":"家具布置"}
+}

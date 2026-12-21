@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises'
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1366,height:768}})
 const errors=[]
+page.on('request',r=>{if(r.url().endsWith('.mp3'))errors.push(r.url())})
 page.on('pageerror',e=>errors.push(e.message))
 page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const wait=ms=>page.waitForTimeout(ms)
@@ -22,7 +23,8 @@ try {
   await wait(1250)
   const sizes=new Set()
   await page.mouse.click(599,199,{button:'right'})
-  await page.waitForSelector('body.speaking')
+  await page.locator('#reply').filter({hasText:/\S/}).waitFor()
+  assert.equal(await page.locator('[data-act=replay]').count(),0)
   for(let i=0;i<6;i++){
     const frame=await page.screenshot({clip:{x:547,y:135,width:100,height:140}})
     sizes.add(frame.length)

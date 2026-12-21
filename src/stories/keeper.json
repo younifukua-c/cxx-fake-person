@@ -7,6 +7,10 @@
     "background": "接手父母的山庄，负责核对证件和账本。",
     "job": "keeper"
   },
+  "skills": {
+    "planting": 1,
+    "husbandry": 1
+  },
   "appearance": {
     "model": "zhou",
     "height": 225
@@ -34,10 +38,6 @@
     "offset": 0.6
   },
   "routine": [],
-  "voice": {
-    "speaker": "zhou",
-    "timbre": "young"
-  },
   "facts": [
     "registration"
   ],
@@ -47,22 +47,19 @@
   "dialogue": {
     "duty": {
       "prompt": "在忙什么呢？",
-      "text": "我在前台核对证件。",
-      "clip": "zhou-duty",
+      "text": "我在门廊核对证件。",
       "leads": [
         "duty"
       ]
     },
     "annoyed": {
       "text": "我记住了。",
-      "clip": "zhou-annoyed",
       "leads": [
         "duty"
       ]
     },
     "leave": {
       "text": "待会儿再聊。",
-      "clip": "zhou-leave",
       "leads": [
         "duty"
       ]
@@ -71,8 +68,7 @@
   "deviations": {
     "confusion": {
       "duty": {
-        "text": "今天是五号。我记得父亲刚送我来这里上班。",
-        "clip": "zhou-confused"
+        "text": "今天是五号。我记得父亲刚送我来这里上班。"
       }
     }
   }

@@ -125,3 +125,13 @@ article summary{cursor:pointer;color:var(--gold)}
 article details p{margin:.35em 0}
 #incident{position:absolute;pointer-events:none;top:6%;left:50%;transform:translateX(-50%);padding:.68em 1.6em;color:#ffe2ac;line-height:1.6;text-shadow:0 1px 3px #000;border-bottom:1px solid #dba45b9c;background:linear-gradient(90deg,transparent,#140c08da 12% 88%,transparent)}
 body:not([data-view=room]) #incident{display:none}
+body[data-view=patrol] #return{display:flex!important}
+body[data-view=patrol] #hud{left:var(--g);right:auto;top:6.7cqw;bottom:auto;font:1.48cqw var(--type);letter-spacing:.08em;color:var(--gold)}
+body[data-view=patrol] #choices{max-height:68%}
+body[data-admitted=true] #verbs [data-do=sign]{display:none}
+html:lang(ja) body{--type:"Yu Mincho","Noto Serif JP",serif;font-family:"Yu Gothic","Meiryo",sans-serif}
+html:lang(ko) body{--type:"Batang","Noto Serif KR",serif;font-family:"Malgun Gothic",sans-serif;word-break:keep-all}
+html:lang(en) #brand b{font-size:1.58cqw;letter-spacing:.04em}
+html:lang(en) #verbs button{letter-spacing:normal}
+html:lang(en) #help{font-size:.87em}
+#choices button,#aside button,#line,article button{white-space:normal;overflow-wrap:anywhere;line-break:strict}

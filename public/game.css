@@ -85,11 +85,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:normal .8
 .lower{position:absolute;bottom:4.6vh;left:50%;transform:translateX(-50%);text-align:center;width:55%}
 .dialogue{display:flex;flex-direction:column;align-items:center;gap:.72rem;margin-bottom:2rem;text-shadow:0 2px 5px #000,0 0 18px #000}
 .dialogue p{font-size:1.4rem;letter-spacing:.075em;line-height:1.52}
-.voice{font-size:.92rem;gap:.7rem;color:var(--gold);letter-spacing:.12em}
-.voice svg{width:1.12rem;height:1.12rem}
-.wave{display:flex;gap:2px;align-items:center;height:21px}
-.wave i{background:var(--gold);width:2px;transform:scaleY(.78)}
-.speaking .wave i{animation:pulse .48s infinite alternate}
+.speaker{font-size:.92rem;gap:.7rem;color:var(--gold);letter-spacing:.12em}
 @keyframes pulse{from{transform:scaleY(.25)}to{transform:scaleY(1.05)}}
 .decisions{justify-content:center;gap:1.55rem}
 .choice{--ink:#1d160e;--rim:#6d492a91;position:relative;min-width:13.7rem;height:3.7rem;color:var(--ink);background:linear-gradient(116deg,#b3884f 0%,#efcf92 25%,#ebc886 65%,#c9a267 100%);border:1px solid #ffe3adcc;box-shadow:inset 0 0 25px #502d173d,0 6px 26px #0007;font-size:1.23rem;gap:1.0rem;letter-spacing:.11em;padding:0 1.26rem}

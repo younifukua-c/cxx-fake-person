@@ -1,6 +1,6 @@
 import * as T from '/three/three.module.js'
 import {traveler} from './traveler.js'
-import {fx} from './sound.js'
+import {fx} from './ambience.js'
 
 const {clamp,damp}=T.MathUtils
 const deskX=.996

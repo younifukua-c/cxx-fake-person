@@ -1,8 +1,8 @@
 import {nextTopics, permitted, prompts, response} from './conversation.js'
-import {voices} from './story.js'
+import {lines} from './story.js'
 import {icon} from './icons.js'
 import {createPorch} from './porch.js'
-import {fx,speak} from './sound.js'
+import {fx} from './ambience.js'
 
 const $=s=>document.querySelector(s)
 const control=(id,content,css='')=>`<button class="${css}" data-act="desk-${id}">${content}</button>`
@@ -15,7 +15,7 @@ const discoveries={
 }
 const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
 
-export function reception({award,notify,decide,voice,phone,weapon,active}){
+export function reception({award,notify,decide,phone,weapon,active}){
   let guest,chat,scene,casting=false,cinema=0,cinemaEnd,closeAt=0,leaveAt=0
   let state='',repeatAt=0,queued=null,turn=0,started=false,far=false
   let tipStart=0,tipKey=''
@@ -65,13 +65,11 @@ export function reception({award,notify,decide,voice,phone,weapon,active}){
         control('talk','‹　换个话题','answerLink')
   }
   function present(key,question){
-    voice(key)
     $('#you').textContent=question?'我　「'+question+'」':''
-    $('#reply').textContent=voices[key][1]
-    chat.history.push((question?'我　'+question+'<br>':'')+'旅客　'+voices[key][1])
+    $('#reply').textContent=lines[key]
+    chat.history.push((question?'我　'+question+'<br>':'')+'旅客　'+lines[key])
     $('#who').textContent=chat.known?guest.name:'旅客'
     $('#reply').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],320)
-    speak(key)
   }
   function ask(topic,spontaneous=false){
     if(leaveAt||cinema)return
@@ -287,7 +285,7 @@ export function reception({award,notify,decide,voice,phone,weapon,active}){
       if(!far && scene.range()>2.78){far=true;ask('gone',true)}
       if(far && scene.range()<2.3)far=false
     }
-    if(cinema<=0 && !document.body.classList.contains('speaking') && chat.age-repeatAt>6){
+    if(cinema<=0 && chat.age-repeatAt>6){
       for(const [at,id] of [[22,'wait'],[49,'rush'],[92,'last']]){
         if(chat.age>at&&!chat.asked.has(id)){ask(id,true);break}
       }

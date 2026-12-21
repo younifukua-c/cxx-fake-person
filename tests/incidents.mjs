@@ -31,7 +31,7 @@ try{
       await p.locator('[data-do=ask-steps]').click()
       assert.match(await p.locator('#line').textContent(),/暗号/)
       if(route==='rescue'){
-        await p.mouse.click(1295,639)
+        await p.locator('[data-item="exit"]').click()
         await p.locator('[data-do=secure]').click()
         await p.getByText(/铁闩推到了底/).waitFor()
         await p.keyboard.press('Escape')

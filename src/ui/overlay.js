@@ -1,0 +1,104 @@
+import {msg} from '../languages.js'
+import {icon} from '../icons.js'
+import {tasks} from '../core/actions.js'
+import {feet} from '../core/room.js'
+import {height} from '../core/gait.js'
+import {W,H,clamp} from '../render/lens.js'
+import {displayName} from './dialogue.js'
+import {$,btn,handoff} from './controls.js'
+
+const subjects={}
+const icons=[
+  ['kitchen','stove','kitchen',693,205],['drawer','drawer','cabinet',1005,399],
+  ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
+]
+
+export function mountOverlay(slots){
+  $('#brand b').textContent=msg('brand')
+  $('#time').firstChild.textContent=msg('day')+' '
+  for(const button of document.querySelectorAll('#verbs button'))button.lastChild.textContent=msg(button.dataset.do)
+  $('[data-do="pause"]').setAttribute('aria-label',msg('pause'))
+  for(const el of document.querySelectorAll('i[data-icon]'))el.innerHTML=icon(el.dataset.icon)
+  $('#props').innerHTML=icons.map(([name,shape,text])=>`<button data-item="${name}" aria-label="${msg(text)}">${icon(shape)}<span>${msg(text)}</span></button>`).join('')
+  for(const id of slots){
+    const el=document.createElement('button')
+    el.dataset.person=id
+    el.tabIndex=-1
+    el.innerHTML='<span></span>'
+    $('#residents').append(el);subjects[id]=el
+  }
+}
+
+export function positions(frame,world,pointed,panel,elapsed){
+  const {x,y,scale}=frame
+  for(const p of world.all){
+    const el=subjects[p.id]
+    el.style.left=(x+p.x*scale)/W*100+'%'
+    el.style.top=(y+feet(p)*scale)/H*100+'%'
+    el.style.width=82*scale/W*100+'%'
+    el.style.height=height(p)*scale/H*100+'%'
+    const selected=pointed===p.id
+    const reason=p.reactionLabel||(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))
+    const title=p.id==='zhou'?msg('player'):msg('person.'+p.profileId,p.name)+' · '+reason
+    if(el.firstChild.textContent!==title)el.firstChild.textContent=title
+    el.classList.toggle('show',selected||p.id==='zhou'&&elapsed<5.5||!!p.reactionLabel&&!panel&&!p.focus)
+  }
+  const p=world.player.person
+  const work=$('#work')
+  if(p.active){
+    if(!work.firstChild)work.innerHTML='<span></span>'
+    const el=work.firstChild
+    el.textContent=msg('action.'+p.active.task,tasks[p.active.task])
+    el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-226)*scale)/H*100+'%'
+    el.style.setProperty('--done',100*p.phase/p.active.duration+'%')
+  }else if(work.firstChild)work.innerHTML=''
+}
+
+export function alignToPerson(frame,p,hideStore){
+  const {x,y,scale}=frame
+  const verbs=$('#verbs')
+  verbs.style.left=clamp((x+(p.x-(p.id==='gu'&&!p.memory.state.admitted?177:53))*scale)/W*100,16,91)+'%'
+  verbs.style.top=clamp((y+(p.y-(p.id==='gu'?98:142))*scale)/H*100,22,73)+'%'
+  if(!verbs.querySelector('strong'))verbs.insertAdjacentHTML('afterbegin','<strong></strong>')
+  verbs.firstChild.textContent=displayName(p)
+  for(const [id,,,u,v] of icons){
+    const el=$('[data-item="'+id+'"]')
+    const px=(x+u*scale)/W,py=(y+v*scale)/H
+    el.hidden=px<0||px>1||py<.14||py>.85||id==='store'&&hideStore
+    el.style.left=px*100+'%';el.style.top=py*100+'%'
+  }
+}
+
+export function describeView(view,film,rounds){
+  document.body.dataset.view=view
+  const close=view==='close'
+  $('#return').innerHTML=icon('back')+(film?msg('stopInspect'):msg('returnHall'))+' <kbd>Esc</kbd>'
+  $('#help').innerHTML=film?msg('inspectHelp'):
+    close?msg('portraitHelp'):
+      msg('roomHelp')
+  $('#action').innerHTML=film?btn('back',msg('resumeAction')+icon('walk')):
+    (close?btn('talk',icon('talk')+handoff(msg('talk'),'T')):'')+btn('decide',icon('key')+handoff(rounds?(rounds.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg('finish')):msg('decide'),'Q'))
+  $('#hud').textContent=''
+}
+
+export function markDestination(frame,[endX,dest]){
+  const mark=$('#aim')
+  mark.style.left=(frame.x+endX*frame.scale)/W*100+'%'
+  mark.style.top=(frame.y+dest*frame.scale)/H*100+'%'
+  mark.animate([{opacity:1,scale:.65},{opacity:0,scale:1.35}],520)
+}
+
+const openingMinute=20*60+47,secondsPerMinute=18
+export function visitTime(time){
+  const [hours,minutes]=time.split(':').map(Number)
+  return (hours*60+minutes-openingMinute)*secondsPerMinute
+}
+export function updateTime(clock,state){
+  if(state.started&&!state.admitted){
+    const left=Math.max(0,240-Math.floor(state.seconds))
+    const timer=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+    $('#hud').textContent=(state.patience>6?msg('impatient'):'')+timer
+  }
+  const minutes=openingMinute+Math.floor(clock/secondsPerMinute)
+  $('time').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+}

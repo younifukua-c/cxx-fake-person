@@ -1,24 +1,40 @@
+import {canPerform,validSkills} from '../src/core/skills.js'
+import {station,furniture} from '../src/core/furniture.js'
+import {routeFor} from '../src/core/rounds.js'
+import {invalidTrait,supports} from '../src/core/trait-contracts.js'
 import {existsSync} from 'node:fs'
-import {night,profiles,actions} from '../src/characters.js'
-import {tasks} from '../src/humans.js'
-import {level} from '../src/room.js'
-import {shots} from '../src/lens.js'
+import {night,profiles} from '../src/core/catalog.js'
+import {tasks,actions} from '../src/core/actions.js'
+import {level,porch,stops} from '../src/core/room.js'
+import {shots} from '../src/render/lens.js'
 import {icon} from '../src/icons.js'
-import {deck} from '../src/events.js'
+import {deck} from '../src/core/events.js'
 
 let count=0
 const faults=[]
 const check=(pass,where,message)=>{if(!pass)faults.push(where+' · '+message)}
 const positive=n=>Number.isFinite(n)&&n>0
 const chance=n=>Number.isFinite(n)&&n>=0&&n<=1
-const validPoint=at=>Array.isArray(at)&&at.length===2&&at.every(Number.isFinite)&&level.walkable(at)
+const validPoint=(at,area=level)=>Array.isArray(at)&&at.length===2&&at.every(Number.isFinite)&&area.walkable(at)
+function reachable(point){
+  if(!validPoint(point))return false
+  const last=level.route(stops.visitor,point).at(-1)
+  return last[0]===point[0]&&last[1]===point[1]
+}
+for(const [id,point] of Object.entries(stops))check(reachable(point),id,'通道被家具挡住')
 const slots=['zhou','dad','mom','gu']
-const traitKeys=['label','weight','storyHook','icon','stutter','fingers','reaction','hesitation','facts','excludes']
-const effects=['storyHook','stutter','fingers','reaction','hesitation']
 const poses=new Set(['clean','watch','warm','cut','stir','serve','carry','idle','wait','inspect','write','radio','phone','listen','look','search','rest','rummage','offer','receive','drink'])
 for(const [id,action] of Object.entries(actions)){
+  check(validSkills(action.requires??{}),id,'技能要求不存在或等级无效')
   check(action.label&&poses.has(action.pose),id,'动作名称或姿态错误')
   for(const k of ['pace','duration','stride'])check(positive(action[k]??1),id,'无效动作参数 '+k)
+}
+for(const [id,item] of Object.entries(furniture)){
+  check(validSkills(item.requires)&&item.requires.furnishing,id,'家具布置要求无效')
+  if(item.seat){
+    const {at,approach,face}=item.seat
+    check(reachable(at)&&reachable(approach)&&Number.isFinite(face)&&level.clear(at,approach),id,'座位或起身通道被挡住')
+  }
 }
 function checkEffects(effect,where){
   for(const link of effect?.then||[]){
@@ -44,17 +60,29 @@ for(const [key,trait] of Object.entries(night.traits)){
   const where='night.traits.'+key
   check(positive(trait.weight)&&trait.label,where,'缺少名称或有效权重')
   check(!icon(trait.icon).includes('undefined'),where,'未知图标 '+trait.icon)
-  check(effects.some(k=>k in trait),where,'缺少表现方式')
-  for(const k of Object.keys(trait))check(traitKeys.includes(k),where,'未知属性 '+k)
-  for(const k of trait.excludes||[])check(night.traits[k],where,'互斥项不存在 '+k)
-  if('fingers' in trait)check(trait.fingers===6,where,'现有手部只支持多一指')
-  if('stutter' in trait)check(trait.stutter>0&&trait.stutter<.42,where,'卡顿时长须在 0 到 0.42 秒之间')
+  const error=invalidTrait(trait)
+  if(error){check(false,where,error);continue}
+  for(const k of trait.excludes||[])check(night.traits[k]&&k!==key,where,'互斥项不存在或引用自身 '+k)
+  check(Object.values(profiles).some(p=>supports(p,trait)),where,'没有满足全部约束的角色')
 }
 for(const slot of slots){
   check(night.cast[slot]?.length,'night.cast','空角色槽 '+slot)
   check(chance(night.risk[slot]),'night.risk',slot+' 几率应在 0 到 1 之间')
   for(const id of night.cast[slot]||[]){
     const p=profiles[id],d=p.dialogue
+    if(p.equipment?.includes('rifle'))check(canPerform(p,'clean'),id,'持枪者缺少枪械技能')
+    check(validSkills(p.skills??{}),id,'人物技能不存在或等级无效')
+    try{
+      for(const visit of routeFor(p)){
+        const where=id+'.visits.'+visit.location
+        const frame=visit.portrait
+        check(/^[a-zA-Z0-9_-]+$/.test(frame.shot)&&existsSync('public/art/'+frame.shot+'.webp'),where,'缺少复查画面')
+        check(visit.label&&(!visit.time||/^\d\d:\d\d$/.test(visit.time)),where,'缺少地点或时间')
+        check(d[visit.opening]?.seen?.includes(visit.location),where,'开场白需要对应地点')
+        for(const topic of visit.topics)check(d[topic]?.prompt,where,'复查话题不存在 '+topic)
+        for(const box of Object.values(frame.evidence||{}))check(box.length===4&&box.every(Number.isFinite)&&box[0]<box[2]&&box[1]<box[3],where,'观察区域无效')
+      }
+    }catch(error){check(false,id,error.message)}
     const guest=slot==='gu'
     check(guest===(p.identity.job==='guest'),id,'guest 角色和接待位置不匹配')
     check(p.identity.name&&p.identity.title&&p.identity.background&&p.identity.sex,id,'缺少身份、性别或背景')
@@ -67,17 +95,26 @@ for(const slot of slots){
     for(const key of ['tempo','fitness','patience'])check(positive(p.personality[key]),id,key+' 应为正数')
     for(const key of ['length','sway','arm','stance','offset'])check(Number.isFinite(p.animation[key]),id,'缺少动作参数 '+key)
     for(const key of p.personality.likes)check(tasks[key],id,'喜好引用了未知动作 '+key)
-    for(const [i,job] of p.routine.entries()){
-      const where=id+'.routine['+i+']'
-      checkEffects(job.effects,where)
-      for(const rule of job.after||[]){
-        check(positive(rule.weight)&&p.routine.filter(r=>r.key===rule.to).length===1,where,'无效的分支 '+rule.to)
-        check(!rule.heard||d[rule.heard],where,'未知的对话条件 '+rule.heard)
+    for(const phase of ['routine','afterAdmission']){
+      const schedule=p[phase]||[]
+      const outside=guest&&phase==='routine'
+      for(const [i,entry] of schedule.entries()){
+        const where=id+'.'+phase+'['+i+']'
+        if(entry.seat&&!furniture[entry.seat]?.seat){check(false,where,'未知座位 '+entry.seat);continue}
+        const job=station(entry)
+        if(phase==='afterAdmission'){
+          check(p.visits?.some(v=>!v.time&&v.location===job.location),where,'缺少当前地点的复查镜头 '+job.location)
+        }
+        checkEffects(job.effects,where)
+        for(const rule of job.after||[]){
+          check(positive(rule.weight)&&schedule.filter(r=>r.key===rule.to).length===1,where,'无效的分支 '+rule.to)
+          check(!rule.heard||d[rule.heard],where,'未知的对话条件 '+rule.heard)
+        }
+        check(outside?validPoint(job.at,porch):reachable(job.at),where,(outside?'未放行来客须在门廊等候 ':'目的地无法到达 ')+job.at)
+        check(positive(job.seconds)&&Number.isFinite(job.face),where,'朝向或时长有误')
+        check(canPerform(p,job.action),where,'动作不存在或技能不足 '+job.action)
+        check(!job.travel||canPerform(p,job.travel),where,'移动动作不存在或技能不足')
       }
-      check(validPoint(job.at),where,'目的地不在可走地板内 '+job.at)
-      check(positive(job.seconds)&&Number.isFinite(job.face),where,'朝向或时长有误')
-      check(tasks[job.action],where,'未知动作 '+job.action)
-      check(!job.travel||actions[job.travel],where,'移动动作不存在')
     }
     for(const k of [...p.opening,'annoyed','leave',...(guest?['hello','wait','rush','last','price','sign']:['duty']),...(slot!=='zhou'?['hello']:[])]){
       check(d[k],id,'缺少必要话题 '+k)
@@ -92,8 +129,7 @@ for(const slot of slots){
         for(const f of line.facts||[])check(p.facts.includes(f),where,'缺少背景事实 '+f)
         if(line.shot)check(shots.includes(line.shot)&&existsSync('public/art/'+line.shot+'.webp'),where,'未找到镜头 '+line.shot)
         for(const v of [line,line.repeat].filter(Boolean)){
-          check(v.text&&v.clip,where,'缺少台词')
-          if(v.clip)check(existsSync('public/voice/'+v.clip+'.mp3'),where,'缺少配音 '+v.clip+'.mp3')
+          check(typeof v.text==='string'&&v.text.trim(),where,'缺少台词')
           count++
         }
       }

@@ -7,6 +7,7 @@ const page=await browser.newPage({viewport:{width:1366,height:768}})
 const failures=[]
 page.setDefaultTimeout(18000)
 page.on('console',m=>{if(m.type()==='error')failures.push(m.text())})
+page.on('request',r=>{if(r.url().endsWith('.mp3'))errors.push(r.url())})
 page.on('pageerror',err=>failures.push(err.message))
 page.on('response',res=>{if(res.status()>=400)failures.push(res.url())})
 const stage=async name=>page.locator('body[data-stage="'+name+'"]').waitFor()
@@ -36,7 +37,8 @@ try {
   assert.equal(await page.locator('.clue:disabled').count(),16)
   await press('Escape')
   await touch(590,192,'right')
-  await page.waitForSelector('body.speaking')
+  await page.locator('#reply').filter({hasText:/\S/}).waitFor()
+  assert.equal(await page.locator('[data-act=replay]').count(),0)
   await page.getByText('站定',{exact:false}).first().waitFor()
   await move(590,208)
   for(let i=0;i<6;i++){await page.mouse.wheel(0,-108);await pause(140)}

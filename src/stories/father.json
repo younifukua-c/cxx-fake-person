@@ -7,6 +7,12 @@
     "background": "退休巡山员，和家人商定过回家敲门的暗号。",
     "job": "watchman"
   },
+  "equipment": ["rifle"],
+  "skills": {
+    "firearms": 2,
+    "planting": 1,
+    "husbandry": 1
+  },
   "appearance": {
     "model": "dad",
     "height": 217,
@@ -38,12 +44,8 @@
   "routine": [
     {
       "action": "clean",
-      "at": [
-        567,
-        517
-      ],
-      "face": 1.08,
-      "seconds": 6
+      "seconds": 6,
+      "seat": "fireside"
     },
     {
       "action": "warm",
@@ -74,18 +76,10 @@
     },
     {
       "action": "clean",
-      "at": [
-        567,
-        517
-      ],
-      "face": 1.08,
-      "seconds": 9
+      "seconds": 9,
+      "seat": "fireside"
     }
   ],
-  "voice": {
-    "speaker": "dad",
-    "timbre": "dad"
-  },
   "facts": [
     "knockCode"
   ],
@@ -99,7 +93,6 @@
     "hello": {
       "prompt": "你好。",
       "text": "小野，过来。别站在窗户跟前。",
-      "clip": "dad-hello",
       "leads": [
         "duty",
         "knock",
@@ -109,7 +102,6 @@
     "duty": {
       "prompt": "在忙什么呢？",
       "text": "我先把枪擦干净，再到后门看看。门闩有点松。",
-      "clip": "dad-duty",
       "leads": [
         "knock",
         "visitor"
@@ -118,7 +110,6 @@
     "knock": {
       "prompt": "敲门声？",
       "text": "两下，停一会儿，再敲一下。你妈和我记着呢。",
-      "clip": "dad-knock",
       "leads": [
         "door",
         "visitor"
@@ -127,7 +118,6 @@
     "visitor": {
       "prompt": "刚才那位客人呢？",
       "text": "他说他是护林员？林场上周就撤空了。问问他打哪条路来的。",
-      "clip": "dad-visitor",
       "leads": [
         "bridge",
         "door"
@@ -136,7 +126,6 @@
     "bridge": {
       "prompt": "北桥怎么了？",
       "text": "十月五号发大水，北桥就塌了。我亲眼见的。",
-      "clip": "dad-bridge",
       "leads": [
         "door",
         "visitor"
@@ -145,7 +134,6 @@
     "door": {
       "prompt": "门外有动静吗？",
       "text": "刚才门外有人叫你的名字，声音跟我一模一样。",
-      "clip": "dad-door",
       "leads": [
         "knock",
         "visitor"
@@ -154,7 +142,6 @@
     "hand": {
       "prompt": "这把钥匙开哪扇门？",
       "text": "钥匙是谷仓的。我还有把备用的，红线是你妈给系的。",
-      "clip": "dad-hand",
       "leads": [
         "door",
         "knock"
@@ -165,14 +152,12 @@
     },
     "annoyed": {
       "text": "刚说过，你倒是往心里记啊。",
-      "clip": "dad-annoyed",
       "leads": [
         "duty"
       ]
     },
     "leave": {
       "text": "让我先把活儿做完，等会儿再说吧。",
-      "clip": "dad-leave",
       "leads": [
         "duty"
       ]
@@ -201,8 +186,7 @@
   "deviations": {
     "confusion": {
       "knock": {
-        "text": "敲三下就行，别停。你妈从没说过要停。",
-        "clip": "dad-confused"
+        "text": "敲三下就行，别停。你妈从没说过要停。"
       }
     }
   }

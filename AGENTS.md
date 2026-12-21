@@ -1,0 +1,34 @@
+# 雾松庄园 · 项目开发规范
+
+## 先定位，再读代码
+
+每次先确定要改的是内容、规则、表现还是操作。只读对应模块、直接调用处和相关测试，遇到跨层问题再沿调用关系展开。无需先通读所有角色、历史记录或整套游戏。浏览器版入口为 `public/index.html` 和 `src/vigil.js`。旧版 `public/first-night.html` 与独立的 `Unreal/` 仅在任务涉及它们时处理。
+
+| 要改的内容 | 从这里开始 |
+| --- | --- |
+| 人物、对白、喜好、日程及异常台词 | [编剧指南](docs/出演与剧本.md) 与 `src/stories/<角色>.json` |
+| 出场、特征池、动作配置、环境事件 | `src/stories/` 下的 `night.json`、`actions.json`、`events.json` |
+| 读剧本、组装人物、随机抽取及伪人偏移 | `src/core/` 下的 `catalog.js`、`characters.js`、`random.js`、`traits.js`、`trait-contracts.js` |
+| 单人行为、多人协调、事件因果、追问条件 | `src/core/` 下的 `humans.js`、`household.js`、`events.js`、`encounter.js` |
+| 人物技能、动作门槛、家具占地和座位 | `src/stories/skills.json`、`actions.json`、`furniture.json` 与 `src/core/skills.js`、`furniture.js` |
+| 行走、碰撞、站稳、开箱和递物 | `src/core/` 下的 `room.js`、`navigation.js`、`gait.js`、`handling.js` |
+| 骨骼、材质、道具、镜头和画面合成 | `src/render/` 下的 `cast.js`、`surface.js`、`props.js`、`lens.js`、`illustration.js` |
+| 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
+| 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
+| 文字与环境音效 | `src/stories/locale-*.json`、`src/languages.js`、`src/ambience.js` |
+
+## 单一职责
+
+- 一个模块负责一类变化。新功能优先放到所属模块，出现独立的数据、生命周期或测试需求时再分文件。入口负责组装、切换视角和推进一晚。避免万能工具箱、跨层循环引用和传递整个游戏状态的大对象。
+- 新人物先写独立剧本。主角、父母和来客共享行为规则。性格、负重、动作和随机差异共同影响行为。外观与言语偏移按特征组合，认知偏移通过角色剧本预留的钩子生效。禁止在通用行为里按人名硬编码特例。
+- 随机抽取使用稳定的种子和独立标识。新增台词或事件不得消耗其他人的抽取序列。同一版本、种子和操作应能重演。
+- `core` 决定条件、状态与结算，必须能在 Node 中独立运行。不得依赖 DOM、WebGL、声音播放器或界面。输入只分发意图，界面按规则返回的可用话题展示，画面与音效只呈现结果。动作中断和重复触发不得重复扣物或结算。
+- 技能授权与空间阻挡各自独立。技能按人物档案和动作要求匹配，玩家、日程和随机反应共用判断。家具有占地，即使没人会布置也要绕行。座位、朝向、起身通道和交谈站位随家具定义，不能用某个人名或某个动作判断坐姿。俯视验收要看连续入座、交谈、起身、绕行、途中改点与前后遮挡。
+- 散点是可组合的配置。复用既有效果只写数据。新效果在 `trait-contracts.js` 声明初值、参数校验、适用条件和叠加规则，抽取、显式组合和编剧检查复用同一约束。没有对应形象、事实或剧情钩子时跳过。禁止为了增加一种组合复制整个人物或改全局抽取算法。
+- 未放行的旅客在门廊登记。复查沿用相同人物实例、证件、记忆与特征。场景按地点和模型编号取图，固定发型、面貌、衣领、衣色和挎包，验收对照俯视、近景和复查实机。未观察或未听说的信息不得出现在追问和记录里。
+- 语言包只放文字和含字画面的本地化映射。默认简体中文，缺译逐条回退。按地区代码独立注册，避免语言分支参与剧情、抽取与存档。人物不配音，禁止引入语音合成、角色录音资源或重听对白按钮。保留环境和动作音效。
+- 更新模块职责或入口时同步修改上表。详细规则和长日志分开存放，项目规范只保留共用约定和定位入口。
+
+## 验收
+
+规则改动运行 `npm test`，内容改动运行 `npm run stories`。新增规则要有针对性用例。按影响范围在本机独立无头浏览器验证，门廊和语言用 `npm run porch`，入住后复查用 `npm run rounds`，完整接待用 `npm run smoke`，家具绕行用 `npm run furniture`，家庭行为用 `npm run household`，随机组合用 `npm run variants`，事件用 `npm run incidents`。启动前核对项目与端口归属，试玩和运行说明见 [README](README.md)。

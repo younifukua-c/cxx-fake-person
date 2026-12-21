@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {fx} from './sound.js'
+import {fx} from './ambience.js'
 
 const clamp=T.MathUtils.clamp
 const PI=Math.PI

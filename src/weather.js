@@ -1,4 +1,4 @@
-import {fx} from './sound.js'
+import {fx} from './ambience.js'
 const picture=document.querySelector('#backdrop')
 const canvas=document.querySelector('#weather')
 const ctx=canvas.getContext('2d')

@@ -1,9 +1,9 @@
 {
-  "clean":   {"label":"擦拭猎枪", "pose":"clean"},
+  "clean":   {"label":"擦拭猎枪", "pose":"clean", "requires":{"firearms":1}},
   "watch":   {"label":"检查门闩", "pose":"watch"},
   "warm":    {"label":"添柴", "pose":"warm"},
-  "cut":     {"label":"切菜", "pose":"cut"},
-  "stir":    {"label":"搅汤", "pose":"stir"},
+  "cut":     {"label":"切菜", "pose":"cut", "requires":{"cooking":1}},
+  "stir":    {"label":"搅汤", "pose":"stir", "requires":{"cooking":1}},
   "serve":   {"label":"摆碗", "pose":"serve"},
   "carry":   {"label":"端汤", "pose":"carry", "pace":0.79, "stride":0.89},
   "idle":    {"label":"等候", "pose":"idle"},

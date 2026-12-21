@@ -1,4 +1,4 @@
-import {voices} from './story.js'
+import {lines} from './story.js'
 
 // A topic is addressed by meaning, not by its position in a menu. The remaining
 // fields are leads mentioned by this particular speaker and an optional retort.
@@ -149,11 +149,10 @@ export const prompts={
   agree:'好，给你办入住。',deny:'抱歉，今晚不能留你。',hello:'你好。',release:'可以动了。',sign:'请在这里签个字。',
   dress:'可以穿回去了。',bye:'等我一下。',
 }
-const roles={dad:'dad',mom:'mother',zhou:'young',lin:'woman',gu:'man',lu:'young'}
 for(const [id,topics] of Object.entries(plots)){
   for(const [topic,entry] of Object.entries(topics)){
-    voices[id+'-'+topic]=[roles[id],entry[0]]
-    if(entry[2])voices[id+'-'+topic+'2']=[roles[id],entry[2]]
+    lines[id+'-'+topic]=entry[0]
+    if(entry[2])lines[id+'-'+topic+'2']=entry[2]
   }
 }
 

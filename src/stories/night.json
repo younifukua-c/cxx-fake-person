@@ -37,8 +37,8 @@
       "fingers": 6
     },
     "stutter": {
-      "label": "语音卡顿",
-      "icon": "sound",
+      "label": "言语重复",
+      "icon": "talk",
       "weight": 2,
       "stutter": 0.21
     }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import {guests, voices, findings} from '../src/story.js'
+import {guests, lines, findings} from '../src/story.js'
 import {newNight,register,residents,rollCall,openBarn,finish} from '../src/game.js'
 
 function checkIn(choices,chance=.1) {
@@ -10,14 +10,14 @@ function checkIn(choices,chance=.1) {
   return s
 }
 
-test('three guests, one collection entry per clue, local sound and scene files',()=>{
+test('three guests, one collection entry per clue, subtitles and scene files',()=>{
   assert.equal(new Set(findings.map(f=>f.id)).size,16)
   for(const guest of guests){
     for(let i=0;i<5;i++)assert.ok(findings.some(f=>f.id===guest.id+i))
-    for(const key of ['','-wait','-rush','-last','-action','-talk'])assert.ok(voices[guest.id+key])
+    for(const key of ['','-wait','-rush','-last','-action','-talk'])assert.ok(lines[guest.id+key])
     for(const suffix of ['','-action'])assert.ok(existsSync('public/art/'+guest.id+suffix+'.webp'))
   }
-  for(const key of Object.keys(voices))assert.ok(existsSync('public/voice/'+key+'.mp3'))
+  for(const text of Object.values(lines))assert.equal(typeof text,'string')
 })
 
 test('a mimic pays the same as promised, one meal per resident, cannot overbook',()=>{

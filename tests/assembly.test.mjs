@@ -1,8 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {character,profiles,night,scatter,compose} from '../src/characters.js'
-import {household} from '../src/humans.js'
-import {newEncounter} from '../src/encounter.js'
+import {character} from '../src/core/characters.js'
+import {night,profiles} from '../src/core/catalog.js'
+import {scatter,compose} from '../src/core/traits.js'
+import {household} from '../src/core/household.js'
+import {newEncounter} from '../src/core/encounter.js'
 
 test('same biography, different nights, no leaking clues or offset across replays',()=>{
   for(const [seed,traits] of [[0,['confusion']],[1,[]],[7,['stutter']],[11,['six']],[23,['confusion','six']]]){
@@ -29,9 +31,10 @@ test('the same scatter point binds to different authored memories, and automatic
   for(const [slot,topic,word] of [['dad','knock','三下'],['mom','dinner','妹妹'],['gu','date','五号'],['zhou','duty','五号']]){
     const reply=traits=>newEncounter(character(slot,{traits})).say(topic).text
     assert.ok(reply(['confusion']).includes(word))
-    assert.equal(reply([]),reply(['six','stutter']))
+    const extra=slot==='zhou'?['stutter']:['six','stutter']
+    assert.equal(reply([]),reply(extra))
     assert.notEqual(reply(['confusion']),reply([]))
-    assert.equal(reply(['six','confusion']),reply(['confusion']))
+    assert.equal(reply([...extra,'confusion']),reply(['confusion']))
   }
 })
 

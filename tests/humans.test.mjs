@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {household,human} from '../src/humans.js'
-import {level,stops} from '../src/room.js'
-import {lens,interest,shots} from '../src/lens.js'
-import {voices} from '../src/story.js'
+import {household} from '../src/core/household.js'
+import {human} from '../src/core/humans.js'
+import {level,porch,stops} from '../src/core/room.js'
+import {lens,interest,shots} from '../src/render/lens.js'
 import {language,registerPack,localize} from '../src/languages.js'
 
 test('a controller may be assigned to any person, idle is stationary, walking is interruptible',()=>{
@@ -26,14 +26,15 @@ test('inhabitants progress independently, stop for conversation and resume dutie
   const world=household()
   const {dad,mom,gu}=world.people
   const records=world.all.map(()=>new Set())
-  assert.ok(world.player.person.x>gu.person.x&&world.player.person.y<gu.person.y)
+  assert.deepEqual([world.player.person.x,world.player.person.y],stops.visitor)
+  assert.ok(porch.walkable([gu.person.x,gu.person.y]))
   world.approach('mom',()=>{})
   world.tick(3)
   assert.equal(mom.person.task,'listen')
   for(let i=0;i<580;i++){
     world.tick(.1)
     world.all.forEach((p,j)=>{
-      assert.ok(level.walkable([p.x,p.y]),p.id+' outside room')
+      assert.ok((p.id==='gu'?porch:level).walkable([p.x,p.y]),p.id+' outside assigned zone')
       records[j].add(p.task)
     })
   }
@@ -70,7 +71,7 @@ test('phone discovery is independent of family disclosure, contradictions requir
     assert.equal(brain.say('contact'),undefined)
     if(phoneFirst)ask();else observe()
     assert.equal(brain.topics()[0],'contact')
-    assert.match(voices[brain.say('contact').key][1],/这就是我女儿/)
+    assert.match(brain.say('contact').text,/这就是我女儿/)
     assert.ok(!brain.topics().includes('caught'))
     brain.say('screen')
     assert.ok(brain.topics().includes('caught'))
@@ -101,19 +102,18 @@ test('retains the point under the cursor, cuts at full orbit, bounds zoom',()=>{
   view.look('down');assert.equal(view.frame().shot,'boots')
   view.cut('mom');view.look('down');assert.equal(view.frame().shot,'mom-hands')
   for(const id of shots)assert.ok(existsSync('public/art/'+id+'.webp'))
-  for(const id of Object.keys(voices))assert.ok(existsSync('public/voice/'+id+'.mp3'),id)
 })
 test('separate character language packs fall back per line, leaving memory intact',()=>{
   const family=household()
   const brain=family.people.dad.person.memory
   brain.notice('hand')
   const key=brain.say('hand').key
-  registerPack('en','dad',{[key]:{subtitle:'A spare barn key.',audio:'en/dad/key'}})
-  language('en','zh-CN')
-  assert.deepEqual(localize('dad',key,'中文'),{subtitle:'A spare barn key.',audio:key})
-  language('zh-CN','en')
-  assert.deepEqual(localize('dad',key,'中文'),{subtitle:'中文',audio:'en/dad/key'})
-  assert.deepEqual(localize('mom',key,'中文'),{subtitle:'中文',audio:key})
+  registerPack('en','father',{[key]:'A spare barn key.'})
+  language('en')
+  assert.equal(localize('father',key,'中文'),'A spare barn key.')
+  assert.equal(localize('mother',key,'中文'),'中文')
+  language('zh-CN')
+  assert.equal(localize('father',key,'中文'),'中文')
   assert.equal(brain.history.length,1)
   language('zh-CN')
 })

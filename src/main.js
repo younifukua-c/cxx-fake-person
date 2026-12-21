@@ -1,7 +1,7 @@
-import { guests, voices, family, findings } from './story.js'
+import { guests, lines, family, findings } from './story.js'
 import { newNight, register, fee, residents, rollCall, openBarn, finish } from './game.js'
 import { icon } from './icons.js'
-import { fx, unlockAudio, speak, toggleMute } from './sound.js'
+import { fx, unlockAudio, toggleMute } from './ambience.js'
 import { setPicture, storm } from './weather.js'
 
 import {reception} from './reception.js'
@@ -9,7 +9,7 @@ const $=s=>document.querySelector(s)
 const main=$('main'), panel=$('dialog'),footer=$('footer')
 let game=newNight(),line='lin-hello',muted=false,busy=false
 let world,noticeTimer,countdown,shots,pending=false,armed=false
-const visit=reception({award,notify,decide,phone,weapon,voice:key=>line=key,active:()=>game.stage==='desk'&&!busy&&!panel.open})
+const visit=reception({award,notify,decide,phone,weapon,active:()=>game.stage==='desk'&&!busy&&!panel.open})
 
 let seen = new Set(), journal = new Set()
 try { journal = new Set(JSON.parse(localStorage.getItem('pineveil-notes') || '[]')) } catch {}
@@ -69,15 +69,14 @@ function phone(){
 }
 function summon(){
   if(['door','dusk'].includes(game.stage))return meeting()
-  fx('radio');speak('call')
+  fx('radio')
   game.called=true
   const attendees=family.map(p=>p[0]).concat(guests.filter(g=>game.admitted.includes(g.id)).map(g=>g.name))
   modal('集合回执',attendees.map(n=>'<div class="person"><strong>'+n+'</strong><span>已到主屋</span></div>').join('')+'<p>父亲带着猎枪来点过名，散会后会回谷仓。</p>'+button('close','结束通话','navBtn'),'handset')
 }
 
 function dialogue(id, who) {
-  const bars = [5,10,16,9,21,13,7,14,5].map((h,i)=>`<i style="height:${h}px;animation-delay:-${i*.153}s"></i>`).join('')
-  return `<div class="dialogue">${button('replay','<span class="wave">'+bars+'</span>'+who+icon('sound'),'voice','重听对白')}<p>${voices[id][1]}</p></div>`
+  return `<div class="dialogue"><span class="speaker">${who}</span><p>${lines[id]}</p></div>`
 }
 
 
@@ -101,7 +100,6 @@ function cut(run, delay=310) {
 function decide(accept) {
   const g = guest()
   fx(accept?'accept':'reject')
-  speak()
 
   visit.stop()
   register(game,accept)
@@ -118,7 +116,6 @@ function dusk() {
   setPicture('manor')
   line='mother'
   fx('thunder')
-  speak(line)
   main.innerHTML = `<section class="story">
     ${title('第一夜　 /　 21:08')}<h1>谷仓里的敲门声</h1>
     <p>病毒暴发后的第 17 天。<br>晚餐用掉了 ${residents(game)} 份口粮。父亲端走的那碗汤，<br>原封不动地搁在谷仓外。</p>
@@ -167,7 +164,6 @@ function distance(d) {
 function field() {
   game.stage='field'
   hud()
-  speak()
   main.innerHTML=`<section class="objective">${title('庄园夜巡')}<h2>寻找父亲</h2>
     <p>${game.called?'点名结束，去谷仓核实动静。':'按 B 广播集合，核对缺席者。'}</p></section>
     <div class="reticle"></div><div class="lower"><div id="target"></div>
@@ -190,7 +186,6 @@ function door() {
 let knocks = []
 function knock() {
   knocks.forEach(clearTimeout)
-  speak(line)
   $('#beats').textContent=''
   const beats = game.danger ? [0,370,740] : [0,240,1240]
   knocks=beats.map((ms,i)=>setTimeout(()=>{
@@ -202,13 +197,11 @@ function knock() {
 
 function confront(armed) {
   knocks.forEach(clearTimeout)
-  speak()
   openBarn(game,armed || document.body.classList.contains('armed'))
   hud()
   setPicture(game.danger?'echo':'father')
   if(!game.danger) {
     line='father'
-    speak(line)
     main.innerHTML=`<section class="lower">${dialogue(line,'父亲')}${choice('finish','walk','回到主屋','E')}</section>`
     return
   }
@@ -228,9 +221,6 @@ function end(fired) {
   cut(()=>{
     hud()
     const r = game.result
-    if(r.alive && game.danger && r.savedDad && !r.counter) speak('help')
-    else if(!r.alive) speak('death')
-    else speak()
     setPicture(r.alive ? 'pines' : 'echo')
     main.innerHTML=`<section class="story end">${title('第一夜　 /　 '+(r.alive?'幸存':'遇难'))}
       <h1>${r.title}</h1><p>${r.summary}</p>
@@ -242,7 +232,6 @@ function end(fired) {
 
 function restart() {
   if(panel.open)panel.close()
-  speak()
   knocks.forEach(clearTimeout)
   world?.stop()
   cut(()=>{
@@ -295,7 +284,6 @@ function roster() {
 function meeting() {
   const rows=rollCall(game)
   fx('radio')
-  speak('call')
   modal('广播集合',rows.map(([name,ok],i)=>`<div class="person"><em>0${i+1}</em><strong>${name}</strong><span class="${ok?'':'warn'}">${ok?'已到主屋':'未应答'}</span></div>`).join('')+
     `<p>母亲说，家里的暗号是两声短响，停一拍，再敲一声。</p>${game.admitted.includes('lu')?'<p class="goldText">陆鸣修好了对讲机。'+(game.danger?'谷仓里传来了两道相同的声音。':'他听到了父亲修补屋顶的动静。')+'</p>':''}${button('close','继续巡夜','navBtn')}`)
   if($('.objective p'))$('.objective p').textContent='点名结束，去谷仓核实动静。'
@@ -322,7 +310,6 @@ function act(action) {
   if(action==='menu')return menu()
   if(action==='sound') {
     muted=toggleMute()
-    if(!muted && ['desk','dusk','door','reunion'].includes(game.stage))speak(line)
     hud()
     return
   }
@@ -331,7 +318,6 @@ function act(action) {
     promise?.catch(()=>notify('浏览器未允许全屏'))
     return
   }
-  if(action==='replay')return speak(line)
   switch(game.stage){
     case 'desk': break
     case 'dusk':
@@ -356,7 +342,7 @@ function act(action) {
   }
 }
 
-document.addEventListener('pointerdown',()=>unlockAudio(line),{once:true})
+document.addEventListener('pointerdown',()=>unlockAudio(),{once:true})
 document.addEventListener('click',event=>{
   if(event.target===panel && !event.target.closest('button')){
     const r=panel.getBoundingClientRect()
@@ -367,7 +353,7 @@ document.addEventListener('click',event=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
-  unlockAudio(line)
+  unlockAudio()
   const k=e.key.toLowerCase()
   if(panel.open){
     if (k==='g' && panel.classList.contains('catalog'))panel.close()

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {household} from '../src/humans.js'
-import {reaction,deck} from '../src/events.js'
+import {household} from '../src/core/household.js'
+import {reaction,deck} from '../src/core/events.js'
 
 function run({interrupt=false,player=false,seed=0}={}){
   const h=household(seed)

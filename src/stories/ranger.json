@@ -7,6 +7,7 @@
     "background": "从山洪中绕路赶来，手机摔坏，惦记独自在家的女儿。",
     "job": "guest"
   },
+  "skills": {},
   "appearance": {
     "model": "gu",
     "height": 229,
@@ -39,10 +40,10 @@
     {
       "action": "wait",
       "at": [
-        1042,
-        682
+        1518,
+        792
       ],
-      "face": -0.83,
+      "face": 2.46,
       "seconds": 8
     },
     {
@@ -63,37 +64,33 @@
         }
       ],
       "at": [
-        975,
-        678
+        1552,
+        803
       ],
-      "face": 1.31,
+      "face": 1.63,
       "seconds": 4.8
     },
     {
       "action": "wait",
       "key": "desk",
       "at": [
-        1042,
-        682
+        1518,
+        792
       ],
-      "face": -0.83,
+      "face": 2.46,
       "seconds": 9
     },
     {
       "action": "rest",
       "key": "bench",
       "at": [
-        1006,
-        640
+        1490,
+        792
       ],
-      "face": -1.91,
+      "face": 2.33,
       "seconds": 5.2
     }
   ],
-  "voice": {
-    "speaker": "gu",
-    "timbre": "man"
-  },
   "facts": [
     "daughter",
     "brokenPhone",
@@ -111,14 +108,12 @@
   "dialogue": {
     "annoyed": {
       "text": "你刚才已经问过一遍了。还要问吗？",
-      "clip": "ranger-annoyed",
       "leads": [
         "barn"
       ]
     },
     "leave": {
       "text": "算了，我再找别处吧。",
-      "clip": "ranger-leave",
       "leads": [
         "room"
       ]
@@ -126,7 +121,6 @@
     "price": {
       "prompt": "谷仓房九十，一晚。",
       "text": "九十啊，行。我有零钱。",
-      "clip": "ranger-price",
       "leads": [
         "money",
         "road"
@@ -135,7 +129,6 @@
     "sign": {
       "prompt": "请出示证件，在这里签字",
       "text": "顾卫东，证件给你。十月十七号，签这里吧。",
-      "clip": "ranger-sign",
       "leads": [
         "date",
         "work",
@@ -146,7 +139,6 @@
     "hello": {
       "prompt": "你好。",
       "text": "你这屋檐漏水啊。还有靠近谷仓的空房吗？",
-      "clip": "gu-hello",
       "leads": [
         "room",
         "rain",
@@ -156,7 +148,6 @@
     "rain": {
       "prompt": "淋了多久？",
       "text": "淋了两个钟头，雨还没停。",
-      "clip": "ranger-rain",
       "leads": [
         "bridge",
         "road"
@@ -165,7 +156,6 @@
     "room": {
       "prompt": "准备住多久？",
       "text": "就一晚吧，明早赶早班车。",
-      "clip": "ranger-room",
       "leads": [
         "barn",
         "family",
@@ -175,7 +165,6 @@
     "barn": {
       "prompt": "为什么要去谷仓？",
       "text": "那间离门近，明早我好早点走。",
-      "clip": "ranger-barn",
       "leads": [
         "knock",
         "family",
@@ -185,7 +174,6 @@
     "knock": {
       "prompt": "敲门声？",
       "text": "我敲了几次，雨太大，怕你听不见。",
-      "clip": "ranger-knock",
       "leads": [
         "barn",
         "family"
@@ -194,7 +182,6 @@
     "road": {
       "prompt": "从哪儿过来的？",
       "text": "北桥塌了，我从水厂背后那条旧路绕过来。",
-      "clip": "ranger-road",
       "leads": [
         "bridge",
         "work",
@@ -204,7 +191,6 @@
     "bridge": {
       "prompt": "北桥怎么了？",
       "text": "桥早就断了。你们也接到通知了吧？",
-      "clip": "ranger-bridge",
       "leads": [
         "date",
         "water"
@@ -213,7 +199,6 @@
     "water": {
       "prompt": "水厂那边呢？",
       "text": "一座水塔，底下有片废车场。",
-      "clip": "ranger-water",
       "leads": [
         "bridge",
         "friend"
@@ -222,7 +207,6 @@
     "date": {
       "prompt": "哪一天？",
       "text": "十月十七号，赶了一天的路。",
-      "clip": "gu-normalDate",
       "leads": [
         "bridge"
       ]
@@ -230,7 +214,6 @@
     "money": {
       "prompt": "收了多少钱？",
       "text": "没花钱，沿旧路走过来的。",
-      "clip": "ranger-money",
       "leads": [
         "barn",
         "family"
@@ -239,7 +222,6 @@
     "family": {
       "prompt": "家里还有人在等你吗？",
       "text": "女儿在等我。她一个人住在桥那头，胆子小，天一黑就怕。",
-      "clip": "gu-family",
       "leads": [
         "friend",
         "road"
@@ -248,7 +230,6 @@
     "screen": {
       "prompt": "你这手机怎么摔的？",
       "text": "手机？刚才在桥头摔了一跤，屏幕磕在石头上了。",
-      "clip": "gu-phone",
       "leads": [
         "bridge",
         "road"
@@ -257,14 +238,12 @@
         "crack"
       ],
       "repeat": {
-        "text": "裂成这样了，哪儿还能用啊。我今晚没动过它。",
-        "clip": "gu-screen"
+        "text": "裂成这样了，哪儿还能用啊。我今晚没动过它。"
       }
     },
     "contact": {
       "prompt": "你们还有联系吗？",
       "text": "没联系上。你瞧，摔完就再也没亮过。我能借你们的电话吗？",
-      "clip": "ranger-contact",
       "leads": [
         "friend"
       ],
@@ -282,7 +261,6 @@
     "black": {
       "prompt": "屏幕怎么是黑的？",
       "text": "黑的？你看仔细点。她还在冲你笑呢。",
-      "clip": "gu-black",
       "leads": [
         "bridge",
         "barn"
@@ -294,7 +272,6 @@
     "caught": {
       "prompt": "你刚才说手机不能用？",
       "text": "不对。我没说过手机坏了。你把刚才的话忘了，好不好？",
-      "clip": "gu-caught",
       "leads": [
         "bridge",
         "barn"
@@ -309,7 +286,6 @@
     "friend": {
       "prompt": "她叫什么名字？",
       "text": "她叫顾小雨，在镇上的中学念书。",
-      "clip": "ranger-friend",
       "leads": [
         "family"
       ],
@@ -320,7 +296,6 @@
     "work": {
       "prompt": "怎么称呼，做什么的？",
       "text": "顾卫东，护林员。我的证章在后面那只包上。",
-      "clip": "gu-work",
       "leads": [
         "bag",
         "road",
@@ -330,7 +305,6 @@
     "bag": {
       "prompt": "包里有什么？",
       "text": "那枚章是老林场的。背带断了，我把它打了个结。",
-      "clip": "gu-bag",
       "leads": [
         "work",
         "injury"
@@ -342,7 +316,6 @@
     "sick": {
       "prompt": "见过感染者吗？",
       "text": "在隔离站见过一个，问他名字，他只会摇头。",
-      "clip": "ranger-sick",
       "leads": [
         "hand",
         "injury"
@@ -351,7 +324,6 @@
     "injury": {
       "prompt": "伤是怎么来的？",
       "text": "剐到路边的树枝了，没事。",
-      "clip": "ranger-injury",
       "leads": [
         "bag",
         "sick"
@@ -363,7 +335,6 @@
     "shoe": {
       "prompt": "鞋上沾了什么？",
       "text": "鞋是我在桥头捡的。跟我的脚一样大。",
-      "clip": "gu-shoe",
       "leads": [
         "bridge",
         "work"
@@ -372,7 +343,6 @@
     "hand": {
       "prompt": "你的手怎么了？",
       "text": "手凉得有点僵，等我缓一缓。",
-      "clip": "ranger-hand",
       "leads": [
         "sick",
         "work"
@@ -384,7 +354,6 @@
     "stand": {
       "prompt": "先别动，我得核对身份",
       "text": "我站好了，你慢慢查吧。",
-      "clip": "gu-normalStand",
       "leads": [
         "work",
         "hand"
@@ -392,7 +361,6 @@
     },
     "wait": {
       "text": "麻烦快点，衣服还滴着水呢。",
-      "clip": "ranger-wait",
       "leads": [
         "barn",
         "family"
@@ -400,7 +368,6 @@
     },
     "rush": {
       "text": "能借一下洗手间吗？有点急。",
-      "clip": "ranger-rush",
       "leads": [
         "barn",
         "knock"
@@ -408,7 +375,6 @@
     },
     "last": {
       "text": "还要等多久啊？再晚我得赶路了。",
-      "clip": "ranger-last",
       "leads": [
         "knock",
         "room"
@@ -431,34 +397,152 @@
       ],
       "text": "像是旧林场的频道。信号不好，我没听清后半句。",
       "leads": []
+    },
+    "hayHello": {
+      "text": "还要再查一遍？钥匙在我兜里，没弄丢。",
+      "seen": [
+        "grainStore"
+      ]
+    },
+    "hayNoise": {
+      "prompt": "刚才谷仓里，有人跟你说话？",
+      "text": "没人。窗板松了，风一吹就响。",
+      "seen": [
+        "grainStore"
+      ]
+    },
+    "hayLight": {
+      "prompt": "这盏灯，你自己点的？",
+      "text": "嗯。门后有盒火柴，潮得很，擦到第三根才着。",
+      "seen": [
+        "barnLight"
+      ]
+    },
+    "secondPhone": {
+      "prompt": "门口你给我看的，是哪天拍的？",
+      "text": "在河堤上拍的。去年夏天吧。",
+      "seen": [
+        "black"
+      ],
+      "heard": [
+        "contact"
+      ]
+    },
+    "strapAgain": {
+      "prompt": "进屋了，包还背着？",
+      "text": "林场的钥匙在里面。要是丢了，我回去没法交代。",
+      "seen": [
+        "strap"
+      ]
+    },
+    "washHello": {
+      "text": "我来洗把脸。外头雨停了没有？",
+      "seen": [
+        "washroom"
+      ]
+    },
+    "washWhy": {
+      "prompt": "怎么从谷仓绕到了这边？",
+      "text": "床单上全是草屑。我来冲一下手。",
+      "seen": [
+        "washroom"
+      ]
+    },
+    "washNoise": {
+      "prompt": "刚才你说谷仓里还有谁？",
+      "text": "我只说窗板在响。屋里就我一个。",
+      "seen": [
+        "washroom"
+      ],
+      "heard": [
+        "hayNoise"
+      ]
+    },
+    "mirrorTalk": {
+      "prompt": "你一直盯着镜子看什么？",
+      "text": "脸上让树枝划了一道，想看看伤得深不深。",
+      "seen": [
+        "mirror"
+      ]
+    },
+    "tapWater": {
+      "prompt": "这里的水还热吗？",
+      "text": "冷的。我倒是一下就醒了。",
+      "seen": [
+        "tap"
+      ]
+    },
+    "dinnerHello": {
+      "text": "站一会儿就走。你们家这汤闻着真香。",
+      "seen": [
+        "dining"
+      ]
+    },
+    "dinnerWait": {
+      "prompt": "在等谁吃饭？",
+      "text": "没等谁。小时候我妈也拿这么一口锅熬汤。",
+      "seen": [
+        "dining"
+      ]
+    },
+    "cupTalk": {
+      "prompt": "你怎么把杯子放那么远？",
+      "text": "烫手。我搁那儿晾一晾。",
+      "seen": [
+        "cup"
+      ]
+    },
+    "fireHello": {
+      "text": "借你们家炉火烘一烘袖口。",
+      "seen": [
+        "hearth"
+      ]
+    },
+    "fireWarm": {
+      "prompt": "手暖过来没有？",
+      "text": "好些了。右手这两根指头，是去年冬天冻伤的。",
+      "seen": [
+        "hearth"
+      ]
+    },
+    "woodTalk": {
+      "prompt": "这柴烧起来怎么这么响？",
+      "text": "松木油多，烧到树结就噼啪响。",
+      "seen": [
+        "firewood"
+      ]
+    },
+    "dinnerRecall": {
+      "prompt": "刚才在餐桌旁，你说你在等谁？",
+      "text": "我没等人。我说的是我妈以前也熬过这种汤。",
+      "heard": [
+        "dinnerWait"
+      ],
+      "seen": [
+        "hearth"
+      ]
     }
   },
   "deviations": {
     "confusion": {
       "sign": {
         "text": "你看，证件上写的就是顾卫东。日期……今天五号，对吗？",
-        "clip": "gu-sign",
         "date": "2050 年 10 月 5 日"
       },
       "road": {
-        "text": "我从青溪镇来的。过北桥，沿着电线杆一直走。",
-        "clip": "gu-road"
+        "text": "我从青溪镇来的。过北桥，沿着电线杆一直走。"
       },
       "bridge": {
         "text": "我刚过的北桥。桥头的人，还收了我八块钱。",
-        "clip": "gu-bridge",
         "repeat": {
-          "text": "断了？哦。那我就是从水厂绕过来的。你说得对。",
-          "clip": "gu-bridge2"
+          "text": "断了？哦。那我就是从水厂绕过来的。你说得对。"
         }
       },
       "date": {
-        "text": "今天是十月五号。你们墙上的钟坏了。",
-        "clip": "gu-date"
+        "text": "今天是十月五号。你们墙上的钟坏了。"
       },
       "contact": {
         "text": "有啊。她刚刚发来的。你看，这就是我女儿。她笑得多开心。",
-        "clip": "gu-contact",
         "shot": "gu-action",
         "grants": [
           "black"
@@ -469,8 +553,25 @@
         ]
       },
       "stand": {
-        "text": "别动。我得核对你的身份。哦，是让我别动。",
-        "clip": "gu-stand"
+        "text": "别动。我得核对你的身份。哦，是让我别动。"
+      },
+      "hayNoise": {
+        "text": "我女儿。她在门边等你，刚刚还在喊你叔叔。"
+      },
+      "secondPhone": {
+        "text": "哪天？你刚才不是也在里面吗？站在她后面，穿着这身衣服。"
+      },
+      "washNoise": {
+        "text": "我说的是你母亲。她叫我别开灯，怕吵醒孩子。"
+      },
+      "mirrorTalk": {
+        "text": "她说站这儿就能看见谷仓。你看，她又招手了。"
+      },
+      "dinnerWait": {
+        "text": "小雨。她去洗手了，嘱咐我别动她的杯子。"
+      },
+      "dinnerRecall": {
+        "text": "我没去过餐桌。我进来就一直在这儿烤火。"
       }
     }
   },
@@ -478,5 +579,82 @@
     "issuer": "青溪镇",
     "occupation": "护林员",
     "date": "2050 年 10 月 17 日"
-  }
+  },
+  "visits": [
+    {
+      "location": "grainStore",
+      "time": "21:36",
+      "opening": "hayHello",
+      "topics": [
+        "hayNoise",
+        "hayLight",
+        "secondPhone",
+        "strapAgain",
+        "road",
+        "family",
+        "work"
+      ]
+    },
+    {
+      "location": "washroom",
+      "time": "22:08",
+      "opening": "washHello",
+      "topics": [
+        "washWhy",
+        "washNoise",
+        "mirrorTalk",
+        "tapWater",
+        "secondPhone",
+        "strapAgain",
+        "family",
+        "work"
+      ]
+    },
+    {
+      "location": "dining",
+      "opening": "dinnerHello",
+      "topics": [
+        "dinnerWait",
+        "cupTalk",
+        "secondPhone",
+        "strapAgain",
+        "family",
+        "road"
+      ]
+    },
+    {
+      "location": "hearth",
+      "opening": "fireHello",
+      "topics": [
+        "fireWarm",
+        "woodTalk",
+        "dinnerRecall",
+        "secondPhone",
+        "family",
+        "strapAgain"
+      ]
+    }
+  ],
+  "afterAdmission": [
+    {
+      "action": "rest",
+      "location": "dining",
+      "at": [
+        767,
+        424
+      ],
+      "face": -1.14,
+      "seconds": 20
+    },
+    {
+      "action": "idle",
+      "location": "hearth",
+      "at": [
+        482,
+        525
+      ],
+      "face": -2.03,
+      "seconds": 19
+    }
+  ]
 }
