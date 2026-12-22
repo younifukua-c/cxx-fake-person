@@ -1,4 +1,7 @@
-body[data-orbit=true] #arrows{display:none!important}
+body[data-orbit=true] #arrows,body[data-orbit=pending] #arrows{display:none!important}
+body[data-orbit=pending] #stage{filter:brightness(.42);cursor:progress!important}
+body[data-orbit=pending] #action span{color:#e7c490;letter-spacing:.08em}
+body[data-orbit=true][data-view=patrol] #help{font-size:clamp(11px,.95cqw,19px)}
 body[data-view=close] #action{gap:1.45cqw}
 body[data-view=close] #help{font-size:clamp(11px,.95cqw,19px)}
 body[data-view=close] #choices {

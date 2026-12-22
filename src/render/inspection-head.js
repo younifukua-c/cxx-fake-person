@@ -1,7 +1,9 @@
+import {complexion,unwrap,visitorSkin} from './inspection-skin.js'
+import {visitorGroom} from './inspection-stubble.js'
 import * as T from '/three/three.module.js'
-import {faceRing,crownToChin} from './miniature-profile.js'
+import {faceMesh,eyes} from './inspection-mesh.js'
 import {mesh,topology,joint,seam,form} from './sculpt.js'
-import {groom,napeDepth} from './inspection-hair.js'
+import {groom} from './inspection-hair.js'
 
 // Columns in the authored 1774 x 887 front/profile plates. The two
 // projections are registered to the mesh once, never to camera heading.
@@ -10,13 +12,8 @@ const fits={
   dad:{mid:478,span:2.94,ear:1248,temple:1542,rows:[55,126,324,376,516,612,698,750]},
   mom:{mid:467,span:3.04,ear:1300,temple:1578,rows:[57,163,333,391,533,616,704,745]}
 }
-const stops=[0,.29,.485,.55,.715,.813,.931,1.01]
 const {lerp,smoothstep}=T.MathUtils
 const bell=x=>Math.exp(-x*x)
-function rowAt(rows,y){
-  const i=Math.max(1,stops.findIndex(v=>v>=y))
-  return lerp(rows[i-1],rows[i],(y-stops[i-1])/(stops[i]-stops[i-1]))
-}
 
 // The inner rims sit ahead of the lids, the temples taper towards the ears.
 function glasses(root){
@@ -42,17 +39,25 @@ function glasses(root){
   seam(root,alloy,1.55,[[-9,87,97],[-6,89,100],[0,90,101],[6,89,100],[9,87,97]])
 }
 
-function skin(map){
-  const mat=new T.MeshStandardMaterial({map,roughness:.72,metalness:0})
+function skin(map,mid){
+  const mat=new T.MeshStandardMaterial({map,roughness:.65,metalness:0})
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec4 sides; varying vec4 vSide;\n'+shader.vertexShader
-      .replace('#include <uv_vertex>','#include <uv_vertex>\nvSide=sides;')
-    shader.fragmentShader='varying vec4 vSide;\n'+shader.fragmentShader
+    shader.uniforms.skinCenter={value:mid}
+    shader.vertexShader='attribute vec4 sides; varying vec4 vSide; varying vec3 vHead;\n'+shader.vertexShader
+      .replace('#include <uv_vertex>','#include <uv_vertex>\nvSide=sides; vHead=position;')
+    shader.fragmentShader='uniform float skinCenter; varying vec4 vSide; varying vec3 vHead;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         vec4 front=texture2D(map,vMapUv);
         vec4 lateral=texture2D(map,vSide.xy);
         vec3 pigment=mix(front.rgb,lateral.rgb,vSide.z);
-        diffuseColor.rgb*=pigment*vSide.w;
+        float side=(1.-smoothstep(-37.,-10.,vHead.y))*(1.-smoothstep(25.,75.,vHead.z));
+        float nape=(1.-smoothstep(-30.,-4.,vHead.y))*(1.-smoothstep(-52.,-35.,vHead.z));
+        float throat=max(side,nape);
+        vec2 neckUV=vec2((skinCenter+vHead.x*1.9)/1774.,1.-clamp(770.-vHead.y*.96,758.,855.)/887.);
+        vec3 dermis=texture2D(map,neckUV).rgb;
+        pigment=mix(pigment,dermis,throat);
+        float pore=fract(sin(dot(floor(vHead*4.3),vec3(1.01,5.37,11.68)))*1545.);
+        diffuseColor.rgb*=pigment*vSide.w*(.958+.084*pore);
       `)
   }
   return mat
@@ -81,67 +86,114 @@ function neck(spine,map,mid,id){
   return shape
 }
 
-export async function inspectionHead(parent,id){
-  const map=await new T.TextureLoader().loadAsync('/art/inspect-'+id+'.webp')
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+// The meshes use centimetres converted to local rig units at build time.
+// The landmark rows anchor each skin projection to its own eyes, nose and lips.
+function faceSurface(head,face,id,map,details){
   const {mid,span,rows,ear,temple}=fits[id]
-  const throat=neck(parent.parent,map,mid,id)
-  const head=joint(parent,0,1,11)
-  head.scale.setScalar(.861)
-  const points=[],uv=[],sides=[],indices=[],lids=[],speech=[],brows=[]
-  const n=240,m=205
-  for(let j=0;j<=m;j++){
-    const f=j/m*crownToChin
-    const row=rowAt(rows,f)
-    const ring=faceRing(id,f)
-    for(let k=0;k<n;k++){
-      const radial=2*Math.PI*(k/n-.5)
-      const angle=radial-.39*Math.sin(radial),a=Math.abs(angle)
-      const {x,y,z,width}=ring(angle)
-      const u=Math.abs(x),front=Math.max(0,Math.cos(a))
-      const crease=bell((f-.582)/.06)*bell((u-35)/26)
-      const jaw=bell((f-.832)/.085)*bell(u/40)
-      const muscle=bell((f-.51)/.083)*bell((u-35)/25)
-      const taper=1-(id==='dad'?.045:.075)*smoothstep(f,.7,.91)
-      // Support the hairline behind the ears when the head turns or bows.
-      points.push(x*width*taper,y,z+5-napeDepth(f,a))
-      const mx=mid+span*x*(1-.018*jaw+.017*muscle)
-      uv.push(mx/1774,1-row/887)
-      const weight=smoothstep(a,.89,1.33)
-      const scalp=1-smoothstep(f,.22,.41)
-      const flank=ear+(temple-ear)*(z+5)/85
-      const back=smoothstep(a,1.92,2.82)
-      // Only sample the hair behind the ear. The temples never repeat the iris.
-      const sideX=lerp(Math.min(temple-57,flank),ear-151+Math.abs(x)*.53+9*Math.sin(y*.03),back)
-      const sideY=lerp(row,Math.min(row*.85,428)+10*Math.sin(x*.05),back)
-      sides.push(Math.max(ear-211,sideX)/1774,1-Math.max(68,sideY)/887,weight,
-        1-.10*scalp-.34*smoothstep(f,.95,1.01)-.23*smoothstep(f,.87,1)*smoothstep(a,.94,1.5)-.035*crease)
-      const lid=front>0?Math.max(0,1-((u-33.5)/16.8)**2)**.68:0
-      const dy=(f-.55)*249
-      lids.push(0,Math.max(-8,Math.min(11,dy+1.2))*lid*bell(dy/11),.64*lid*bell(dy/10))
-      const lower=smoothstep(f,.806,.845)*front
-      speech.push(0,-lower*(2+4*jaw),-.8*lower)
-      brows.push(0,front*muscle*bell((f-.48)/.038)*3.1,0)
-      if(j){
-        const here=j*n+k,next=j*n+(k+1)%n
-        indices.push(here,next,here-n,next,next-n,here-n)
-      }
+  const {points,marks:m}=face
+  const uv=[],sides=[],lids=[],speech=[],brows=[]
+  const hairline=m[60][1],mouth=m[50][1],nose=m[65][1],chin=m[62][1]-8
+  const anchors=[hairline+14,147,104,82,nose+3,mouth,chin+16,chin]
+  const pupil=(face.centers[0][0]-face.centers[1][0])*.5
+  for(let i=0;i<points.length;i+=3){
+    let x=points[i],y=points[i+1],z=points[i+2]
+    const u=Math.abs(x),a=Math.abs(Math.atan2(x,z+15))
+    const front=smoothstep(z,30,61),eye=u-pupil
+    const dy=y-82-.07*eye
+    const ocular=bell(eye/18)*bell(dy/15)*front
+    const lip=bell(u/24)*bell((y-mouth)/18)*front
+    const scalp=smoothstep(y,122,181)
+    const rear=smoothstep(a,1.84,2.46)
+    const base=(1-smoothstep(y,-88,-39))*(1-smoothstep(z,35,65))
+    // The natural jaw, ears and neck are a single mesh. Taper its bottom
+    // into the moving collar so rotating it cannot reveal shoulder geometry.
+    points[i]=x*(1+.084*scalp)*(1-.84*base)
+    points[i+1]=Math.max(-111,y)+14*scalp
+    points[i+2]=lerp(z+(z+10)*scalp*.086,-12,base)
+    if(details){
+      // Preserve the original continuous skin under the mandible. Only
+      // fold the shoulder ends beneath the fabric, clear of the exposed V.
+      const throat=1-smoothstep(y,-82,-37)
+      const tuck=1-smoothstep(y,-156,-124)
+      const nape=(1-smoothstep(y,-49,26))*(1-smoothstep(z,-88,-22))
+      const jaw=bell((y-3)/40)*smoothstep(u,21,59)*smoothstep(z,-24,40)
+      const hollow=bell((y-21)/21)*bell((u-51)/15)*front
+      const cheek=bell((y-54)/14)*bell((u-45)/20)*front
+      const ridge=bell((y-99)/8)*bell((u-28)/25)*front
+      const bag=bell((dy+13)/4.3)*bell(eye/15)*front
+      const crease=bell((u-28+.40*y)/4.6)*bell((y-15)/16)*front
+      points[i]=x*(1+.023*scalp-.106*jaw-.037*hollow+.016*cheek+.095*lip)
+        *(1-.41*(1-smoothstep(y,-101,-65))-.36*tuck)
+      points[i+1]=y+14*scalp
+      const chest=throat*smoothstep(z,-54,4)
+      const depth=lerp(z+(z+10)*scalp*.036+nape*38,57+(-y-76)*.68+.2*(z-16)-.001*x*x*throat,chest)
+      points[i+2]=lerp(Math.max(depth,-79-throat*4),0,tuck)
+        +3.8*cheek-3.4*hollow+4.6*ridge+1.68*bag-1.6*crease
+      points[i+1]+=-3.2*ridge-1.2*cheek+2.7*lip*smoothstep(u,9,25)-3.1*bell((y+35)/20)*front
     }
+    const j=Math.max(1,anchors.findIndex(h=>Math.max(chin,y)>=h))
+    const ratio=(y-anchors[j-1])/(anchors[j]-anchors[j-1])
+    const row=lerp(rows[j-1],rows[j],ratio)
+    const below=1-smoothstep(y,chin-6,chin+3)
+    const faceRow=lerp(row,Math.min(864,759+(chin-y)*1.32),below)
+    // Lids sample the surrounding skin. The eyes behind them are actual
+    // independent surfaces with a corneal catchlight, never a second pupil.
+    const lidBand=bell(eye/14)*bell(dy/7)*front
+    const mx=mid+x*span*(1+.06*lip+.021*ocular-.16*smoothstep(u,29,68)*(1-smoothstep(y,-13,27)))
+    uv.push(lerp(mx,mid+1.81*x,below)/1774,1-(faceRow-14*lidBand*Math.tanh(dy*2)-smoothstep(u,18,60)*54*(1-smoothstep(y,-27,24)))/887)
+    const earBand=bell((z+35)/41)*bell((y-60)/54)
+    const sideX=ear+(temple-ear)*(z+32)/113+earBand*(id==='mom'?32:0)
+    const sideY=lerp(Math.min(faceRow,551+Math.max(0,z+35)*.64+(40-y)*.72),417+(61-y)*2.9,earBand)
+    const backX=ear-145+u*.52+10*Math.sin(y*.038)
+    const backY=clampRow(245+(169-y)*1.35+4*Math.sin(x*.05))
+    const occlusion=face.ao[i/3]/255
+    const shadow=(1-.27*(1-smoothstep(y,-32,9))-.16*below)*(.24+.79*occlusion**1.65)
+    const inner=1-.9*(1-smoothstep(z,78,93))*bell((y-mouth)/8)*bell(u/25)*front
+    sides.push(lerp(Math.max(ear-235,Math.min(temple-63,sideX)),backX,rear)/1774,
+      1-lerp(clampRow(sideY),backY,rear)/887,smoothstep(a,.68,1.17),shadow*inner)
+    const close=front*Math.max(0,1-(eye/17)**2)**.55*bell(dy/12)
+    const rest=(id==='gu'?.39:id==='dad'?.27:.21)
+    const lowerLid=front*bell(eye/15)*bell((dy+5)/3.5)
+    const sy=-close*(dy+2.55)
+    points[i+1]+=sy*rest+lowerLid*.43
+    points[i+2]+=close*.35
+    lids.push(0,sy*(1-rest)*1.12,close*1.8)
+    const lower=front*(1-smoothstep(y,mouth-1,mouth+2))*bell(u/39)
+    speech.push(0,-lower*(2+5*lip),-1.4*lower)
+    brows.push(0,front*bell(eye/27)*bell((y-104)/11)*3.1,0)
   }
-  const geo=topology(points,indices)
+  const geo=topology(points,Array.from(face.index.shell))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('sides',new T.Float32BufferAttribute(sides,4))
   geo.morphTargetsRelative=true
   geo.morphAttributes.position=[lids,speech,brows].map(values=>new T.Float32BufferAttribute(values,3))
-  const surface=mesh(head,geo,skin(map))
+  if(details)unwrap(geo,details.layout)
+  const surface=mesh(head,geo,details?visitorSkin(details):skin(map,mid))
   surface.userData.part='face'
+  surface.name=face.origin
+  return surface
+}
+const clampRow=y=>Math.max(49,Math.min(862,y))
+
+export async function inspectionHead(parent,id){
+  const loader=new T.TextureLoader()
+  const [map,face,details]=await Promise.all([id==='gu'?null:loader.loadAsync('/art/inspect-'+id+'.webp'),faceMesh(id),
+    id==='gu'?complexion(loader,id):null])
+  if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=8}
+  const {mid}=fits[id]
+  const throat=details?null:neck(parent.parent,map,mid,id)
+  const head=joint(parent,0,details?1:-8,details?19:14)
+  head.scale.setScalar(details?.663:.893)
+  const surface=faceSurface(head,face,id,map,details)
+  if(details)visitorGroom(surface)
+  const gaze=eyes(head,face,id)
   if(id==='dad')glasses(head)
-  groom(head,id)
+  groom(head,id,surface)
   function animate(t,talking){
     const cycle=(t+.33*Math.sin(.82*t))%5.1
-    const [blink,answer,attention]=[bell((cycle-1.82)/.082)+.74*bell((cycle-4.18)/.061),talking,.14+.1*Math.sin(1.8*t)+talking*.45]
-    surface.morphTargetInfluences.splice(0,3,blink,answer,attention)
+    const blink=bell((cycle-1.82)/.082)+.74*bell((cycle-4.18)/.061)
+    surface.morphTargetInfluences.splice(0,3,blink,talking,.14+.1*Math.sin(1.8*t)+talking*.45)
+    gaze(t,blink)
   }
-  return {animate,map,mid,throat}
+  return {animate,map,mid,throat,origin:face.origin}
 }

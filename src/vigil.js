@@ -158,8 +158,9 @@ function inspect(fromBack=false){
   lastBehind=fromBack
   seen=true
   lastLook=elapsed
-  hud();shade()
   orbit.begin(person(),fromBack)
+  if(!orbit.active)hud()
+  shade()
 }
 function startInsert(shot,seconds,after){
   hidePanel()
@@ -343,7 +344,9 @@ async function nextVisit(visit=rounds.next){
   setAmbience(visit.location)
   view='patrol'
   camera.cut(visit.portrait.shot)
-  hud();shade();showLine(opening)
+  orbit.begin(person(),false,visit.portrait.shot)
+  if(!orbit.active)hud()
+  shade();showLine(opening)
 }
 function admit(){
   if(!world.admit())return
@@ -597,7 +600,7 @@ function hover(u,v){
 function moveCamera(u,v){
   if(view==='room'){align();return}
   lastLook=elapsed
-  if(orbiting())return
+  if(orbiting()||orbit.pending)return
   if(view==='patrol'&&u!==undefined&&camera.frame().scale>1.36)rounds.examine(...camera.point(u,v))
   if(view==='close'&&u!==undefined&&camera.frame().scale>1.36){
     const topic=interest(camera.frame().shot,...camera.point(u,v))
@@ -605,7 +608,7 @@ function moveCamera(u,v){
   }
 }
 function point(u,v){
-  if(film)return
+  if(film||orbit.pending||pendingVisit)return
   if(panel||!aside.hidden){hidePanel();if(view!=='room')return}
   if(orbiting()){orbit.point(u,v);return}
   const [x,y]=active().point(u,v)
@@ -679,7 +682,7 @@ function tick(now){
     else if(wait.topic==='leave'){pauseAt=elapsed+3.7;subtitle(caption(world.people.gu.person,wait),msg('visitor'))}
     else if(!panel)subtitle(caption(world.people.gu.person,wait),msg('visitor'))
   }
-  if(view==='close'&&!orbiting()){
+  if(view==='close'&&!orbiting()&&!orbit.pending){
     const {shot,scale}=camera.frame()
     const topic=scale>1.36&&interest(shot,...camera.point(W/2,H/2))
     if(standby!==topic){standby=topic;dwell=elapsed}
@@ -690,6 +693,7 @@ function tick(now){
   if(world.people.gu.person.absent)$('#hud').textContent=''
 }
 function renderFrame(dt){
+  if(!film&&(orbit.pending||pendingVisit))return
   const f=active().frame()
   const articulation=elapsed<speakingUntil?Math.max(0,.35+.27*Math.sin(21*elapsed)+.22*Math.sin(35*elapsed)):0
   talking+=(articulation-talking)*(1-Math.exp(-18*dt))
@@ -701,3 +705,8 @@ reset()
 $('#cover').hidden=true
 $('#opening').hidden=true
 requestAnimationFrame(tick)
+const inspectionTarget=query.searchParams.get('inspect')
+if(classic&&['gu','dad','mom'].includes(inspectionTarget)){
+  select(inspectionTarget)
+  act('watch')
+}

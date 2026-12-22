@@ -20,12 +20,15 @@ export function inspection(canvas,controls){
     renderer?.cancel()
     session=null
     delete document.body.dataset.orbit
+    delete canvas.dataset.sculpt
   }
   function decorate(){
     const s=session
-    document.body.dataset.orbit=String(live())
     if(!s)return
-    if(s.live)$('#help').innerHTML=label('orbitHelp')
+    document.body.dataset.orbit=s.busy&&!s.photo?'pending':String(live())
+    if(s.live)canvas.dataset.sculpt=renderer.origin
+    else delete canvas.dataset.sculpt
+    if(s.live||s.busy)$('#help').innerHTML=label('orbitHelp')
     const toggle=s.busy?'<span>'+label('loading')+'</span>':btn('orbit',handoff(label(s.live?'portrait':'orbit'),'F'))
     const dress=s.removed&&s.live&&s.changing==null?btn('dress',label('putOn')):''
     $('#action').insertAdjacentHTML('afterbegin',dress+toggle)
@@ -34,9 +37,15 @@ export function inspection(canvas,controls){
     const s=session
     if(!s)return
     s.live=on
+    s.photo=!on
     s.changing=null
     controls.clear()
     controls.refresh()
+  }
+  function prepare(){
+    loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas))
+      .catch(error=>{loading=null;throw error})
+    return loading
   }
   async function begin(person,rear,place){
     stop()
@@ -45,18 +54,19 @@ export function inspection(canvas,controls){
     session={person,place,live:false,busy:true,part:null,removed:false,changing:null}
     controls.refresh()
     try{
-      loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas))
-      renderer=await loading
-      if(revision!==token||!await renderer.show(model,rear,place)||revision!==token)return
+      const stage=await prepare()
+      if(revision!==token||!await stage.show(model,rear,place)||revision!==token)return
+      renderer=stage
       session.ready=true
       session.busy=false
       session.live=!session.photo
       controls.refresh()
     }catch(e){
       if(revision!==token)return
-      loading=null
       console.warn('Orbit unavailable',e)
-      stop();controls.refresh();controls.warn(label('photoError'))
+      session.busy=false
+      session.failed=true
+      controls.refresh();controls.warn(label('photoError'))
     }
   }
   function photo(){
@@ -101,18 +111,16 @@ export function inspection(canvas,controls){
     if(!live()||session.changing!=null)return
     const part=renderer.hit(x,y)
     const p=session.person
-    if(session.place&&['hand','face','shoe'].includes(part)){photo();return}
+    if(part==='face'||part==='hand'||part==='shoe'){
+      renderer.lens.focus(x,y,part)
+      if(session.place)return
+    }
     if(part==='hand'){
-      photo()
-      controls.detail(p.profile.appearance.hands,'hand')
+      controls.detail(null,'hand')
       return
     }
     if(part==='shoe'&&p.profile.dialogue.shoe){controls.detail(null,'shoe');return}
-    if(part==='face'){
-      photo()
-      controls.detail(p.profile.appearance.portrait)
-      return
-    }
+    if(part==='face')return
     session.part=part==='shirt'?'coat':part
     const kit=gear()
     if(!kit)return
@@ -124,14 +132,15 @@ export function inspection(canvas,controls){
     if(!session)return false
     if(id==='orbit'){
       if(session.changing!=null)return true
-      if(session.live)photo()
+      if(session.failed)begin(session.person,false,session.place)
+      else if(session.live)photo()
       else if(session.ready)changeMode(true)
-      else session.photo=true
+      else photo()
       return true
     }
     if(['left','right','up','down'].includes(id)){
-      // Keep the original keyboard path to high-resolution detail shots.
-      if(session.live||session.busy)photo()
+      if(session.live){renderer.lens.turn(id);return true}
+      if(session.busy&&!session.photo)return true
       return false
     }
     if(!live())return false
@@ -162,5 +171,6 @@ export function inspection(canvas,controls){
     }
     renderer.paint(s.person,t,talking,s.removed,progress)
   }
-  return {begin,stop,decorate,command,point,paint,live,get active(){return !!session},get lens(){return renderer.lens}}
+  return {begin,stop,decorate,command,point,paint,live,prepare,
+    get active(){return !!session},get pending(){return session?.busy&&!session.photo},get lens(){return renderer.lens}}
 }

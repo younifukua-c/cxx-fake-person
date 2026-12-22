@@ -16,7 +16,8 @@
 | 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 处理立体造型。`miniature-profile.js` 定义头部截面和五官形状，`miniature-head.js` 生成网格与表情，`miniature-hair.js` 生成发束，`miniature-costume.js` 与 `miniature-fabric.js` 处理服装。可选版画用 `woodcut-cast.js`、`woodcut-puppet.js` 和 `woodcut-portrait.js`，认人头像复用同一图集索引 |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
 | 环视、脱外套和翻找 | `src/ui/inspection.js` 管理一次观察，`src/render/inspection-stage.js` 管镜头和命中，`inspection-person.js`、`inspection-head.js`、`inspection-hair.js` 管身体、头部和毛发。角色 `appearance.search` 对应 `src/stories/search.json`，物证和故事条件见 `src/core/search.js` |
-| UE 角色试制 | 独立工程 `Unreal/Pineveil.uproject`，角色资产在 `Content/Pineveil/People`，`Content/Python/household.json` 以剧本编号关联角色，`build_household.py` 创建，`check_household.py` 复核。网页和 UE 的实机验收分别记录 |
+| UE 角色与网页头模 | [三维观察](docs/三维观察.md)。独立工程 `Unreal/Pineveil.uproject`，`Content/Python/household.json` 以剧本编号关联角色。`tools/inspection-faces.mjs` 转换几何，`inspection-ao.mjs` 烘焙遮蔽，`inspection-uv.mjs` 校验 UV，`inspection-textures.mjs` 转换贴图。网页和 UE 的实机验收分别记录 |
+| 顾卫东观察细节 | `src/render/inspection-mesh.js` 读取网格与眼球，`inspection-skin.js` 管近景皮肤，`inspection-locks.js` 和 `inspection-stubble.js` 管发绺、眉毛和胡须。`inspection-hands.js`、`inspection-coat.js`、`inspection-pack.js` 分管手部、衣领和背包。顾卫东对照 `gu.webp`、`gu-barn.webp`、`gu-turn.webp` 检查侧脸和全身比例 |
 | 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
 | 标题、收藏、管理页、远行与调查界面 | `src/ui/` 下的 `title.js`、`archive.js`、`campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`ledger.css` |
 | 生存、物价、岗位、地区和解锁 | `src/stories/survival.json`、`archive.json`，`src/core/estate.js`、`provisions.js`、`expeditions.js`、`fieldwork.js` 和 `src/ui/findings.js` |
@@ -30,6 +31,7 @@
 - 一个模块负责一类变化。新功能优先放到所属模块，出现独立的数据、生命周期或测试需求时再分文件。入口负责组装、切换视角和推进实时画面。避免万能工具箱、跨层循环引用和传递整个游戏状态的大对象。
 - 新人物先写独立剧本。主角、父母和来客共享行为规则。性格、负重、动作和随机差异共同影响行为。外观与言语偏移按特征组合，认知偏移通过角色剧本预留的钩子生效。禁止在通用行为里按人名硬编码特例。
 - 随机抽取使用稳定的种子和独立标识。新增台词或事件不得消耗其他人的抽取序列。同一版本、种子和操作应能重演。
+- 散点、种子与组合结果是观察模式的基准。美术导出、加载模型、环绕、缩放、切换机位不得重新创建人物、改写特征配置或调用人物的随机通道。改观察前后用同组种子核对身份、异常、动作与口供。
 - `core` 决定条件、状态与结算，必须能在 Node 中独立运行。不得依赖 DOM、WebGL、声音播放器或界面。输入只分发意图，界面按规则返回的可用话题展示，画面与音效只呈现结果。动作中断和重复触发不得重复扣物或结算。
 - 技能授权与空间阻挡各自独立。技能按人物档案和动作要求匹配，玩家、日程和随机反应共用判断。家具有占地，即使没人会布置也要绕行。座位、朝向、起身通道和交谈站位随家具定义，不能用某个人名或某个动作判断坐姿。俯视验收要看连续入座、交谈、起身、绕行、途中改点与前后遮挡。
 - 散点是可组合的配置。复用既有效果只写数据。新效果在 `trait-contracts.js` 声明初值、参数校验、适用条件和叠加规则，抽取、显式组合和编剧检查复用同一约束。没有对应形象、事实或剧情钩子时跳过。禁止为了增加一种组合复制整个人物或改全局抽取算法。
@@ -39,6 +41,8 @@
 - 更新模块职责或入口时同步修改上表。详细规则和长日志分开存放，项目规范只保留共用约定和定位入口。
 
 ## 验收
+
+本机后续大缓存、烘焙和中间文件仅写入 E 盘。启动重任务前先核对 UE DDC、着色器、临时目录与导出路径，未能落实时先说明限制，不回退到 C、D 盘。
 
 改动三维观察或随身物时运行 `node tests/inspection.mjs`。点击空口袋或滑过衣物不能解锁证物。检查退出、重复翻找、回到俯视位置、换人及复查。浏览器原型和独立 UE 角色分别标明实际渲染来源。
 

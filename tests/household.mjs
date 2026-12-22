@@ -32,7 +32,7 @@ try{
     await shot(id+'-talk')
     await click('watch')
     await wait(650);await shot(id+'-close')
-    await press('ArrowDown');await wait(470);await shot(id+'-detail')
+    await press('f');await press('ArrowDown');await wait(470);await shot(id+'-detail')
     await page.mouse.click(721,441);await click('ask-hand')
     await wait(650)
     assert.match(await page.locator('#line').textContent(),id==='mom'?/碗/:/钥匙/)

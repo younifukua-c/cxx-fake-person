@@ -24,6 +24,7 @@ try{
       await p.locator('#verbs strong').getByText(id==='dad'?'父亲':'母亲').waitFor()
     }
     await action('watch')
+    await p.waitForSelector('body[data-orbit=true]');await key('f')
     if(id==='gu'){
       await p.mouse.click(325,662)
       await key('Escape')
@@ -31,7 +32,7 @@ try{
     await shot(id+'-six')
   }
   await load(1)
-  await key('e');await key('ArrowDown')
+  await key('e');await key('f');await key('ArrowDown')
   await p.mouse.click(226,562)
   await action('ask-screen');await key('t');await action('ask-family')
   await key('t');await action('ask-contact')
