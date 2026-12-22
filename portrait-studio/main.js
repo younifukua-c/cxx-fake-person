@@ -24,7 +24,10 @@ async function start(){
  let data=initial(),id='',saved='',comparing=false
  try{
    const old=JSON.parse(localStorage.getItem(cache))
-   if(old){data=validate(old.data);id=old.id||'';saved=old.saved||''}
+   if(old){
+     data=validate(old.data);id=old.id||''
+     if(old.saved)saved=JSON.stringify(validate(JSON.parse(old.saved)))
+   }
  }catch{message('载入初始造型')}
  const history=[],later=[]
  let checkpoint='',raf
@@ -32,8 +35,16 @@ async function start(){
    cancelAnimationFrame(raf)
    raf=requestAnimationFrame(()=>view.apply(comparing?{...initial(),parts:{...defaultParts,hair:'game'}}:data).catch(e=>message(e.message)))
  }
- const panel=controls((key,value)=>{data.parts[key]=value;commit();panel.render(data,true);apply()},
-   (key,value)=>{data.values[key]=value;apply()},commit,view.frame)
+ const panel=controls((key,value)=>{
+   if(key==='gender'&&value!==data.parts.gender){
+     if(value==='female'&&data.parts.beard==='ranger')data.parts.beard='clean'
+     if(value==='male'&&data.parts.beard==='clean')data.parts.beard='ranger'
+   }
+   data.parts[key]=value;commit();panel.render(data,true);apply()
+ },(key,value)=>{data.values[key]=value;apply()},commit,async name=>{
+   if(name==='palm'&&el('fit').getAttribute('aria-pressed')!=='true')await switchFit()
+   view.frame(name)
+ },view.clearHair)
  function status(){
    el('state').textContent=saved===JSON.stringify(data)?'已保存':'本地草稿'
    el('undo').disabled=!history.length
@@ -65,7 +76,7 @@ async function start(){
  bind('clear',()=>{
    const i=panel.section()
    for(const [k] of sections[i][2])data.values[k]=0
-   for(const key of ({1:['iris'],3:['hair','beard'],4:['skin']}[i]||[]))data.parts[key]=defaultParts[key]
+   for(const key of ({1:['iris'],3:['hair','beard'],4:['skin','pigment','texture']}[i]||[]))data.parts[key]=defaultParts[key]
    commit();panel.render(data);apply()
  })
  bind('reset',()=>{data={...initial(),name:data.name};commit();panel.render(data);apply();view.frame('face')})
@@ -96,13 +107,26 @@ async function start(){
  }
  options('refTabs',{gu:'门廊','gu-barn':'谷仓','gu-turn':'三视图'},k=>original.src='/art/'+k+'.webp')
  el('refTabs').firstChild.classList.add('on')
- options('views',{front:'正面',left:'斜侧',side:'侧面',back:'背面',face:'面部',torso:'半身',full:'全身'},view.frame)
+ options('views',{front:'正面',left:'斜侧',side:'侧面',back:'背面',face:'面部',torso:'半身',hand:'手部',feet:'脚部',full:'全身'},view.frame)
  options('lightMenu',{studio:'棚拍柔光',sun:'自然日光',rain:'雨夜门廊',fire:'壁炉暖光'},(k,n)=>{
    view.light(k);el('lightBtn').lastChild.textContent=n;el('lightMenu').hidden=true
  })
  bind('lightBtn',()=>el('lightMenu').hidden=!el('lightMenu').hidden)
  bind('freeze',()=>{const live=view.pause();el('freeze').innerHTML=icon(live?'pause':'play');el('freeze').title=live?'暂停呼吸':'继续呼吸'})
  bind('coat',()=>{const bare=view.coat();el('coat').classList.toggle('on',bare);el('coat').title=bare?'穿上外套':'查看内搭'})
+ async function switchFit(){
+   const btn=el('fit')
+   if(btn.disabled)return
+   btn.disabled=true
+   try{
+     const active=await view.toggleFit()
+     btn.classList.toggle('on',active)
+     btn.setAttribute('aria-pressed',String(active))
+     btn.lastChild.textContent=active?'返回原服':'训练服'
+     el('coat').hidden=active
+   }finally{btn.disabled=false}
+ }
+ bind('fit',switchFit)
  bind('export',()=>{
    const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'})
    const link=document.createElement('a');link.href=URL.createObjectURL(file)
@@ -137,7 +161,8 @@ async function start(){
  async function save(copy){
    const next=validate({...data,name:el('rename').value.trim()||data.name})
    const record=await request(copy?'':id,next)
-   id=record.id;data.name=next.name;el('name').value=data.name
+   id=record.id;data=next;el('name').value=data.name
+   panel.render(data,true)
    saved=JSON.stringify(next);commit()
    el('savePanel').close()
    message('角色已保存在本机')
@@ -170,6 +195,14 @@ async function start(){
  el('name').value=data.name
  commit();panel.render(data)
  await view.apply(data)
+ const target=new URLSearchParams(location.search).get('view')
+ if(['hand','palm','feet','body'].includes(target)){
+   try{
+     await switchFit()
+     panel.open(target==='hand'||target==='palm'?7:5)
+     view.frame(target==='body'?'full':target,true)
+   }catch(err){message(err.message)}
+ }
  el('busy').hidden=true
  view.start()
  document.body.dataset.ready='true'

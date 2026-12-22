@@ -41,10 +41,10 @@ function curves(bytes){
 function hairMaterial(){
  return new T.ShaderMaterial({
    transparent:true,depthWrite:false,
-   uniforms:{lift:{value:new T.Vector4()},lengths:{value:new T.Vector4()},tone:{value:new T.Vector4()},shape:{value:new T.Vector4()}},
+   uniforms:Object.fromEntries(['lift','lengths','tone','shape','hairline','curve','dye'].map(k=>[k,{value:new T.Vector4()}])),
    vertexShader:`
      attribute vec3 local,flow;
-     uniform vec4 lift,lengths,tone,shape;
+     uniform vec4 lift,lengths,tone,shape,hairline,curve,dye;
      varying vec4 strand;
      void main(){
        vec3 p=position;
@@ -56,7 +56,14 @@ function hairMaterial(){
        float root=1.-smoothstep(.0,.7,t);
        float volume=lift.x*(.41+.59*t);
        float bend=(lift.y*.98+.06)*t;
-       float wave=p.y*.077+.046*p.x+seed*.55;
+       float wave=(p.y*.077+.046*p.x)*(1.+.55*curve.y)+seed*.55;
+       float temple=exp(-pow(abs(abs(p.x)-61.)/21.,2.))*front;
+       float peak=exp(-pow(abs(p.x)/15.,2.))*front;
+       p.y+=root*(hairline.x*15.*front-hairline.y*17.*peak+hairline.z*17.*temple);
+       p.y-=hairline.w*outer*(1.-band)*smoothstep(-38.,3.,p.z)*26.;
+       p.y+=curve.x*19.*smoothstep(135.,195.,p.y);
+       p.x+=t*t*outer*sign(p.x)*curve.z*19.;
+       p+=curve.w*(seed-.5)*t*vec3(12.,14.,12.)*sin(t*4.+local.z*6.);
        p.x+=bend*(5.*sin(wave)+5.6*cos(wave*1.43));
        p.z+=bend*6.*cos(wave+.07*p.z);
        p.x+=lift.z*front*(1.-.42*band)*42.+lengths.y*outer*sign(p.x)*17.*t;
@@ -72,9 +79,9 @@ function hairMaterial(){
        float b=dot(f,normalize(mat3(viewMatrix)*vec3(-.8,.89,-.65)+view));
        vec3 rim=vec3(.17,.122,.077)*exp(-49.*a*a)+vec3(.053,.094,.142)*exp(-56.*b*b);
        float variation=.38+.62*seed;
-       float salt=step(local.z,clamp(.092+tone.x*(tone.x<0.?.092:.86)+.048*outer,0.,1.));
+       float salt=step(local.z,clamp(.092+tone.x*(tone.x<0.?.092:.86)+(.048+.72*dye.z)*outer,0.,1.));
        vec3 dark=vec3(.012,.0095,.008)*exp2(tone.z*3.9);
-       vec3 base=mix(dark,vec3(.28,.26,.228),salt)*variation;
+       vec3 base=mix(dark,vec3(.28,.26,.228),salt)*variation*exp2(dye.x*vec3(2.1,.25,-.93)+2.7*t*dye.y);
        float gleam=(.035+.27*band+.11*outer)*variation*(1.+.94*tone.w);
        float coverage=smoothstep(.019,.19,t)+.68*root;
        float alpha=(.34+tone.y*.22)*min(coverage,1.)*(1.-.89*smoothstep(.58,1.,t));
@@ -98,6 +105,9 @@ export function attachHair(head){
    u.lengths.value.set(v.nape,v.side,0,0)
    u.tone.value.set(v.grey,v.density,v.strand,v.shine)
    u.shape.value.set(v.width,v.temple,v.skull,v.length)
+   u.hairline.value.set(v.line,v.widow,v.templeHair,v.sideburn)
+   u.curve.value.set(v.crown,v.waves,v.ends,v.fly)
+   u.dye.value.set(v.hue,v.tips,v.salt,0)
    old.material.opacity=.34+v.density*.22
    if(pending===style||(!pending&&current?.name===style))return
    const ticket=++revision

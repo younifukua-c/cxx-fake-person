@@ -1,5 +1,7 @@
 import * as T from '/three/three.module.js'
 import {portrait} from './model.js'
+import {fitting} from './fitting.js'
+import {appearance} from './identity.js'
 
 export async function createView(canvas){
  const actor=await portrait()
@@ -12,14 +14,17 @@ export async function createView(canvas){
  const hemi=new T.HemisphereLight(0xf7f6f4,0xbda49e,1)
  scene.add(actor.root,hemi,key,ring,bounce,key.target)
  key.castShadow=true
- Object.assign(key.shadow.camera,{left:-315,right:315,top:315,bottom:-315,near:100,far:1900})
+ const shadow=key.shadow.camera
+ Object.assign(shadow,{near:50,far:2200})
  key.shadow.mapSize.set(2048,2048)
  key.shadow.bias=-.0004
  key.shadow.normalBias=.42
- key.target.position.y=1050
+ const fill=new T.DirectionalLight(0xfff1e2,0)
+ scene.add(fill)
  const person={memory:{state:{seconds:0,patience:0}},effect:{fingers:5}}
  let yaw=-.30,pitch=0,span=351,time=5.2,live=true,removed=false,transition,zoom=0
- let prev=0
+ let prev=0,hideHair=false
+ let fit,training=false,latest,targetPart
  const pivot=new T.Vector3(0,1090,12)
  function light(id){
     const values={
@@ -32,7 +37,7 @@ export async function createView(canvas){
     bounce.color.setHex(values[2]);bounce.intensity=values[3]
     ring.color.setHex(values[4]);ring.intensity=values[5]
     hemi.intensity=values[6]
-    key.position.set(values[7]*580,1460,568)
+    key.userData.dx=values[7]*580
     ring.position.set(-values[7],1,-1.6)
     bounce.position.set(-values[7],.47,1.8)
     canvas.parentElement.dataset.light=id
@@ -47,15 +52,31 @@ export async function createView(canvas){
    camera.updateMatrixWorld()
  }
  function frame(name,instant=false){
+   targetPart=name
+   for(const b of document.querySelectorAll('#views button'))b.classList.toggle('on',b.dataset.choice===(name==='palm'?'hand':name))
+   actor.pose(person,time,0,removed,0,0)
+   actor.root.updateMatrixWorld(true)
+   const hand=training?fit.hand():actor.hand.localToWorld(new T.Vector3(0,-45,0))
+   const ear=actor.head.localToWorld(new T.Vector3(-87,60,-30))
+   const mouth=actor.head.localToWorld(new T.Vector3(0,9,91))
+   const eyes=actor.head.localToWorld(new T.Vector3(0,85,75))
+   const close={
+    hand:[-1.27,.04,211,...hand.toArray()],palm:[1.17,-.32,201,...hand.toArray()],
+    feet:training?[-.35,.54,305,0,32,64]:[-.46,.15,353,0,94,18],ear:[-1.46,.02,133,...ear.toArray()],
+    eyes:[0,0,139,...eyes.toArray()],mouth:[0,0,146,...mouth.toArray()],
+    chest:[-.58,0,602,0,862+zoom,25],neck:[-.25,0,265,0,1036+zoom,20],
+    profile:[-Math.PI/2,0,325,0,1106+zoom,0],backProfile:[-1.95,0,736,0,846+zoom,0]
+   }[name]
    const shift=zoom
-   const angles={front:0,left:-.73,side:-Math.PI/2,back:Math.PI,right:.73}
-   const full=name==='full',face=name==='face',torso=name==='torso'
-   const target=full||face||torso?yaw:angles[name]
+   const angles={front:0,left:-.73,side:-Math.PI/2,back:Math.PI,right:.73,rear:2.65}
+   const full=name==='full',face=name==='face'||name==='hair',torso=name==='torso'
+   const target=close?close[0]:full||face||torso?(instant?yaw:-.22):angles[name]
    const angle=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
    const from=[yaw,pitch,span,...pivot.toArray()]
-   const to=[yaw+angle,0,full?1660:torso?870:face?346:span,0,
+   const to=[yaw+angle,0,full?1660:torso?870:name==='hair'?423:face?346:span,0,
      full?555+shift*.52:torso?856+shift*.85:1090+shift,full?0:12]
-   if(!full&&!torso&&!face){to[3]=pivot.x;to[4]=pivot.y;to[5]=pivot.z}
+   if(close)to.splice(1,5,...close.slice(1))
+   else if(!full&&!torso&&!face){to[3]=pivot.x;to[4]=pivot.y;to[5]=pivot.z}
    const start=performance.now()
    transition=now=>{
      const a=instant?1:T.MathUtils.smoothstep(now-start,0,235)
@@ -68,7 +89,19 @@ export async function createView(canvas){
  }
  function draw(){
    actor.pose(person,time,0,removed,0,0)
+   // Keep the light and shadow frustum together when looking below the chest.
+   const y=T.MathUtils.clamp(pivot.y,150,1090)
+   key.target.position.set(pivot.x,y,pivot.z)
+   key.position.set(pivot.x+key.userData.dx,y+410,pivot.z+568)
+   const radius=span>960?810:span>480?540:315
+   if(shadow.right!==radius){
+     Object.assign(shadow,{left:-radius,right:radius,top:radius,bottom:-radius})
+     shadow.updateProjectionMatrix()
+   }
+   for(const child of actor.head.children)if(child.isLineSegments)child.layers.set(hideHair?1:0)
    aim()
+   fill.position.copy(camera.position).sub(pivot)
+   fill.intensity=.72*(1-T.MathUtils.smoothstep(pivot.y,700,915))
    gl.render(scene,camera)
  }
  function tick(now){
@@ -91,7 +124,7 @@ export async function createView(canvas){
    pivot.addScaledVector(up.setFromMatrixColumn(camera.matrixWorld,1),y*u)
  }
  canvas.onpointerdown=e=>{
-   transition=null
+   transition=targetPart=null
    canvas.setPointerCapture(e.pointerId)
    drag={x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey}
  }
@@ -106,27 +139,45 @@ export async function createView(canvas){
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.ondblclick=()=>frame('face')
  canvas.addEventListener('wheel',e=>{
-   e.preventDefault();transition=null
+   e.preventDefault();transition=targetPart=null
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
+   if(!e.ctrlKey&&!e.metaKey){
+     pivot.y=T.MathUtils.clamp(pivot.y-T.MathUtils.clamp(span*.0017,.17,.9)*delta,15,1240+zoom)
+     return
+   }
    const r=canvas.getBoundingClientRect(),u=e.clientX-r.left-r.width/2,v=e.clientY-r.top-r.height/2
-   const next=T.MathUtils.clamp(span*Math.exp(.0015*e.deltaY),60,1750)
-   // Account for the depth of the chosen facial surface. At macro zoom,
-   // even the difference between nose and iris would cause visible drift.
+   const next=T.MathUtils.clamp(span*Math.exp(.0015*delta),60,1750)
+   // Anchor on the selected surface, including toes, hands and garments.
    aim()
    const ray=new T.Raycaster()
    ray.setFromCamera(new T.Vector2(2*u/r.width,-2*v/r.height),camera)
-   const hit=ray.intersectObject(actor.face,false)[0]
-   const depth=hit?-hit.point.applyMatrix4(camera.matrixWorldInverse).z-camera.position.distanceTo(pivot):0
-   const width=s=>s*(1+depth/Math.max(794,s*1.95))
-   const f=(width(next)-width(span))/span
-   pan(u*f,v*f);span=next
+   const targets=[]
+   actor.root.traverseVisible(o=>{if(o.isMesh&&o.layers.test(camera.layers))targets.push(o)})
+   const hit=ray.intersectObjects(targets,false)[0]
+   if(hit&&next<span){
+     pivot.copy(hit.point)
+     pan(u*next/span,v*next/span)
+   }else pan(u*(next/span-1),v*(next/span-1))
+   span=next
  },{passive:false})
  const apply=async data=>{
    const p=data.values,offset=.60*p.legs+.38*p.torso+.13*p.neckY
-   if(span<570)pivot.y+=offset-zoom
+   if(span<570&&pivot.y>800)pivot.y+=offset-zoom
    zoom=offset
+   latest=data
+   if(training)fit.apply(appearance(data),data.parts)
    await actor.apply(data)
+   if(targetPart==='hand'||targetPart==='palm')frame(targetPart,true)
  }
- return {apply,light,frame,draw,start:()=>gl.setAnimationLoop(tick),stop:()=>gl.setAnimationLoop(null),
+ async function toggleFit(){
+   fit??=await fitting(actor)
+   training=!training
+   if(training)fit.apply(appearance(latest),latest.parts)
+   fit.visible(training)
+   frame(['feet','hand','chest','neck'].includes(targetPart)?targetPart:'full',true)
+   return training
+ }
+ return {apply,light,frame,draw,toggleFit,clearHair:on=>{hideHair=on},start:()=>gl.setAnimationLoop(tick),stop:()=>gl.setAnimationLoop(null),
     pause:()=>live=!live,coat:()=>removed=!removed,actor,
     snapshot:()=>{draw();return canvas.toDataURL('image/webp',.91)}}
 }

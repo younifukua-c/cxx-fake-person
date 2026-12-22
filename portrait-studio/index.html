@@ -25,14 +25,16 @@
     <div class="group"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做" data-icon="redo"></button><button id="reset" title="还原全部" data-icon="reset">还原</button></div>
     <div class="group"><button id="reference" data-icon="picture">原画</button><button id="compare" data-icon="split" title="按住看基础模型">按住对比</button></div>
   </div>
-  <div id="lights" class="group"><button data-icon="sun" title="切换灯光" id="lightBtn">棚拍柔光</button><button id="freeze" data-icon="pause" aria-label="暂停呼吸" title="暂停呼吸"></button><button id="coat" data-icon="coat" title="查看内搭" aria-label="脱外套"></button></div>
+  <div id="lights" class="group"><button data-icon="sun" title="切换灯光" id="lightBtn">棚拍柔光</button><button id="freeze" data-icon="pause" aria-label="暂停呼吸" title="暂停呼吸"></button><button id="fit" aria-pressed="false" title="查看 MetaHuman 身体、手脚和体型" data-icon="body">训练服</button><button id="coat" data-icon="coat" title="查看内搭" aria-label="脱外套"></button></div>
   <div id="lightMenu" hidden></div>
-  <div class="foot"><div class="group" id="views"></div><div class="hint">左键环绕　 /　 滚轮缩放　 /　 右键平移　 /　 双击回到脸部</div></div>
+  <div class="foot"><div class="group" id="views"></div><div class="hint">滚轮上下看　 /　 Ctrl + 滚轮缩放　 /　 左键环绕　 /　 右键平移</div></div>
   <div class="spec"><i></i> WEBGL　·　2K SKIN</div>
   <aside id="plate" hidden><div id="refTabs"></div><img alt="顾卫东造型原画" src="/art/gu.webp"></aside>
  </section>
  <aside class="panel">
+  <div id="identity"></div>
   <div id="tabs"></div>
+  <div id="find"><input id="paramSearch" placeholder="搜索参数" type="search" autocomplete="off" aria-label="搜索参数"><div id="suggest" hidden></div></div>
   <div id="scroll">
    <div id="assets"></div>
    <div class="label"><h3 id="paramTitle"></h3><button id="clear" data-icon="reset">重置本组</button></div>

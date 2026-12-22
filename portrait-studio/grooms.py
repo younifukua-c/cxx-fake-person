@@ -43,9 +43,7 @@ def attributes(asset):
     return out
 
 
-STYLES = ['Hair_M_Layered','Hair_S_Messy','Hair_M_BobMessy','Hair_L_MessyClumps',
-          'Hair_M_SideSweptFringe','Hair_S_SlickBack','Hair_S_Casual','Hair_S_SweptUp',
-          'Hair_S_BrushCut','Hair_M_BobCurly']
+STYLES = sorted(p.name for p in (ROOT / 'Hair').glob('Hair_*') if (p / (p.name+'.uasset')).is_file())
 
 
 def curves(key):
@@ -85,7 +83,9 @@ def curves(key):
             out.extend((round(x*167/width*32),round((198+(z-top)*168/width)*32),
                         round((y*10.86-18)*32)))
     result = OUTPUT / (key+'.strand')
-    result.write_bytes(struct.pack('<I',count)+out.tobytes())
+    temp = result.with_suffix('.tmp')
+    temp.write_bytes(struct.pack('<I',count)+out.tobytes())
+    temp.replace(result)
     print(key, len(roots), count, round(top,1), round(width,1), flush=True)
 
 
@@ -95,6 +95,8 @@ if __name__ == '__main__':
     subprocess.run(['ffmpeg','-v','error','-y','-i',str(tex),'-frames:v','1','-lossless','1',
                     '-c:v','libwebp',str(OUTPUT/'head.webp')],check=True)
     for style in STYLES:
+        if (OUTPUT / (style+'.strand')).exists():
+            continue
         try:
             curves(style)
         except ValueError as e:

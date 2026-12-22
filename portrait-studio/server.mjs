@@ -3,13 +3,14 @@ import {readFile,writeFile,readdir,mkdir,rename} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {extname,join} from 'node:path'
-import {validate,resources} from './schema.js'
+import {validate} from './schema.js'
+import {hairs} from './hairstyles.js'
 
-const port=2051,host='127.0.0.1:'+port
+const port=process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051,host='127.0.0.1:'+port
 const root=fileURLToPath(new URL('..',import.meta.url)),studio=join(root,'portrait-studio')
 const vault=join(studio,'characters'),cache='E:/temp/Pineveil/Studio'
 const types={'.json':'application/json','.js':'text/javascript','.css':'text/css','.html':'text/html',
- '.svg':'image/svg+xml','.webp':'image/webp','.strand':'application/octet-stream'}
+ '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.strand':'application/octet-stream'}
 const validId=id=>/^[a-f0-9-]{36}$/.test(id)
 const load=async id=>JSON.parse(await readFile(join(vault,id+'.json'),'utf8'))
 await mkdir(vault,{recursive:true})
@@ -48,10 +49,13 @@ createServer(async(req,res)=>{
   if(req.method!=='GET'||!/^\/[a-zA-Z0-9_./-]*$/.test(path)||path.includes('..'))throw Error()
   let file
   if(path==='/')file=join(studio,'index.html')
+  else if(path==='/cache/wrist.json')file=join(cache,'wrist.json')
+  else if(path==='/cache/fit.json')file=join(cache,'fit.json')
+  else if(/^\/cache\/Body_(Basecolor|Normal|SRMF)\.png$/.test(path))file=join(root,'Unreal/Saved/SkinStudies/ranger/MH_GuWeidong/Maps',path.slice(7))
   else if(path==='/play')file=join(root,'public/index.html')
-  else if(/^\/thumb\/[\w-]+\.webp$/.test(path)&&Object.hasOwn(resources.hair,path.slice(7,-5)))file=join(cache,path.slice(7))
+  else if(/^\/thumb\/[\w-]+\.webp$/.test(path)&&Object.hasOwn(hairs,path.slice(7,-5).replace(/-back$/,'')))file=join(cache,path.slice(7))
   else if(/^\/studio\/[\w-]+\.(js|css)$/.test(path))file=join(studio,path.slice(8))
-  else if(path==='/cache/head.webp'||(path.endsWith('.strand')&&path.startsWith('/cache/')&&Object.hasOwn(resources.hair,path.slice(7,-7))))file=join(cache,path.slice(7))
+  else if(path==='/cache/head.webp'||(path.endsWith('.strand')&&path.startsWith('/cache/')&&Object.hasOwn(hairs,path.slice(7,-7))))file=join(cache,path.slice(7))
   else if(/^\/src\/(?:(?:core|ui|render)\/)?[\w-]+\.js$|^\/src\/stories\/[\w-]+\.json$/.test(path))file=join(root,path)
   else if(/^\/three\/three\.(module|core)\.js$/.test(path))file=join(root,'node_modules/three/build',path.slice(7))
   else file=join(root,'public',path)

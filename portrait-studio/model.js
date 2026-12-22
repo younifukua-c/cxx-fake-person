@@ -3,24 +3,31 @@ import {bodyControls,sculptFace} from './sculpt.js'
 import {complexion} from './surface.js'
 import {attachHair} from './groom.js'
 import {sections,validate} from './schema.js'
+import {appearance,identityShape} from './identity.js'
+import {handAssets} from './hands.js'
 
 export async function portrait(amber=false){
  const person=await inspectionPerson('gu',amber)
  const face=person.root.getObjectByName('MH_GuWeidong')
  const head=face.parent,neck=head.parent,spine=neck.parent,pelvis=spine.parent
  const eyes=head.children.find(c=>c.geometry?.attributes.optical)
- const outfit=bodyControls(pelvis,spine,neck,head),hair=attachHair(head)
- const shade=await complexion(face,eyes)
+ const hair=attachHair(head)
+ const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handAssets()])
+ const outfit=bodyControls(pelvis,spine,neck,head,assets)
  let previous={}
  async function apply(data){
-   const {parts,values}=validate(data)
-   const v=Object.fromEntries(Object.entries(values).map(([key,x])=>[key,x/100]))
+   const checked=validate(data),{parts}=checked
+   const v=appearance(checked)
    const changed=i=>sections[i][2].some(([k])=>v[k]!==previous[k])
-   if(changed(0)||changed(1)||changed(2)||v.neck!==previous.neck)sculptFace(face,eyes,v)
-   if(changed(5)||v.head!==previous.head)outfit(v)
+   const global=['years','female','wear'].some(k=>v[k]!==previous[k])
+   if(global||changed(0)||changed(1)||changed(2)||changed(6)||
+     ['neck','beardLength','fold','foldLength'].some(k=>v[k]!==previous[k]))sculptFace(face,eyes,v,shape)
+   if(global||changed(5)||changed(7)||v.head!==previous.head||changed(4)||
+      previous.pigment!==parts.pigment||previous.texture!==parts.texture)outfit.apply(v,parts)
    shade(parts,v)
-   previous=v
+   previous={...v,pigment:parts.pigment,texture:parts.texture}
    await hair(parts.hair,v)
  }
- return {...person,apply,face,head}
+ function pose(...args){person.pose(...args);outfit.pose()}
+ return {...person,apply,face,head,pose,hand:outfit.hand,bodyMaps:assets}
 }

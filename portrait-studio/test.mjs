@@ -3,9 +3,16 @@ import {strict as assert} from 'node:assert'
 import {readFile,unlink} from 'node:fs/promises'
 import {initial,ids,validate} from './schema.js'
 const storage='E:/temp/Pineveil/Studio/'
-const path='http://127.0.0.1:2051/'
+const path='http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/'
 assert.throws(()=>validate({...initial(),values:{}}))
 assert.throws(()=>validate({...initial(),parts:{...initial().parts,hair:'../bad'}}))
+assert.throws(()=>validate({...initial(),values:{...initial().values,years:103}}))
+const legacy={...initial(),format:'pineveil.gu.studio/1'}
+delete legacy.parts.gender
+delete legacy.values.years
+delete legacy.values.browGap
+legacy.values.spacing=-42
+assert.deepEqual(validate(legacy),{...initial(),values:{...initial().values,spacing:-42}})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:900}})
 p.setDefaultTimeout(14000)
@@ -37,18 +44,31 @@ async function save(copy=false){
 try{
  await p.goto(path);await ready()
  await click('#freeze')
+ await click('[aria-label="展开全部发型"]')
+ assert.equal(await p.locator('.tiles img').count(),40)
+ await p.waitForFunction(()=>Array.from(document.querySelectorAll('.tiles img')).every(i=>i.naturalWidth>0))
+ await click('[aria-label="切换缩略图角度"]')
+ await p.waitForFunction(()=>Array.from(document.querySelectorAll('.tiles img')).every(i=>i.src.endsWith('-back.webp')&&i.naturalWidth>0))
+ await click('[aria-label="束辫"]');await select('Hair_S_LowPonytail')
+ await click('[aria-label="卷发"]')
  await select('Hair_M_BobMessy')
  await move('volume',32);await move('curl',45);await move('grey',21)
  await click('#undo');assert.equal((await draft()).data.values.grey,0)
  await click('#redo');assert.equal((await draft()).data.values.grey,21)
+ await select('female');await move('years',57);await move('wear',18)
+ await p.fill('#paramSearch','眉距');await p.press('#paramSearch','Enter')
+ await move('browGap',62)
+ await select('6');await move('earTip',43)
+ await select('7');await move('thumb',54);await move('nails',22)
+ await select('3');await click('[aria-label="束辫"]');await select('Hair_S_LowPonytail')
  await select('0');await move('width',-23);await move('jaw',36)
- await select('2');await move('nose',-39)
+ await select('2');await move('nose',-39);await move('smileArc',28)
  await select('1');await move('spacing',30);await select('olive')
- await select('4');await select('field');await move('normal',32)
+ await select('4');await select('field');await move('normal',32);await move('fold',55)
  await click('#lightBtn');await click('[data-choice=rain]');await click('#reference')
  await snap('ref')
  await click('#reference')
- await select('5');await move('shoulders',46);await move('slope',36);await move('legs',35)
+ await select('5');await move('shoulders',46);await move('slope',36);await move('legs',35);await move('bust',30)
  await snap('form')
  const a=await save()
  await move('neckY',23);const other=await save(true);assert.notEqual(a.id,other.id)
