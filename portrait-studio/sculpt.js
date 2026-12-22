@@ -23,7 +23,7 @@ export function sculptFace(face,eyes,v,shape){
     y+v.eyeHeight*6+v.tilt*dx*.18+s*v.eyeBias*2.8,z-v.depth*4]
  }
  deform(eyes,(p,i,x,y,z)=>p.setXYZ(i,...socket(x,y,z,Math.sign(x))))
- const warp=(offset,whisker)=>(p,i,x,y,z)=>{
+ const warp=offset=>(p,i,x,y,z)=>{
    const s=Math.sign(x),u=Math.abs(x),mask=ramp(z,26,65)
    const orbit=bell((u-34)/25,(y-82)/19)*mask
    const inner=ramp(orbit,.08,.54)
@@ -63,8 +63,18 @@ export function sculptFace(face,eyes,v,shape){
    b+=eyebrow*(v.browArc*6*bell((u-36)/12)+v.browTail*8*ramp(u,29,52)+v.browSize*.56*browY)
    const dx=u-33,dy=y-80,upper=ramp(dy,-1,2)
    const edge=bell((Math.abs(dx)-14)/6,dy/6)*mask
-   const tipShape=dx>0?v.outerTip:v.innerTip
-   a+=s*Math.sign(dx)*edge*tipShape*3.6
+   const outer=dx>0
+   const tipShape=outer?v.outerTip:v.innerTip
+   const reach=outer?v.outerReach+s*.46*v.eyeLengthBias:v.innerReach
+   const wing=bell((Math.abs(dx)-15)/8.6,dy/10)*mask
+   const tail=bell((Math.abs(dx)-15)/4.9,dy/6.9)*mask
+   const opening=outer?v.outerAperture:v.innerAperture
+   // Spread the pull into the surrounding canthus while keeping the tear
+   // duct and outer corner clear of the iris. Pinching tapers the lid edges.
+   a+=s*Math.sign(dx)*(edge*tipShape*2.3+wing*reach*4.35)
+   b+=tail*(outer?v.outerHook:v.innerHook)*3.15+edge*dy*opening*.52+
+      (outer?wing*s*v.eyeSlantBias*2.75:0)
+   c+=mask*bell(dx/15)*(-2.7*v.lidFold*bell((dy-8.2)/2.9)+2.4*v.lowerRoll*bell((dy+7)/3.1))
    b+=edge*(dx<0?3.4*v.innerEye:0)-edge*dy*.36*tipShape+
      eyelid*(v.eyeArc*(dx*dx/32-1.5)+(upper*v.lidTop-(1-upper)*v.lidBase)*2.7+
        v.lidPeak*dx*dy*.043)
@@ -75,6 +85,14 @@ export function sculptFace(face,eyes,v,shape){
    const peak=bell((u-7)/5,(y-10)/5)*mask
    const corner=bell((u-25)/8,(y-6)/8)*mask
    const lipEdge=bell((y-6)/7)*mask*(1-ramp(u,25,34))
+   const lipWing=bell((u-19)/8.5,(y-6)/8)*mask
+   const sideStretch=bell((u-27)/12,(y-6)/11)*mask
+   a+=s*sideStretch*(v.cornerReach*6.5+s*v.cornerLengthBias*3.8)
+   b+=v.cornerHook*4.1*bell((u-27)/5.2,(y-6)/6.8)*mask+
+     (y-6)*v.flank*.57*lipWing-v.smileWidth*3.1*lipWing+v.lipSlope*x*.156*lipEdge
+   c+=v.cornerDepth*4.6*corner+mask*bell(u/20)*(
+     v.upperRim*3.5*bell((y-10)/3.3)+v.lowerRim*3.8*bell((y-1)/3.8))+
+     v.lipNotch*3*mask*bell(x/5,(y-8.7)/3)
    a+=x*(v.bridgeWidth*.23*bell(x/13,(y-60)/22)*mask+v.tipWidth*.34*tip)+
      v.noseShift*5*tip+s*(v.mouthTaper*4*corner+v.bowSpan*3.3*peak)
    b+=v.noseTilt*5*tip+v.nostril*4*bell((u-16)/7,(y-32)/9)*mask+
@@ -87,14 +105,10 @@ export function sculptFace(face,eyes,v,shape){
    a+=s*(ear*(v.earFlare*10+v.earSize*(u-78)*.19+v.earRim*4*ramp(u,83,95))+point*7*v.earTip+lobe*4*v.lobeWidth)
    b+=ear*(v.earY*9+v.earSize*(y-58)*.21+s*v.earBias*4)+point*v.earTip*16-lobe*v.lobe*8
    c+=ear*(v.earZ*8+v.earTilt*.24*(y-57)+v.earSize*(z+30)*.18)-point*5*v.earTip
-   if(whisker&&y<60){
-     const t=[0,.48,.48,1][i%4]*v.beardLength
-     b-=t*(y<0?7:2.6);c+=t*1.1
-   }
    p.setXYZ(i,a+offset[i*3]*v.female,b+offset[i*3+1]*v.female,c+offset[i*3+2]*v.female)
  }
- deform(face,warp(shape.shift,false))
- deform(face.children.find(c=>c.isLineSegments),warp(shape.stubble,true))
+ deform(face,warp(shape.shift))
+ deform(face.children.find(c=>c.isLineSegments),warp(shape.stubble))
 }
 
 export function bodyControls(pelvis,spine,neck,head,assets){

@@ -7,6 +7,7 @@ import {appearance,identityShape} from './identity.js'
 import {handAssets} from './hands.js'
 import {dressPreview} from './wardrobe.js'
 import {attachAccessories} from './accessories.js'
+import {createBeard} from './whiskers.js'
 
 export async function portrait(amber=false){
  const person=await inspectionPerson('gu',amber)
@@ -18,6 +19,7 @@ export async function portrait(amber=false){
  const outfit=bodyControls(pelvis,spine,neck,head,assets)
  const dress=dressPreview(spine,pelvis,neck)
  const jewelry=attachAccessories(face)
+ const beard=createBeard(face)
  let previous={}
  async function apply(data){
    const checked=validate(data),{parts}=checked
@@ -25,8 +27,10 @@ export async function portrait(amber=false){
    dress(parts)
    const changed=i=>sections[i][2].some(([k])=>v[k]!==previous[k])
    const global=['years','female','wear'].some(k=>v[k]!==previous[k])
-   if(global||changed(0)||changed(1)||changed(2)||changed(6)||
-     ['neck','beardLength','fold','foldLength'].some(k=>v[k]!==previous[k]))sculptFace(face,eyes,v,shape)
+   const reshaped=global||changed(0)||changed(1)||changed(2)||changed(6)||
+     ['neck','fold','foldLength'].some(k=>v[k]!==previous[k])
+   if(reshaped)sculptFace(face,eyes,v,shape)
+   beard(parts,v,reshaped)
    if(global||changed(5)||changed(7)||v.head!==previous.head||changed(4)||
       previous.pigment!==parts.pigment||previous.texture!==parts.texture)outfit.apply(v,parts)
    shade(parts,v)

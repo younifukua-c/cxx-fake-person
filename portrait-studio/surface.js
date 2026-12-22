@@ -20,14 +20,14 @@ export async function complexion(face,eyes){
    compose(shader)
    Object.assign(shader.uniforms,{srmf:{value:srmf},tone,fiber,skinLight,creasesA,creasesB,pigment,roots,detail,tint,lesions})
    shader.uniforms.turtleneck=turtleneck
-   shader.vertexShader='attribute vec3 rest; uniform float turtleneck;\n'+shader.vertexShader.replace('vHead=position;', 'vHead=rest;')
+   shader.vertexShader='attribute vec3 rest; attribute float beardMask; varying float whisker; uniform float turtleneck;\n'+shader.vertexShader.replace('vHead=position;', 'vHead=rest; whisker=beardMask;')
      .replace('#include <project_vertex>',`
         transformed.xz*=1.-.72*turtleneck*(1.-smoothstep(-124.,-66.,rest.y));
         #include <project_vertex>
      `)
-   shader.fragmentShader='uniform sampler2D srmf; uniform vec4 tone,fiber,skinLight,creasesA,creasesB,pigment,roots,detail,tint,lesions;\n'+shader.fragmentShader
+   shader.fragmentShader='varying float whisker; uniform sampler2D srmf; uniform vec4 tone,fiber,skinLight,creasesA,creasesB,pigment,roots,detail,tint,lesions;\n'+shader.fragmentShader
     .replace(/float shade=mask\*max\([^;]+;/,
-      'float chinSpot=exp(-.017*u*u-.066*pow(abs(h+9.),2.)); float shade=min(.91,mask*max(.76*brow*fiber.x,(1.-lip)*max(.67*moustache*fiber.y,max(.53*beard,.61*chinSpot)*fiber.z)));')
+      'float shade=min(.91,max(mask*.76*brow*fiber.x,(1.-lip)*whisker));')
     .replace('float fatigue=','float fatigue=detail.x*')
     .replace('1.+.39*furrow','1.+.39*furrow*tone.w')
     .replace('*crow*smoothstep','*crow*creasesA.x*smoothstep')
@@ -125,7 +125,6 @@ export async function complexion(face,eyes){
    skinLight.value.set(rough+.24*v.rough,light*(1+v.spec*.96),soft*(1+v.soft),0)
    const n=strength*(parts.skin==='silk'?.59:.94)*(1+v.normal*.96)*Math.max(.31,1+stress*.43)
    skin.normalScale.set(n,-n)
-   const b=parts.beard,d=1+v.beard*.68
-   fiber.value.set(1+v.browHair*.73,b==='clean'||b==='chin'?0:d,b==='clean'||b==='lip'?0:d,parts.hair==='none'?0:1)
+   fiber.value.set(1+v.browHair*.73,0,0,parts.hair==='none'?0:1)
  }
 }

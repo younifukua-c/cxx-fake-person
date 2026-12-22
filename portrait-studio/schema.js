@@ -3,6 +3,8 @@ import {accessoryOptions,noAccessories} from './ornaments.js'
 import {shapeValues} from './jewel-fit.js'
 import {hairs} from './hairstyles.js'
 import {validateStory} from './story.js'
+import {beardOptions,beardNames,beardFields,followCut} from './beards.js'
+import {eyeFields,lipFields} from './features.js'
 const previous = [
  ['轮廓','头形与骨相',[
  ['head','头部大小','小','大'],['skull','颅顶高度','低','高'],['width','脸宽','窄','宽'],['length','脸长','短','长'],
@@ -51,7 +53,9 @@ const extra=[
  ['belly','腹部前突','收紧','突出'],['back','背厚','薄','厚'],['seat','臀部厚度','薄','厚'],['forearm','前臂围度','细','粗'],
  ['thigh','大腿围度','细','粗'],['calf','小腿围度','细','粗'],['ankle','脚踝宽度','细','粗'],['footWidth','鞋楦宽度','窄','宽']]
 ]
-export const sections=previous.map(([name,label,fields],i)=>[name,label,[...fields,...extra[i]]])
+const additions=[[],eyeFields,lipFields,beardFields,[],[]]
+const addedIds=new Set(additions.flat().map(([key])=>key))
+export const sections=previous.map(([name,label,fields],i)=>[name,label,[...fields,...extra[i],...additions[i]]])
 sections.push(['耳朵','耳廓与耳垂',[
  ['earTip','耳尖程度','圆润','尖翘'],['earSize','耳朵大小','小','大'],['earY','耳位高度','低','高'],['earZ','耳位前后','后移','前移'],
  ['earFlare','招风程度','贴头','外展'],['earTilt','耳廓倾角','向后','向前'],['earRim','耳轮宽度','窄','宽'],['lobe','耳垂长度','短','长'],
@@ -63,18 +67,18 @@ sections.push(['耳朵','耳廓与耳垂',[
  ['handAge','手纹与青筋','细腻','粗粝'],['handTone','手部肤色','深','浅']]])
 export const ids=[...common.map(a=>a[0]),...sections.flatMap(s=>s[2].map(a=>a[0]))]
 export const zero=Object.fromEntries(ids.map(id=>[id,range(id)[2]]))
-export const format='pineveil.gu.studio/6'
+export const format='pineveil.gu.studio/7'
 export const resources={
  ...closet,...accessoryOptions,
  hair:hairs,gender:{male:'男',female:'女'},
  pigment:{base:'原肤',ivory:'象牙白',rose:'冷白',sand:'暖黄',honey:'蜜色',tan:'古铜',umberSkin:'深棕',ebony:'深黑'},
  texture:{original:'原生',porcelain:'瓷肌',velvet:'细腻',grain:'粗粝',acne:'痘痘',crater:'凹坑',speckle:'雀斑',pock:'麻子'},
- beard:{ranger:'短须',chin:'下巴短须',lip:'唇须',clean:'剃净'},
+ beard:beardNames,...beardOptions,
  iris:{umber:'深茶',walnut:'浅褐',olive:'榛绿',slate:'灰蓝'},
  skin:{natural:'自然',dew:'雨夜',field:'风霜',silk:'柔和'}
 }
 export const base='MH_GuWeidong'
-export const defaultParts={...originals,...noAccessories,hair:'Hair_L_MessyClumps',gender:'male',pigment:'base',texture:'original',beard:'ranger',iris:'umber',skin:'natural'}
+export const defaultParts={...originals,...noAccessories,...followCut,hair:'Hair_L_MessyClumps',gender:'male',pigment:'base',texture:'original',beard:'ranger',iris:'umber',skin:'natural'}
 export const initial=()=>({format,base,name:'顾卫东 · 习作',parts:{...defaultParts},values:{...zero},fitting:shapeValues()})
 export function validate(data){
  const legacy=data?.format==='pineveil.gu.studio/1'
@@ -82,20 +86,21 @@ export function validate(data){
  const v3=data?.format==='pineveil.gu.studio/3'
  const v4=data?.format==='pineveil.gu.studio/4'
  const v5=data?.format==='pineveil.gu.studio/5'
- if(data?.base!==base||(!legacy&&!v2&&!v3&&!v4&&!v5&&data.format!==format))throw Error('需要造型室第 1 至 6 版参数')
+ const v6=data?.format==='pineveil.gu.studio/6'
+ if(data?.base!==base||(!legacy&&!v2&&!v3&&!v4&&!v5&&!v6&&data.format!==format))throw Error('需要造型室第 1 至 7 版参数')
  if(typeof data.name!=='string'||!data.name.trim()||data.name.length>42)throw Error('名称需为 1 至 42 个字符')
  const parts={}
  for(const [key,options] of Object.entries(resources)){
-   const added=((legacy||v2||v3||v4)&&Object.hasOwn(accessoryOptions,key))||
+   const added=(data.format!==format&&Object.hasOwn(beardOptions,key))||((legacy||v2||v3||v4)&&Object.hasOwn(accessoryOptions,key))||
     ((legacy||v2||v3)&&Object.hasOwn(closet,key))||(legacy&&key==='gender')||((legacy||v2)&&['pigment','texture'].includes(key))
    const value=added?defaultParts[key]:data.parts?.[key]
    if(typeof value!=='string'||!Object.hasOwn(options,value))throw Error('未知部件 · '+key)
    parts[key]=value
  }
  const story=validateStory(data.story)
- return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy),fitting:shapeValues(data.fitting),...(story?{story}:{})}
+ return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy,data.format!==format),fitting:shapeValues(data.fitting),...(story?{story}:{})}
 }
-export function normalize(raw,legacy=false){
+export function normalize(raw,legacy=false,beforeV7=false){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('参数格式无效')
  const out={...zero}
  // Drafts opened while the v2 editor was being assembled precede the
@@ -103,6 +108,7 @@ export function normalize(raw,legacy=false){
  const curves=['innerTip','outerTip','eyeArc','lidTop','lidBase','lidPeak','smileArc','mouthTaper','lipArc','bowSpan']
  const early=!legacy&&curves.every(k=>!Object.hasOwn(raw,k))
  for(const k of legacy?previous.flatMap(s=>s[2].map(a=>a[0])):ids){
+  if(beforeV7&&addedIds.has(k))continue
   if(early&&curves.includes(k))continue
   const n=raw[k]
   const [min,max]=range(k)

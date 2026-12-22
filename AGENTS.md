@@ -18,6 +18,7 @@
 | 环视、脱外套和翻找 | `src/ui/inspection.js` 管理一次观察，`src/render/inspection-stage.js` 管镜头和命中，`inspection-person.js`、`inspection-head.js`、`inspection-hair.js` 管身体、头部和毛发。角色 `appearance.search` 对应 `src/stories/search.json`，物证和故事条件见 `src/core/search.js` |
 | UE 角色与网页头模 | [三维观察](docs/三维观察.md)。独立工程 `Unreal/Pineveil.uproject`，`Content/Python/household.json` 以剧本编号关联角色。`tools/inspection-faces.mjs` 转换几何，`inspection-ao.mjs` 烘焙遮蔽，`inspection-uv.mjs` 校验 UV，`inspection-textures.mjs` 转换贴图。网页和 UE 的实机验收分别记录 |
 | 独立捏脸与体型 | [造型室](portrait-studio/进度.md) 由 `portrait-studio/server.mjs` 在本机 2051 端口运行。`schema.js` 校验造型，`model.js` 组装脸、身形、毛发和皮肤，`preview.js` 仅在造型室的游戏预览中应用。人物 JSON 保存在本机，不能参与抽取。 |
+| 造型室胡须和眼唇 | `portrait-studio/beards.js` 定义胡型与分区，`whiskers.js` 将胡须绑定到脸部三角面，`features.js` 管眼唇预设，`sculpt.js` 塑形，`face-panel.js` 展示选项。用 `beard-cards.mjs --publish` 更新缩略图，`features-test.mjs`、`parts-test.mjs` 和 `audit.mjs` 验证实际画面。 |
 | 角色背景故事 | `portrait-studio/story-editor.js` 管保存窗口和本地富文本编辑，`story.js` 校验故事格式和生成摘要。故事仅用于角色档案，长文存取和游戏预览用 `node portrait-studio/story-test.mjs` 验证。 |
 | 造型室手模与训练服 | `portrait-studio/hand_mesh.py` 从本机身体 DNA 生成 E 盘缓存，`hands.js` 共用手型，`fitting-shape.js` 管体型形变，`fitting.js` 和 `training-kit.js` 管完整身体和训练服。验收运行 `fit-test.mjs` 和 `fit-geometry.mjs`，部件与滑块用 `parts-test.mjs` 和 `audit.mjs`。 |
 | 造型室衣橱 | `portrait-studio/clothes.js` 登记单品和套装，`closet-panel.js` 管试穿，`wardrobe.js` 管部件与轮廓，`textiles.js` 管面料。用 `closet-cards.mjs` 生成实拍缩略图，`wardrobe-test.mjs` 和 `test.mjs` 验证换装、存读与游戏预览。 |

@@ -15,6 +15,7 @@ p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
 p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const tab=async i=>{await p.click('#tabs [data-id="'+i+'"]');await p.waitForTimeout(390)}
+const beards=async()=>{await p.getByRole('button',{name:'胡须',exact:true}).click();await p.waitForTimeout(390)}
 const draft=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.studio.draft.1')))
 async function ready(){await p.waitForSelector('body[data-ready=true]');await p.click('#freeze')}
 try{
@@ -74,6 +75,10 @@ try{
      return out
    },[i,keys])
    const result=await measure(null)
+   if(i===3){
+     await beards()
+     result.push(...await measure(null))
+   }
    if(i===0){
      await p.getByText('暂隐头发',{exact:true}).click()
      await p.click('[data-choice=side]');await p.waitForTimeout(420)
@@ -96,7 +101,7 @@ try{
    const expected=initial()
    for(let i=0;i<sections.length;i++){
      await tab(i)
-     const values=await p.evaluate(i=>{
+     const setFields=()=>p.evaluate(i=>{
        const out={}
        for(const box of document.querySelectorAll('.row input[type=number]')){
          if(i!==0&&box.closest('#identity'))continue
@@ -105,7 +110,11 @@ try{
        }
        return out
      },i)
-     Object.assign(expected.values,values)
+     Object.assign(expected.values,await setFields())
+     if(i===3){
+       await beards()
+       Object.assign(expected.values,await setFields())
+     }
    }
    assert.deepEqual((await draft()).data,expected)
    await p.click('#save');await p.fill('#rename',label);await p.click('#confirm')

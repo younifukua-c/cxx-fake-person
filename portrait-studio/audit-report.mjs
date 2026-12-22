@@ -6,6 +6,8 @@ import {ids,sections,resources,common} from './schema.js'
 import {groups,finishes,pieces,jewelrySets} from './ornaments.js'
 import {shapeValues,fitFields} from './jewel-fit.js'
 import {closet} from './clothes.js'
+import {zones} from './beards.js'
+import {eyeLooks,lipLooks} from './features.js'
 
 const dir='E:/temp/Pineveil/Studio/'
 const read=async name=>JSON.parse(await readFile(dir+name+'.json','utf8'))
@@ -42,6 +44,11 @@ function choices(samples,groupNames,lookup){
  }
 }
 choices(await read('parts'),{hair:'发型',beard:'胡须',pigment:'肤色',texture:'皮肤表面',skin:'皮肤质感',iris:'虹膜',gender:'性别'},resources)
+const names=Object.fromEntries(Object.entries(zones).map(([key,[name]])=>[key,'分区胡型 · '+name]))
+const styles=Object.fromEntries(Object.entries(zones).map(([key,[,styles]])=>[key,styles]))
+const labels=looks=>Object.fromEntries(Object.keys(looks).map(name=>[name,name]))
+choices(await read('features'),{...names,eyeLooks:'眼型',lipLooks:'唇形',study:'组合'},
+ {...styles,eyeLooks:labels(eyeLooks),lipLooks:labels(lipLooks),study:{patrol:'雨夜护林'}})
 choices(await read('wardrobe'),{set:'服装套装',jacket:'外衣',lining:'内搭',trousers:'裤装',boots:'鞋靴'},{...closet,set:closet.jacket})
 choices(await read('accessories'),{...groups,suite:'配饰套组',metal:'金属',stone:'宝石',lens:'镜片'},{...pieces,suite:jewelrySets,...finishes})
 console.log('Controls and options',rows.length-1)

@@ -102,6 +102,20 @@ main{height:calc(100dvh - 68px);display:grid;grid-template-columns:minmax(0,1fr)
 .tiles button.on:before{content:'✓';position:absolute;top:4px;right:4px;border-radius:50%;background:var(--accent);width:18px;height:18px;color:#15171c;font-size:12px;line-height:18px;font-weight:700;z-index:1}
 .tiles button:hover{border-color:#fff9}
 .swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.feature-start{grid-template-columns:repeat(3,minmax(0,1fr))}
+.patrol-study{width:100%;justify-content:space-between;background:linear-gradient(110deg,#38312a,#242527);color:var(--accent);border:1px solid #e6c08636;margin-top:11px;font-size:14px;font-weight:600;letter-spacing:.05em;padding:11px 12px}
+.patrol-study span{font-size:12px;color:#dfd8cd;font-weight:400;letter-spacing:0}
+.patrol-study span:after{content:' ›';color:var(--accent)}
+.beard-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.beard-cards button{border:1px solid var(--line);padding:0;display:grid;gap:0;overflow:hidden;font-size:12px;background:#22272e}
+.beard-cards button.on,.beard-cards button:hover{color:var(--accent);border-color:var(--edge)}
+.beard-cards img{width:100%;aspect-ratio:1.5;object-fit:cover}
+.beard-cards span{padding:4px 0}
+.beard-cards .on span{background:#e3bd8019}
+.zone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.zone-grid label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;color:#b9c3cc;font-size:12px}
+.zone-grid select{border:1px solid var(--line);color:var(--ink);background:#23272e;border-radius:6px;padding:8px 3px;cursor:pointer;font:inherit}
+.zone-grid select.edited{border-color:var(--edge);color:var(--accent)}
 .swatches button{font-size:13px;background:#24282e;border-color:var(--line);padding:9px 1px;gap:5px}
 .swatches i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #fff3}
 #assets:not(:empty){padding-bottom:20px;border-bottom:1px solid var(--line)}

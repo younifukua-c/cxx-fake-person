@@ -33,6 +33,10 @@ try{
    await click('#tabs [data-id="'+i+'"]')
    await sleep(430)
    if(group==='hair')await click('[aria-label="展开全部发型"]')
+   if(group==='beard'){
+     await page.getByRole('button',{name:'胡须',exact:true}).click()
+     await sleep(450)
+   }
    const signatures=new Set()
    for(const id of Object.keys(resources[group])){
      const q='button[data-id="'+id+'"]'

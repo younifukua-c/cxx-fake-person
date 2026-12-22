@@ -7,6 +7,8 @@ import {originals} from './clothes.js'
 import {icon} from './icons.js'
 import {maxFileBytes,sizeMessage} from './story.js'
 import {savePanel} from './story-editor.js'
+import {beardKeys,followCut} from './beards.js'
+import {patrolFeatures} from './features.js'
 
 const el=id=>document.getElementById(id)
 const bind=(id,act)=>el(id).onclick=act
@@ -56,7 +58,14 @@ async function start(){
      if(value==='female'&&data.parts.beard==='ranger')data.parts.beard='clean'
      if(value==='male'&&data.parts.beard==='clean')data.parts.beard='ranger'
    }
-   if(key==='outfit'){
+   if(key==='patrolLook'){
+     Object.assign(data.parts,followCut,{beard:'patrol'})
+     for(const field of beardKeys)data.values[field]=0
+     Object.assign(data.values,patrolFeatures)
+   }
+   else if(key==='beard')Object.assign(data.parts,followCut,{beard:value})
+   else if(key==='features')Object.assign(data.values,value)
+   else if(key==='outfit'){
      if(el('fit').getAttribute('aria-pressed')==='true')switchFit()
      setCoat(Object.hasOwn(value,'lining')&&!Object.hasOwn(value,'jacket'))
      Object.assign(data.parts,value)
@@ -119,8 +128,13 @@ async function start(){
    const i=panel.section()
    if(i===clothesTab)Object.assign(data.parts,originals)
    else if(i===jewelTab){Object.assign(data.parts,noAccessories);data.fitting=shapeValues()}
+   else if(i===3){
+     for(const [key] of sections[3][2])if(beardKeys.includes(key)===panel.beardMode())data.values[key]=0
+     if(panel.beardMode())Object.assign(data.parts,followCut,{beard:defaultParts.beard})
+     else data.parts.hair=defaultParts.hair
+   }
    else for(const [k] of sections[i][2])data.values[k]=0
-   for(const key of ({1:['iris'],3:['hair','beard'],4:['skin','pigment','texture']}[i]||[]))data.parts[key]=defaultParts[key]
+   for(const key of ({1:['iris'],4:['skin','pigment','texture']}[i]||[]))data.parts[key]=defaultParts[key]
    commit();panel.render(data);apply()
  })
  bind('reset',()=>{data={...initial(),name:data.name};commit();panel.render(data);apply();view.frame(panel.section()===clothesTab?'full':'face')})
@@ -253,6 +267,9 @@ async function start(){
  if(target==='wardrobe')panel.open(clothesTab)
  if(target==='accessories')panel.open(jewelTab)
  if(target==='story')el('save').click()
+ if(target==='beard')panel.open(3,true)
+ if(target==='eyes')panel.open(1)
+ if(target==='mouth')panel.open(2)
  if(['hand','palm','feet','body'].includes(target)){
    try{
      await switchFit()

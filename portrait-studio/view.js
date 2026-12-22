@@ -59,7 +59,9 @@ export async function createView(canvas){
    const hand=training?fit.hand():actor.hand.localToWorld(new T.Vector3(0,-45,0))
    const ear=actor.head.localToWorld(new T.Vector3(-87,60,-30))
    const mouth=actor.head.localToWorld(new T.Vector3(0,9,91))
+   const beard=actor.head.localToWorld(new T.Vector3(0,-7,84))
    const eyes=actor.head.localToWorld(new T.Vector3(0,85,75))
+   const portrait=actor.head.localToWorld(new T.Vector3(0,46,79))
    const jewel=actor.head.localToWorld(new T.Vector3(name==='leftJewel'?85:-85,44,-23))
    const tip=actor.head.localToWorld(new T.Vector3(0,40,84))
    const close={
@@ -68,7 +70,9 @@ export async function createView(canvas){
     coatView:[-.39,.045,1005,0,837+zoom,6],pants:[-.27,.06,864,0,339+.3*(latest?.values.legs??0),18],
     hand:[-1.27,.04,211,...hand.toArray()],palm:[1.17,-.32,201,...hand.toArray()],
     feet:training?[-.35,.54,305,0,32,64]:[-.46,.15,353,0,94,18],ear:[-1.46,.02,133,...ear.toArray()],
-    eyes:[0,0,139,...eyes.toArray()],mouth:[0,0,146,...mouth.toArray()],
+    eyes:[0,0,111,...eyes.toArray()],mouth:[0,0,110,...mouth.toArray()],
+    beard:[-.06,0,124,...beard.toArray()],beardCard:[-.08,0,97,...beard.toArray()],
+    portraitDetail:[-.04,0,187,...portrait.toArray()],
     chest:[-.58,0,602,0,862+zoom,25],neck:[-.25,0,265,0,1036+zoom,20],
     profile:[-Math.PI/2,0,325,0,1106+zoom,0],backProfile:[-1.95,0,736,0,846+zoom,0]
    }[name]

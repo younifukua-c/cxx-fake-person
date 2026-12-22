@@ -1,0 +1,67 @@
+import {beardNames,resolveCut,zones,followCut} from './beards.js'
+import {lookValues} from './features.js'
+
+function element(box,tag,cls,text){
+ const el=document.createElement(tag)
+ el.className=cls
+ if(text)el.textContent=text
+ box.append(el)
+ return el
+}
+function heading(parent,title,note){
+ const bar=element(parent,'div','label')
+ element(bar,'h3','',title)
+ element(bar,'small','',note)
+ return bar
+}
+export function cutShelf(parent,parts,choose,focus){
+ const custom=Object.keys(zones).some(key=>parts[key]!=='auto')
+ const study=element(parent,'button','patrol-study','雨夜护林')
+ element(study,'span','','套用眼型、嘴角和胡须')
+ study.title='只调整眼型、唇形和胡须，按 Ctrl+Z 可撤销'
+ study.onclick=()=>{choose('patrolLook');focus('portraitDetail')}
+ const head=heading(parent,'胡型',Object.keys(beardNames).length+' 款')
+ element(head,'span','',custom?'混搭 · '+beardNames[parts.beard]:beardNames[parts.beard])
+ const cards=element(parent,'div','beard-cards')
+ for(const [id,title] of Object.entries(beardNames)){
+   const active=parts.beard===id
+   const b=element(cards,'button',active?'on':'')
+   b.dataset.id=id;b.title=title
+   b.setAttribute('aria-pressed',String(active))
+   const image=element(b,'img','')
+   image.alt='';image.src='/studio/wear/beard'+id+'.webp'
+   element(b,'span','',title)
+   b.onclick=()=>choose('beard',id)
+ }
+ const cut=resolveCut(parts)
+ const base=resolveCut({...parts,...followCut})
+ const label=heading(parent,'分区混搭','')
+ if(custom)element(label,'button','','恢复原款').onclick=()=>choose('beard',parts.beard)
+ const options=element(parent,'div','zone-grid')
+ for(const [key,[title,list]] of Object.entries(zones)){
+   const row=element(options,'label','',title)
+   const select=element(row,'select','')
+   select.setAttribute('aria-label',title+'胡型')
+   select.dataset.zone=key
+   select.add(new Option('随款 · '+list[base[key]],'auto'))
+   for(const [id,name] of Object.entries(list))select.add(new Option(name,id))
+   select.value=parts[key]
+   select.classList.toggle('edited',parts[key]!=='auto')
+   select.onchange=()=>choose(key,select.value)
+   select.title=title+' · '+list[cut[key]]
+ }
+}
+export function featureShelf(parent,presets,title,values,choose){
+ const head=heading(parent,title+'起点','')
+ const blank=lookValues(presets,{})
+ element(head,'button','','还原'+title).onclick=()=>choose('features',blank)
+ const grid=element(parent,'div','swatches feature-start')
+ for(const [name,preset] of Object.entries(presets)){
+   const next={...blank,...preset}
+   const active=Object.keys(next).every(key=>values[key]===next[key])
+   const b=element(grid,'button',active?'on':'',name)
+   b.dataset.look=name
+   b.setAttribute('aria-pressed',String(active))
+   b.onclick=()=>choose('features',next)
+ }
+}
