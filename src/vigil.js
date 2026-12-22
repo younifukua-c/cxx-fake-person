@@ -21,7 +21,7 @@ import {caption,msg,loadLanguage} from './languages.js'
 import {$,btn,heading} from './ui/controls.js'
 import {pauseMenu,outcomeMenu} from './ui/results.js'
 import {conversation,displayName,followUps,papers} from './ui/dialogue.js'
-import {mountOverlay,positions,alignToPerson,describeView,markDestination,updateTime,visitTime} from './ui/overlay.js'
+import {mountOverlay,identify,positions,alignToPerson,describeView,markDestination,updateTime,visitTime} from './ui/overlay.js'
 import {bindInput} from './ui/input.js'
 
 const stage=$('#stage'),line=$('#line'),aside=$('#aside'),choices=$('#choices'),scrim=$('#scrim')
@@ -602,7 +602,7 @@ function point(u,v){
   props.cancel()
   markDestination(room.frame(),actor.go([x,y]))
 }
-const dragging=bindInput(stage,{active,paused:()=>paused||camp?.blocked(),act,hover,point,moveCamera})
+const dragging=bindInput(stage,{active,identify,paused:()=>paused||camp?.blocked(),act,hover,point,moveCamera})
 stage.addEventListener('pointermove',e=>{
   if(!run||view!=='room'||!e.shiftKey||camp.blocked()||actor.person.walking||actor.person.active)return
   const box=stage.getBoundingClientRect()

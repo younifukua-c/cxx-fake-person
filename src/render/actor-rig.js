@@ -68,9 +68,9 @@ export function actorRig(scene,id){
     const lookingDown=motion==='wait' ? .105 : holding ? .145 : .036
     nod=mix(nod,working?.24:study?-.085:lookingDown)
     const glance=sin(t*.85)*.67+.33*sin(t*1.87)
-    head.rotation.set(nod-.204+.041*sin(t*2.1)-.105*step-.27*rising,
+    head.rotation.set(nod-.145+.031*sin(t*2.1)-.091*step-.27*rising,
       turn+(study?.69:motion==='listen'?.09:.32)*glance*relaxed-shoulderYaw*.52,
-      .052*sin(t*1.38)+.05*g.weight+.037*relaxed)
+      .039*sin(t*1.38)+.041*g.weight+.016*relaxed)
     const equipped=p.profile.equipment?.includes('rifle')
     rifle.visible=equipped||isSeated&&p.seatTask==='clean'
     bowl.visible=holds&&!p.holding&&!p.transfer

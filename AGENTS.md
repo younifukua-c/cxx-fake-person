@@ -13,7 +13,7 @@
 | 人物技能、动作门槛、家具占地和座位 | `src/stories/skills.json`、`actions.json`、`furniture.json` 与 `src/core/skills.js`、`furniture.js` |
 | 行走、碰撞、站稳、开箱和递物 | `src/core/` 下的 `room.js`、`navigation.js`、`gait.js`、`handling.js` |
 | 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用接触点和姿态，`lodge-style.js` 切换，`illustration.js` 合成，`props.js` 道具，`lens.js` 镜头 |
-| 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 与 `miniature-*.js` 处理立体造型。剪影见 `woodcut-cast.js` 与 `woodcut-puppet.js` |
+| 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 处理立体造型。`miniature-profile.js` 定义头部截面和五官形状，`miniature-head.js` 生成网格与表情，`miniature-hair.js` 生成发束，`miniature-costume.js` 与 `miniature-fabric.js` 处理服装。可选版画用 `woodcut-cast.js`、`woodcut-puppet.js` 和 `woodcut-portrait.js`，认人头像复用同一图集索引 |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
 | 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
 | 标题、收藏、管理页、远行与调查界面 | `src/ui/` 下的 `title.js`、`archive.js`、`campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`ledger.css` |

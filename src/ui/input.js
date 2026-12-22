@@ -5,7 +5,7 @@ const shortcuts={Escape:'escape',KeyV:'style',KeyR:'reset-camera',KeyE:'observe'
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
-export function bindInput(stage,{active,paused,act,hover,point,moveCamera}){
+export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identify}){
   let drag=null
   function coords(e){
     const r=stage.getBoundingClientRect()
@@ -23,10 +23,13 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera}){
   document.addEventListener('keydown',e=>{
     if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
     unlockAudio()
+    if(e.code==='KeyC'&&!paused()){identify(true);return}
     const command=shortcuts[e.code]
     if(command){e.preventDefault();act(command)}
   })
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)act('pause')})
+  document.addEventListener('keyup',e=>{if(e.code==='KeyC')identify(false)})
+  window.addEventListener('blur',()=>identify(false))
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){identify(false);act('pause')}})
   stage.oncontextmenu=e=>e.preventDefault()
   stage.ondblclick=()=>act('reset-camera')
   stage.onwheel=e=>{

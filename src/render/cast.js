@@ -8,7 +8,7 @@ import {actorRig} from './actor-rig.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
 const {sin}=Math
-const amber=new URLSearchParams(location.search).get('figures')==='amber'
+const amber=new URLSearchParams(location.search).get('figures')!=='olive'
 
 function model(scene,id,maps,w){
   const rig=actorRig(scene,id)

@@ -4,10 +4,28 @@ import {tasks} from '../core/actions.js'
 import {feet} from '../core/room.js'
 import {height} from '../core/gait.js'
 import {W,H,clamp} from '../render/lens.js'
+import {portraitRow} from '../render/woodcut-portrait.js'
 import {displayName} from './dialogue.js'
 import {$,btn,handoff} from './controls.js'
 
 const subjects={}
+let identifying=false
+
+export function identify(held){
+  identifying=held&&document.body.dataset.view==='room'
+  if(!identifying)$('#residents').classList.remove('identifying')
+}
+
+// Stack only colliding badges, in scene units, without moving hit boxes.
+function badge(el,p,left,top,occupied){
+  const row=portraitRow(p.profile.appearance.model)
+  el.classList.toggle('portrait',row!=null)
+  if(row!=null)el.style.setProperty('--face-y',row*100/3+'%')
+  let lift=p.active?44:0
+  while(occupied.some(([x,y])=>Math.abs(x-left)<128&&Math.abs(y-top+lift)<46))lift+=48
+  occupied.push([left,top-lift])
+  el.style.setProperty('--raise',lift/W*100+'cqw')
+}
 const icons=[
   ['kitchen','stove','kitchen',693,205],['drawer','drawer','cabinet',1005,399],
   ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
@@ -31,6 +49,9 @@ export function mountOverlay(slots){
 
 export function positions(frame,world,pointed,panel,elapsed){
   const {x,y,scale}=frame
+  const showNames=identifying&&!panel
+  const occupied=[]
+  $('#residents').classList.toggle('identifying',showNames)
   for(const p of world.all){
     const el=subjects[p.id]
     el.hidden=!!p.absent||p.visibility<.42
@@ -41,7 +62,9 @@ export function positions(frame,world,pointed,panel,elapsed){
     el.style.height=height(p)*scale/H*100+'%'
     const selected=pointed===p.id
     const reason=p.reactionLabel||(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))
-    const title=p.id==='zhou'?msg('player'):msg('person.'+p.profileId,p.name)+' · '+reason
+    const name=displayName(p)
+    if(showNames)badge(el,p,x+p.x*scale,y+(feet(p)-1.08*height(p))*scale,occupied)
+    const title=showNames?name:p.id==='zhou'?msg('player'):name+' · '+reason
     if(el.firstChild.textContent!==title)el.firstChild.textContent=title
     el.classList.toggle('show',selected||p.id==='zhou'&&elapsed<5.5||!!p.reactionLabel&&!panel&&!p.focus)
   }
@@ -72,6 +95,7 @@ export function alignToPerson(frame,p,hideStore){
 }
 
 export function describeView(view,film,rounds){
+  identify(false)
   document.body.dataset.view=view
   const close=view==='close'
   $('#return').innerHTML=icon('back')+(film?msg('stopInspect'):msg('returnHall'))+' <kbd>Esc</kbd>'

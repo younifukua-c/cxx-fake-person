@@ -5,6 +5,10 @@ import {depth} from '../core/gait.js'
 
 const up=Math.sqrt(1-depth*depth)
 const ink='#08131d',navy='#122b38',paper='#ffdc96',gold='#ffab46'
+const skin={
+  zhou:['#eea660','#9f482b'],dad:['#cd7e47','#743a26'],
+  gu:['#c77a48','#793b2f'],mom:['#edaa6b','#984b2d']
+}
 const dyes={
   zhou:['#397b96','#21546d','#78b3c3'],
   gu:['#ff6116','#b83b11','#ffb438'],
@@ -27,35 +31,54 @@ function along(c,a,b){
 }
 function boot(c,at,dir){
   c.save();c.translate(at[0],at[1]);c.scale(dir<0?-1:1,1)
-  const toe=62+Math.abs(dir)*101
+  const toe=58+Math.abs(dir)*82
   cut(c,ink,-39,-64,32,-62,52,-10,toe,-4,toe-18,22,-44,25)
-  cut(c,navy,39,-22,toe-8,-3,toe-39,4)
+  cut(c,'#52352a',-30,-60,28,-60,45,-7,toe-7,1,toe-17,11,-32,15)
+  cut(c,'#ab6632',-27,-48,27,-56,-15,-39,-26,-6)
+  cut(c,'#cc8753',31,-16,toe-6,-1,toe-38,4)
+  cut(c,ink,-35,1,36,-22,6,6,-32,14)
   cut(c,'#b06937',-52,22,toe-14,19,toe-23,26,-52,29)
   c.restore()
 }
-function leg(c,a,b,d,dir,near){
+function leg(c,a,b,d,dir,near,id){
+  const fabric=id==='zhou'?'#463630':id==='gu'?'#35372b':id==='dad'?'#24313a':'#42282c'
   const length=along(c,a,b)
   cut(c,ink,-68,-44,72,-32,40,length+18,33,length+46,-50,length+24,-58,length-7)
-  if(near)cut(c,navy,-68,3,-50,5,-51,length-13)
-  cut(c,ink,27,62,84,47,76,136,42,152)
+  cut(c,fabric,-60,0,62,0,23,length*.67,31,length-19,-12,length-6,-41,length-74,-57,length-19)
+  cut(c,ink,-54,length-48,23,length-23,-18,length-16)
+  if(near)cut(c,'#bd895a',-62,10,-55,10,-51,length*.63)
+  if(id==='gu'||id==='zhou'){
+    cut(c,ink,24,54,75,47,71,132,29,147)
+    cut(c,fabric,31,61,68,58,65,119,33,135)
+    cut(c,'#9c704a',32,59,68,54,42,71)
+  }
   c.restore()
   const drop=along(c,b,d)
   cut(c,ink,-40,-27,46,-29,35,drop-78,45,drop-62,31,drop+4,-35,drop+8,-37,drop-92,-61,drop-65)
-  cut(c,navy,-38,33,-12,16,-39,60)
-  cut(c,navy,-45,drop-79,32,drop-108,34,drop-92)
+  cut(c,fabric,-37,-6,32,3,18,drop-70,-29,drop-60,0,drop-85,-31,drop-112)
+  cut(c,ink,-36,38,16,12,-33,57)
+  cut(c,ink,-24,drop-117,26,drop-92,13,drop-69)
+  cut(c,'#684f39',-43,drop-73,18,drop-97,-24,drop-66)
   c.restore()
   boot(c,d,dir)
 }
 
 function arm(c,part,id,holding){
   const [body,shade,light]=dyes[id]
-  const {a,b,w,palm}=part
+  const {a,b,w,palm,sign}=part
+  const [lit,warm]=skin[id]
   const rain=id==='gu',short=id==='zhou'
   const h=along(c,a,b)
   cut(c,ink,-48,-13,-17,-45,43,-21,54,h+7,-39,h+32,-57,h-45)
   cut(c,body,-39,-10,-21,-31,32,-8,47,h-11,-32,h+19,-47,h-43)
   cut(c,shade,-41,16,-21,41,-6,h+6,-33,h+17)
-  cut(c,light,24,-9,33,-7,43,h-68)
+  cut(c,light,24,-9,33,-7,43,h*.55)
+  cut(c,shade,15,h*.4,39,h*.33,13,h*.61,46,h*.58,15,h*.8)
+  cut(c,shade,-36,h*.59,33,h*.72,-37,h*.74)
+  if(rain){
+    cut(c,ink,-13,18,26,25,24,59,3,72,-16,56)
+    cut(c,gold,-6,29,20,33,17,54,3,62,-9,53)
+  }
   if(short){
     cut(c,ink,-51,h-25,54,h-44,54,h-7,-49,h+13)
     cut(c,light,-51,h-27,50,h-51,53,h-31,-49,h-11)
@@ -63,17 +86,29 @@ function arm(c,part,id,holding){
   c.restore()
   const t=along(c,b,w)
   cut(c,ink,-42,-22,34,-24,39,t+10,-34,t+17)
-  if(!short){
+  if(short){
+    cut(c,warm,-33,-9,27,-19,31,t,-25,t,-35,t*.29)
+    cut(c,lit,-22,-6,26,-16,24,t-14,-4,t-2,8,t*.28)
+    cut(c,paper,25,-1,29,t*.57,15,11)
+    cut(c,navy,-46,-14,37,-27,44,-8,-39,12)
+    cut(c,light,-47,-13,38,-31,40,-20,-38,0)
+  }else{
     cut(c,body,-34,-18,29,-12,rain?65:44,t+6,-39,t-8)
     cut(c,shade,-32,18,-3,65,-8,t-9,-38,t-9)
     cut(c,ink,-27,t-17,35,t-61,13,t-13)
-    cut(c,light,23,-9,31,-8,56,t-9)
+    cut(c,light,23,-9,31,-8,rain?56:41,t-9)
+    cut(c,shade,-35,t-30,41,t-26,37,t-13,-29,t-7)
   }
   c.restore()
   const n=along(c,w,palm)
-  cut(c,ink,-26,-10,24,-7,33,n-7,16,n+33,-14,n+40,-31,n+18)
-  cut(c,ink,-8,n-24,-46,n-24,-55,n+9,-33,n-3,-12,n+12)
-  if(holding)cut(c,paper,-47,n-24,-16,n-27,-32,n-20)
+  c.scale(sign,1)
+  cut(c,ink,-27,-10,26,-7,34,n-3,18,n+33,-13,n+39,-29,n+19)
+  cut(c,warm,-22,-9,16,-7,26,n-7,13,n+24,-10,n+30,-21,n)
+  cut(c,lit,-15,-9,14,-6,23,n-11,6,n+13,3,n-7,-22,n-10)
+  cut(c,ink,-17,n-27,-39,n-17,-45,n+6,-30,n+8,-9,n-2)
+  cut(c,lit,-21,n-26,-33,n-14,-36,n+1,-26,n-4,-1,n-15)
+  cut(c,ink,7,n+32,13,n+2,15,n+20)
+  if(holding)cut(c,paper,-39,n-15,-22,n-26,-26,n-17)
   c.restore()
 }
 
@@ -91,7 +126,7 @@ function pack(c,lean){
 }
 function torso(c,id,shoulders,hip,forward,t){
   const [color,shade,light]=dyes[id]
-  const dir=forward[0]<0?-1:1,side=Math.abs(forward[0])
+  const dir=forward[0]<-.08?-1:1,side=Math.abs(forward[0])
   const facing=forward[2]>0,guest=id==='gu',mom=id==='mom'
   const length=along(c,shoulders,hip)
   c.scale(dir*(1-.23*side),Math.max(.59,length/309))
@@ -101,11 +136,12 @@ function torso(c,id,shoulders,hip,forward,t){
     cut(c,ink,-57,239,-134,257,-253,288+wave,-185,303+wave,-234,381+wave,-64,303)
     cut(c,gold,-80,253,-232,289+wave,-193,276+wave)
   }
-  cut(c,ink,-148,-8,-56,-63,60,-61,146,-12,115,224,150,357,12,333,-141,362,-110,236)
+  cut(c,ink,-143,2,-65,-59,57,-60,143,-6,110,224,128,333,12,308,-128,325,-106,236)
   cut(c,color,-135,0,-65,-54,52,-48,131,-6,113,126,87,242,-114,252,-103,129)
   cut(c,shade,-120,19,-41,114,-68,96,-31,208,40,236,-108,246,-100,137)
   cut(c,light,-110,-12,-57,-48,29,-47,-55,-37)
-  cut(c,ink,-71,-37,11,27,69,-21,52,-53,-38,-60)
+  const front=side*74
+  cut(c,ink,-66,-37,front+11,36,front+64,-19,52,-53,-38,-60)
   cut(c,ink,118,47,89,146,105,125,81,205,114,138)
   if(guest){
     cut(c,color,-116,175,78,176,130,130,179,435,10,329,-77,450,-68,349,-178,481,-119,225)
@@ -116,56 +152,64 @@ function torso(c,id,shoulders,hip,forward,t){
     cut(c,light,-149,-92,-49,-116,100,-76,8,-86,-72,-91)
     cut(c,shade,-118,-27,44,-47,-57,9)
     cut(c,ink,-85,-23,-61,-23,-80,101,-67,147,-105,108)
-    if(!facing)pack(c,side*.65)
+    if(facing){
+      cut(c,ink,110,-18,42,51,6,131,-93,215,-93,192,-11,114)
+      cut(c,'#79503a',91,-2,35,49,0,119,-93,199,8,127,45,53)
+      cut(c,light,60,32,70,40,51,64,39,54)
+      cut(c,shade,-95,236,-25,226,-27,289,-103,299)
+      cut(c,ink,-92,234,-23,225,-42,245,-89,253)
+      cut(c,light,-85,235,-38,231,-85,245)
+      cut(c,light,78,186,93,146,99,256)
+    }else pack(c,side*.65)
   }else if(mom){
     cut(c,paper,-119,167,120,158,171,454,-170,448)
     cut(c,'#e1a461',-105,178,-31,203,-84,235,-154,439)
     cut(c,ink,-126,170,114,152,123,164,-125,188)
-    cut(c,paper,-96,169,-228,124,-212,198,-119,174,-193,301,-143,259)
+    cut(c,paper,-96,169,-210,131,-198,183,-119,174,-193,301,-143,259)
+    cut(c,light,-87,-26,-44,48,8,36,-53,35)
+    cut(c,shade,0,60,78,130,16,98,-100,144)
+    if(facing){
+      cut(c,'#cb8045',-76,247,50,240,45,328,-39,341,-71,323)
+      cut(c,paper,-68,257,42,250,39,322,-36,334,-65,316)
+      cut(c,'#bd6438',-157,421,162,427,163,436,-158,430)
+    }else{
+      cut(c,shade,-70,188,13,208,68,185,-25,203,42,330,-32,229,-79,321,-46,212)
+    }
   }else if(id==='dad'){
     cut(c,ink,-127,-14,-95,-33,16,61,71,-37,118,-12,143,312,-116,303)
-    cut(c,'#784425',-95,-22,19,54,40,21,4,124)
-    cut(c,shade,-118,37,-78,51,-98,113)
+    cut(c,'#293138',-109,2,-8,96,-25,235,-96,261,-71,235,-119,216)
+    cut(c,'#384044',110,13,40,86,21,239,117,247,76,231,96,169)
+    if(facing){
+      cut(c,'#9a4d2b',-94,-29,front+10,32,66+front*.47,-12,front+8,127)
+      cut(c,shade,-28,34,front+32,47,front+8,68)
+      for(let y=140;y<259;y+=43)disk(c,front+5,y,6,gold)
+      cut(c,navy,-100,153,-31,151,-45,181,-98,197)
+    }else cut(c,'#384044',-99,15,0,-12,100,10,13,162)
   }else{
     cut(c,ink,-118,228,125,210,139,319,80,297,61,323,-139,306)
     cut(c,'#e4ae5e',-120,232,112,219,115,235,-115,245)
     cut(c,'#b47340',-104,246,-47,243,-37,317,-100,319)
     cut(c,ink,-109,251,-45,247,-74,278)
-    if(facing)cut(c,navy,32,32,55+46*side,221,57+46*side,199)
+    if(facing){
+      cut(c,navy,-83,-40,front+5,39,-52,59)
+      cut(c,light,-83,-41,front-4,30,-48,24)
+      cut(c,shade,front+26,-32,front+63,40,front+12,31)
+      cut(c,navy,front,29,front+8,29,front+22,222,front+15,224)
+      for(let y=61;y<206;y+=43)disk(c,front+y*.087,y,4.6,gold)
+      cut(c,shade,-86,69,-12,68,-12,132,-54,150,-89,138)
+      cut(c,navy,-90,75,-8,68,-15,85,-46,97,-89,89)
+      disk(c,-47,86,4.8,gold)
+      cut(c,navy,-30,207,77,172,28,207,89,204,81,217)
+    }else{
+      cut(c,shade,-127,4,9,44,120,13,22,59,8,196,-22,53)
+      cut(c,light,-95,8,12,42,112,14,4,47)
+    }
+    cut(c,'#944924',-111,232,128,213,127,246,-101,255)
+    cut(c,'#ffbe5b',front-11,220,front+24,216,front+28,247,front-8,249)
+    cut(c,ink,front-5,227,front+18,224,front+19,240,front-4,243)
   }
   c.restore()
 }
-function portrait(c,id,p,at,face,look){
-  const parent=id==='mom'||id==='dad'
-  const hair=parent?paper:ink
-  const k=Math.abs(face[0]),nose=86+35*k
-  const tilt=Math.atan2(look[0]-at[0],at[1]-look[1])
-  c.save()
-  c.translate(at[0],at[1]);c.scale(face[0]<0?-1:1,1)
-  c.rotate((face[0]<0?-1:1)*tilt*.64+.1*(p.gait?.velocity||0))
-  cut(c,ink,-42,-58,39,-72,44,14,2,39,-48,21)
-  cut(c,ink,-87,-84,-80,-151,-34,-193,53,-185,90,-137,82,-98,nose,-60,79,-57,67,-13,1,-13,-56,-27)
-  if(id==='mom'){
-    disk(c,-66*k,-207,49,hair)
-    cut(c,hair,-77,-52,-105,-109,-90,-163,-60,-194,12,-212,68,-186,100,-126,45,-144,16,-103,-66,-60,-71,-19)
-    cut(c,gold,-57,-163,-21,-197,51,-181,-15,-187)
-  }else if(id==='dad'){
-    cut(c,hair,-71,-51,-137,-18,-108,-86,-161,-72,-117,-124,-133,-131,-70,-182,-105,-180,-7,-218,38,-207,96,-184,75,-174,107,-126,19,-152,-43,-100,-39,-63)
-    if(face[2]>-.46)cut(c,hair,-14,-48,17,-74,64,-84,nose,-55,80,-57,116,1,81,-12,68,46,30,7,11,36)
-    cut(c,gold,-117,-95,-44,-161,-79,-147)
-  }else{
-    const swept=id==='zhou'
-    cut(c,hair,-80,-32,-84,-78,-151,-44,-111,-112,-163,-93,-92,-162,-139,-156,-32,-216,
-      -49,-237,32,-219,92,swept?-238:-205,77,-196,144,-161,91,-160,110,-133,40,-151,48,-106,12,-126,-47,-63)
-    cut(c,navy,-127,-105,-46,-179,20,-200,-52,-160)
-    cut(c,navy,60,-189,92,-168,23,-186)
-    cut(c,paper,-133,-153,-36,-216,24,-216,-37,-207)
-    if(!swept)cut(c,ink,-48,-56,51,-29,81,-42,54,8,23,32,-13,-5)
-  }
-  if(parent&&face[2]<0)cut(c,hair,-85,-132,47,-168,78-65*k,-86,47-79*k,-31,-24,-47,-58,-35)
-  c.restore()
-}
-
 function tool(c,bone,project,type){
   if(!bone.visible)return
   if(type==='rifle'){
@@ -193,7 +237,7 @@ function tool(c,bone,project,type){
   c.restore()
 }
 
-export function silhouette(c,rig,id,p){
+export function silhouette(c,rig,id,p,portrait){
   const v=new Vector3()
   const project=(bone,x=0,y=0,z=0)=>{
     v.set(x,y,z).applyMatrix4(bone.matrixWorld)
@@ -209,15 +253,16 @@ export function silhouette(c,rig,id,p){
   const legs=limbs.map(({thigh,shin,boot})=>({
     a:project(thigh),b:project(shin),d:project(boot,0,-86),dir:direction(boot)[0]
   })).sort((a,b)=>a.d[2]-b.d[2])
-  for(const [i,limb] of legs.entries())leg(c,limb.a,limb.b,limb.d,limb.dir,i===1)
-  const arms=limbs.map(({arm,elbow,hand})=>({
+  for(const [i,limb] of legs.entries())leg(c,limb.a,limb.b,limb.d,limb.dir,i===1,id)
+  const arms=limbs.map(({arm,elbow,hand,sign})=>({
+    sign,
     a:project(arm),b:project(elbow),w:project(hand),palm:project(hand,0,-49,5)
   })).sort((a,b)=>a.a[2]-b.a[2])
   const holding=!!(p.holding||p.transfer)
   const behind=arm=>arm.a[2]<shoulders[2]-39||arm.w[2]<hip[2]-30
   for(const part of arms)if(behind(part))arm(c,part,id,holding)
   torso(c,id,shoulders,hip,direction(spine),p.elapsed)
-  portrait(c,id,p,project(head),direction(head),project(head,0,148))
+  portrait(c,project(head),direction(head),project(head,0,148))
   for(const part of arms)if(!behind(part))arm(c,part,id,holding)
   tool(c,rifle,project,'rifle')
   tool(c,knife,project,'knife')

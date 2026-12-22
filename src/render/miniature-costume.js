@@ -52,7 +52,11 @@ export function dress(spine,pelvis,id,{cut,amber}){
     [268,138,104],[312,147,90,-6],[335,144,81,-4],[350,119,74,-2],[364,86,67],
     [375,74,63,-5],[393,65,59,-11],[396,49,51,-10]
   ],0,.029)
-  form(spine,0xb36d49,[[344,47,44],[395,45,46],[450,52,53]],.018)
+  // The nape widens into the trapezius, while the front stays inside
+  // the collar when the head looks over a shoulder.
+  const throat=traveler?0x965737:mother?0xb97957:keeper?0xb5704b:0x9d6044
+  form(spine,throat,[[344,59,48,-10],[376,48,44,-8],[397,40,40,-3],
+    [419,37,40,1],[449,42,43,4],[462,45,44,5]],.018)
   if(amber)pack(spine,cut)
   if(traveler&&!amber){
     const bag=joint(spine,112,18,-94)

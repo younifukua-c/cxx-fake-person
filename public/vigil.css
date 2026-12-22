@@ -97,7 +97,9 @@ article small{color:var(--gold);letter-spacing:.15em}
 #residents,#work{position:absolute;inset:0;pointer-events:none}
 #residents button{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
 #residents span,#work span{position:absolute;color:#fff0ca;border:1px solid #d2b17784;background:#130f0cda;display:block;padding:.25em .72em;white-space:nowrap;border-radius:2em;font-size:clamp(11px,1cqw,20px);box-shadow:0 2px 7px #05080877}
-#residents span{top:0;left:50%;transform:translate(-50%,-95%);opacity:0}
+#residents span{top:-8%;left:50%;transform:translate(-50%,-100%);opacity:0}
+#residents.identifying span{display:inline-flex;align-items:center;gap:.4em;padding:.14em .72em .14em .16em;background:#100e0cf5;opacity:1;transform:translate(-50%,calc(-100% - var(--raise,0px)))}
+#residents.identifying .portrait span::before{content:"";display:block;flex:none;width:1.94em;height:1.94em;background:#e8b768 url('/art/portrait-turns.webp') 0 var(--face-y) / 400% 400% no-repeat;border:1px solid #e0a961;border-radius:50%}
 #residents button.show span{opacity:1}
 #residents [data-person=zhou] span{border-color:#eec783}
 #work span{transform:translate(-50%,-100%);background:linear-gradient(90deg,#805025 var(--done),#140e09de var(--done))}

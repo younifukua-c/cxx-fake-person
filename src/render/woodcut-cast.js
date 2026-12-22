@@ -1,3 +1,4 @@
+import {portraitFor} from './woodcut-portrait.js'
 import {Group} from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
 import {silhouette} from './woodcut-puppet.js'
@@ -24,7 +25,7 @@ function grain(c){
   return c.createPattern(tile.canvas,'repeat')
 }
 
-export function woodcutCast(){
+export function woodcutCast(faces){
   const cast=new Map(),body=layer(680,880),edge=layer(680,880)
   const paper=grain(body)
   let last=-1
@@ -36,18 +37,18 @@ export function woodcutCast(){
       const id=p.profile.appearance.model
       let actor=cast.get(p.id)
       if(actor?.id!==id){
-        actor={id,rig:actorRig(new Group(),id)}
+        actor={id,rig:actorRig(new Group(),id),portrait:portraitFor(faces,id)}
         cast.set(p.id,actor)
       }
       actor.rig.update(p,dt)
     }
   }
   function paint(c,p,h){
-    const {rig,id}=cast.get(p.id)
+    const {rig,id,portrait}=cast.get(p.id)
     body.clearRect(0,0,680,880)
     body.save()
     body.translate(340,710);body.scale(.55,.55)
-    silhouette(body,rig,id,p)
+    silhouette(body,rig,id,p,portrait)
     body.restore()
     body.globalCompositeOperation='source-atop'
     body.fillStyle=paper;body.fillRect(0,0,680,880)
