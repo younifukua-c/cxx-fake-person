@@ -19,6 +19,7 @@
     "probe": "node tests/probe.mjs"
   },
   "dependencies": {
+    "quill": "2.0.3",
     "three": "0.180.0"
   },
   "devDependencies": {

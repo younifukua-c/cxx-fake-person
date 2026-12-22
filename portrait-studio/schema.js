@@ -2,6 +2,7 @@ import {closet,originals} from './clothes.js'
 import {accessoryOptions,noAccessories} from './ornaments.js'
 import {shapeValues} from './jewel-fit.js'
 import {hairs} from './hairstyles.js'
+import {validateStory} from './story.js'
 const previous = [
  ['轮廓','头形与骨相',[
  ['head','头部大小','小','大'],['skull','颅顶高度','低','高'],['width','脸宽','窄','宽'],['length','脸长','短','长'],
@@ -62,7 +63,7 @@ sections.push(['耳朵','耳廓与耳垂',[
  ['handAge','手纹与青筋','细腻','粗粝'],['handTone','手部肤色','深','浅']]])
 export const ids=[...common.map(a=>a[0]),...sections.flatMap(s=>s[2].map(a=>a[0]))]
 export const zero=Object.fromEntries(ids.map(id=>[id,range(id)[2]]))
-export const format='pineveil.gu.studio/5'
+export const format='pineveil.gu.studio/6'
 export const resources={
  ...closet,...accessoryOptions,
  hair:hairs,gender:{male:'男',female:'女'},
@@ -80,17 +81,19 @@ export function validate(data){
  const v2=data?.format==='pineveil.gu.studio/2'
  const v3=data?.format==='pineveil.gu.studio/3'
  const v4=data?.format==='pineveil.gu.studio/4'
- if(data?.base!==base||(!legacy&&!v2&&!v3&&!v4&&data.format!==format))throw Error('需要造型室第 1 至 5 版参数')
+ const v5=data?.format==='pineveil.gu.studio/5'
+ if(data?.base!==base||(!legacy&&!v2&&!v3&&!v4&&!v5&&data.format!==format))throw Error('需要造型室第 1 至 6 版参数')
  if(typeof data.name!=='string'||!data.name.trim()||data.name.length>42)throw Error('名称需为 1 至 42 个字符')
  const parts={}
  for(const [key,options] of Object.entries(resources)){
-   const added=(data.format!==format&&Object.hasOwn(accessoryOptions,key))||
+   const added=((legacy||v2||v3||v4)&&Object.hasOwn(accessoryOptions,key))||
     ((legacy||v2||v3)&&Object.hasOwn(closet,key))||(legacy&&key==='gender')||((legacy||v2)&&['pigment','texture'].includes(key))
    const value=added?defaultParts[key]:data.parts?.[key]
    if(typeof value!=='string'||!Object.hasOwn(options,value))throw Error('未知部件 · '+key)
    parts[key]=value
  }
- return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy),fitting:shapeValues(data.fitting)}
+ const story=validateStory(data.story)
+ return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy),fitting:shapeValues(data.fitting),...(story?{story}:{})}
 }
 export function normalize(raw,legacy=false){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('参数格式无效')

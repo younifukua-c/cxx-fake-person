@@ -5,6 +5,8 @@ import {noAccessories} from './ornaments.js'
 import {shapeValues} from './jewel-fit.js'
 import {originals} from './clothes.js'
 import {icon} from './icons.js'
+import {maxFileBytes,sizeMessage} from './story.js'
+import {savePanel} from './story-editor.js'
 
 const el=id=>document.getElementById(id)
 const bind=(id,act)=>el(id).onclick=act
@@ -17,6 +19,7 @@ function message(text){
 }
 async function request(id='',data){
  const response=await fetch('/characters'+(id?'/'+id:''),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(response.status===413)throw Error(sizeMessage)
  if(!response.ok)throw Error('本地角色文件读写失败')
  return response.json()
 }
@@ -24,14 +27,24 @@ async function request(id='',data){
 async function start(){
  for(const button of document.querySelectorAll('button[data-icon]'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon))
  const view=await createView(el('portrait'))
- let data=initial(),id='',saved='',comparing=false
+ // The saved story belongs to the record, never to a shape undo step.
+ let data=initial(),id='',saved='',story,comparing=false
  try{
    const old=JSON.parse(localStorage.getItem(cache))
    if(old){
-     data=validate(old.data);id=old.id||''
+     const draft=validate({...old.data,story:old.story})
+     ;({story,...data}=draft)
+     id=old.id||''
      if(old.saved)saved=JSON.stringify(validate(JSON.parse(old.saved)))
    }
  }catch{message('载入初始造型')}
+ if(id){
+   try{story=validate(await request(id)).story}
+   catch{
+     id='';saved=''
+     message('未能读取角色原档，当前造型已作为独立草稿打开')
+   }
+ }
  const history=[],later=[]
  let checkpoint='',raf
  const apply=()=>{
@@ -77,7 +90,8 @@ async function start(){
    el('state').textContent=saved===JSON.stringify(data)?'已保存':'本地草稿'
    el('undo').disabled=!history.length
    el('redo').disabled=!later.length
-   try{localStorage.setItem(cache,JSON.stringify({data,id,saved}))}catch{message('浏览器未能保存草稿，请使用保存角色')}
+   try{localStorage.setItem(cache,JSON.stringify({data,id,saved,story:id?undefined:story}))}
+   catch{message('浏览器未能保存草稿，请使用保存角色')}
  }
  function commit(){
    const after=JSON.stringify(data)
@@ -88,7 +102,7 @@ async function start(){
    checkpoint=after;status()
  }
  function load(next,record=''){
-   data=validate(next)
+   ;({story,...data}=validate(next))
    id=record;saved=id?JSON.stringify(data):''
    checkpoint='';history.length=later.length=0
    el('name').value=data.name
@@ -165,7 +179,7 @@ async function start(){
  }
  bind('fit',switchFit)
  bind('export',()=>{
-   const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'})
+   const file=new Blob([JSON.stringify({...data,story})],{type:'application/json'})
    const link=document.createElement('a');link.href=URL.createObjectURL(file)
    link.download=data.name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  })
@@ -175,9 +189,14 @@ async function start(){
    el('saved').replaceChildren()
    if(!savedList.length)el('saved').textContent='保存的角色会出现在这里。'
    for(const item of savedList){
-     const b=document.createElement('button'),date=document.createElement('small')
-     b.textContent=item.name;date.textContent=new Date(item.at).toLocaleString('zh-CN')
-     b.append(date)
+     const b=document.createElement('button'),date=document.createElement('small'),title=document.createElement('span')
+     title.className='record-name'
+     title.textContent=item.name;date.textContent=new Date(item.at).toLocaleString('zh-CN')
+     if(item.excerpt){
+       const line=document.createElement('span')
+       line.textContent=item.excerpt;title.append(line)
+     }
+     b.append(title,date)
      b.onclick=async()=>{load(await request(item.id),item.id);el('files').close()}
      el('saved').append(b)
    }
@@ -190,31 +209,29 @@ async function start(){
    if(!file)return
    el('files').close()
    try{
-     if(file.size>16384)throw Error('造型文件过大')
+     if(file.size>maxFileBytes)throw Error(sizeMessage)
      load(JSON.parse(await file.text()));message('已导入为新草稿')
    }catch(err){message(err.message)}
    e.target.value=''
  }
- async function save(copy){
-   const next=validate({...data,name:el('rename').value.trim()||data.name})
+ async function save(copy,details={story}){
+   const next=validate({...data,...details})
    const record=await request(copy?'':id,next)
-   id=record.id;data=next;el('name').value=data.name
+   ;({story,...data}=next)
+   id=record.id;el('name').value=data.name
    panel.render(data,true)
-   saved=JSON.stringify(next);commit()
-   el('savePanel').close()
+   saved=JSON.stringify(data);commit()
    message('角色已保存在本机')
  }
+ let showSave
  bind('save',()=>{
-   el('rename').value=data.name;el('duplicate').hidden=!id
-   el('savePanel').showModal();el('rename').select()
+   showSave??=savePanel(save)
+   showSave(data.name,story,Boolean(id))
  })
- bind('confirm',()=>save(false));bind('duplicate',()=>save(true))
- el('rename').onkeydown=e=>{if(e.key==='Enter')save(false)}
  bind('preview',async()=>{
    const tab=window.open('about:blank','_blank')
    try{
      if(!id||saved!==JSON.stringify(data)){
-       el('rename').value=data.name
        await save(true)
      }
      const link='/play?seed=0&figures=olive&inspect=gu&portrait='+id
@@ -235,6 +252,7 @@ async function start(){
  const target=new URLSearchParams(location.search).get('view')
  if(target==='wardrobe')panel.open(clothesTab)
  if(target==='accessories')panel.open(jewelTab)
+ if(target==='story')el('save').click()
  if(['hand','palm','feet','body'].includes(target)){
    try{
      await switchFit()

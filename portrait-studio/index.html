@@ -6,6 +6,8 @@
 <title>雾松庄园 · 数字人造型室</title>
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/studio/style.css">
+<link rel="stylesheet" href="/editor/quill.core.css">
+<link rel="stylesheet" href="/studio/story.css">
 </head>
 <body>
 <header>
@@ -48,13 +50,42 @@
  <div id="saved"></div>
  <footer><button id="import" data-icon="up">导入 JSON</button><button id="new" data-icon="plus">新建角色</button></footer>
 </dialog>
-<dialog id="savePanel">
- <div class="label"><h2>保存角色</h2><button class="dismiss" data-icon="close" aria-label="关闭"></button></div>
- <label>角色名称<input id="rename" maxlength="42" autocomplete="off"></label>
- <footer><button id="duplicate">另存为新角色</button><button id="confirm" class="primary">保存</button></footer>
+<dialog id="savePanel" aria-labelledby="saveTitle">
+ <div class="label"><h2 id="saveTitle">保存角色</h2><button id="cancelSave" data-icon="close" aria-label="关闭"></button></div>
+ <label>角色名称<input id="rename" maxlength="42" autocomplete="off" autofocus></label>
+ <div class="story-heading"><span id="storyLabel">背景故事</span><small>选填</small><output id="storyCount">0 字</output></div>
+ <div class="manuscript">
+  <div id="storyTools" role="toolbar" aria-label="文字格式">
+   <button id="storyUndo" data-icon="undo" title="撤销"></button>
+   <button id="storyRedo" data-icon="redo" title="重做"></button>
+   <span></span>
+   <button class="ql-header" value="2" title="小标题"></button>
+   <button class="ql-bold" title="加粗 (Ctrl+B)"></button>
+   <button class="ql-italic" title="斜体 (Ctrl+I)"></button>
+   <button class="ql-underline" title="下划线 (Ctrl+U)"></button>
+   <button class="ql-strike" title="删除线"></button>
+   <span></span>
+   <button class="ql-blockquote" title="引用"></button>
+   <button class="ql-list" value="bullet" title="项目列表"></button>
+   <button class="ql-list" value="ordered" title="编号列表"></button>
+   <button class="ql-clean" title="清除格式"></button>
+   <button id="expandStory" title="展开编辑区" aria-pressed="false" data-icon="expand"></button>
+  </div>
+  <div id="story"></div>
+ </div>
+ <div id="saveError" role="alert" hidden></div>
+ <footer>
+  <span>保存在本机</span>
+  <button id="duplicate">另存为新角色</button><button id="confirm" class="primary" data-icon="save">保存</button>
+ </footer>
+ <div id="discardStory" hidden>
+  <span>还有未保存的内容。</span>
+  <button id="discardChanges">放弃更改</button><button id="resumeStory" class="primary">继续编辑</button>
+ </div>
 </dialog>
 <input type="file" accept=".json" id="file" hidden>
 <div id="toast" hidden role="status"></div>
+<script src="/editor/quill.js"></script>
 <script type="module" src="/studio/main.js"></script>
 </body>
 </html>
