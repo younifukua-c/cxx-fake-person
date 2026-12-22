@@ -9,6 +9,7 @@
   },
   "skills": {},
   "appearance": {
+    "search": {"coat":"jacket","pack":"satchel"},
     "tread": "block",
     "model": "gu",
     "height": 229,

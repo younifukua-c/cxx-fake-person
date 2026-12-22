@@ -22,6 +22,7 @@ import {$,btn,heading} from './ui/controls.js'
 import {pauseMenu,outcomeMenu} from './ui/results.js'
 import {conversation,displayName,followUps,papers} from './ui/dialogue.js'
 import {mountOverlay,identify,positions,alignToPerson,describeView,markDestination,updateTime,visitTime} from './ui/overlay.js'
+import {inspection} from './ui/inspection.js'
 import {bindInput} from './ui/input.js'
 
 const stage=$('#stage'),line=$('#line'),aside=$('#aside'),choices=$('#choices'),scrim=$('#scrim')
@@ -91,12 +92,31 @@ function signal(item){
     note(msg('soup'),msg('served'))
   }
 }
-const active=()=>view==='room'?room:view==='insert'?insert:camera
+const orbit=inspection(stage,{
+  clear:hidePanel,refresh:hud,warn:toast,now:()=>elapsed,save:()=>camp?.save(),
+  allowed:topic=>view!=='patrol'||rounds.topics().includes(topic),
+  blocked:()=>paused||camp?.blocked(),occupied:()=>!!panel||!aside.hidden,
+  open(){hidePanel();panel='kit';choices.classList.remove('atLeft')},
+  detail(shot,topic){
+    if(shot){camera.cut(shot);shade()}
+    if(topic)examine(topic)
+  }
+})
+const orbiting=()=>['close','patrol'].includes(view)&&orbit.live()
+const active=()=>view==='room'?room:view==='insert'?insert:orbiting()?orbit.lens:camera
 function align(){
   alignToPerson(room.frame(),person(),props?.box.lid>0||actor.person.task==='rummage')
 }
 function hud(){
+  if(view==='patrol'){
+    describeVisit(rounds.current(),run?.day>1?null:rounds.next,run?(run.clock?time(run.minute):''):undefined)
+    if(orbit.active)orbit.decorate()
+    else $('#action').insertAdjacentHTML('afterbegin',btn('orbit',msg('inspect.orbit')+' <kbd>F</kbd>'))
+    return
+  }
+  if(view==='room')orbit.stop()
   describeView(view,film,rounds)
+  if(view==='close')orbit.decorate()
   if(run&&!film&&(world.people.gu.person.absent||rounds&&!rounds.next||rounds&&run.day>1)){
     const decide=$('#action [data-do=decide]')
     if(decide)decide.innerHTML=icon('moon')+' 过夜 <kbd>Q</kbd>'
@@ -109,6 +129,7 @@ function shade(){
 function hidePanel(){
   panel=''
   choices.hidden=true
+  delete choices.dataset.kit
   aside.hidden=true
   choices.innerHTML=''
 }
@@ -138,6 +159,7 @@ function inspect(fromBack=false){
   seen=true
   lastLook=elapsed
   hud();shade()
+  orbit.begin(person(),fromBack)
 }
 function startInsert(shot,seconds,after){
   hidePanel()
@@ -300,6 +322,7 @@ async function nextVisit(visit=rounds.next){
   if(!visit){if(run)camp.show('night');else end('admit');return}
   select('gu')
   pendingVisit=true
+  orbit.stop()
   hidePanel();clearLine()
   try{
     await draw.prepare(visit.portrait.shot)
@@ -320,8 +343,7 @@ async function nextVisit(visit=rounds.next){
   setAmbience(visit.location)
   view='patrol'
   camera.cut(visit.portrait.shot)
-  describeVisit(visit,run?.day>1?null:rounds.next,run?(run.clock?time(run.minute):''):undefined)
-  shade();showLine(opening)
+  hud();shade();showLine(opening)
 }
 function admit(){
   if(!world.admit())return
@@ -474,6 +496,12 @@ function act(id,value){
     }).catch(error=>{console.error(error);toast(msg('style.failed'))})
     return
   }
+  if(view==='patrol'&&id==='orbit'&&!orbit.active){
+    hidePanel()
+    orbit.begin(person(),false,rounds.current().portrait.shot)
+    return
+  }
+  if((view==='close'||view==='patrol')&&orbit.command(id))return
   if(id==='reset-camera'){active().cut(active().frame().shot);align();return}
   if(id==='close'){hidePanel();return}
   if(view==='patrol'||rounds&&['retry','finish'].includes(id)){
@@ -569,6 +597,7 @@ function hover(u,v){
 function moveCamera(u,v){
   if(view==='room'){align();return}
   lastLook=elapsed
+  if(orbiting())return
   if(view==='patrol'&&u!==undefined&&camera.frame().scale>1.36)rounds.examine(...camera.point(u,v))
   if(view==='close'&&u!==undefined&&camera.frame().scale>1.36){
     const topic=interest(camera.frame().shot,...camera.point(u,v))
@@ -578,6 +607,7 @@ function moveCamera(u,v){
 function point(u,v){
   if(film)return
   if(panel||!aside.hidden){hidePanel();if(view!=='room')return}
+  if(orbiting()){orbit.point(u,v);return}
   const [x,y]=active().point(u,v)
   if(view==='patrol'){
     const topics=rounds.examine(x,y)
@@ -649,7 +679,7 @@ function tick(now){
     else if(wait.topic==='leave'){pauseAt=elapsed+3.7;subtitle(caption(world.people.gu.person,wait),msg('visitor'))}
     else if(!panel)subtitle(caption(world.people.gu.person,wait),msg('visitor'))
   }
-  if(view==='close'){
+  if(view==='close'&&!orbiting()){
     const {shot,scale}=camera.frame()
     const topic=scale>1.36&&interest(shot,...camera.point(W/2,H/2))
     if(standby!==topic){standby=topic;dwell=elapsed}
@@ -663,6 +693,7 @@ function renderFrame(dt){
   const f=active().frame()
   const articulation=elapsed<speakingUntil?Math.max(0,.35+.27*Math.sin(21*elapsed)+.22*Math.sin(35*elapsed)):0
   talking+=(articulation-talking)*(1-Math.exp(-18*dt))
+  if(orbiting()){orbit.paint(elapsed,talking);return}
   props.clock=run?.clock?run.minute:null
   draw(f,elapsed,world.all,talking,f.scale<1.2&&!dragging()&&elapsed-lastLook>.5,person(),world.events.facts,props,lightLevel(run))
 }

@@ -13,6 +13,7 @@
     "husbandry": 1
   },
   "appearance": {
+    "search": {"coat":"apron"},
     "tread": "wave",
     "model": "mom",
     "height": 197,
@@ -132,6 +133,12 @@
         "dinner",
         "knock"
       ]
+    },
+    "herb": {
+      "prompt": "围裙里怎么还揣着一枝香草？",
+      "text": "你爸嫌汤淡，我剪了点迷迭香。纸上画的是你小时候种的那一棵。",
+      "seen": ["herb"],
+      "leads": ["dinner", "duty"]
     },
     "dinner": {
       "prompt": "吃的还够吗？",

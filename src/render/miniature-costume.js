@@ -57,9 +57,14 @@ export function dress(spine,pelvis,id,{cut,amber}){
   const throat=traveler?0x965737:mother?0xb97957:keeper?0xb5704b:0x9d6044
   form(spine,throat,[[344,59,48,-10],[376,48,44,-8],[397,40,40,-3],
     [419,37,40,1],[449,42,43,4],[462,45,44,5]],.018)
-  if(amber)pack(spine,cut)
+  if(amber){
+    const harness=joint(spine)
+    harness.userData.part='pack'
+    pack(harness,cut)
+  }
   if(traveler&&!amber){
     const bag=joint(spine,112,18,-94)
+    bag.userData.part='pack'
     bag.rotation.y=2.54
     pouch(bag,0,0,0,0,114,121)
   }

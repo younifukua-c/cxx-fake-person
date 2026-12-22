@@ -14,6 +14,7 @@
     "husbandry": 1
   },
   "appearance": {
+    "search": {"coat":"cardigan"},
     "tread": "block",
     "model": "dad",
     "height": 217,

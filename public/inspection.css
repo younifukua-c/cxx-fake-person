@@ -1,0 +1,19 @@
+body[data-orbit=true] #arrows{display:none!important}
+body[data-view=close] #action{gap:1.45cqw}
+body[data-view=close] #help{font-size:clamp(11px,.95cqw,19px)}
+body[data-view=close] #choices {
+  background:linear-gradient(126deg,#1e201ff5 0%,#101619f7 44%,#0c1013f7);
+  border:1px solid #cdae7740;border-top:2px solid #c79758;
+  box-shadow:0 18px 55px #02070980,inset 0 0 0 4px #09121755;
+  padding:1.1cqw 1.4cqw;border-radius:4px;
+}
+body[data-view=close] #choices>button{padding:.68em .35em;line-height:1.55}
+body[data-view=close] #choices>button:hover{background:linear-gradient(90deg,#c2914d29,transparent)}
+body[data-view=close] #choices[data-kit]{width:clamp(260px,25.2cqw,560px);max-height:79%;bottom:7cqw}
+#choices[data-kit] p{color:#d2c7ae;letter-spacing:.06em;font-size:.93em;margin:.62em .1em .2em}
+.inspect-print{aspect-ratio:1;background-size:200% 200%;box-shadow:inset 0 0 0 1px #ffdc9329,inset 0 0 26px #0a090851;margin:.1em 0 .65em;animation:develop .25s ease-out}
+.inspect-print.kit{background-image:url('/art/search-kit.webp');cursor:zoom-in}
+.inspect-print.find{background-image:url('/art/search-finds.webp')}
+@keyframes develop{from{opacity:.6;transform:translateY(3px)}}
+@media(max-aspect-ratio:4/3),(max-width:1024px){body[data-view=close] #choices[data-kit]{width:29cqw;min-width:210px}body[data-view=close] #action{gap:.75cqw}}
+@media(prefers-reduced-motion:reduce){.inspect-print{animation:none}}

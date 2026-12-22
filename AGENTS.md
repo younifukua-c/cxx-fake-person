@@ -15,6 +15,8 @@
 | 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用接触点和姿态，`lodge-style.js` 切换，`illustration.js` 合成，`props.js` 道具，`lens.js` 镜头 |
 | 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 处理立体造型。`miniature-profile.js` 定义头部截面和五官形状，`miniature-head.js` 生成网格与表情，`miniature-hair.js` 生成发束，`miniature-costume.js` 与 `miniature-fabric.js` 处理服装。可选版画用 `woodcut-cast.js`、`woodcut-puppet.js` 和 `woodcut-portrait.js`，认人头像复用同一图集索引 |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
+| 环视、脱外套和翻找 | `src/ui/inspection.js` 管理一次观察，`src/render/inspection-stage.js` 管镜头和命中，`inspection-person.js`、`inspection-head.js`、`inspection-hair.js` 管身体、头部和毛发。角色 `appearance.search` 对应 `src/stories/search.json`，物证和故事条件见 `src/core/search.js` |
+| UE 角色试制 | 独立工程 `Unreal/Pineveil.uproject`，角色资产在 `Content/Pineveil/People`，`Content/Python/household.json` 以剧本编号关联角色，`build_household.py` 创建，`check_household.py` 复核。网页和 UE 的实机验收分别记录 |
 | 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
 | 标题、收藏、管理页、远行与调查界面 | `src/ui/` 下的 `title.js`、`archive.js`、`campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`ledger.css` |
 | 生存、物价、岗位、地区和解锁 | `src/stories/survival.json`、`archive.json`，`src/core/estate.js`、`provisions.js`、`expeditions.js`、`fieldwork.js` 和 `src/ui/findings.js` |
@@ -37,5 +39,7 @@
 - 更新模块职责或入口时同步修改上表。详细规则和长日志分开存放，项目规范只保留共用约定和定位入口。
 
 ## 验收
+
+改动三维观察或随身物时运行 `node tests/inspection.mjs`。点击空口袋或滑过衣物不能解锁证物。检查退出、重复翻找、回到俯视位置、换人及复查。浏览器原型和独立 UE 角色分别标明实际渲染来源。
 
 规则改动运行 `npm test`，内容改动运行 `npm run stories`。新增规则要有针对性用例。切换画风、搜寻后继续走动和原地观察返回用 `node tests/lodge-style.mjs`。按影响范围在本机独立无头浏览器验证，门廊和语言用 `npm run porch`，入住后复查用 `npm run rounds`，完整接待用 `npm run smoke`，新游戏到过夜读档用 `npm run campaign`，家具绕行用 `npm run furniture`，家庭行为用 `npm run household`，随机组合用 `npm run variants`，事件用 `npm run incidents`。启动前核对项目与端口归属，试玩和运行说明见 [README](README.md)。

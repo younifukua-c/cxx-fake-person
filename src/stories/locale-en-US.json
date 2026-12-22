@@ -1,5 +1,30 @@
 {
   "messages": {
+    "inspect.orbit": "Orbit",
+    "inspect.portrait": "Close-up",
+    "inspect.orbitHelp": "<strong>Drag to orbit</strong>　Right-drag to pan　Scroll to zoom　Click clothing to inspect",
+    "inspect.photoError": "3D unavailable. Close-ups are still available.",
+    "inspect.loading": "Loading 3D",
+    "inspect.putOn": "Put coat back on",
+    "inspect.jacket": "Rain jacket",
+    "inspect.cardigan": "Cardigan",
+    "inspect.satchel": "Rucksack",
+    "inspect.apron": "Apron",
+    "inspect.remove": "Please take your coat off so I can check it.",
+    "inspect.unpack": "May I check your pack?",
+    "inspect.pocket": "Check the apron pocket",
+    "inspect.search": "Check again",
+    "inspect.pockets": "Click a pocket to search",
+    "inspect.nothing": "Just the seam of the fabric.",
+    "inspect.empty": "The pocket is empty.",
+    "inspect.phone": "Cracked phone",
+    "inspect.key": "Key on a red cord",
+    "inspect.sprig": "Folded botanical sketch",
+    "inspect.patch": "Worn forestry patch",
+    "inspect.cancel": "Leave it",
+    "inspect.restore": "Inspect coat",
+    "inspect.takeOff": "Removing coat",
+    "inspect.dressing": "Putting coat back on",
     "estate.new": "New story",
     "estate.continue": "Continue",
     "estate.saves": "Saved games",
@@ -80,6 +105,10 @@
     "trait.confusion": "Disorientation"
   },
   "people": {
+    "mother": {
+      "prompt.herb": "Why carry that sprig in your apron?",
+      "base.herb": "Your father says the soup needs something. I cut some rosemary. That's a drawing of the one you planted as a child."
+    },
     "ranger": {
       "base.hello": "This roof leaks. Is there a room near the barn?",
       "prompt.family": "Are you travelling alone?",

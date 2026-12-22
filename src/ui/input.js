@@ -1,7 +1,7 @@
 import {W,H} from '../render/lens.js'
 import {unlockAudio} from '../ambience.js'
 
-const shortcuts={Escape:'escape',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
+const shortcuts={Escape:'escape',KeyF:'orbit',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
@@ -41,10 +41,10 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
   }
   stage.onpointerdown=e=>{
     if(paused())return
-    if(e.button===2){act('observe');return}
+    if(e.button===2&&!active().rotate){act('observe');return}
     const [u,v]=coords(e)
     const lens=active()
-    drag={u,v,x:u,y:v,moved:false,scale:lens.frame().scale,lens}
+    drag={pan:e.shiftKey||e.button===2,u,v,x:u,y:v,moved:false,scale:lens.frame().scale,lens}
     stage.setPointerCapture(e.pointerId)
   }
   stage.onpointermove=e=>{
@@ -54,7 +54,8 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
     if(drag.lens!==active())return
     if(Math.hypot(u-drag.u,v-drag.v)>6)drag.moved=true
     if(drag.moved){
-      drag.lens.pan(u-drag.x,v-drag.y)
+      if(drag.lens.rotate&&!drag.pan)drag.lens.rotate(u-drag.x,v-drag.y)
+      else drag.lens.pan(u-drag.x,v-drag.y)
       drag.x=u;drag.y=v
       moveCamera()
       stage.style.cursor='grabbing'
@@ -67,8 +68,8 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
     const {moved,scale}=drag
     drag=null
     stage.style.cursor=hover(u,v)
-    if(!moved){point(u,v);return}
-    if(scale===1&&Math.hypot(dx,dy)>60){
+    if(!moved){if(e.button===0)point(u,v);return}
+    if(!active().rotate&&scale===1&&Math.hypot(dx,dy)>60){
       act(Math.abs(dx)>Math.abs(dy)?dx>0?'left':'right':dy>0?'up':'down')
     }
   }
