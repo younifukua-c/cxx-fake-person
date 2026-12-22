@@ -24,13 +24,14 @@ export function sheet(id){
       c.width=c.height=1254
       const ctx=c.getContext('2d')
       ctx.drawImage(img,0,0,c.width,c.height)
+      const garment=id.endsWith('-clothes')||id==='mom-turn'
       const data=ctx.getImageData(0,0,c.width,c.height),p=data.data
       for(let y=0;y<1254;y++){
         for(const [start,end] of [[0,450],[450,800],[800,1254]]){
           let last=-1
           for(let x=start;x<=end;x++){
             const index=(y*1254+x)*4
-            if(x<end && (Math.min(p[index],p[index+2])-p[index+1]>7 || (p[index]>p[index+1]*1.4 && p[index+2]>p[index+1]*1.12)))continue
+            if(x<end && (garment ? Math.min(p[index],p[index+2])-p[index+1]>47 : Math.min(p[index],p[index+2])-p[index+1]>7 || (p[index]>p[index+1]*1.4 && p[index+2]>p[index+1]*1.12)))continue
             const next=x===end?last:x
             for(let i=last<0?start:last+1;i<x;i++){
               const from=(y*1254+(last<0||i-last>x-i&&x!==end?next:last))*4
@@ -47,6 +48,7 @@ export function sheet(id){
     texture.image=source
     texture.needsUpdate=true
   }
+  texture.userData.source=img
   img.src='/art/'+id+'.webp'
   cache.set(id,texture)
   return texture

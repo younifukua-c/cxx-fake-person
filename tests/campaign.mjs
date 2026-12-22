@@ -47,6 +47,9 @@ async function week(){
   for(let i=0;i<6;i++){
     await key('n');await click('sleep');await sheet('morning')
     if(i===0){
+      // In campaign 1 the resident family is human. Verify the quiet
+      // night here, independently of the random family on restart.
+      assert.equal((await state()).cases[0].outcome,'quiet')
       await snap('campaign-weather')
       await close()
       await key('m');await click('venture');await click('gather steady')
@@ -126,7 +129,12 @@ try{
   assert.match(await p.locator('#album').innerText(),/顾卫东/)
   await close()
   await key('q');await act('refuse');await key('n');await click('sleep');await sheet('morning')
-  assert.equal((await state()).cases[0].outcome,'quiet')
+  const restarted=await state()
+  assert.equal(restarted.guest,'refuse')
+  const night=restarted.cases[0]
+  const possible=Object.entries(restarted.people).filter(([id,p])=>id!=='gu'&&p.traits.length).map(([id])=>id)
+  if(!possible.length)assert.equal(night.outcome,'quiet')
+  else assert.ok(possible.includes(night.source))
   await week()
   assert.deepEqual(errors,[])
   console.log('PASS title, unlocks, entrance, three plots, three trips, trade, clock, night case, reload, isolation, restart, refusal, preparations, day seven evacuation, manual fallback')

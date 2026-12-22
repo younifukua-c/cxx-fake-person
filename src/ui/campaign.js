@@ -139,12 +139,21 @@ export function campaign(s,world,saveData,hooks,muted){
     if(s.ending)finish()
     else show('return')
   }
+  function returnToTitle(restart=false){
+    const next=new URL('/',location.origin)
+    const current=new URLSearchParams(location.search)
+    for(const name of ['style','figures','lang']){
+      if(current.has(name))next.searchParams.set(name,current.get(name))
+    }
+    if(restart)next.searchParams.set('new','1')
+    location.assign(next)
+  }
   function handle(command){
     if(!command||busy||reading())return
     const [key,k]=command.split(' ')
     if(key==='book'){remember(s);toggleBook();return}
     if(key==='home'){
-      if(save())location.assign('/')
+      if(save())returnToTitle()
       return
     }
     if(s.ending)return
@@ -152,7 +161,7 @@ export function campaign(s,world,saveData,hooks,muted){
     if(key==='close'){close();return}
     if(key==='page'){show(k);return}
     if(key==='confirm'){show('confirm');return}
-    if(key==='restart'){location.assign('/?new=1');return}
+    if(key==='restart'){returnToTitle(true);return}
     if(key==='save'){if(save('manual'))toast('进度已写入手动存档');return}
     if(key==='sound'){muted=toggleMute();show();return}
     if(key==='full'){

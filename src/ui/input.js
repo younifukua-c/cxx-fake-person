@@ -1,7 +1,7 @@
 import {W,H} from '../render/lens.js'
 import {unlockAudio} from '../ambience.js'
 
-const shortcuts={Escape:'escape',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
+const shortcuts={Escape:'escape',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
@@ -21,7 +21,7 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera}){
   })
   document.addEventListener('pointerdown',()=>unlockAudio(),{capture:true})
   document.addEventListener('keydown',e=>{
-    if(e.repeat)return
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
     unlockAudio()
     const command=shortcuts[e.code]
     if(command){e.preventDefault();act(command)}

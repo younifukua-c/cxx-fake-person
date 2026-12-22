@@ -12,7 +12,8 @@
 | 单人行为、多人协调、事件因果、追问条件 | `src/core/` 下的 `humans.js`、`household.js`、`events.js`、`encounter.js` |
 | 人物技能、动作门槛、家具占地和座位 | `src/stories/skills.json`、`actions.json`、`furniture.json` 与 `src/core/skills.js`、`furniture.js` |
 | 行走、碰撞、站稳、开箱和递物 | `src/core/` 下的 `room.js`、`navigation.js`、`gait.js`、`handling.js` |
-| 骨骼、材质、道具、镜头和画面合成 | `src/render/` 下的 `cast.js`、`surface.js`、`props.js`、`lens.js`、`illustration.js` |
+| 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用接触点和姿态，`lodge-style.js` 切换，`illustration.js` 合成，`props.js` 道具，`lens.js` 镜头 |
+| 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 与 `miniature-*.js` 处理立体造型。剪影见 `woodcut-cast.js` 与 `woodcut-puppet.js` |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
 | 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
 | 标题、收藏、管理页、远行与调查界面 | `src/ui/` 下的 `title.js`、`archive.js`、`campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`ledger.css` |
@@ -37,4 +38,4 @@
 
 ## 验收
 
-规则改动运行 `npm test`，内容改动运行 `npm run stories`。新增规则要有针对性用例。按影响范围在本机独立无头浏览器验证，门廊和语言用 `npm run porch`，入住后复查用 `npm run rounds`，完整接待用 `npm run smoke`，新游戏到过夜读档用 `npm run campaign`，家具绕行用 `npm run furniture`，家庭行为用 `npm run household`，随机组合用 `npm run variants`，事件用 `npm run incidents`。启动前核对项目与端口归属，试玩和运行说明见 [README](README.md)。
+规则改动运行 `npm test`，内容改动运行 `npm run stories`。新增规则要有针对性用例。切换画风、搜寻后继续走动和原地观察返回用 `node tests/lodge-style.mjs`。按影响范围在本机独立无头浏览器验证，门廊和语言用 `npm run porch`，入住后复查用 `npm run rounds`，完整接待用 `npm run smoke`，新游戏到过夜读档用 `npm run campaign`，家具绕行用 `npm run furniture`，家庭行为用 `npm run household`，随机组合用 `npm run variants`，事件用 `npm run incidents`。启动前核对项目与端口归属，试玩和运行说明见 [README](README.md)。

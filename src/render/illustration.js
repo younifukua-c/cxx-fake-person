@@ -2,10 +2,8 @@ import {drawClock} from './clock.js'
 import {lamp} from './sight.js'
 import {assetFor} from '../languages.js'
 import scenes from '../stories/scenes.json' with {type:'json'}
-import {writingStand} from './porch.js'
+import {prepareLodge} from './lodge-style.js'
 import {feet} from '../core/room.js'
-import {cast} from './cast.js'
-import {furnishings} from './props.js'
 import {W,H,shots,clamp} from './lens.js'
 
 // Source coordinates are preserved at all zoom levels. Use full resolution
@@ -56,12 +54,10 @@ for(const portrait of visits){
 }
 
 export async function picture(canvas){
-  const art=Object.fromEntries(await Promise.all(['interior',...shots].map(load)))
   const c=canvas.getContext('2d',{alpha:false})
-  art.lodge=art.interior
-  const furnishingsLayer=furnishings(c,art.lodge)
-  const stand=writingStand(c,art.lodge)
-  const actors=await cast()
+  const style=new URLSearchParams(location.search).get('style')
+  const [plates,lodge]=await Promise.all([Promise.all(shots.map(load)),prepareLodge(c,load,style)])
+  const art=Object.fromEntries(plates)
   const coverNight=lamp()
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
@@ -96,7 +92,8 @@ export async function picture(canvas){
     c.globalCompositeOperation='source-over';c.globalAlpha=1
   }
   function drawPeople(people){
-    actors.frame(people)
+    const {actors,furnishingsLayer}=lodge.current
+    actors.frame(people,c.getTransform().a)
     const cover=shape=>{c.save();c.clip(shape);c.drawImage(furnishingsLayer.floor,0,0);c.restore()}
     for(const p of [...people].sort((a,b)=>a.y-b.y)){
       if(p.absent||p.visibility===0)continue
@@ -220,7 +217,7 @@ export async function picture(canvas){
       changeAt=t+(glance?2.6:4.3)+Math.random()*1.5
     }
     const id=shot==='gu'&&glance&&allowGlance?'aside':shot
-    if(id==='lodge')furnishingsLayer.room(props.box)
+    if(id==='lodge')lodge.current.furnishingsLayer.room(props.box)
     else c.drawImage(art[id],0,0,W,H)
     const breathing=Math.sin(t*1.85)+.32*Math.sin(t*2.1)
     if(id==='lodge'){
@@ -255,11 +252,12 @@ export async function picture(canvas){
     if(id==='lodge'){
       if(props.clock!=null)drawClock(c,props.clock)
       drawPeople(person)
-      stand()
-      furnishingsLayer.objects(props,person,t)
+      lodge.current.stand()
+      lodge.current.furnishingsLayer.objects(props,person,t)
       coverNight(c,person.find(p=>p.id==='zhou'),darkness)
     }
   }
+  render.switchStyle=lodge.switchStyle
   render.prepare=async shot=>{
     if(!art[shot]){
       const [,plate]=await load(shot)

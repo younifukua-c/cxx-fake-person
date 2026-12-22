@@ -24,7 +24,7 @@ function oval(c,x,y,w,h,color){
 // Reuse the wood, floor and brass edging of the room for the small service
 // passage and the two faces of its hinged crate. The moving lid shares its
 // rear edge with the original floor painting.
-export function furnishings(c,art){
+export function furnishings(c,art,print=false){
   const hatch=new Path2D('M434 770 L480 624 L560 738 L604 804 L573 829 L472 866 L433 846 Z')
   const gate=new Path2D('M444 770 L446 592 L477 616 L568 744 L573 820 L482 850 L438 840 Z')
   const floor=document.createElement('canvas')
@@ -127,6 +127,20 @@ export function furnishings(c,art){
     const scale=owner.height/221
     c.save()
     c.translate(x,y-2);c.scale(scale,scale)
+    if(print){
+      polygon(c,[[-19,-3],[19,-3],[15,6],[8,12],[-9,12],[-16,7]],'#09141d')
+      oval(c,0,-4,19,5,'#09141d')
+      oval(c,0,-5,17,3.2,'#ffe4a6')
+      oval(c,1,-5,13,1.6,'#ed8927')
+      const drift=Math.sin(time*3.5)*5
+      c.beginPath()
+      c.moveTo(-3,-9)
+      c.bezierCurveTo(14,-25,-26,-24,7+drift,-51)
+      c.bezierCurveTo(-14,-29,22,-24,-3,-9)
+      c.fillStyle='#fff0bcd9';c.fill()
+      c.restore()
+      return
+    }
     const enamel=c.createLinearGradient(-18,0,18,0)
     enamel.addColorStop(0,'#725038');enamel.addColorStop(.39,'#f9dcaa');enamel.addColorStop(1,'#795135')
     c.fillStyle=enamel;c.beginPath()

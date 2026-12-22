@@ -463,6 +463,17 @@ function act(id,value){
   if(id==='speed'){setSpeed(value);return}
   if(id==='item'){walkTo(value);return}
   if(id==='observe')id=view==='room'?'watch':'back'
+  if(id==='style'){
+    if(view!=='room')return
+    draw.switchStyle().then(style=>{
+      if(!style)return
+      if(style==='woodcut')query.searchParams.set('style',style)
+      else query.searchParams.delete('style')
+      history.replaceState(null,'',query)
+      toast(msg('style.'+style))
+    }).catch(error=>{console.error(error);toast(msg('style.failed'))})
+    return
+  }
   if(id==='reset-camera'){active().cut(active().frame().shot);align();return}
   if(id==='close'){hidePanel();return}
   if(view==='patrol'||rounds&&['retry','finish'].includes(id)){
