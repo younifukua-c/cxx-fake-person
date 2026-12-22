@@ -60,7 +60,11 @@ export async function createView(canvas){
    const ear=actor.head.localToWorld(new T.Vector3(-87,60,-30))
    const mouth=actor.head.localToWorld(new T.Vector3(0,9,91))
    const eyes=actor.head.localToWorld(new T.Vector3(0,85,75))
+   const jewel=actor.head.localToWorld(new T.Vector3(name==='leftJewel'?85:-85,44,-23))
+   const tip=actor.head.localToWorld(new T.Vector3(0,40,84))
    const close={
+    leftJewel:[1.13,.02,114,...jewel.toArray()],rightJewel:[-1.13,.02,114,...jewel.toArray()],
+    frames:[-.15,0,184,...eyes.toArray()],noseDetail:[0,.04,104,...tip.toArray()],
     coatView:[-.39,.045,1005,0,837+zoom,6],pants:[-.27,.06,864,0,339+.3*(latest?.values.legs??0),18],
     hand:[-1.27,.04,211,...hand.toArray()],palm:[1.17,-.32,201,...hand.toArray()],
     feet:training?[-.35,.54,305,0,32,64]:[-.46,.15,353,0,94,18],ear:[-1.46,.02,133,...ear.toArray()],

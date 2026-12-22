@@ -38,16 +38,16 @@ function neckwear(outer){
    seam(lapels,base,2.1,path.concat([path[0]]).map(([x,y,z])=>[x*s,y,z]))
  }
  return (id,dye)=>{
-   const fur=id==='ranger'||id==='denim'
+   const fur=['ranger','denim','timber','marsh'].includes(id)
    for(const o of fleece)o.visible=fur
    group.visible=!fur
-   hood.visible=['rescue','alpine'].includes(id)
-   zip.value=+(hood.visible||id==='forest')
-   lapels.visible=id==='mariner'
+   hood.visible=['rescue','alpine','storm','polar'].includes(id)
+   zip.value=+(hood.visible||id==='forest'||id==='track')
+   lapels.visible=id==='mariner'||id==='city'
    roll.visible=!hood.visible
-   roll.scale.y=id==='racer'||id==='forest'?.975:1
+   roll.scale.y=['racer','forest','campus','track'].includes(id)?.975:1
    base.color.copy(dye).multiplyScalar(id==='nordic'?.91:.72)
-   base.roughness=id==='racer'?.48:.86
+   base.roughness=['racer','storm'].includes(id)?.48:.86
  }
 }
 
@@ -67,7 +67,7 @@ function bindSlot(items,slot){
    uniforms.cut.value=ids.indexOf(id)
    for(const {o,stock,mat} of swaps){
      if(mat.isMeshPhongMaterial){
-       const shiny=['racer','black','oxblood','alpine'].includes(id)
+       const shiny=['racer','black','oxblood','alpine','storm','sienna','polar'].includes(id)
        mat.shininess=shiny?36:12
        mat.specular.setHex(shiny?0x484141:0x141414)
      }

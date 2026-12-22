@@ -23,11 +23,12 @@ try{
    const canvas=document.querySelector('#portrait'),c=document.createElement('canvas')
    c.width=canvas.width;c.height=canvas.height
    const ctx=c.getContext('2d',{willReadFrequently:true})
-   window.capture=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   window.capture=async()=>{
+      for(let n=0;n<4;n++)await new Promise(requestAnimationFrame)
       ctx.clearRect(0,0,c.width,c.height)
       ctx.drawImage(canvas,0,0)
-      resolve(ctx.getImageData(0,0,c.width,c.height).data)
-   })))
+      return ctx.getImageData(0,0,c.width,c.height).data
+   }
    window.delta=(a,b)=>{
      let changed=0,visible=0,peak=0
      for(let i=0;i<a.length;i+=4){
@@ -51,12 +52,15 @@ try{
    if(chosen.length&&!chosen.includes(String(i)))continue
    await tab(i)
    if(i===5){await p.click('[data-choice=side]');await p.waitForTimeout(370)}
-   const result=await p.evaluate(async i=>{
+   const measure=keys=>p.evaluate(async ([i,keys])=>{
      const baseline=await window.capture(),out=[]
      if(!baseline.some(c=>c!==0))throw Error('Canvas empty')
+     if(window.delta(baseline,await window.capture()).changed)throw Error('Camera or pose still moving')
      for(const s of document.querySelectorAll('input[type=range]')){
        const key=s.id.slice(2),name=s.labels[0].innerText
        if(i!==0&&s.closest('#identity'))continue
+       const detail=['neck','neckY','occiput']
+       if(keys?!keys.includes(key):detail.includes(key))continue
        const original=+s.value
        window.setRange(key,+s.min)
        const min=await window.capture()
@@ -68,7 +72,19 @@ try{
        out.push({key,name,min:window.delta(baseline,min),max:window.delta(baseline,max),span:window.delta(min,max),drift:window.delta(baseline,reset).changed})
      }
      return out
-   },i)
+   },[i,keys])
+   const result=await measure(null)
+   if(i===0){
+     await p.getByText('暂隐头发',{exact:true}).click()
+     await p.click('[data-choice=side]');await p.waitForTimeout(420)
+     result.push(...await measure(['occiput']))
+   }
+   if(i===5){
+     await p.click('#fit');await p.waitForSelector('#fit[aria-pressed=true]')
+     await p.getByText('看颈部',{exact:true}).click();await p.waitForTimeout(420)
+     result.push(...await measure(['neck','neckY']))
+     await p.click('#fit');await p.waitForSelector('#fit[aria-pressed=false]')
+   }
    console.log(name,result.length,'unresponsive',result.filter(x=>!x.min.changed||!x.max.changed||x.drift).map(x=>x.key))
    rows.push(...result)
    await writeFile(root+'controls'+chosen.join('')+'.json',JSON.stringify(rows,null,2))
@@ -105,7 +121,7 @@ try{
    console.log('PASS nonzero numbers, disk, reload and open',ids.length)
  }
  assert.deepEqual(errors,[])
- const fail=rows.filter(x=>!x.min.changed||!x.max.changed||!x.span.changed||x.drift)
+ const fail=rows.filter(x=>!x.min.visible||!x.max.visible||!x.span.visible||x.drift)
  console.log('Weakest endpoints',rows.slice().sort((a,b)=>Math.min(a.min.visible,a.max.visible)-Math.min(b.min.visible,b.max.visible)).slice(0,10).map(r=>[r.key,r.min.visible,r.max.visible]))
  assert.deepEqual(fail.map(r=>r.key),[])
  console.log('PASS',rows.length,'sliders, both limits and exact reset')

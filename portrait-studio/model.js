@@ -6,6 +6,7 @@ import {sections,validate} from './schema.js'
 import {appearance,identityShape} from './identity.js'
 import {handAssets} from './hands.js'
 import {dressPreview} from './wardrobe.js'
+import {attachAccessories} from './accessories.js'
 
 export async function portrait(amber=false){
  const person=await inspectionPerson('gu',amber)
@@ -16,6 +17,7 @@ export async function portrait(amber=false){
  const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handAssets()])
  const outfit=bodyControls(pelvis,spine,neck,head,assets)
  const dress=dressPreview(spine,pelvis,neck)
+ const jewelry=attachAccessories(face)
  let previous={}
  async function apply(data){
    const checked=validate(data),{parts}=checked
@@ -28,9 +30,10 @@ export async function portrait(amber=false){
    if(global||changed(5)||changed(7)||v.head!==previous.head||changed(4)||
       previous.pigment!==parts.pigment||previous.texture!==parts.texture)outfit.apply(v,parts)
    shade(parts,v)
+   jewelry.apply(parts,checked.fitting)
    previous={...v,pigment:parts.pigment,texture:parts.texture}
    await hair(parts.hair,v)
  }
- function pose(...args){person.pose(...args);outfit.pose()}
+ function pose(...args){person.pose(...args);outfit.pose();jewelry.pose(args[1])}
  return {...person,apply,face,head,pose,hand:outfit.hand,bodyMaps:assets}
 }

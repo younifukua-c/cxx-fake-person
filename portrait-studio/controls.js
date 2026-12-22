@@ -3,7 +3,9 @@ import {icon} from './icons.js'
 
 import {gallery} from './gallery.js'
 import {closetPanel} from './closet-panel.js'
+import {accessoryPanel} from './accessory-panel.js'
 export const clothesTab=sections.length
+export const jewelTab=clothesTab+1
 const el=id=>document.getElementById(id)
 const irises=['#473026','#855437','#6f703f','#607489']
 const dermis=['#ba8165','#ae7c6f','#92624c','#e0ac90']
@@ -26,16 +28,18 @@ export function controls(choose,change,commit,focus,clearHair){
  let section=3,last,bare=false
  const hairGallery=gallery(choose)
  const wardrobe=closetPanel(choose,focus)
+ const accessories=accessoryPanel(choose,focus,clearHair,sliderRow,change)
  const buttons=(group,current)=>group.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===current))
  function open(i){
    section=i;bare=i===6;clearHair(bare)
    if(i===clothesTab)wardrobe.enter()
+   else if(i===jewelTab)accessories.enter()
    else focus(focusNames[i])
    render(last)
  }
- for(const [i,[title]] of [...sections,['衣橱']].entries()){
+ for(const [i,[title]] of [...sections,['衣橱'],['配饰']].entries()){
    const button=document.createElement('button')
-   button.innerHTML=icon(['shape','eye','lip','hair','skin','body','ear','hand','coat'][i])+title
+   button.innerHTML=icon(['shape','eye','lip','hair','skin','body','ear','hand','coat','gem'][i])+title
    button.dataset.id=i
    button.onclick=()=>open(i)
    el('tabs').append(button)
@@ -55,7 +59,7 @@ export function controls(choose,change,commit,focus,clearHair){
    buttons(grid,last.parts[key])
    el('assets').append(area)
  }
- function sliderRow(parent,[key,name,min,max]){
+ function sliderRow(parent,[key,name,min,max],value=last.values[key],edit=n=>change(key,n)){
    const [lo,hi,base]=range(key)
    const row=document.createElement('div')
    row.className='row';row.title=min+'  ←  '+name+'  →  '+max+'  ·  双击还原'
@@ -69,8 +73,8 @@ export function controls(choose,change,commit,focus,clearHair){
      row.style.setProperty('--hi',(Math.max(base,val)-lo)*100/(hi-lo)+'%')
      row.classList.toggle('changed',val!==base)
    }
-   function update(n){change(key,n);paint(n)}
-   paint(last.values[key])
+   function update(n){edit(n);paint(n)}
+   paint(value)
    slider.oninput=()=>update(+slider.value)
    slider.onchange=commit
    box.onchange=()=>{update(Math.round(Math.max(lo,Math.min(hi,+box.value||0))));commit()}
@@ -120,8 +124,9 @@ export function controls(choose,change,commit,focus,clearHair){
    buttons(el('tabs'),String(section))
    el('assets').replaceChildren()
    el('parameters').replaceChildren()
-   if(section===clothesTab){
-     wardrobe.render(data)
+   if(section===clothesTab||section===jewelTab){
+     const area=section===clothesTab?wardrobe:accessories
+     area.render(data)
      el('scroll').scrollTop=y
      return
    }

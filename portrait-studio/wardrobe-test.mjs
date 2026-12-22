@@ -1,11 +1,12 @@
 import {chromium} from 'playwright-core'
 import {strict as assert} from 'node:assert'
+import {writeFile} from 'node:fs/promises'
 import {closet,ensemble,originals} from './clothes.js'
 const root='E:/temp/Pineveil/Studio/'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1500,height:920}})
 p.setDefaultTimeout(15000)
-const errors=[]
+const errors=[],samples=[]
 p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
 p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -19,7 +20,11 @@ const shot=()=>p.evaluate(async()=>{
  o.width=280;o.height=240
  const ctx=o.getContext('2d')
  ctx.drawImage(c,0,0,o.width,o.height)
- return o.toDataURL('image/webp',.76)
+ const data=new Uint32Array(ctx.getImageData(0,0,o.width,o.height).data.buffer)
+ let h=2166136261
+ for(const x of data)h=Math.imul(h^x,16777619)
+ if(!data.some(v=>v))throw Error('角色画布为空')
+ return h>>>0
 })
 try{
  await p.goto('http://127.0.0.1:2051/?view=wardrobe')
@@ -34,7 +39,7 @@ try{
      const recipe=slot==='set'?ensemble(id):{[slot]:id}
      assert.deepEqual(await parts(),{...prev,...recipe})
      const image=await shot()
-     assert.ok(image.length>1000)
+     samples.push({group:slot,id,hash:image})
      seen.add(image)
      if(slot==='set'&&['rescue','nordic','mariner'].includes(id)||slot==='jacket'&&['alpine','racer','denim','mariner'].includes(id)||id==='flannel')await snap(slot+'-'+id)
    }
@@ -60,6 +65,7 @@ try{
  assert.deepEqual(await parts(),current)
  await p.setViewportSize({width:1160,height:740});await wait();await snap('small')
  assert.deepEqual(errors,[])
+ await writeFile(root+'wardrobe.json',JSON.stringify(samples,null,2))
  console.log('PASS wardrobe, inner layer, training, reset, undo, redo, reload')
 } catch(e){await snap('failure');console.log(errors);throw e}
 finally{await browser.close()}

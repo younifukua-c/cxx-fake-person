@@ -1,6 +1,8 @@
 import {initial,sections,defaultParts,validate} from './schema.js'
 import {createView} from './view.js'
-import {controls,clothesTab} from './controls.js'
+import {controls,clothesTab,jewelTab} from './controls.js'
+import {noAccessories} from './ornaments.js'
+import {shapeValues} from './jewel-fit.js'
 import {originals} from './clothes.js'
 import {icon} from './icons.js'
 
@@ -46,9 +48,21 @@ async function start(){
      setCoat(Object.hasOwn(value,'lining')&&!Object.hasOwn(value,'jacket'))
      Object.assign(data.parts,value)
    }
+   else if(key==='jewels'||key==='jewelSet'){
+     Object.assign(data.parts,value)
+     if(key==='jewelSet')data.fitting=shapeValues()
+   }
+   else if(key==='restoreFit'){
+     const defaults=shapeValues()
+     for(const slot of value)data.fitting[slot]=defaults[slot]
+   }
    else data.parts[key]=value
    commit();panel.render(data,true);apply()
- },(key,value)=>{data.values[key]=value;apply()},commit,async name=>{
+ },(key,value,targets)=>{
+   if(targets)for(const slot of targets)data.fitting[slot][key]=value
+   else data.values[key]=value
+   apply()
+ },commit,async name=>{
    if(name.startsWith('wear:')){
      if(el('fit').getAttribute('aria-pressed')==='true')await switchFit()
      const slot=name.slice(5)
@@ -90,6 +104,7 @@ async function start(){
  bind('clear',()=>{
    const i=panel.section()
    if(i===clothesTab)Object.assign(data.parts,originals)
+   else if(i===jewelTab){Object.assign(data.parts,noAccessories);data.fitting=shapeValues()}
    else for(const [k] of sections[i][2])data.values[k]=0
    for(const key of ({1:['iris'],3:['hair','beard'],4:['skin','pigment','texture']}[i]||[]))data.parts[key]=defaultParts[key]
    commit();panel.render(data);apply()
@@ -219,6 +234,7 @@ async function start(){
  await view.apply(data)
  const target=new URLSearchParams(location.search).get('view')
  if(target==='wardrobe')panel.open(clothesTab)
+ if(target==='accessories')panel.open(jewelTab)
  if(['hand','palm','feet','body'].includes(target)){
    try{
      await switchFit()

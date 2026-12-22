@@ -14,6 +14,11 @@ float repeatBand(float x,float n,float halfWidth){
 float arclength(vec3 p){
  return atan(p.x,p.z)*length(p.xz);
 }
+float fieldPrint(vec3 p){
+ vec3 a=p*.091;
+ float spot=sin(a.x+cos(a.z*2.2))+cos(a.y*1.65+sin(a.x*1.53))+.75*sin(a.z+a.y*.82)+.32*cos(a.y*4.+a.x*3.);
+ return .3+.42*smoothstep(-.64,-.55,spot)+.53*smoothstep(.56,.63,spot);
+}
 float weave(vec2 uv){
  float t=dot(uv,vec2(2.85,2.33));
  float g=fract(sin(dot(floor(uv*2.),vec2(27.5,3.7)))*13291.8);
@@ -58,7 +63,11 @@ vec3 decorate(vec3 p,vec3 source){
      c=mix(c,vec3(.63,.48,.31),.62*max(stripe(abs(b.x)-15.,.91),stripe(abs(b.y)-15.,.91)));
    }else if(cut==2.){
      c*=.98+.13*sin(uv.y*3.1)*thread;
-   }else c*=1.-.23*repeatBand(uv.x,8.,.76);
+   }else if(cut==3.)c*=1.-.23*repeatBand(uv.x,8.,.76);
+   else if(cut==4.)c*=(1.-.52*repeatBand(uv.x,19.,4.8))*(1.-.52*repeatBand(y,19.,4.8));
+   else if(cut==5.)c*=.84+.19*cos(1.35*uv.x);
+   else if(cut==6.)c=mix(c,vec3(.67,.57,.39)*thread,repeatBand(y,71.,13.));
+   else c*=.92+.15*cos(uv.x*3.)*cos(y*1.5)+.18*repeatBand(y+.04*uv.x,27.,.6);
    #if FRONT==1
      c*=1.-.54*f*stripe(u-9.,1.23);
    #endif
@@ -72,11 +81,19 @@ vec3 decorate(vec3 p,vec3 source){
      c=mix(c,c*.39,stripe(knee,62.)*smoothstep(-19.,28.,z));
      c+=.095*stripe(knee-59.,1.)*f;
    }
+   if(cut==4.)c*=fieldPrint(p);
+   if(cut==5.)c+=.065*repeatBand(uv.x,10.,.51);
+   if(cut==6.)c=mix(c,vec3(.79,.68,.52)*thread,stripe(abs(z)-7.,3.6)*smoothstep(32.,46.,u));
+   if(cut==7.)c*=1.-.38*repeatBand(y+.4*u,11.,1.6)*stripe(y+261.,56.)*f;
    return c;
  #elif ZONE==5
    c=dye*thread*clamp(.32+sqrt(lum)*2.75,.37,2.1);
    c*=1.-.42*smoothstep(90.,120.,z);
    c+=dye*.5*stripe(y+75.,1.15);
+   if(cut==4.)c=mix(c,ink,max(smoothstep(73.,79.,z),1.-smoothstep(-68.,-65.,y)));
+   if(cut==5.)c=mix(c,vec3(.72,.2,.045),stripe(y+67.,2.)+.6*stripe(y+23.,1.4));
+   if(cut==6.)c=mix(c,vec3(.4,.22,.09)*thread,1.-smoothstep(-71.,-68.,y));
+   if(cut==7.)c*=1.-.58*smoothstep(54.,62.,z)-.2*stripe(y+36.,1.6);
    return c;
  #endif
  float stitch=repeatBand(y,4.,1.36);
@@ -172,15 +189,77 @@ vec3 decorate(vec3 p,vec3 source){
      c=mix(c,gold,f*stripe(length(vec2(u-64.,y-210.)),4.));
      c=mix(c,gold,f*stripe(length(vec2(x,mod(y+11.,60.)-30.)),4.3));
    #endif
- }else{
+ }else if(cut==7.){
    float d=min(abs(mod(uv.x+y+25.,50.)-25.),abs(mod(uv.x-y+25.,50.)-25.));
    c*=1.-.45*stripe(d,1.45)-.19*stripe(d,3.);
    #if ZONE==1
      c=mix(c,vec3(.079,.041,.023),f*stripe(u-84.-.48*(y-66.),5.2)*stripe(y-66.,40.));
    #endif
+ }else if(cut==8.){
+   #if ZONE==2
+     c=mix(c,vec3(.69,.57,.4)*fold*thread,smoothstep(17.,23.,hem));
+     c=mix(c,dye,stripe(hem-43.,3.)+stripe(hem-53.,3.));
+   #else
+     c*=1.-.36*f*stripe(x-10.,1.);
+     c=mix(c,silver,stripe(length(vec2(x,mod(y,53.)-25.)),5.)*f);
+     float badge=length(vec2(x-66.,y-210.));
+     c=mix(c,vec3(.77,.63,.4),f*max(stripe(badge-23.,2.),stripe(badge-17.,.8)));
+     c=mix(c,silver,f*stripe(abs(x-66.)*.84-y+202.,2.)*stripe(y-211.,8.));
+     c=mix(c,vec3(.68,.58,.44),stripe(hem-9.,2.6)+stripe(hem-18.,2.));
+   #endif
+ }else if(cut==9.){
+   c*=(1.-.68*repeatBand(y,79.,17.))*(1.-.68*repeatBand(uv.x,79.,17.));
+   c*=1.-.43*max(repeatBand(y+29.,79.,1.),repeatBand(uv.x+29.,79.,1.));
+   #if ZONE==1
+     c=mix(c,gold,stripe(length(vec2(x,mod(y,61.)-25.)),5.)*f);
+     c*=1.-.68*stripe(y-204.,4.)*stripe(u-70.,30.)*f;
+   #endif
+ }else if(cut==10.){
+   #if ZONE==1
+     c*=1.-.46*stripe(x-17.,2.)*f;
+     c=mix(c,ink,stripe(length(vec2(x-6.,mod(y,56.)-27.)),4.6)*f);
+     c=mix(c,ink,f*stripe(u-74.,37.)*stripe(y-93.+.21*u,4.));
+     c*=1.-.32*stripe(y-245.+.16*u,1.9);
+   #endif
+   c*=1.-.56*stripe(hem-25.,3.);
+ }else if(cut==11.){
+   c=mix(c,vec3(.017,.037,.077)*thread,repeatBand(y,34.,7.)*(1.-smoothstep(261.,264.,y)));
+   c*=.96+.1*cos(uv.x*1.84);
+ }else if(cut==12.){
+   c*=fieldPrint(p);
+   #if ZONE==1
+     float pocket=max(abs(u-68.)-35.,abs(y-176.)-42.);
+     c*=1.-.63*f*max(stripe(pocket,2.),stripe(y-198.,4.)*stripe(u-68.,35.));
+   #endif
+ }else if(cut==13.){
+   c+=.035*repeatBand(uv.x,12.,.6);
+   #if ZONE==1
+     c*=1.-.62*stripe(x-10.,1.8)*f;
+     c=mix(c,ink,f*stripe(length(vec2(x,mod(y,74.)-33.)),7.));
+     c*=1.-.65*stripe(u-85.,30.)*stripe(y-54.+.08*u,4.)*f;
+   #endif
+ }else if(cut==14.){
+   float level=y+.15*u;
+   #if ZONE==1
+     float shoulder=smoothstep(249.,252.,level);
+   #else
+     float shoulder=smoothstep(-43.,-39.,y);
+   #endif
+   c=mix(c,vec3(.019,.064,.087)*thread,shoulder);
+   c*=1.-.4*repeatBand(level,65.,1.9);
+   c=mix(c,ink,stripe(hem-20.,11.));
+ }else if(cut==15.){
+   #if ZONE==1
+     float v=y-.47*u-156.;
+   #else
+     float v=y+81.;
+   #endif
+   c=mix(c,vec3(.76,.6,.36)*thread,stripe(v,15.));
+   c=mix(c,vec3(.56,.15,.032)*thread,stripe(v+26.,6.));
+   c*=1.-.4*smoothstep(31.,35.,v);
  }
  #if ZONE==1
-   if(cut!=3.&&cut!=4.&&cut!=6.){
+   if(cut==1.||cut==2.||cut==5.||cut==7.||cut==12.||cut>=14.){
      c=mix(c,ink,f*stripe(zip,6.6));
      c=mix(c,cut==5.?gold:silver,f*stripe(zip,2.24)*(.5+.46*stitch));
      c*=1.-.31*stripe(abs(zip)-9.,.82)*f*stitch;
@@ -208,20 +287,20 @@ export function fabricShader(mat,zone,front,uniforms){
        #include <begin_vertex>
        dressPoint=patternPoint;
        ${zone<=2?`
-       if(cut==1.||cut==7.){
+       if(cut==1.||cut==7.||cut==14.){
          float line=position.y+2.8*sin(atan(position.x,position.z)*length(position.xz)*.037);
          float puff=cut==1.?4.7*(1.-cos(line*6.283/46.)):2.2;
          transformed+=normal*puff;
        }
        ${zone===1?`
-       if(cut!=6.){
+       if(cut!=6.&&cut!=9.&&cut!=12.){
          float tuck=smoothstep(321.,393.,patternPoint.y);
          transformed.xz*=1.-tuck*.37;
          transformed.y-=25.*tuck;
        }
-       if(cut==3.){
+       if(cut==3.||cut==10.||cut==13.||cut==14.){
          float tail=1.-smoothstep(-50.,38.,patternPoint.y);
-         transformed.y-=tail*91.;
+         transformed.y-=tail*(cut==13.?127.:cut==3.?91.:49.);
          transformed.xz*=1.+.1*tail;
        }`:''}`:''}
      `)

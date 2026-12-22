@@ -1,4 +1,6 @@
 import {closet,originals} from './clothes.js'
+import {accessoryOptions,noAccessories} from './ornaments.js'
+import {shapeValues} from './jewel-fit.js'
 import {hairs} from './hairstyles.js'
 const previous = [
  ['轮廓','头形与骨相',[
@@ -60,9 +62,9 @@ sections.push(['耳朵','耳廓与耳垂',[
  ['handAge','手纹与青筋','细腻','粗粝'],['handTone','手部肤色','深','浅']]])
 export const ids=[...common.map(a=>a[0]),...sections.flatMap(s=>s[2].map(a=>a[0]))]
 export const zero=Object.fromEntries(ids.map(id=>[id,range(id)[2]]))
-export const format='pineveil.gu.studio/4'
+export const format='pineveil.gu.studio/5'
 export const resources={
- ...closet,
+ ...closet,...accessoryOptions,
  hair:hairs,gender:{male:'男',female:'女'},
  pigment:{base:'原肤',ivory:'象牙白',rose:'冷白',sand:'暖黄',honey:'蜜色',tan:'古铜',umberSkin:'深棕',ebony:'深黑'},
  texture:{original:'原生',porcelain:'瓷肌',velvet:'细腻',grain:'粗粝',acne:'痘痘',crater:'凹坑',speckle:'雀斑',pock:'麻子'},
@@ -71,22 +73,24 @@ export const resources={
  skin:{natural:'自然',dew:'雨夜',field:'风霜',silk:'柔和'}
 }
 export const base='MH_GuWeidong'
-export const defaultParts={...originals,hair:'Hair_L_MessyClumps',gender:'male',pigment:'base',texture:'original',beard:'ranger',iris:'umber',skin:'natural'}
-export const initial=()=>({format,base,name:'顾卫东 · 习作',parts:{...defaultParts},values:{...zero}})
+export const defaultParts={...originals,...noAccessories,hair:'Hair_L_MessyClumps',gender:'male',pigment:'base',texture:'original',beard:'ranger',iris:'umber',skin:'natural'}
+export const initial=()=>({format,base,name:'顾卫东 · 习作',parts:{...defaultParts},values:{...zero},fitting:shapeValues()})
 export function validate(data){
  const legacy=data?.format==='pineveil.gu.studio/1'
  const v2=data?.format==='pineveil.gu.studio/2'
  const v3=data?.format==='pineveil.gu.studio/3'
- if(data?.base!==base||(!legacy&&!v2&&!v3&&data.format!==format))throw Error('需要造型室第 1 至 4 版参数')
+ const v4=data?.format==='pineveil.gu.studio/4'
+ if(data?.base!==base||(!legacy&&!v2&&!v3&&!v4&&data.format!==format))throw Error('需要造型室第 1 至 5 版参数')
  if(typeof data.name!=='string'||!data.name.trim()||data.name.length>42)throw Error('名称需为 1 至 42 个字符')
  const parts={}
  for(const [key,options] of Object.entries(resources)){
-   const added=(data.format!==format&&Object.hasOwn(closet,key))||(legacy&&key==='gender')||((legacy||v2)&&['pigment','texture'].includes(key))
+   const added=(data.format!==format&&Object.hasOwn(accessoryOptions,key))||
+    ((legacy||v2||v3)&&Object.hasOwn(closet,key))||(legacy&&key==='gender')||((legacy||v2)&&['pigment','texture'].includes(key))
    const value=added?defaultParts[key]:data.parts?.[key]
    if(typeof value!=='string'||!Object.hasOwn(options,value))throw Error('未知部件 · '+key)
    parts[key]=value
  }
- return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy)}
+ return {format,base,name:data.name.trim(),parts,values:normalize(data.values,legacy),fitting:shapeValues(data.fitting)}
 }
 export function normalize(raw,legacy=false){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('参数格式无效')
