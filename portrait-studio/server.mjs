@@ -51,6 +51,7 @@ createServer(async(req,res)=>{
   if(path==='/')file=join(studio,'index.html')
   else if(path==='/cache/wrist.json')file=join(cache,'wrist.json')
   else if(path==='/cache/fit.json')file=join(cache,'fit.json')
+  else if(/^\/studio\/wear\/[a-z]+\.webp$/.test(path))file=join(studio,path.slice(8))
   else if(/^\/cache\/Body_(Basecolor|Normal|SRMF)\.png$/.test(path))file=join(root,'Unreal/Saved/SkinStudies/ranger/MH_GuWeidong/Maps',path.slice(7))
   else if(path==='/play')file=join(root,'public/index.html')
   else if(/^\/thumb\/[\w-]+\.webp$/.test(path)&&Object.hasOwn(hairs,path.slice(7,-5).replace(/-back$/,'')))file=join(cache,path.slice(7))

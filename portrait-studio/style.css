@@ -39,7 +39,21 @@ main{height:calc(100dvh - 68px);display:grid;grid-template-columns:minmax(0,1fr)
 #plate img{width:100%;display:block;border-radius:6px;cursor:zoom-in}#plate img.big{width:195%;cursor:zoom-out}
 #refTabs button{padding:6px 9px;font-size:12px}
 .panel{background:var(--shade);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-#tabs{display:grid;grid-template-columns:repeat(8,1fr);padding:0 10px;border-bottom:1px solid var(--line)}
+#tabs{display:grid;grid-template-columns:repeat(9,1fr);padding:0 8px;border-bottom:1px solid var(--line)}
+.categories{position:sticky;top:0;background:var(--shade);z-index:2;padding:6px 0}
+.wearNote{font-size:12px;margin:3px 0 13px;color:var(--muted)}
+.outfits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.outfits button{display:block;text-align:left;background:#1e242b;border-color:var(--line);overflow:hidden;padding:0 0 9px;border-radius:10px}
+.outfits button:is(:hover,.on){border-color:var(--accent);background:#2b2824}
+.outfits button.on:after{position:absolute;top:7px;right:7px;font-size:12px;line-height:19px;text-align:center;border-radius:50%;color:#15171b;background:var(--accent);content:'✓';width:19px}
+.outfits button div{background:radial-gradient(ellipse at center,#52606f 0%,#292f38 85%);aspect-ratio:1.24;width:100%}
+.outfits button img{width:100%;height:100%;display:block;object-fit:contain}
+.outfits strong,.outfits small{display:block;overflow:hidden;text-overflow:ellipsis;padding:0 9px}
+.outfits strong{font-size:13px;font-weight:500;margin:8px 0 2px}
+.outfits strong:before{display:inline-block;content:'';width:9px;height:9px;background:var(--swatch);box-shadow:0 0 0 1px #ffffff2a;border-radius:50%;margin-right:7px}
+.outfits small{font-size:11px;color:#a7afb7}
+.worn{width:100%;justify-content:flex-start;border-bottom:1px solid var(--line);font-size:13px}
+.worn span{color:var(--muted);margin-right:10px}.worn svg{margin-left:auto;color:var(--accent)}
 #identity{display:grid;grid-template-columns:88px minmax(0,1fr);padding:12px 20px;column-gap:18px;background:#13161b;border-bottom:1px solid var(--line)}
 #identity .row{grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;min-height:35px}
 #identity input{min-width:0}

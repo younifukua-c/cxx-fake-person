@@ -1,6 +1,7 @@
 import {initial,sections,defaultParts,validate} from './schema.js'
 import {createView} from './view.js'
-import {controls} from './controls.js'
+import {controls,clothesTab} from './controls.js'
+import {originals} from './clothes.js'
 import {icon} from './icons.js'
 
 const el=id=>document.getElementById(id)
@@ -40,8 +41,21 @@ async function start(){
      if(value==='female'&&data.parts.beard==='ranger')data.parts.beard='clean'
      if(value==='male'&&data.parts.beard==='clean')data.parts.beard='ranger'
    }
-   data.parts[key]=value;commit();panel.render(data,true);apply()
+   if(key==='outfit'){
+     if(el('fit').getAttribute('aria-pressed')==='true')switchFit()
+     setCoat(Object.hasOwn(value,'lining')&&!Object.hasOwn(value,'jacket'))
+     Object.assign(data.parts,value)
+   }
+   else data.parts[key]=value
+   commit();panel.render(data,true);apply()
  },(key,value)=>{data.values[key]=value;apply()},commit,async name=>{
+   if(name.startsWith('wear:')){
+     if(el('fit').getAttribute('aria-pressed')==='true')await switchFit()
+     const slot=name.slice(5)
+     setCoat(slot==='lining')
+     view.frame(({set:'full',trousers:'pants',boots:'feet'})[slot]||'coatView')
+     return
+   }
    if(name==='palm'&&el('fit').getAttribute('aria-pressed')!=='true')await switchFit()
    view.frame(name)
  },view.clearHair)
@@ -75,11 +89,12 @@ async function start(){
  bind('undo',()=>swap(history,later));bind('redo',()=>swap(later,history))
  bind('clear',()=>{
    const i=panel.section()
-   for(const [k] of sections[i][2])data.values[k]=0
+   if(i===clothesTab)Object.assign(data.parts,originals)
+   else for(const [k] of sections[i][2])data.values[k]=0
    for(const key of ({1:['iris'],3:['hair','beard'],4:['skin','pigment','texture']}[i]||[]))data.parts[key]=defaultParts[key]
    commit();panel.render(data);apply()
  })
- bind('reset',()=>{data={...initial(),name:data.name};commit();panel.render(data);apply();view.frame('face')})
+ bind('reset',()=>{data={...initial(),name:data.name};commit();panel.render(data);apply();view.frame(panel.section()===clothesTab?'full':'face')})
  el('name').onchange=e=>{data.name=e.target.value.trim()||data.name;e.target.value=data.name;commit()}
  const compare=el('compare')
  const toggle=on=>{
@@ -113,7 +128,14 @@ async function start(){
  })
  bind('lightBtn',()=>el('lightMenu').hidden=!el('lightMenu').hidden)
  bind('freeze',()=>{const live=view.pause();el('freeze').innerHTML=icon(live?'pause':'play');el('freeze').title=live?'暂停呼吸':'继续呼吸'})
- bind('coat',()=>{const bare=view.coat();el('coat').classList.toggle('on',bare);el('coat').title=bare?'穿上外套':'查看内搭'})
+ function setCoat(showInner){
+   const btn=el('coat')
+   if(showInner!==btn.classList.contains('on'))view.coat()
+   btn.classList.toggle('on',showInner)
+   btn.title=showInner?'穿上外套':'查看内搭'
+   btn.setAttribute('aria-label',btn.title)
+ }
+ bind('coat',()=>setCoat(!el('coat').classList.contains('on')))
  async function switchFit(){
    const btn=el('fit')
    if(btn.disabled)return
@@ -196,6 +218,7 @@ async function start(){
  commit();panel.render(data)
  await view.apply(data)
  const target=new URLSearchParams(location.search).get('view')
+ if(target==='wardrobe')panel.open(clothesTab)
  if(['hand','palm','feet','body'].includes(target)){
    try{
      await switchFit()

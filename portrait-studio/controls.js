@@ -2,6 +2,8 @@ import {sections,resources,range,common,ids} from './schema.js'
 import {icon} from './icons.js'
 
 import {gallery} from './gallery.js'
+import {closetPanel} from './closet-panel.js'
+export const clothesTab=sections.length
 const el=id=>document.getElementById(id)
 const irises=['#473026','#855437','#6f703f','#607489']
 const dermis=['#ba8165','#ae7c6f','#92624c','#e0ac90']
@@ -23,13 +25,17 @@ if(new Set(catalog.map(r=>r.id)).size!==ids.length-common.length)throw Error('�
 export function controls(choose,change,commit,focus,clearHair){
  let section=3,last,bare=false
  const hairGallery=gallery(choose)
+ const wardrobe=closetPanel(choose,focus)
  const buttons=(group,current)=>group.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===current))
  function open(i){
-   section=i;bare=i===6;clearHair(bare);focus(focusNames[i]);render(last)
+   section=i;bare=i===6;clearHair(bare)
+   if(i===clothesTab)wardrobe.enter()
+   else focus(focusNames[i])
+   render(last)
  }
- for(const [i,[title]] of sections.entries()){
+ for(const [i,[title]] of [...sections,['衣橱']].entries()){
    const button=document.createElement('button')
-   button.innerHTML=icon(['shape','eye','lip','hair','skin','body','ear','hand'][i])+title
+   button.innerHTML=icon(['shape','eye','lip','hair','skin','body','ear','hand','coat'][i])+title
    button.dataset.id=i
    button.onclick=()=>open(i)
    el('tabs').append(button)
@@ -109,11 +115,16 @@ export function controls(choose,change,commit,focus,clearHair){
  function render(data,stay=false,followHair=false){
    last=data
    const y=stay?el('scroll').scrollTop:0
-   const [,label]=sections[section]
+   const [,label]=sections[section]||[]
    identity()
    buttons(el('tabs'),String(section))
    el('assets').replaceChildren()
    el('parameters').replaceChildren()
+   if(section===clothesTab){
+     wardrobe.render(data)
+     el('scroll').scrollTop=y
+     return
+   }
    tools()
    if(section===3){
      const shelf=document.createElement('div')

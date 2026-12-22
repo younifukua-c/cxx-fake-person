@@ -2,11 +2,16 @@ import {chromium} from 'playwright-core'
 import {strict as assert} from 'node:assert'
 import {readFile,unlink} from 'node:fs/promises'
 import {initial,ids,validate} from './schema.js'
+import {originals} from './clothes.js'
 const storage='E:/temp/Pineveil/Studio/'
 const path='http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/'
 assert.throws(()=>validate({...initial(),values:{}}))
 assert.throws(()=>validate({...initial(),parts:{...initial().parts,hair:'../bad'}}))
 assert.throws(()=>validate({...initial(),values:{...initial().values,years:103}}))
+assert.throws(()=>validate({...initial(),parts:{...initial().parts,jacket:'missing'}}))
+const v3={...initial(),format:'pineveil.gu.studio/3'}
+for(const k of Object.keys(originals))delete v3.parts[k]
+assert.deepEqual(validate(v3),initial())
 const legacy={...initial(),format:'pineveil.gu.studio/1'}
 delete legacy.parts.gender
 delete legacy.values.years
@@ -70,7 +75,14 @@ try{
  await click('#reference')
  await select('5');await move('shoulders',46);await move('slope',36);await move('legs',35);await move('bust',30)
  await snap('form')
+ await select('8');await click('[data-wear=forest]')
+ await click('[data-slot=lining]');await click('[data-wear=flannel]')
+ await click('[data-slot=boots]');await click('[data-wear=black]')
+ await click('[data-slot=set]')
+ assert.equal((await draft()).data.parts.lining,'flannel')
+ assert.equal((await draft()).data.parts.jacket,'forest')
  const a=await save()
+ await select('5')
  await move('neckY',23);const other=await save(true);assert.notEqual(a.id,other.id)
  await p.reload();await ready()
  assert.deepEqual(await draft(),other)
@@ -93,6 +105,25 @@ try{
  assert.equal(await game.getAttribute('body','data-portrait'),a.id)
  await game.waitForTimeout(450)
  await game.screenshot({path:storage+'game.jpg',quality:94})
+ const action=id=>game.locator('[data-do="'+id+'"]:visible').first().click({timeout:6000})
+ await game.setViewportSize({width:1440,height:810})
+ await game.waitForTimeout(350)
+ await game.mouse.click(836,483)
+ await action('kit')
+ const kit=game.locator('.inspect-print.kit[data-jacket="forest"]')
+ await kit.waitFor({timeout:8500})
+ assert.match(await game.locator('#choices .head').innerText(),/守夜棉服/)
+ const rect=await kit.boundingBox()
+ await game.mouse.click(rect.x+rect.width*.33,rect.y+rect.height*.73)
+ assert.match(await game.locator('#choices').innerText(),/空的/)
+ await game.waitForTimeout(350)
+ await game.screenshot({path:storage+'game-lining.jpg',quality:94})
+ await game.mouse.click(rect.x+rect.width*.65,rect.y+rect.height*.71)
+ await action('ask-screen')
+ await action('dress')
+ await game.waitForSelector('#action [data-do="dress"]',{state:'hidden',timeout:8500})
+ await game.waitForTimeout(2200)
+ await game.screenshot({path:storage+'game-dressed.jpg',quality:94})
  await game.keyboard.press('Escape');await game.waitForSelector('body[data-view=room]')
  assert.deepEqual(faults,[])
  console.log('PASS',ids.length,'parameters, two local characters, reload, undo/redo, import/export and in-game observation')

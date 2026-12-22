@@ -5,6 +5,7 @@ import {attachHair} from './groom.js'
 import {sections,validate} from './schema.js'
 import {appearance,identityShape} from './identity.js'
 import {handAssets} from './hands.js'
+import {dressPreview} from './wardrobe.js'
 
 export async function portrait(amber=false){
  const person=await inspectionPerson('gu',amber)
@@ -14,10 +15,12 @@ export async function portrait(amber=false){
  const hair=attachHair(head)
  const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handAssets()])
  const outfit=bodyControls(pelvis,spine,neck,head,assets)
+ const dress=dressPreview(spine,pelvis,neck)
  let previous={}
  async function apply(data){
    const checked=validate(data),{parts}=checked
    const v=appearance(checked)
+   dress(parts)
    const changed=i=>sections[i][2].some(([k])=>v[k]!==previous[k])
    const global=['years','female','wear'].some(k=>v[k]!==previous[k])
    if(global||changed(0)||changed(1)||changed(2)||changed(6)||
