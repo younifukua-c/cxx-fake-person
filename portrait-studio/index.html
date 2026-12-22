@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雾松庄园 · 数字人造型室</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/studio/style.css">
+</head>
+<body>
+<header>
+ <div class="brand"><img src="/mark.svg" alt="">雾松庄园<span>造型室</span></div>
+ <div class="doc"><input id="name" maxlength="42" aria-label="人物名称" value="顾卫东 · 习作"><span id="state">草稿</span></div>
+ <nav>
+  <button id="library" data-icon="folder">我的角色</button>
+  <button id="export" data-icon="down">导出</button>
+  <button id="save" class="primary" data-icon="save">保存角色</button>
+ </nav>
+</header>
+<main>
+ <section id="stage">
+  <canvas id="portrait" aria-label="实时三维预览"></canvas>
+  <div id="busy">正在准备皮肤与发丝…</div>
+  <div class="tools">
+    <div class="group"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做" data-icon="redo"></button><button id="reset" title="还原全部" data-icon="reset">还原</button></div>
+    <div class="group"><button id="reference" data-icon="picture">原画</button><button id="compare" data-icon="split" title="按住看基础模型">按住对比</button></div>
+  </div>
+  <div id="lights" class="group"><button data-icon="sun" title="切换灯光" id="lightBtn">棚拍柔光</button><button id="freeze" data-icon="pause" aria-label="暂停呼吸" title="暂停呼吸"></button><button id="coat" data-icon="coat" title="查看内搭" aria-label="脱外套"></button></div>
+  <div id="lightMenu" hidden></div>
+  <div class="foot"><div class="group" id="views"></div><div class="hint">左键环绕　 /　 滚轮缩放　 /　 右键平移　 /　 双击回到脸部</div></div>
+  <div class="spec"><i></i> WEBGL　·　2K SKIN</div>
+  <aside id="plate" hidden><div id="refTabs"></div><img alt="顾卫东造型原画" src="/art/gu.webp"></aside>
+ </section>
+ <aside class="panel">
+  <div id="tabs"></div>
+  <div id="scroll">
+   <div id="assets"></div>
+   <div class="label"><h3 id="paramTitle"></h3><button id="clear" data-icon="reset">重置本组</button></div>
+   <div id="parameters"></div>
+  </div>
+  <div class="sample"><button id="preview" data-icon="play" title="未保存的调整将另存为新角色，不替换原版">在游戏中预览</button></div>
+ </aside>
+</main>
+<dialog id="files">
+ <div class="label"><h2>我的角色</h2><button class="dismiss" data-icon="close" aria-label="关闭"></button></div>
+ <div id="saved"></div>
+ <footer><button id="import" data-icon="up">导入 JSON</button><button id="new" data-icon="plus">新建角色</button></footer>
+</dialog>
+<dialog id="savePanel">
+ <div class="label"><h2>保存角色</h2><button class="dismiss" data-icon="close" aria-label="关闭"></button></div>
+ <label>角色名称<input id="rename" maxlength="42" autocomplete="off"></label>
+ <footer><button id="duplicate">另存为新角色</button><button id="confirm" class="primary">保存</button></footer>
+</dialog>
+<input type="file" accept=".json" id="file" hidden>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/studio/main.js"></script>
+</body>
+</html>

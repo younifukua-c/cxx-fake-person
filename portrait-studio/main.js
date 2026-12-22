@@ -1,0 +1,177 @@
+import {initial,sections,defaultParts,validate} from './schema.js'
+import {createView} from './view.js'
+import {controls} from './controls.js'
+import {icon} from './icons.js'
+
+const el=id=>document.getElementById(id)
+const bind=(id,act)=>el(id).onclick=act
+const cache='pineveil.studio.draft.1'
+let timer
+function message(text){
+ clearTimeout(timer)
+ el('toast').textContent=text;el('toast').hidden=false
+ timer=setTimeout(()=>el('toast').hidden=true,3400)
+}
+async function request(id='',data){
+ const response=await fetch('/characters'+(id?'/'+id:''),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!response.ok)throw Error('本地角色文件读写失败')
+ return response.json()
+}
+
+async function start(){
+ for(const button of document.querySelectorAll('button[data-icon]'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon))
+ const view=await createView(el('portrait'))
+ let data=initial(),id='',saved='',comparing=false
+ try{
+   const old=JSON.parse(localStorage.getItem(cache))
+   if(old){data=validate(old.data);id=old.id||'';saved=old.saved||''}
+ }catch{message('载入初始造型')}
+ const history=[],later=[]
+ let checkpoint='',raf
+ const apply=()=>{
+   cancelAnimationFrame(raf)
+   raf=requestAnimationFrame(()=>view.apply(comparing?{...initial(),parts:{...defaultParts,hair:'game'}}:data).catch(e=>message(e.message)))
+ }
+ const panel=controls((key,value)=>{data.parts[key]=value;commit();panel.render(data,true);apply()},
+   (key,value)=>{data.values[key]=value;apply()},commit,view.frame)
+ function status(){
+   el('state').textContent=saved===JSON.stringify(data)?'已保存':'本地草稿'
+   el('undo').disabled=!history.length
+   el('redo').disabled=!later.length
+   try{localStorage.setItem(cache,JSON.stringify({data,id,saved}))}catch{message('浏览器未能保存草稿，请使用保存角色')}
+ }
+ function commit(){
+   const after=JSON.stringify(data)
+   if(checkpoint&&checkpoint!==after){
+     history.push(checkpoint);if(history.length>80)history.shift()
+     later.length=0
+   }
+   checkpoint=after;status()
+ }
+ function load(next,record=''){
+   data=validate(next)
+   id=record;saved=id?JSON.stringify(data):''
+   checkpoint='';history.length=later.length=0
+   el('name').value=data.name
+   panel.render(data);commit();apply()
+ }
+ function swap(from,to){
+   if(!from.length)return
+   to.push(JSON.stringify(data))
+   checkpoint=from.pop();data=JSON.parse(checkpoint)
+   el('name').value=data.name;panel.render(data,true,true);status();apply()
+ }
+ bind('undo',()=>swap(history,later));bind('redo',()=>swap(later,history))
+ bind('clear',()=>{
+   const i=panel.section()
+   for(const [k] of sections[i][2])data.values[k]=0
+   for(const key of ({1:['iris'],3:['hair','beard'],4:['skin']}[i]||[]))data.parts[key]=defaultParts[key]
+   commit();panel.render(data);apply()
+ })
+ bind('reset',()=>{data={...initial(),name:data.name};commit();panel.render(data);apply();view.frame('face')})
+ el('name').onchange=e=>{data.name=e.target.value.trim()||data.name;e.target.value=data.name;commit()}
+ const compare=el('compare')
+ const toggle=on=>{
+   if(comparing===on)return
+   comparing=on
+   compare.classList.toggle('on',on);compare.lastChild.textContent=on?'基础造型':'按住对比'
+   apply()
+ }
+ compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);toggle(true)}
+ compare.onlostpointercapture=()=>toggle(false)
+ window.addEventListener('blur',()=>toggle(false))
+ bind('reference',()=>{el('plate').hidden=!el('plate').hidden;el('reference').classList.toggle('on',!el('plate').hidden)})
+ const original=el('plate').querySelector('img')
+ original.onclick=()=>original.classList.toggle('big')
+ function options(group,list,fn){
+   for(const [key,name] of Object.entries(list)){
+     const btn=document.createElement('button')
+     btn.textContent=name;btn.dataset.choice=key
+     btn.onclick=()=>{
+       for(const child of el(group).children)child.classList.toggle('on',child===btn)
+       fn(key,name)
+     }
+     el(group).append(btn)
+   }
+ }
+ options('refTabs',{gu:'门廊','gu-barn':'谷仓','gu-turn':'三视图'},k=>original.src='/art/'+k+'.webp')
+ el('refTabs').firstChild.classList.add('on')
+ options('views',{front:'正面',left:'斜侧',side:'侧面',back:'背面',face:'面部',torso:'半身',full:'全身'},view.frame)
+ options('lightMenu',{studio:'棚拍柔光',sun:'自然日光',rain:'雨夜门廊',fire:'壁炉暖光'},(k,n)=>{
+   view.light(k);el('lightBtn').lastChild.textContent=n;el('lightMenu').hidden=true
+ })
+ bind('lightBtn',()=>el('lightMenu').hidden=!el('lightMenu').hidden)
+ bind('freeze',()=>{const live=view.pause();el('freeze').innerHTML=icon(live?'pause':'play');el('freeze').title=live?'暂停呼吸':'继续呼吸'})
+ bind('coat',()=>{const bare=view.coat();el('coat').classList.toggle('on',bare);el('coat').title=bare?'穿上外套':'查看内搭'})
+ bind('export',()=>{
+   const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'})
+   const link=document.createElement('a');link.href=URL.createObjectURL(file)
+   link.download=data.name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+ })
+ document.querySelectorAll('.dismiss').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+ bind('library',async()=>{
+   const savedList=await request()
+   el('saved').replaceChildren()
+   if(!savedList.length)el('saved').textContent='保存的角色会出现在这里。'
+   for(const item of savedList){
+     const b=document.createElement('button'),date=document.createElement('small')
+     b.textContent=item.name;date.textContent=new Date(item.at).toLocaleString('zh-CN')
+     b.append(date)
+     b.onclick=async()=>{load(await request(item.id),item.id);el('files').close()}
+     el('saved').append(b)
+   }
+   el('files').showModal()
+ })
+ bind('new',()=>{load(initial());el('files').close()})
+ bind('import',()=>el('file').click())
+ el('file').onchange=async e=>{
+   const file=e.target.files[0]
+   if(!file)return
+   el('files').close()
+   try{
+     if(file.size>16384)throw Error('造型文件过大')
+     load(JSON.parse(await file.text()));message('已导入为新草稿')
+   }catch(err){message(err.message)}
+   e.target.value=''
+ }
+ async function save(copy){
+   const next=validate({...data,name:el('rename').value.trim()||data.name})
+   const record=await request(copy?'':id,next)
+   id=record.id;data.name=next.name;el('name').value=data.name
+   saved=JSON.stringify(next);commit()
+   el('savePanel').close()
+   message('角色已保存在本机')
+ }
+ bind('save',()=>{
+   el('rename').value=data.name;el('duplicate').hidden=!id
+   el('savePanel').showModal();el('rename').select()
+ })
+ bind('confirm',()=>save(false));bind('duplicate',()=>save(true))
+ el('rename').onkeydown=e=>{if(e.key==='Enter')save(false)}
+ bind('preview',async()=>{
+   const tab=window.open('about:blank','_blank')
+   try{
+     if(!id||saved!==JSON.stringify(data)){
+       el('rename').value=data.name
+       await save(true)
+     }
+     const link='/play?seed=0&figures=olive&inspect=gu&portrait='+id
+     if(tab)tab.location.replace(link);else location.href=link
+   }catch(err){tab?.close();message(err.message)}
+ })
+ window.addEventListener('keydown',e=>{
+   if(e.target.tagName==='INPUT'||document.querySelector('dialog[open]'))return
+   if(e.ctrlKey||e.metaKey){
+     const key=e.key.toLowerCase()
+     if(['s','z','y'].includes(key)){e.preventDefault();el(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo').click()}
+   }else if(e.key==='Escape'){el('plate').hidden=true;el('reference').classList.remove('on');el('lightMenu').hidden=true}
+ })
+ window.addEventListener('unhandledrejection',e=>message(e.reason.message))
+ el('name').value=data.name
+ commit();panel.render(data)
+ await view.apply(data)
+ el('busy').hidden=true
+ view.start()
+ document.body.dataset.ready='true'
+}
+if(!location.search.includes('thumb'))start().catch(e=>{el('busy').textContent=e.message;console.error(e)})
