@@ -1,12 +1,12 @@
 import {listening} from '../core/hearing.js'
 import {mixHousehold} from '../ambience.js'
+import {householdMark,moveTool} from './household-marks.js'
 import {msg} from '../languages.js'
 import {W,H,clamp} from '../render/lens.js'
 
-// A sound locates movement, not a person. The DOM never needs the name,
-// identity, or the specific activity of an unseen resident.
+// Knowing a sound is not enough to identify the person behind a wall.
 function caption(s){
-  switch(s.type){
+  switch(s.recognised){
     case 'bell':return msg('hearing.bell')
     case 'flush':return msg(s.zone==='hall'?'yard.indoor':'yard.flush')
     case 'meal':return msg('hearing.meal').replace('{meal}',s.text)
@@ -26,12 +26,13 @@ function wave(bell){
   return '<svg viewBox="0 0 72 50" aria-hidden="true">'+center+rings.join('')+'</svg>'
 }
 function mark(s,label,button){
-  const bell=s.type==='bell'
+  const bell=s.recognised==='bell'
   const el=document.createElement(button?'button':'div')
   el.className='soundMark'
+  el.dataset.sound=s.recognised
   if(label)el.dataset.cue=s.type
   else el.setAttribute('aria-hidden','true')
-  el.innerHTML=wave(bell)
+  el.innerHTML=householdMark(s.recognised)??wave(bell)
   if(label){
     const text=document.createElement('span')
     text.textContent=label
@@ -47,22 +48,63 @@ function mark(s,label,button){
   return el
 }
 
+// Staggered boot soles stay upright even when a walker is moving sideways.
+// Highlight the foot that just landed, without identifying the walker.
+function bootPrint(foot){
+  const el=document.createElement('div')
+  el.className='footfall'
+  el.setAttribute('aria-hidden','true')
+  const sole='<path fill-rule="evenodd" d="M-14 1C-15-10-13-27-2-30C9-33 16-24 16-14C16-6 11-2 9 6L-13 8Z M-13 13L9 11L10 18Q11 29 0 30Q-12 31-12 20Z M-10-10L12-12L10-9L-10-7Z"/>'
+  el.innerHTML=`<svg viewBox="0 0 88 88" aria-hidden="true">
+    <g class="${foot?'trail':'landed'}" transform="translate(23 ${foot?54:34}) rotate(-12)">${sole}</g>
+    <g class="${foot?'landed':'trail'}" transform="translate(65 ${foot?34:54}) rotate(12) scale(-1 1)">${sole}</g>
+  </svg>`
+  return el
+}
+function stamp(el,signal,frame,u,v){
+  const {age,level,pressure,yaw}=signal
+  const strength=Math.min(1,Math.sqrt(level)*1.55)
+  const t=Math.min(1,age/(.42+.2*pressure))
+  const size=(24+30*strength)*Math.min(1.32,Math.sqrt(frame.scale))
+  el.style.left=u/W*100+'%'
+  el.style.top=v/H*100+'%'
+  el.style.width='max(19px,'+(size/W*100).toFixed(2)+'cqw)'
+  el.style.opacity=((.22+.78*strength)*(1-t*t)).toFixed(2)
+  el.style.setProperty('--lean',(.23*Math.cos(yaw)).toFixed(2)+'rad')
+  el.style.setProperty('--press',(1+.17*Math.max(0,1-t*4)).toFixed(2))
+}
+
 export function soundField(root,s,w){
-  const track=listening(s.life),shown=new Map()
+  const track=listening(s?.life),shown=new Map()
   root.replaceChildren()
-  function update(frame,now,occupied){
+  function update(frame,now,occupied=[]){
     const signals=track.collect(s,w.player.person,w.all,now)
     mixHousehold(signals,w.player.person.zone)
     const live=new Set()
     for(const signal of signals){
       if(signal.own)continue
-      const {key,type,level,x,y,zone}=signal
-      const f=zone==='hall'?frame.hall:frame.yard
+      const {key,recognised:type,level,x,y,zone}=signal
+      const f=(zone==='hall'?frame.hall:frame.yard)??frame
+      if(signal.foot!=null&&!signal.latest)continue
+      if(signal.foot!=null&&type!=='unknown'){
+        const u=f.x+x*f.scale,v=f.y+y*f.scale
+        if(u<0||u>W||v<0||v>H)continue
+        live.add(key)
+        let el=shown.get(key)
+        if(el?.dataset.sound){el.remove();el=null}
+        if(!el){
+          el=bootPrint(signal.foot)
+          shown.set(key,el)
+          root.append(el)
+        }
+        stamp(el,signal,f,u,v)
+        continue
+      }
       const bell=type==='bell'
       // The bell hangs on the right gatepost. The approach point is at the
       // entrance to the lane, not up at the livestock pen.
       let u=f.x+(bell?1498:x)*f.scale
-      const lift=signal.foot!=null?36:['cut','serve','eat','dishes'].includes(type)?18:type==='stir'?44:95
+      const lift=['cut','serve','eat','dishes'].includes(type)?18:type==='stir'?44:signal.foot!=null?0:95
       let v=f.y+(bell?416:y-lift)*f.scale
       const label=caption(signal),tagged=!!label
       if(!tagged&&(u<0||u>W||v<0||v>H))continue
@@ -77,8 +119,10 @@ export function soundField(root,s,w){
         shown.set(key,el)
       }
       if(type==='call'&&el.lastChild.textContent!==label)el.lastChild.textContent=label
+      if(type!=='unknown'&&!bell)moveTool(el,signal,now)
+      if(signal.foot!=null)el.style.opacity=Math.max(0,1-signal.age/.48)
       const gain=Math.sqrt(level)
-      const size=18+64*gain
+      const size=type==='unknown'||bell?18+64*gain:30+46*gain
       const margin=tagged?Math.max(85,125*W/Math.max(720,window.innerWidth)):size*.5
       u=clamp(u,margin,W-margin)
       v=clamp(v,102,H-(tagged?170:108))

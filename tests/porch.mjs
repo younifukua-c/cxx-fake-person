@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {unexpectedRecording} from './room-audio.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 const output=process.env.INSPECTION_OUTPUT||'.work'
@@ -10,7 +11,7 @@ try{
   page.on('pageerror',e=>{faults.push(e.message);console.error(e.message)})
   page.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
   page.on('request',r=>{
-    if(/\/voice\/|\.mp3|\/src\/(sound|story|traveler)\.js/.test(r.url()))faults.push(r.url())
+    if(unexpectedRecording(r)||/\/src\/(sound|story|traveler)\.js/.test(r.url()))faults.push(r.url())
   })
   await mkdir(output,{recursive:true})
   const shot=async name=>page.screenshot({path:output+'/porch-'+name+'.jpg',quality:96})

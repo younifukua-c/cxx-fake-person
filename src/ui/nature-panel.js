@@ -53,7 +53,8 @@ export function naturePanel(root,s,w,save){
       <p>偏好　${likes||'无'}</p><p>${kin.join('　')||'没有同住亲属'}</p>
       <p class="habit">${msg(p.profile.life?.fixedFlaw?'book.fixed':'book.drawn')}　${msg('book.flaw.'+stats.flaw)}</p>
       <small>重视家人影响主动照应和帮忙。谨慎提高警觉，学会核验后可以约定动作。健谈影响措辞。</small>`:
-      tab===1?Object.entries(attributes).map(([k,label])=>range(k,label,n.parts[k].offset,-50,50,' ')).join(''):
+      tab===1?range('tread',msg('hearing.tread'),n.tread,0,100,msg('hearing.treadHint'))+
+        Object.entries(attributes).map(([k,label])=>range(k,label,n.parts[k].offset,-50,50,' ')).join(''):
       Object.entries(skills).map(([k,item])=>range('skill-'+k,item.label,n.skills[k]||0,0,5)).join('')+
       '<p>当前身体状态</p>'+Object.entries(vital).map(([k,label])=>range(k,label,Math.round(stats[k]),k==='health'?1:0)).join('')
     root.innerHTML=`<div class="natureTop"><b>${id==='gu'&&s.guest==='waiting'?p.name:nameOf(p)}</b><button data-sheet="close" title="关闭">×</button></div>

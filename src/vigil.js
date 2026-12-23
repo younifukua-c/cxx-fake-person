@@ -9,6 +9,7 @@ import {socialEffect} from './core/relationships.js'
 import {showBook,label,word} from './ui/question-book.js'
 import {endTalk} from './core/small-talk.js'
 import {lifeUI} from './ui/life.js'
+import {soundField} from './ui/hearing.js'
 import {phoneOffer,stepPhone} from './core/phone-actions.js'
 import {checkpoint,restoreWorld} from './core/checkpoint.js'
 import {lightLevel} from './render/sight.js'
@@ -57,7 +58,7 @@ const draw=await picture(stage)
 const device=handCamera(stage)
 const room=manorCamera()
 room.cut('lodge')
-let camp,run,life
+let camp,run,life,hearing
 let world,actor,scene,subject='gu',pointed='',clock=0,view='room',performanceCue=null,elapsed=0,until=0,lastSpeech=-10
 let rounds=null,pendingVisit=false
 let panel='',paused=false,ended=false,pauseAt=0
@@ -506,6 +507,7 @@ function reset(){
   $('#cash').innerHTML=icon('coin')+'260'
   props=handling(world,signal,()=>run)
   if(!classic)beginCampaign(start.save)
+  hearing=soundField($('#sounds'),run,world)
   room.connect(classic?null:actor.person)
   selectedFromFloor=false
   showVerbs=!left()&&!life?.addressed();stock();setSpeed(1)
@@ -791,7 +793,7 @@ function tick(now){
   const menu=paused||!!camp?.blocked()
   const blocked=menu||device.review()
   device.suspend(menu,blocked||orbit.pending||pendingVisit,ended||run?.ending)
-  if(life&&(blocked||view!=='room'||pendingVisit))mixHousehold(null)
+  if(blocked||view!=='room'||pendingVisit)mixHousehold(null)
   if(blocked)return
   elapsed+=dt
   life?.showChanges(elapsed)
@@ -808,8 +810,8 @@ function tick(now){
   clock+=dt*rate
   camp?.step(dt*rate)
   if(view!=='room'&&person().focus)person().attention=Math.max(person().attention,dt*rate+.38)
-  const steps=life&&view==='room'?life.footfall:null
-  world.tick(dt*rate,steps||(()=>fx('step')),steps)
+  const steps=view==='room'?hearing.footfall:null
+  world.tick(dt*rate,steps,steps)
   props.tick(dt*rate)
   const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
     actor.person.zone!=='yard'&&view==='room'&&(!panel||!!questions)&&aside.hidden&&(!scene.state.over||left()))
@@ -825,8 +827,9 @@ function tick(now){
     room.step(dt)
     const frame=room.frame()
     positions(frame,world,pointed,panel,elapsed)
-    life?.update(frame,elapsed,!!panel||!aside.hidden||!!props.pass||!!performanceCue,
+    const occupied=life?.update(frame,elapsed,!!panel||!aside.hidden||!!props.pass||!!performanceCue,
       props.box.lid>0||actor.person.task==='rummage')
+    hearing.update(frame,elapsed,occupied)
     if(life||showVerbs||actor.person.task==='rummage')align()
   }
   const selected=selectedFromFloor&&!person().absent&&!person().private&&samePlace(actor.person,person())&&!(person().visibility<.42)

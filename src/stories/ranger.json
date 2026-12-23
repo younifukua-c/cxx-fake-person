@@ -35,6 +35,7 @@
     }
   },
   "animation": {
+    "tread": 86,
     "length": 368,
     "sway": 31,
     "arm": 0.74,

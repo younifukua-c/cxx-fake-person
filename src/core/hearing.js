@@ -1,4 +1,5 @@
 import {audible,hearingThreshold} from './recollections.js'
+import {affinity} from './relationships.js'
 import {atGate,gate,sites,onEstate} from './grounds.js'
 
 // Intensity is evaluated at the listener. Cadence is independent: a distant
@@ -23,37 +24,85 @@ const transientTime={flush:5.35,meal:5,call:3.8}
 
 // Keep transient activity out of memory, saves and random channels. A listener
 // can approach a continuing sound even if they missed its beginning.
-export function atEar(listener,point,type){
+export function atEar(listener,point,type,pressure=.5){
   const profile=sounds[type]
   if(!profile)return
   const {x,y,zone}=point
-  const strength=audible(listener,{x,y,zone,type})
+  const strength=audible(listener,{x,y,zone,type},.74+.52*pressure)
   if(strength<hearingThreshold)return
   const [ear]=onEstate(listener.zone,listener.x,listener.y)
   const [source]=onEstate(zone,x,y)
-  return {x,y,zone,type,level:profile.power*strength,period:profile.period,
+  return {x,y,zone,type,proximity:strength,level:profile.power*strength*(.4+1.2*pressure),period:profile.period,
     pan:Math.max(-.9,Math.min(.9,(source-ear)/685)),muffled:(zone==='hall')!==(listener.zone==='hall')}
 }
 
+// A familiar rhythm can be recognised further away. Fixtures in the house
+// do not depend on knowing who is using them. Recognition never identifies
+// an occupant, creates an eyewitness memory or extends audible range.
+function recognise(s,listener,source,signal){
+  const {type,proximity,muffled}=signal
+  if(type==='bell'||type==='meal'||type==='call'||type==='flush')return type
+  const ties=p=>p.nature?.ties??p.profile?.life?.ties
+  const family=ties(listener)?.[source.id]||ties(source)?.[listener.id]
+  const housemate=s?.people?.[source.id]?.home&&s.people[listener.id]?.home
+  const familiar=family||type==='tap'||(housemate&&affinity(s,listener,source)>=50)
+  const distinct=type==='cut'||type==='dishes'||type==='steps'||type==='run'
+  const threshold=(familiar?.038:.19)*(distinct?.7:1)*(muffled?1.65:1)
+  return proximity>=threshold?type:'unknown'
+}
+
+// Contact is emitted just after gait.next switches to the other leg.
+// Freeze the planted boot in floor coordinates, including its heading.
+function strike(p,power){
+  const foot=1-p.gait.next,leg=p.gait.legs[foot]
+  const weight=(p.nature?.tread??p.style?.tread??50)/100
+  const careful=p.serving==='table'||p.task==='carry'
+  const force=(.09+.82*weight+Number(!!p.running)*.15)*(.62+.38*power)
+  const pressure=Math.min(1,force*(careful?.82:1))
+  return {x:leg.x,y:leg.y,zone:p.zone,yaw:leg.yaw,foot,pressure,type:p.running?'run':'steps'}
+}
+
 export function listening(life){
-  const seen=new WeakSet(life.cues)
-  const events=new Map(),steps=new Map()
-  let time=0
-  function footfall(p){
-    steps.set(p,{until:time+.42,foot:p.gait.next})
+  const seen=new WeakSet(life?.cues)
+  const events=new Map(),pending=new Map(),impacts=new Map(),latest=new WeakMap()
+  function footfall(p,power=1){
+    if(p.private||p.absent)return
+    // At accelerated game speed, only the last landing per walker can be
+    // shown this frame. Two people landing together still sound separately.
+    pending.set(p,strike(p,power))
   }
   function collect(s,listener,people,now){
-    time=now
     const result=[]
     // Privacy hides a resident from witnesses. The player can still hear
     // nearby activity while washing, through a closed door.
     const ear=listener.private?{...listener,private:false}:listener
-    function add(key,point,type,extra){
-      const signal=atEar(ear,point,type)
+    function add(key,point,type,extra,source=point){
+      const signal=atEar(ear,point,type,extra?.pressure)
       if(!signal)return
       if(listener.private&&!extra?.own){signal.muffled=true;signal.level*=.5}
-      result.push({...signal,key,...extra})
+      result.push({...signal,key,recognised:recognise(s,ear,source,signal),...extra})
     }
+    for(const [p,step] of pending){
+      step.start=now
+      impacts.set(step,p)
+      latest.set(p,step)
+    }
+    pending.clear()
+    for(const [step,p] of impacts){
+      const age=now-step.start
+      if(age>=.7||age<0||p.absent||p.private){impacts.delete(step);continue}
+      const {foot,yaw,pressure}=step
+      add(step,step,step.type,{foot,yaw,pressure,age,latest:latest.get(p)===step,own:p===listener},p)
+    }
+    for(const p of people){
+      if(p.private||p.absent)continue
+      const own=p===listener
+      if(p.walking||p.rising||p.focus||p.exchange)continue
+      if(['cut','stir','serve','dishes','clean','eat','rummage'].includes(p.task)){
+        add(p,p,p.task,{own})
+      }
+    }
+    if(!life)return result
     if(life.gate&&s.guest==='waiting'&&life.rang!=null&&!life.answered&&!atGate(listener)){
       add('bell',{zone:'yard',x:gate[0],y:gate[1]},'bell')
     }
@@ -65,17 +114,6 @@ export function listening(life){
     for(const [cue,until] of events){
       if(now>=until||!life.cues.includes(cue)){events.delete(cue);continue}
       add(cue,cue,cue.type,{text:cue.text})
-    }
-    for(const p of people){
-      const step=steps.get(p)
-      if(step&&(step.until<=now||p.absent||p.private))steps.delete(p)
-      if(p.private||p.absent)continue
-      const own=p===listener
-      if(steps.has(p))add(step,p,p.running?'run':'steps',{foot:step.foot,own})
-      if(p.walking||p.rising||p.focus||p.exchange)continue
-      if(['cut','stir','serve','dishes','clean','eat','rummage'].includes(p.task)){
-        add(p,p,p.task,{own})
-      }
     }
     for(const [site,active] of [['shed',life.plan.using],['indoor',life.plan.indoor]]){
       if(!active||active.mode!=='wash'&&s.minute<active.started+(active.until-active.started)*.76)continue

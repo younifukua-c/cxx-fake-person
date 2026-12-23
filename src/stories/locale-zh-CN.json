@@ -28,6 +28,8 @@
     "place.back": "返回上一级",
     "place.people": "人物",
     "place.listen": "单击回应　双击跑去",
+    "hearing.tread": "落脚轻重",
+    "hearing.treadHint": "左轻右重，影响脚步声和落脚痕迹，步速不变。",
     "hearing.bell": "门铃在响，会是谁？",
     "hearing.meal": "{meal}",
     "hearing.voices": "好像有人在说话……",

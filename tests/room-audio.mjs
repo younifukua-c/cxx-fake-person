@@ -1,3 +1,13 @@
+// The porch and full visit allow only the local non-verbal effects.
+// In particular, a new recording is not approved by putting it in /sound/.
+export function unexpectedRecording(request){
+  const {pathname,origin}=new URL(request.url())
+  if(/\/voice\//i.test(pathname))return true
+  if(!/\.(mp3|wav|ogg|m4a|flac|opus)$/i.test(pathname))return false
+  return origin!==new URL(request.frame().url()).origin||
+    !/^\/sound\/(heel|toe|chop|stir|china|gate|tap|flush|polish)\.mp3$/.test(pathname)
+}
+
 // Listen to the game's own output bus in an isolated page. Never access a
 // microphone or the user's system audio. Decode normally and log actual starts.
 export function monitorRoom(record){

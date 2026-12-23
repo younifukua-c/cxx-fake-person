@@ -20,6 +20,7 @@ export function buildNature(base,edit={}){
   const career=Object.hasOwn(careers,edit.career)?edit.career:(entry.career||'none')
   const job=careers[career],experience=Math.min(1.4,Math.max(0,(age-40)/24))
   const result={age,career,stage:phases(age),ties:entry.ties||{},parts:{},skills:{...base.skills}}
+  result.tread=clamp(edit.tread??base.animation?.tread??50)
   for(const k in motives)result[k]=clamp(edit[k]??entry[k]??50)
   for(const k in attributes){
     const years=Math.round(aging[k]*experience)

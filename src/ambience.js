@@ -1,11 +1,12 @@
 import {householdAudio} from './household-audio.js'
-let ctx, output, white, weather, muted = false
+let ctx, output, white, weather, music, muted = false
+let footFocus=0
 let room='room',sheltered=false
 const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
 // The roof attenuates rain indoors. Do not turn down the action tracks
 // or a separate scene's ambience when stepping between the house and yard.
 function rainLevel(){
-  return (interior[room]??1)*(room==='room'&&sheltered?.40:1)
+  return (interior[room]??1)*(room==='room'&&sheltered?.40:1)*(1-.14*footFocus)
 }
 export function setAmbience(location){
   room=location
@@ -19,9 +20,9 @@ export function toggleMute() {
   return muted
 }
 
-function envelope(source, strength, time, duration, attack) {
+function envelope(source, strength, time, duration, attack, bus) {
   const level = ctx.createGain()
-  source.connect(level).connect(duration?output:weather)
+  source.connect(level).connect(bus??(duration?output:weather))
   const g = level.gain
   if (!duration) g.value = strength
   else {
@@ -44,26 +45,36 @@ function noise(freq, power, duration, delay=0, type='lowpass', attack=.004) {
   if (duration) src.stop(t+duration)
 }
 
-function tone(hz, end, power, duration, delay=0, shape='sine', attack=.006) {
+function tone(hz, end, power, duration, delay=0, shape='sine', attack=.006, bus) {
   const osc = ctx.createOscillator(), t = ctx.currentTime+delay
   osc.frequency.value = hz
   osc.type = shape
   if (duration) osc.frequency.exponentialRampToValueAtTime(end,t+duration)
-  envelope(osc,power,t,duration,attack)
+  envelope(osc,power,t,duration,attack,bus)
   osc.start(t)
   if (duration) osc.stop(t+duration)
 }
 
 let household
+// The loudest nearby step makes space in the score. A longer release spans
+// the gap between feet, so a group cannot make the whole mix pump.
+function followFootsteps(next){
+  if(!music||next===footFocus)return
+  if(next>0&&Math.abs(next-footFocus)<.025)return
+  const transition=next>footFocus?.085:.76
+  footFocus=next
+  music.gain.setTargetAtTime(1-.49*next,ctx.currentTime,transition)
+  weather.gain.setTargetAtTime(rainLevel(),ctx.currentTime,transition)
+}
 export function mixHousehold(signals,zone){
-  if(!signals)return household?.clear()
+  if(!signals){followFootsteps(0);return household?.clear()}
   if(sheltered!==(zone==='hall')){
     sheltered=zone==='hall'
     if(weather)weather.gain.setTargetAtTime(rainLevel(),ctx.currentTime,.32)
   }
   if(!household)return
-  if(muted||document.hidden||ctx.state!=='running')household.clear()
-  else household.update(signals)
+  if(muted||document.hidden||ctx.state!=='running'){household.clear();followFootsteps(0)}
+  else followFootsteps(household.update(signals))
 }
 // Route only the game mix. Never request a microphone or system capture.
 export function gameAudioTrack(){
@@ -83,6 +94,8 @@ export function unlockAudio() {
   output.gain.value = muted?0:.65
   output.connect(ctx.destination)
   household=householdAudio(ctx,output)
+  music=ctx.createGain()
+  music.connect(output)
   weather=ctx.createGain()
   weather.gain.value=rainLevel()
   weather.connect(output)
@@ -94,12 +107,12 @@ export function unlockAudio() {
   noise(1100,.17)
   noise(4500,.025,0,0,'highpass')
   noise(270,.22)
-  for (const hz of [55,55.2,82.4,110.12,164.9]) tone(hz,hz,.022)
+  for (const hz of [55,55.2,82.4,110.12,164.9]) tone(hz,hz,.022,0,0,'sine',.006,music)
   setInterval(() => {
     if (document.hidden) return
     const f = [220,329.6,246.94,146.83,164.81][Math.floor(Math.random()*5)]
-    tone(f,f*.995,.024,7,0,'sine',1.35)
-    tone(f*1.5,f*1.499,.009,7,.3,'sine',1)
+    tone(f,f*.995,.024,7,0,'sine',1.35,music)
+    tone(f*1.5,f*1.499,.009,7,.3,'sine',1,music)
   },5400)
   setInterval(() => {
     if(document.hidden)return

@@ -108,6 +108,8 @@ for(const slot of slots){
     if(guest)check(p.documents?.issuer&&p.documents?.date&&p.documents?.occupation,id,'缺少证件资料')
     for(const key of ['tempo','fitness','patience'])check(positive(p.personality[key]),id,key+' 应为正数')
     for(const key of ['length','sway','arm','stance','offset'])check(Number.isFinite(p.animation[key]),id,'缺少动作参数 '+key)
+    const tread=p.animation.tread
+    if(tread!==undefined)check(Number.isInteger(tread)&&tread>=0&&tread<=100,id,'落脚轻重必须是 0 至 100 的整数')
     for(const key of p.personality.likes)check(tasks[key],id,'喜好引用了未知动作 '+key)
     for(const phase of ['routine','afterAdmission']){
       const schedule=p[phase]||[]

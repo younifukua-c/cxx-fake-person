@@ -45,6 +45,7 @@ try{
   await see('.washProgress')
   await snap('outside')
   await see('[data-cue=flush]')
+  await see('[data-sound=flush] .foley .tool')
   await p.waitForFunction(()=>window.played.filter(a=>a.name==='flush').length===2)
   await snap('flush')
   assert.equal((await state()).life.cues.filter(e=>e.type==='flush').length,2)

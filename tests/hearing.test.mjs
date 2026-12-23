@@ -7,6 +7,8 @@ import {atEar,listening} from '../src/core/hearing.js'
 import {gate,sites} from '../src/core/grounds.js'
 import {sound} from '../src/core/recollections.js'
 import {perception} from '../src/core/senses.js'
+import {stepMix} from '../src/household-audio.js'
+import {householdMark,workRhythm} from '../src/ui/household-marks.js'
 
 function start(){
   const w=newHousehold(0),s=estate(w)
@@ -85,4 +87,80 @@ test('water is local to the fixture and old one-off cues do not replay',()=>{
   assert.equal(flushed.filter(e=>e.type==='flush').length,1)
   assert.ok(!listening(s.life).collect(s,me,w.all,1).some(e=>e.type==='flush'))
   assert.ok(!collect(7).some(e=>e.type==='flush'))
+})
+
+test('a familiar cook can be recognised by rhythm without revealing an identity',()=>{
+  const {me,mom,collect,s}=start()
+  const hear=()=>collect(0).find(e=>e.type==='cut')
+  Object.assign(me,{x:mom.x+1100,y:mom.y,nature:{...me.nature,hearing:50}})
+  const before=JSON.stringify(s.life.memories)
+  const familiar=hear()
+  assert.equal(familiar.recognised,'cut')
+  assert.ok(familiar.proximity<.13)
+  // Same hearing, room, activity and distance. Only the family connection differs.
+  me.nature.ties={}
+  mom.nature.ties={}
+  assert.equal(hear().recognised,'unknown')
+  assert.equal(hear().level,familiar.level)
+  s.life.bonds={'mom/zhou':{value:58}}
+  assert.equal(hear().recognised,'cut')
+  s.life.bonds={}
+  assert.equal(hear().recognised,'unknown')
+  me.x=mom.x+100
+  assert.equal(hear().recognised,'cut')
+  me.x=mom.x+1600
+  assert.equal(hear(),undefined)
+  assert.equal(JSON.stringify(s.life.memories),before)
+})
+
+test('the one-night scene uses the same kitchen and family cues without a campaign',()=>{
+  const world=newHousehold(0)
+  const heard=listening().collect(null,world.player.person,world.all,0)
+  assert.ok(heard.some(s=>s.recognised==='cut'))
+  assert.ok(!heard.some(s=>s.recognised==='clean'))
+  Object.assign(world.player.person,{x:800,y:560})
+  assert.ok(listening().collect(null,world.player.person,world.all,0).some(s=>s.recognised==='clean'))
+})
+
+test('steps follow the contacting sole, with individual weight, range and music priority',()=>{
+  const ear={id:'ear',x:0,y:0,zone:'hall',nature:{hearing:50}}
+  function step(tread,x,extra={}){
+    const p={id:'walker',zone:'hall',nature:{tread},gait:{next:1,legs:[{x,y:0,yaw:1.2},{x:150,y:30,yaw:.3}]},...extra}
+    const track=listening()
+    const sample=t=>track.collect(null,ear,[p],t)
+    track.footfall(p)
+    p.gait.legs[0].x=0
+    const [signal]=sample(0)
+    if(!signal)return
+    assert.equal(signal.x,x)
+    assert.equal(signal.foot,0)
+    assert.equal(signal.yaw,1.2)
+    assert.equal(signal.age,0)
+    p.gait.next=0
+    track.footfall(p)
+    assert.deepEqual(sample(.22).map(v=>[v.foot,v.latest]),[[0,false],[1,true]])
+    assert.equal(sample(1).length,0)
+    return stepMix(signal)
+  }
+  const heavy=step(88,80),light=step(15,80),distant=step(88,620)
+  assert.ok(heavy.gain>light.gain&&heavy.rate<light.rate&&heavy.bass>light.bass)
+  assert.ok(heavy.gain>distant.gain&&heavy.cutoff>distant.cutoff&&heavy.focus>distant.focus)
+  assert.ok(step(88,80,{task:'carry'}).gain<heavy.gain)
+  assert.ok(step(88,80,{running:true}).gain>heavy.gain)
+  assert.equal(step(15,820),undefined)
+  assert.ok(step(88,820))
+  assert.equal(step(88,80,{private:true}),undefined)
+})
+
+test('domestic sounds keep distinct pictures and the real pauses between strokes',()=>{
+  const kinds=['cut','dishes','stir','serve','eat','clean','rummage','tap','flush','meal','call']
+  const pictures=kinds.map(householdMark)
+  assert.equal(new Set(pictures).size,kinds.length)
+  assert.ok(pictures.every(s=>s.includes('<svg')&&!s.includes('echo')))
+  assert.equal(householdMark('unknown'),undefined)
+  assert.ok(workRhythm('cut',.32)[0]>.6)
+  assert.deepEqual(workRhythm('cut',.40),[0,1])
+  assert.deepEqual(workRhythm('cut',1.70),[0,0])
+  assert.deepEqual(workRhythm('cut',2.18),[0,1])
+  assert.deepEqual(workRhythm('cut',-1),[0,0])
 })

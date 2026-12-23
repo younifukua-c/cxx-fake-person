@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {unexpectedRecording} from './room-audio.mjs'
 import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -7,7 +8,7 @@ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome
 const p=await browser.newPage({viewport:{width:1440,height:810}})
 await storyRisk(p)
 const errors=[]
-p.on('request',r=>{if(r.url().includes('/voice/')||r.url().endsWith('.mp3'))errors.push('Unexpected recording '+r.url())})
+p.on('request',r=>{if(unexpectedRecording(r))errors.push('Unexpected recording '+r.url())})
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
 p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 p.setDefaultTimeout(23000)

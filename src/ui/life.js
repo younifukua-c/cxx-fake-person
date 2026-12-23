@@ -19,7 +19,6 @@ import {yardWork} from './yard-work.js'
 import {directory} from './directory.js'
 
 import {placeMenu} from './place-menu.js'
-import {soundField} from './hearing.js'
 import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/interaction-range.js'
 const position=(el,frame,x,y)=>{
   el.style.left=clamp(100*(x*frame.scale+frame.x)/W,9,91)+'%'
@@ -52,7 +51,6 @@ export function lifeUI(s,w,hooks){
   const addressed=()=>gatePending()&&!atGate(hero)
   const free=()=>!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
   const button=(key,text,shape)=>btn('life-'+key,icon(shape)+text)
-  const hearing=soundField(sounds,s,w)
   let previous='',delay
   const menu=placeMenu(s,w,options,choose)
   root.hidden=false
@@ -364,7 +362,6 @@ export function lifeUI(s,w,hooks){
     menu.setMeal(!!m)
     const occupiedMarks=menu.update(frame,free(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
       atGate(hero)&&gatePending()||visitor.arriving==='gate')
-    hearing.update(frame,t,occupiedMarks)
     const npc=invitation(s,w)
     invite.hidden=!npc||npc.visibility<.42||blocked||menu.showing()
     if(invite.hidden)offered=null
@@ -401,6 +398,7 @@ export function lifeUI(s,w,hooks){
       position(el,frame,p.x,feet(p)-height(p)-25)
     }
     panel.update(frame,t)
+    return occupiedMarks
   }
-  return {update,footfall:hearing.footfall,command,menu,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
+  return {update,command,menu,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
 }
