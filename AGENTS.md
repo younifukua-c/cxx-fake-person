@@ -20,6 +20,7 @@
 | 人物技能、动作门槛、家具占地和座位 | `src/stories/skills.json`、`actions.json`、`furniture.json` 与 `src/core/skills.js`、`furniture.js` |
 | 行走、碰撞、站稳、开箱和递物 | `src/core/room.js` 推进路线，`navigation.js` 管地面和家具，`traffic.js` 管人物避让，`seat-actions.js` 管起坐，`gait.js` 管脚步，`handling.js` 管开箱和交接 |
 | 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用姿态，`actor-contacts.js` 管握点和座位，`long-prop.js` 管长道具，`lodge-style.js` 切换，`illustration.js` 合成，`lodge-occlusion.js` 管前后遮挡，`props.js` 道具，`lens.js` 镜头。接口和验证见[动作与建模](docs/动作与建模.md) |
+| 室内家具与餐具 | `src/render/interior-models.js` 建家具网格，`interior-craft.js` 管工艺和材质，`interior-pass.js` 管家具投影及遮挡，`tableware.js` 管餐具。空房底图为 `public/art/interior-shell.png`。用 `tests/interior-models.mjs` 检查平移和遮挡 |
 | 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 处理立体造型。`miniature-profile.js` 定义头部截面和五官形状，`miniature-head.js` 生成网格与表情，`miniature-hair.js` 生成发束，`miniature-costume.js` 与 `miniature-fabric.js` 处理服装。可选版画用 `woodcut-cast.js`、`woodcut-puppet.js` 和 `woodcut-portrait.js`，认人头像复用同一图集索引 |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
 | 分组交谈、核验照片与关系 | `src/core/conversation.js` 管话题条件和广播见闻，`temperament.js` 管固定与生成缺点，`relationships.js` 管双向关系、情绪和共同经历。界面见 `src/ui/question-book.js`、`relationship-panel.js` 和 `public/question-book.css`，渲染见 `src/render/identity-photo.js`、`social-pose.js`。规则测 `tests/social.test.mjs`，实机测 `tests/relationships.mjs`、`tests/question-book.mjs` 和 `tests/dialogue.mjs`。 |
@@ -27,6 +28,7 @@
 | 环视、脱外套和翻找 | `src/ui/inspection.js` 管理一次观察，`src/render/inspection-stage.js` 管镜头和命中，`inspection-person.js`、`inspection-head.js`、`inspection-hair.js` 管身体、头部和毛发。角色 `appearance.search` 对应 `src/stories/search.json`，物证和故事条件见 `src/core/search.js` |
 | 观察位置与手部 | `src/render/inspection-orbit.js` 管眼高、环绕及局部放大，`inspection-space.js` 和 `inspection-room.js` 管门廊、室内和遮挡。`portrait-studio/hands.js` 管手模及材质，`phone-grip.js` 管握持、触屏和滑动形变，`sixth.js` 管第六指与掌缘连接。手型与线索测 `tests/phone-grip.mjs`、`tests/sixth-digit.mjs` 和 `tests/hand-traits.test.mjs` |
 | 手机动作包 | `src/core/phone-actions.js` 管掏取、查看、递出、等待和收回，`src/vigil.js` 每帧推进一次。`src/render/phone-motion.js` 给俯视和观察共用，`inspection-gesture.js` 建立近景手机，`phone-display.js` 管实际屏幕。用 `tests/phone-attention.mjs` 验收真实入口，`tests/phone-motion.mjs` 录制见[三维观察](docs/三维观察.md) |
+| 主角手持相机 | `src/render/field-camera.js` 生成机身，`camera-light.js` 和 `inspection-stage.js` 分别给俯视与三维观察补光。`src/ui/field-camera.js` 取景，`camera-media.js` 从游戏画布和游戏混音录制，`camera-roll.js` 回放。`server.mjs` 的 `/camera` 交给 `camera-card.mjs`，相册和剧情存档独立。运行 `node tests/field-camera.mjs`，测试自启 2057 服务，使用独立 E 盘相册 |
 | UE 角色与网页头模 | [三维观察](docs/三维观察.md)。独立工程 `Unreal/Pineveil.uproject`，`Content/Python/household.json` 以剧本编号关联角色。`tools/inspection-faces.mjs` 转换几何，`inspection-ao.mjs` 烘焙遮蔽，`inspection-uv.mjs` 校验 UV，`inspection-textures.mjs` 转换贴图。网页和 UE 的实机验收分别记录 |
 | 独立捏脸与体型 | [造型室](portrait-studio/进度.md) 由 `portrait-studio/server.mjs` 在本机 2051 端口运行。`schema.js` 校验造型，`model.js` 组装脸、身形、毛发和皮肤，`preview.js` 仅在造型室的游戏预览中应用。人物 JSON 保存在本机，不能参与抽取。 |
 | 造型室角色库与头模融合 | `portrait-studio/portraits.js` 定义完整底稿，`library.js` 管预览、原件与副本，`anatomy.js` 定义分区与细调，`identity.js` 按同拓扑网格混合。`face-studies.js` 管脸型起点和按部位随机微调。用 `library-test.mjs` 验证切换、退出及另存，`studies.mjs` 看同机位实机对照。 |

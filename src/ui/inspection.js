@@ -140,7 +140,7 @@ export function inspection(canvas,controls){
     }
     return false
   }
-  function paint(t,talking){
+  function paint(t,talking,lit){
     const s=session
     let progress=0
     if(s.changing!=null){
@@ -153,7 +153,7 @@ export function inspection(canvas,controls){
         if(s.removed&&!controls.occupied())showKit()
       }
     }
-    renderer.paint(s.person,t,talking,s.removed,progress,s.display)
+    renderer.paint(s.person,t,talking,s.removed,progress,s.display,lit)
   }
   return {begin,stop,decorate,command,point,paint,live,prepare,
     get phoneView(){return live()?renderer.phoneView():null},

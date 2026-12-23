@@ -161,7 +161,9 @@ export function campaign(s,world,saveData,hooks,muted){
     if(s.ending)finish()
     else show('return')
   }
-  function returnToTitle(restart=false){
+  async function returnToTitle(restart=false){
+    // Return only after the last frame has reached the player's camera card.
+    await hooks.finishCapture?.()
     const next=new URL('/',location.origin)
     const current=new URLSearchParams(location.search)
     for(const name of ['style','figures','lang']){

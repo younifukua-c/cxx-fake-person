@@ -1,4 +1,5 @@
 import {createServer} from 'node:http'
+import {cameraCard} from './camera-card.mjs'
 import {readFile} from 'node:fs/promises'
 import {extname} from 'node:path'
 import {gameFile,available} from './portrait-studio/game-assets.mjs'
@@ -9,6 +10,11 @@ const port = Number(process.env.PORT || 2050)
 const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname
+    if(path==='/camera'||path.startsWith('/camera/')){
+      try{await cameraCard(req,res,path)}
+      catch{if(!res.headersSent)res.writeHead(400);res.end()}
+      return
+    }
     const check=path.match(/^\/cast\/([\w-]+)\.json$/)
     if(check){
       const ready=await available(check[1])

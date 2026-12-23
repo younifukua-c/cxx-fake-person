@@ -121,12 +121,13 @@ export function visitTime(time){
   const [hours,minutes]=time.split(':').map(Number)
   return (hours*60+minutes-openingMinute)*secondsPerMinute
 }
+export const sceneMinute=(clock,minute)=>minute??openingMinute+Math.floor(clock/secondsPerMinute)
 export function updateTime(clock,state,minute){
   if(state.started&&!state.admitted){
     const left=Math.max(0,240-Math.floor(state.seconds))
     const timer=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
     $('#hud').textContent=(state.patience>6?msg('impatient'):'')+timer
   }
-  const minutes=minute??openingMinute+Math.floor(clock/secondsPerMinute)
+  const minutes=sceneMinute(clock,minute)
   $('time').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(Math.floor(minutes%60)).padStart(2,'0')
 }

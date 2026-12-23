@@ -33,7 +33,9 @@ import {caption,msg,loadLanguage} from './languages.js'
 import {$,btn,heading} from './ui/controls.js'
 import {pauseMenu,outcomeMenu} from './ui/results.js'
 import {conversation,displayName,papers} from './ui/dialogue.js'
-import {mountOverlay,identify,positions,alignToPerson,describeView,markDestination,updateTime,visitTime} from './ui/overlay.js'
+import {handCamera} from './ui/field-camera.js'
+import {floorLight} from './render/camera-light.js'
+import {mountOverlay,identify,positions,alignToPerson,describeView,markDestination,updateTime,visitTime,sceneMinute} from './ui/overlay.js'
 import {inspection} from './ui/inspection.js'
 import {bindInput} from './ui/input.js'
 
@@ -52,6 +54,7 @@ if(query.searchParams.has('new')){query.searchParams.delete('new');history.repla
 if(start.save)seed=start.save.estate.seed
 else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
 const draw=await picture(stage)
+const device=handCamera(stage)
 const room=manorCamera()
 room.cut('lodge')
 let camp,run,life
@@ -527,6 +530,7 @@ function beginCampaign(saved){
     $('#incident').hidden=true
   }
   camp=campaign(run,world,()=>checkpoint(run,world,props,{radio,coals,hasKey,completed:rounds?.completed||0}),{
+    finishCapture:device.finish,
     pack:()=>props.putAway(),
     roster(){
       if(person().absent){
@@ -784,7 +788,9 @@ function tick(now){
   const dt=clamp((now-then)/1000,0,.15)
   then=now
   requestAnimationFrame(tick)
-  const blocked=paused||camp?.blocked()
+  const menu=paused||!!camp?.blocked()
+  const blocked=menu||device.review()
+  device.suspend(menu,blocked||orbit.pending||pendingVisit,ended||run?.ending)
   if(life&&(blocked||view!=='room'||pendingVisit))mixHousehold(null)
   if(blocked)return
   elapsed+=dt
@@ -842,11 +848,16 @@ function renderFrame(dt){
   if(orbit.pending||pendingVisit)return
   const articulation=elapsed<speakingUntil?Math.max(0,.35+.27*Math.sin(21*elapsed)+.22*Math.sin(35*elapsed)):0
   talking+=(articulation-talking)*(1-Math.exp(-18*dt))
-  if(orbiting()){orbit.paint(elapsed,talking);return}
-  props.life=run?.life
-  props.clock=run?.clock?run.minute:null
-  props.heat=run?kitchenHeat(run,world.all):null
-  if(view==='room')draw(room.frame(),elapsed,world.all,world.events.facts,props,lightLevel(run))
+  if(orbiting())orbit.paint(elapsed,talking,device.lit)
+  else if(view==='room'){
+    props.life=run?.life
+    props.clock=run?.clock?run.minute:null
+    props.heat=run?kitchenHeat(run,world.all):null
+    const frame=room.frame()
+    draw(frame,elapsed,world.all,world.events.facts,props,lightLevel(run))
+    if(device.lit)floorLight(stage,frame,actor.person)
+  }else return
+  device.frame(view,actor.person.zone??'hall',run?.day??1,sceneMinute(clock,run?.minute))
 }
 reset()
 $('#cover').hidden=true

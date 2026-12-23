@@ -65,6 +65,13 @@ export function mixHousehold(signals,zone){
   if(muted||document.hidden||ctx.state!=='running')household.clear()
   else household.update(signals)
 }
+// Route only the game mix. Never request a microphone or system capture.
+export function gameAudioTrack(){
+  if(!unlockAudio()||!ctx.createMediaStreamDestination)return
+  const destination=ctx.createMediaStreamDestination()
+  output.connect(destination)
+  return {track:destination.stream.getAudioTracks()[0],detach:()=>output.disconnect(destination)}
+}
 export function unlockAudio() {
   if (ctx) {
     if (ctx.state === 'suspended') ctx.resume()

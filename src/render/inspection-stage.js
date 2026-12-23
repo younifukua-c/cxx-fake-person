@@ -20,7 +20,10 @@ export function inspectionStage(canvas){
   key.position.set(2,1.4,2.4)
   fill.position.set(-2,.6,1.2)
   rim.position.set(-1,1,-1.55)
-  scene.add(ambient,key,fill,rim)
+  // Keep the light in the scene at zero intensity when off to avoid
+  // recompiling skin and hair shaders at every switch.
+  const cameraLamp=new T.DirectionalLight(0xfff2d9,0)
+  scene.add(ambient,key,fill,rim,cameraLamp,cameraLamp.target)
   key.target.position.set(0,1042,0)
   scene.add(key.target)
   Object.assign(key.shadow.camera,{left:-366,right:366,top:366,bottom:-366,near:210,far:1650})
@@ -105,12 +108,17 @@ export function inspectionStage(canvas){
       }
     }
   }
-  function paint(p,t,talking,removed,progress,display=p.profile?.appearance?.phoneDisplay){
+  function paint(p,t,talking,removed,progress,display=p.profile?.appearance?.phoneDisplay,lit=false){
     const {person,back,eyes,gesture}=current
     if(renderer.domElement.width!==canvas.width||renderer.domElement.height!==canvas.height){
       renderer.setSize(canvas.width,canvas.height,false)
     }
     lens.apply()
+    cameraLamp.intensity=lit?2.15:0
+    if(lit){
+      cameraLamp.position.copy(camera.position)
+      camera.getWorldDirection(cameraLamp.target.position).multiplyScalar(850).add(camera.position)
+    }
     const yaw=Math.atan2(camera.position.x,camera.position.z)
     person.pose(p,t,talking,removed,progress,Math.sin(yaw))
     gesture(p.phonePose??p.gesture,t,current.porch,eyes.delta,yaw,display)

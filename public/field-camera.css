@@ -1,0 +1,93 @@
+/* Coordinates follow the 180 × 116 orthographic back of the instrument. */
+#fieldCamera{
+  position:absolute;right:.95cqw;bottom:.2cqw;width:clamp(50px,5.85cqw,105px);
+  aspect-ratio:180/116;z-index:5;isolation:isolate;container-type:inline-size;
+  filter:drop-shadow(0 .22em .3em #000b);transition:width .24s ease,bottom .24s ease
+}
+#fieldCamera.open{width:clamp(248px,26cqw,470px);bottom:6.5cqw}
+body[data-view=room] #fieldCamera.open{bottom:4.6cqw}
+#fieldCamera.open{pointer-events:none}
+#fieldCamera.open :is(.camScreen,button){pointer-events:auto}
+#game:has(#fieldCamera.open) .soundMark[data-cue=bell] span{top:auto;bottom:100%}
+#game:has(#fieldCamera.open) .soundMark[data-cue=bell] small{top:auto;bottom:calc(100% + 2.32em)}
+#fieldCamera .casework,#fieldCamera .camBack,#fieldCamera [data-cam=open]{position:absolute;inset:0;width:100%;height:100%}
+#fieldCamera:not(.modeled)::before{
+  content:"";position:absolute;inset:12% 6%;border-radius:6%/10%;background:linear-gradient(#746755,#333537 24%,#181c1e 25%,#131618);
+  box-shadow:inset 0 0 0 1px #a9946b
+}
+#fieldCamera:not(.modeled):not(.open)::after{
+  content:"";position:absolute;inset:23% 33%;border-radius:100%;border:1px solid #ceaf79;pointer-events:none;
+  background:radial-gradient(#06141a,#204051 33%,#070b0e 40%,#141414 61%,#ab9674)
+}
+#fieldCamera:not(.open):hover{filter:brightness(1.3) drop-shadow(0 0 .4em #cf993781)}
+#fieldCamera.lit:not(.open) [data-cam=open]::after{content:"";position:absolute;top:19%;right:10%;width:.55em;height:.55em;border-radius:100%;background:#d9f5ff;box-shadow:0 0 .55em #9dd9ff}
+#game:has(#fieldCamera:not([hidden])) #speed{right:max(55px,7cqw)}
+body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:18.2cqw}
+body:not([data-view=room]) #game:has(#fieldCamera:not([hidden])) footer{padding-right:7.7cqw}
+#game:has(#fieldCamera.open) #hud{top:6.6cqw;bottom:auto}
+.camReadout{
+  position:absolute;left:27.2%;width:44.5%;top:17.5%;height:9%;display:flex;align-items:center;justify-content:space-around;
+  font:600 3.25cqw/1 "Microsoft YaHei UI",sans-serif;color:#ddd5ae;letter-spacing:.09em
+}
+.camClock{font:600 4.45cqw/1 Consolas,monospace;color:#fde9af;text-shadow:0 0 .32em #f5c04b66;letter-spacing:.065em}
+.camReadout i{width:4.6cqw;height:2.35cqw;border:1px solid #bcccb6;border-radius:.35cqw;position:relative;padding:.24cqw}
+.camReadout i::before{content:"";width:84%;height:100%;background:repeating-linear-gradient(90deg,#bbd9b6 0 22%,transparent 22% 29%)}
+.camReadout i::after{content:"";position:absolute;left:102%;top:26%;width:.65cqw;height:48%;background:#bcccb6}
+.camScreen{position:absolute;left:12.22%;top:31.9%;width:54.44%;height:47.42%;overflow:hidden;background:#03090a;border-radius:.75cqw}
+.camScreen{cursor:grab;touch-action:none}
+.camBack.turning{opacity:0}
+.camBack.turning .camScreen{cursor:grabbing}
+.camScreen output{position:absolute;bottom:4%;left:0;width:100%;text-align:center;background:#060b0dd6;font:500 3.36cqw/1.8 "Microsoft YaHei UI",sans-serif;color:#ffe3a8}
+.camScreen canvas{display:block;width:100%;height:100%}
+.camScreen::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 2cqw #0204077a;background:linear-gradient(145deg,#c0e1f517,transparent 37%)}
+.camAim{position:absolute;inset:36% 39%;opacity:.8;--a:linear-gradient(#fff4ce,#fff4ce);
+  background:var(--a) 0 0,var(--a) 100% 0,var(--a) 0 100%,var(--a) 100% 100%,var(--a) 0 0,var(--a) 100% 0,var(--a) 0 100%,var(--a) 100% 100%;
+  background-size:23% 1px,23% 1px,23% 1px,23% 1px,1px 31%,1px 31%,1px 31%,1px 31%;background-repeat:no-repeat}
+.camLed,.camLamp,.camMeter{display:none;font:600 3.22cqw/1.15 Consolas,monospace;color:white;background:#060705cf;border-radius:.8cqw;position:absolute;padding:.3em .4em;letter-spacing:.035em}
+.camLed,.camLamp{top:4%}.camLed{left:3%}.camLamp{right:3%;color:#bdefff}
+#fieldCamera.lit .camLamp,#fieldCamera.recording .camLed,.camMeter{display:block}
+.camMeter{right:0;bottom:94%;white-space:nowrap;font-size:12px;border:1px solid #e69b7e66}
+.camLed::before,.camMeter::before{content:"";display:inline-block;vertical-align:.05em;width:.65em;height:.65em;margin-right:.4em;border-radius:100%;background:#ff513d}
+.camBack button{
+  position:absolute;transform:translate(-50%,-50%);width:11.35%;height:17.4%;display:grid;place-items:center;
+  border-radius:50%;color:#f6ebd4;text-shadow:0 1px 2px black
+}
+.camBack button svg{width:6cqw;height:6cqw;stroke-width:2;filter:drop-shadow(0 1px 1px #040404)}
+.camBack button span{position:absolute;top:102%;font:500 3.15cqw/1.3 "Microsoft YaHei UI",sans-serif}
+html[lang^=en] .camBack button span{font-size:max(8px,2.88cqw)}
+.camBack button:is(:hover,:focus-visible){color:#fff5d4;box-shadow:0 0 2cqw #ffc66586;background:#f6ba5522}
+.camBack button:disabled{opacity:.46;cursor:default}
+.camBack [data-cam=photo]{left:75.55%;top:41.38%}
+.camBack [data-cam=video]{left:86.67%;top:41.38%}
+.camBack [data-cam=video] svg{stroke:#ffb195;fill:#ec3f2d}
+.recording .camBack [data-cam=video]{background:#9e1d14;box-shadow:0 0 2.2cqw #f14124}
+.recording .camBack [data-cam=video] svg{width:4cqw;height:4cqw;background:#fff4e3;border-radius:.4cqw;stroke:none;fill:none}
+.camBack [data-cam=light]{left:75.55%;top:65.52%}
+.lit .camBack [data-cam=light]{background:#79cfff55;box-shadow:0 0 2cqw #70d4ffa8;color:#fff}
+.camBack [data-cam=roll]{left:86.67%;top:65.52%}
+.camBack [data-cam=close]{left:87.22%;top:22.41%;height:12.8%;width:8.25%}
+.camBack [data-cam=close] span{display:none}
+.camBack [data-cam=close] svg{width:4.9cqw}
+#cameraRoll{
+  color:var(--bone);background:#101514;border:1px solid #8e714a;border-radius:7px;
+  width:min(89vw,141vh);padding:0;box-shadow:0 12px 60px #000a;font:clamp(12px,1.05vw,19px)/1.35 "Microsoft YaHei UI",sans-serif
+}
+#cameraRoll::backdrop{background:#040707de}
+.cardHeading,.cardActions{display:flex;align-items:center;gap:1em;padding:.7em 1.2em;background:linear-gradient(110deg,#202423,#121717);color:#ddc599}
+.cardHeading strong{font:600 1.35em var(--type);color:var(--gold)}
+.cardHeading span,.cardActions div{margin-right:auto;color:#d3cfbf}
+.cardPreview{width:100%;aspect-ratio:16/9;display:grid;place-items:center;background:#050808}
+.cardPreview :is(img,video){width:100%;height:100%;object-fit:contain;min-height:0;max-height:min(50.0625vw,79.32vh)}
+.cardActions button:is([value=prev],[value=next]){font:1.85em/1 Georgia;min-width:1.2em}
+.cardActions button:disabled{opacity:.3;cursor:default}
+.cardActions a{color:#f4d18c;text-decoration:none}
+.cardActions [value=delete]{color:#deaa90}
+@media(prefers-reduced-motion:reduce){#fieldCamera{transition:none}}
+body.still #fieldCamera{transition:none}
+@container(max-width:965px){
+  .camBack button span{font-size:clamp(9px,3.45cqw,11px)}
+  .camReadout span{font-size:clamp(9px,3.45cqw,11px)}
+  #game:has(#fieldCamera.open) #line{left:34%;max-width:58%}
+}
+@container(max-width:760px){#fieldCamera.open{width:min(232px,41cqw)}#fieldCamera{right:.25cqw}body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:21cqw}}
+@media(max-height:540px){.cardHeading,.cardActions{padding:.35em .75em;gap:.52em}#cameraRoll{width:128vh}.cardPreview :is(img,video){max-height:72vh}}
