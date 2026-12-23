@@ -32,6 +32,7 @@ export function chat(s,a,b,text,reply=false){
   remember(s,a.id,b.id,(reply?'我回答了':'我找过')+nameOf(b)+'，说的是「'+text+'」',reply?'answered':'initiated')
   return true
 }
+export const hearingThreshold=.025
 export function audible(p,event){
   if(!present(p))return 0
   const wall=p.zone!==event.zone?.34:0
@@ -42,7 +43,7 @@ export function audible(p,event){
 export function sound(s,world,type,point,text,source){
   const event={type,text,x:point.x,y:point.y,zone:point.zone,source,at:s.minute,heard:[]}
   for(const p of world.all){
-    if(audible(p,event)<.025)continue
+    if(audible(p,event)<hearingThreshold)continue
     event.heard.push(p.id)
     if(p.id===source)continue
     const known=source&&witness(p,world.people[source]?.person)

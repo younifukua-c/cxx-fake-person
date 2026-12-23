@@ -11,8 +11,7 @@ import {perception} from '../core/senses.js'
 import {advanceLife,newMorning,catchUpLife} from '../core/daily-life.js'
 import {samePlace} from '../core/grounds.js'
 import {lightLevel} from '../render/sight.js'
-import {fx,nightSound,toggleMute,setAmbience,householdSound} from '../ambience.js'
-import {audible} from '../core/recollections.js'
+import {fx,nightSound,toggleMute,setAmbience} from '../ambience.js'
 import {msg} from '../languages.js'
 import {campaignPage,dock} from './campaign-pages.js'
 import {art,toast,pick,who} from './paper.js'
@@ -88,7 +87,6 @@ export function campaign(s,world,saveData,hooks,muted){
     const reply=advanceLife(s,world,dt)
     if(last!==cues.at(-1))for(const cue of cues.slice(cues.lastIndexOf(last)+1)){
       const hero=world.player.person
-      householdSound(cue,audible(hero,cue),hero,s.life)
       if(cue.type==='flush'&&cue.source===hero.id)save()
     }
     if(reply){toast(reply);save()}

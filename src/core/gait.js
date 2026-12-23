@@ -101,7 +101,7 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
     if(t>=1){
       leg.lift=leg.tilt=0
       g.next=1-i;g.moving=null
-      if(power>.34)stepSound?.()
+      if(power>.34)stepSound?.(p)
     }
   }
   g.planted=swing?0:(g.planted||0)+dt

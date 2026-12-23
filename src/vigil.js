@@ -20,7 +20,7 @@ import {patrol} from './core/rounds.js'
 import {describeVisit} from './ui/rounds.js'
 import {icon} from './icons.js'
 import {night} from './core/catalog.js'
-import {toggleMute,fx,setAmbience} from './ambience.js'
+import {toggleMute,fx,setAmbience,mixHousehold} from './ambience.js'
 import {W,H,clamp} from './render/lens.js'
 import {manorCamera} from './render/manor-camera.js'
 import {target,stops,facing} from './core/room.js'
@@ -784,7 +784,9 @@ function tick(now){
   const dt=clamp((now-then)/1000,0,.15)
   then=now
   requestAnimationFrame(tick)
-  if(paused||camp?.blocked())return
+  const blocked=paused||camp?.blocked()
+  if(life&&(blocked||view!=='room'||pendingVisit))mixHousehold(null)
+  if(blocked)return
   elapsed+=dt
   life?.showChanges(elapsed)
   if(performanceCue&&elapsed>=performanceCue.until)finishGesture()
@@ -800,7 +802,8 @@ function tick(now){
   clock+=dt*rate
   camp?.step(dt*rate)
   if(view!=='room'&&person().focus)person().attention=Math.max(person().attention,dt*rate+.38)
-  world.tick(dt*rate,()=>fx('step'))
+  const steps=life&&view==='room'?life.footfall:null
+  world.tick(dt*rate,steps||(()=>fx('step')),steps)
   props.tick(dt*rate)
   const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
     actor.person.zone!=='yard'&&view==='room'&&(!panel||!!questions)&&aside.hidden&&(!scene.state.over||left()))

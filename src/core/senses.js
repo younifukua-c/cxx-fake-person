@@ -14,7 +14,9 @@ export function perception(observer,target,night){
   const cone=Math.max(0,Math.min(1,(facing-.36+(field-50)*.009)/.37))
   return Math.max(0,Math.min(1,(near-d)/115),cone*Math.min(1,(range-d)/260))
 }
+const reach={gun:1.74,help:1.04,crash:.93,steps:.75,glass:.86,bell:2.45,flush:.89,meal:1.6,call:1.25,
+  cut:1.05,stir:.92,serve:.98,dishes:.93,tap:.84,clean:.64,eat:.55,rummage:.72,run:.99}
 export function volume(distance,sound,hearing=50){
-  const range=({gun:1.74,help:1.04,crash:.93,steps:.75,glass:.86,bell:2,flush:.89,meal:1.6,call:1.25}[sound]||.7)*(.55+.009*hearing)
+  const range=(reach[sound]||.7)*(.55+.009*hearing)
   return Math.max(0,1-distance/range)**1.35
 }

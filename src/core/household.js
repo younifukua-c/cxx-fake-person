@@ -48,11 +48,11 @@ export function household(seed=0,roles={}){
     p.dailyLabel=''
     guest.changeRoutine(p.profile.afterAdmission,level)
   }
-  function tick(dt,step){
+  function tick(dt,step,otherStep){
     const slices=Math.ceil(dt/(1/90))
     for(let i=0;i<slices;i++){
       if(people.gu.person.arriving)escort()
-      for(const h of Object.values(people))if(!h.person.absent)h.tick(dt/slices,h===player?step:null)
+      for(const h of Object.values(people))if(!h.person.absent)h.tick(dt/slices,h===player?step:otherStep)
     }
   }
   function pick(x,y){

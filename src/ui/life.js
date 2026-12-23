@@ -9,7 +9,7 @@ import {liveChanges} from './relationship-panel.js'
 import {atGate,gate,door,sites,enterZone,samePlace} from '../core/grounds.js'
 import {hurry,requestWash,deodorize,tablePlace,tableSeat,takeMeal} from '../core/daily-life.js'
 import {seats} from '../core/furniture.js'
-import {audible,remember,chat,agree,agreement,demonstrate,signs} from '../core/recollections.js'
+import {remember,chat,agree,agreement,demonstrate,signs} from '../core/recollections.js'
 import {runCost} from '../core/nature.js'
 import {smallTalk,endTalk,overhear,invitation} from '../core/small-talk.js'
 import {feet} from '../core/room.js'
@@ -19,6 +19,7 @@ import {yardWork} from './yard-work.js'
 import {directory} from './directory.js'
 
 import {placeMenu} from './place-menu.js'
+import {soundField} from './hearing.js'
 import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/interaction-range.js'
 const position=(el,frame,x,y)=>{
   el.style.left=clamp(100*(x*frame.scale+frame.x)/W,9,91)+'%'
@@ -51,7 +52,8 @@ export function lifeUI(s,w,hooks){
   const addressed=()=>gatePending()&&!atGate(hero)
   const free=()=>!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
   const button=(key,text,shape)=>btn('life-'+key,icon(shape)+text)
-  let previous='',cueKey='',delay
+  const hearing=soundField(sounds,s,w)
+  let previous='',delay
   const menu=placeMenu(s,w,options,choose)
   root.hidden=false
 
@@ -360,26 +362,9 @@ export function lifeUI(s,w,hooks){
       }
     }
     menu.setMeal(!!m)
-    menu.update(frame,free(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
+    const occupiedMarks=menu.update(frame,free(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
       atGate(hero)&&gatePending()||visitor.arriving==='gate')
-    const latest=l.cues.findLast(c=>c.type!=='bell'&&(!c.heard||c.heard.includes(hero.id))&&
-      s.minute-c.at<(s.day===1?.32:9)&&audible(hero,c)>.025)
-    const cues=latest?[latest]:[]
-    const bell=l.cues.findLast(c=>c.type==='bell')
-    if(bell&&addressed()&&!l.answered&&audible(hero,bell)>.025)cues.unshift(bell)
-    const next=cues.map(c=>c.type+c.at).join('/')
-    if(next!==cueKey){
-      cueKey=next
-      sounds.innerHTML=cues.map(c=>'<button data-cue="'+c.type+'" '+(c.type==='bell'?'aria-label="'+msg('yard.bell')+' · '+msg('place.listen')+'"':'')+'><i></i>'+
-        escapeText(c.type==='bell'?msg('yard.bell'):c.type==='flush'?msg(c.zone==='hall'?'yard.indoor':'yard.flush'):c.text)+(c.type==='bell'?'<small>'+msg('place.listen')+'</small>':'')+'</button>').join('')
-    }
-    Array.from(sounds.children).forEach((el,i)=>{
-      const c=cues[i]
-      const f=(c.zone==='hall'?frame.hall:frame.yard)||frame
-      if(c.type==='bell')position(el,f,c.x+152,c.y-330)
-      else position(el,f,c.x-64,c.y-143-i*84)
-      el.style.setProperty('--gain',Math.max(.52,Math.sqrt(audible(hero,c))))
-    })
+    hearing.update(frame,t,occupiedMarks)
     const npc=invitation(s,w)
     invite.hidden=!npc||npc.visibility<.42||blocked||menu.showing()
     if(invite.hidden)offered=null
@@ -417,5 +402,5 @@ export function lifeUI(s,w,hooks){
     }
     panel.update(frame,t)
   }
-  return {update,command,menu,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
+  return {update,footfall:hearing.footfall,command,menu,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
 }

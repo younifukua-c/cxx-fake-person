@@ -1,10 +1,16 @@
-import {onEstate} from './core/property-space.js'
+import {householdAudio} from './household-audio.js'
 let ctx, output, white, weather, muted = false
-let room='room'
+let room='room',sheltered=false
 const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
+// The roof attenuates rain indoors. Do not turn down the action tracks
+// or a separate scene's ambience when stepping between the house and yard.
+function rainLevel(){
+  return (interior[room]??1)*(room==='room'&&sheltered?.40:1)
+}
 export function setAmbience(location){
   room=location
-  if(weather)weather.gain.setTargetAtTime(interior[room]??1,ctx.currentTime,.28)
+  sheltered=false
+  if(weather)weather.gain.setTargetAtTime(rainLevel(),ctx.currentTime,.28)
 }
 
 export function toggleMute() {
@@ -48,33 +54,16 @@ function tone(hz, end, power, duration, delay=0, shape='sine', attack=.006) {
   if (duration) osc.stop(t+duration)
 }
 
-const sounds=new Map()
-let waitingBell
-export function householdSound(cue,volume,listener,life){
-  if(muted||volume<.025||!cue.heard.includes(listener.id))return
-  const file={bell:'gate',flush:'flush'}[cue.type]
-  if(!file)return
-  if(!ctx){
-    if(cue.type==='bell')waitingBell=()=>{if(life.gate&&!life.answered)householdSound(cue,volume,listener,life)}
-    return
+let household
+export function mixHousehold(signals,zone){
+  if(!signals)return household?.clear()
+  if(sheltered!==(zone==='hall')){
+    sheltered=zone==='hall'
+    if(weather)weather.gain.setTargetAtTime(rainLevel(),ctx.currentTime,.32)
   }
-  const gain=Math.sqrt(volume)*(file==='gate'?.87:.7)
-  const [ear]=onEstate(listener.zone,listener.x,listener.y)
-  const [sourceX]=onEstate(cue.zone,cue.x,cue.y)
-  const pan=Math.max(-.88,Math.min(.88,(sourceX-ear)/725))
-  const throughWall=listener.zone!==cue.zone
-  if(!sounds.has(file))sounds.set(file,fetch('/sound/'+file+'.mp3')
-    .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)))
-  sounds.get(file).then(buffer=>{
-    if(muted||document.hidden||!life.cues.includes(cue))return
-    const source=ctx.createBufferSource(),level=ctx.createGain(),filter=ctx.createBiquadFilter(),stereo=ctx.createStereoPanner()
-    source.buffer=buffer
-    level.gain.value=gain
-    filter.frequency.value=throughWall?2350:14000
-    stereo.pan.value=pan
-    source.connect(filter).connect(stereo).connect(level).connect(output)
-    source.start()
-  }).catch(()=>sounds.delete(file))
+  if(!household)return
+  if(muted||document.hidden||ctx.state!=='running')household.clear()
+  else household.update(signals)
 }
 export function unlockAudio() {
   if (ctx) {
@@ -86,10 +75,9 @@ export function unlockAudio() {
   output = ctx.createGain()
   output.gain.value = muted?0:.65
   output.connect(ctx.destination)
-  waitingBell?.()
-  waitingBell=null
+  household=householdAudio(ctx,output)
   weather=ctx.createGain()
-  weather.gain.value=interior[room]??1
+  weather.gain.value=rainLevel()
   weather.connect(output)
   white = ctx.createBuffer(2,ctx.sampleRate*8,ctx.sampleRate)
   for(let i=0;i<2;i++){
@@ -120,7 +108,7 @@ export function unlockAudio() {
 
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return
-  if (document.hidden) ctx.suspend()
+  if (document.hidden){household.clear();ctx.suspend()}
   else ctx.resume()
 })
 

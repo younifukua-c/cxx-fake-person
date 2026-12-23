@@ -1,4 +1,5 @@
 import {openPlace,choose,group,usePlace,waitWash} from './place-input.mjs'
+import {monitorRoom} from './room-audio.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -16,14 +17,7 @@ const snap=id=>p.screenshot({path:out+'/yard-'+id+'.jpg',quality:94})
 const act=id=>p.locator('[data-do="life-'+id+'"]:visible').first().click()
 const see=sel=>p.waitForSelector(sel)
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
-await p.addInitScript(()=>{
-  window.played=[]
-  const start=AudioBufferSourceNode.prototype.start
-  AudioBufferSourceNode.prototype.start=function(...args){
-    if(!this.loop&&this.buffer?.duration>2)window.played.push(this.buffer.duration)
-    return start.apply(this,args)
-  }
-})
+await p.addInitScript(monitorRoom,false)
 try{
   await p.goto(url+'/?campaign=0&new=1')
   await see('[data-cue=bell]')
@@ -32,10 +26,11 @@ try{
   await see('.washProgress')
   await snap('inside')
   await waitWash(p)
-  await p.waitForFunction(()=>window.played.length>=2)
+  await p.waitForFunction(()=>window.played.filter(a=>a.name==='flush').length===1)
   assert.equal((await state()).guest,'waiting')
   await usePlace(p,'indoor','wash')
   await waitWash(p)
+  assert.ok(await p.evaluate(()=>window.played.some(a=>a.name==='tap')))
   assert.equal((await state()).life.cues.filter(e=>e.type==='flush').length,1)
   await usePlace(p,'exit','yard')
   await see('body[data-zone=yard]')
@@ -50,7 +45,7 @@ try{
   await see('.washProgress')
   await snap('outside')
   await see('[data-cue=flush]')
-  await p.waitForFunction(()=>window.played.length>=3)
+  await p.waitForFunction(()=>window.played.filter(a=>a.name==='flush').length===2)
   await snap('flush')
   assert.equal((await state()).life.cues.filter(e=>e.type==='flush').length,2)
   await p.locator('.washProgress').waitFor({state:'hidden'})

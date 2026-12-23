@@ -174,10 +174,11 @@ export function placeMenu(s,w,actions,run){
       el.style.left=mark.x/W*100+'%'
       el.style.top=mark.y/H*100+'%'
     }
-    if(!current)return
-    if(anchor.el.hidden){close();return}
-    fill()
-    position()
+    if(current){
+      if(anchor.el.hidden)close()
+      else{fill();position()}
+    }
+    return used
   }
   return {open,close,command,back,update,setMeal,showing:()=>!!current,
     selected:id=>id===current,known:id=>markers.has(id),shown:id=>markers.get(id)?.el.hidden===false}

@@ -81,6 +81,7 @@ try{
   await p.setViewportSize({width:800,height:450})
   await p.goto(url+'&lang=en-US')
   await p.waitForSelector('[data-cue=bell]')
+  assert.match(await p.locator('[data-cue=bell]').innerText(),/Who could it be/)
   await openPlace(p,'phone')
   await snap('small')
   const rect=await menu.boundingBox()
