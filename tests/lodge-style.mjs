@@ -1,13 +1,14 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'.work'
 
-await mkdir('.work',{recursive:true})
+await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1672,height:941}})
 p.setDefaultTimeout(21000)
 const click=id=>p.locator('[data-cmd="'+id+'"]:visible').last().click()
-const snap=name=>p.screenshot({path:'.work/style-'+name+'.jpg',quality:94})
+const snap=name=>p.screenshot({path:output+'/style-'+name+'.jpg',quality:94})
 let amberLoaded=false
 p.on('response',r=>{if(r.ok()&&r.url().endsWith('/trail-clothes.webp'))amberLoaded=true})
 const faults=[]
@@ -26,8 +27,10 @@ async function switchView(print){
 }
 
 try{
-  await p.goto('http://127.0.0.1:2050/?campaign=686347844&style=woodcut')
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=686347844&style=woodcut')
   await click('new');await click('enter');await mode('room')
+  await p.locator('[data-cue=bell]').dblclick()
+  await p.locator('#verbs:visible').waitFor()
   await p.waitForTimeout(520)
   const start=await position()
   await p.keyboard.down('c')
@@ -37,13 +40,15 @@ try{
   await snap('recognition')
   await p.keyboard.up('c')
   await p.locator('#residents.identifying').waitFor({state:'detached'})
-  await key('e');await mode('close')
+  await key('e');await p.waitForSelector('body[data-view=close][data-orbit=true]')
   await key('ArrowRight');await p.mouse.move(819,391);await p.mouse.wheel(0,-235)
   await snap('observe')
   await key('t');await p.waitForSelector('#choices:visible')
   await key('Escape');await key('Escape');await mode('room')
   assert.deepEqual(await position(),start)
 
+  await p.locator('#lifeTools [data-do=life-home]').click()
+  await p.locator('body[data-zone=hall]').waitFor()
   await p.locator('[data-item=store]').click()
   await p.locator('#work span').filter({hasText:/开箱翻找/}).waitFor()
   await p.waitForTimeout(1420)

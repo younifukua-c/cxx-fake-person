@@ -13,6 +13,7 @@
       "ranger"
     ]
   },
+  "humanOnly": true,
   "risk": {
     "zhou": 0.08,
     "dad": 0.18,
@@ -35,6 +36,18 @@
       "icon": "hand",
       "weight": 3,
       "fingers": 6
+    },
+    "swappedHands": {
+      "label": "左右手反置",
+      "icon": "hand",
+      "weight": 1,
+      "swappedHands": true
+    },
+    "crookedThumb": {
+      "label": "折角拇指",
+      "icon": "hand",
+      "weight": 1,
+      "crookedThumb": true
     },
     "stutter": {
       "label": "言语重复",

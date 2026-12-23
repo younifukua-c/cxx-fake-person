@@ -1,5 +1,6 @@
 import {complexion,unwrap,visitorSkin} from './inspection-skin.js'
 import {visitorGroom} from './inspection-stubble.js'
+import {bindNeck,throatRelief} from './inspection-neck.js'
 import * as T from '/three/three.module.js'
 import {faceMesh,eyes} from './inspection-mesh.js'
 import {mesh,topology,joint,seam,form} from './sculpt.js'
@@ -113,23 +114,36 @@ function faceSurface(head,face,id,map,details){
     if(details){
       // Preserve the original continuous skin under the mandible. Only
       // fold the shoulder ends beneath the fabric, clear of the exposed V.
-      const throat=1-smoothstep(y,-82,-37)
+      const throat=1-smoothstep(y,-82,-38)
       const tuck=1-smoothstep(y,-156,-124)
       const nape=(1-smoothstep(y,-49,26))*(1-smoothstep(z,-88,-22))
       const jaw=bell((y-3)/40)*smoothstep(u,21,59)*smoothstep(z,-24,40)
-      const hollow=bell((y-21)/21)*bell((u-51)/15)*front
-      const cheek=bell((y-54)/14)*bell((u-45)/20)*front
-      const ridge=bell((y-99)/8)*bell((u-28)/25)*front
-      const bag=bell((dy+13)/4.3)*bell(eye/15)*front
-      const crease=bell((u-28+.40*y)/4.6)*bell((y-15)/16)*front
-      points[i]=x*(1+.023*scalp-.106*jaw-.037*hollow+.016*cheek+.095*lip)
-        *(1-.41*(1-smoothstep(y,-101,-65))-.36*tuck)
+      const hollow=bell((y-24)/18)*bell((u-52)/15)*front
+      const cheek=bell((y-48-.24*eye)/13)*bell((u-44)/19)*front
+      const ridge=bell((y-99-.11*eye)/8.2)*bell((u-28)/25)*front
+      // Two shallow rolls under the eyelid taper out at each canthus.
+      const orbital=dy-.021*eye*eye
+      const bag=(1.49*bell((orbital+10)/3.9)+1.68*bell((orbital+19)/5.8)
+        -.68*bell((orbital+14)/2.8)-.57*bell((orbital+25)/3.5))*bell(eye/17)*front
+      const fold=u-35+.44*y+.008*(y-12)**2
+      const crease=(2.1*bell(fold/3.2)-1.6*bell((fold-6)/5.5))*bell((y-15)/17)*front
+      const smile=bell((u-25)/13)*bell((y-5)/12)*front
+      const bridge=bell(u/12)*bell((y-56)/23)*front
+      const browFold=bell((u-6)/3.7)*bell((y-105)/11)*front
+      points[i]=x*(1+.023*scalp-.096*jaw-.046*hollow+.013*cheek+.085*lip+.095*smile-.094*bridge)
+        *(1-.15*(1-smoothstep(y,-117,-65))-.62*tuck)
       points[i+1]=y+14*scalp
-      const chest=throat*smoothstep(z,-54,4)
-      const depth=lerp(z+(z+10)*scalp*.036+nape*38,57+(-y-76)*.68+.2*(z-16)-.001*x*x*throat,chest)
+      const chest=throat*smoothstep(z,-62,1)
+      // Follow the jaw into the two diagonal tendons. Keep the lower
+      // neck broad enough that it can blend into the collar on turns.
+      const tendon=bell((u-28-(y+84)*.51)/10)
+      const clavicle=42+(-y-75)*.135+.095*(z-16)-.004*x*x+1.5*tendon
+      const depth=lerp(z+(z+10)*scalp*.036+nape*38,clavicle,chest)
       points[i+2]=lerp(Math.max(depth,-79-throat*4),0,tuck)
-        +3.8*cheek-3.4*hollow+4.6*ridge+1.68*bag-1.6*crease
-      points[i+1]+=-3.2*ridge-1.2*cheek+2.7*lip*smoothstep(u,9,25)-3.1*bell((y+35)/20)*front
+        +4.1*cheek-4.2*hollow+4.6*ridge+bag-crease-1.48*browFold-1.1*bridge-1.45*lip
+      points[i+2]+=throatRelief(points[i],y,points[i+2])
+      points[i+1]+=-3.6*ridge-1.2*cheek+(3.35+.65*Math.sign(x))*smile
+        -.22*(y-mouth)*lip-3.1*bell((y+35)/20)*front
     }
     const j=Math.max(1,anchors.findIndex(h=>Math.max(chin,y)>=h))
     const ratio=(y-anchors[j-1])/(anchors[j]-anchors[j-1])
@@ -152,7 +166,7 @@ function faceSurface(head,face,id,map,details){
     sides.push(lerp(Math.max(ear-235,Math.min(temple-63,sideX)),backX,rear)/1774,
       1-lerp(clampRow(sideY),backY,rear)/887,smoothstep(a,.68,1.17),shadow*inner)
     const close=front*Math.max(0,1-(eye/17)**2)**.55*bell(dy/12)
-    const rest=(id==='gu'?.39:id==='dad'?.27:.21)
+    const rest=(id==='gu'?.33+.024*Math.sign(x):id==='dad'?.27:.21)
     const lowerLid=front*bell(eye/15)*bell((dy+5)/3.5)
     const sy=-close*(dy+2.55)
     points[i+1]+=sy*rest+lowerLid*.43
@@ -169,6 +183,7 @@ function faceSurface(head,face,id,map,details){
   geo.morphAttributes.position=[lids,speech,brows].map(values=>new T.Float32BufferAttribute(values,3))
   if(details)unwrap(geo,details.layout)
   const surface=mesh(head,geo,details?visitorSkin(details):skin(map,mid))
+  if(details)bindNeck(surface)
   surface.userData.part='face'
   surface.name=face.origin
   return surface
@@ -189,11 +204,12 @@ export async function inspectionHead(parent,id){
   const gaze=eyes(head,face,id)
   if(id==='dad')glasses(head)
   groom(head,id,surface)
-  function animate(t,talking){
+  function animate(t,talking,down=0,side=0){
     const cycle=(t+.33*Math.sin(.82*t))%5.1
-    const blink=bell((cycle-1.82)/.082)+.74*bell((cycle-4.18)/.061)
+    const closed=bell((cycle-1.82)/.082)+.74*bell((cycle-4.18)/.061)
+    const blink=closed+(1-closed)*down*.19
     surface.morphTargetInfluences.splice(0,3,blink,talking,.14+.1*Math.sin(1.8*t)+talking*.45)
-    gaze(t,blink)
+    gaze(t,blink,down,side)
   }
   return {animate,map,mid,throat,origin:face.origin}
 }

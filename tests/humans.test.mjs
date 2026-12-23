@@ -30,6 +30,8 @@ test('inhabitants progress independently, stop for conversation and resume dutie
   assert.ok(porch.walkable([gu.person.x,gu.person.y]))
   world.approach('mom',()=>{})
   world.tick(3)
+  assert.equal(mom.person.focus,null,'the approach must not interrupt work from across the hall')
+  for(let i=0;i<160&&mom.person.task!=='listen';i++)world.tick(.1)
   assert.equal(mom.person.task,'listen')
   for(let i=0;i<580;i++){
     world.tick(.1)

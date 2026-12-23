@@ -10,17 +10,28 @@
 | 出场、特征池、动作配置、环境事件 | `src/stories/` 下的 `night.json`、`actions.json`、`events.json` |
 | 读剧本、组装人物、随机抽取及伪人偏移 | `src/core/` 下的 `catalog.js`、`characters.js`、`random.js`、`traits.js`、`trait-contracts.js` |
 | 单人行为、多人协调、事件因果、追问条件 | `src/core/` 下的 `humans.js`、`household.js`、`events.js`、`encounter.js` |
+| 人物点数、起居、院落、闲聊和记忆 | [人物与日常](docs/人物与日常.md)。`src/core/` 下的 `nature.js`、`daily-life.js`、`grounds.js`、`small-talk.js`、`recollections.js`。话题在 `src/stories/small-talk.json`。人物浮窗与场景交互在 `src/ui/nature-panel.js`、`src/ui/life.js` 和 `public/life.css`。验证用 `tests/life.test.mjs` 和 `tests/life.mjs` |
+| 温度、蒸汽与防烫用品 | [温度与端菜](docs/人物与日常.md#温度与端菜)。`src/core/temperature.js` 管热量与环境，`hot-dishes.js` 管取用、端菜和归还，`handling.js` 管递汤。表现见 `src/render/kitchen-heat.js` 和 `kitchen-textiles.js`，操作见 `src/ui/heat-panel.js` 和 `public/heat.css`。验证用 `tests/temperature.test.mjs`、`node tests/hot-meal.mjs` 和 `node tests/hot-meal.mjs --towel` |
 | 人物技能、动作门槛、家具占地和座位 | `src/stories/skills.json`、`actions.json`、`furniture.json` 与 `src/core/skills.js`、`furniture.js` |
-| 行走、碰撞、站稳、开箱和递物 | `src/core/` 下的 `room.js`、`navigation.js`、`gait.js`、`handling.js` |
-| 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用接触点和姿态，`lodge-style.js` 切换，`illustration.js` 合成，`props.js` 道具，`lens.js` 镜头 |
+| 行走、碰撞、站稳、开箱和递物 | `src/core/room.js` 推进路线，`navigation.js` 管地面和家具，`traffic.js` 管人物避让，`seat-actions.js` 管起坐，`gait.js` 管脚步，`handling.js` 管开箱和交接 |
+| 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用姿态，`actor-contacts.js` 管握点和座位，`long-prop.js` 管长道具，`lodge-style.js` 切换，`illustration.js` 合成，`lodge-occlusion.js` 管前后遮挡，`props.js` 道具，`lens.js` 镜头。接口和验证见[动作与建模](docs/动作与建模.md) |
 | 人物造型 | `src/render/cast.js`、`sculpt.js`、`surface.js` 处理立体造型。`miniature-profile.js` 定义头部截面和五官形状，`miniature-head.js` 生成网格与表情，`miniature-hair.js` 生成发束，`miniature-costume.js` 与 `miniature-fabric.js` 处理服装。可选版画用 `woodcut-cast.js`、`woodcut-puppet.js` 和 `woodcut-portrait.js`，认人头像复用同一图集索引 |
 | 输入、场景标记、对话界面和回顾 | `src/ui/` 下的 `input.js`、`overlay.js`、`dialogue.js`、`results.js` |
+| 分组交谈、核验照片与关系 | `src/core/conversation.js` 管话题条件和广播见闻，`temperament.js` 管固定与生成缺点，`relationships.js` 管双向关系、情绪和共同经历。界面见 `src/ui/question-book.js`、`relationship-panel.js` 和 `public/question-book.css`，渲染见 `src/render/identity-photo.js`、`social-pose.js`。规则测 `tests/social.test.mjs`，实机测 `tests/relationships.mjs`、`tests/question-book.mjs` 和 `tests/dialogue.mjs`。 |
+| 字幕与观察提问 | `public/dialogue.css`、`flourish.svg` 和 `dialogue-crown.svg` 管字幕、花饰和提问区。`src/ui/dialogue.js` 维护滚动提示。用 `node tests/dialogue.mjs` 检查大小窗口、追问、回顾和退出。 |
 | 环视、脱外套和翻找 | `src/ui/inspection.js` 管理一次观察，`src/render/inspection-stage.js` 管镜头和命中，`inspection-person.js`、`inspection-head.js`、`inspection-hair.js` 管身体、头部和毛发。角色 `appearance.search` 对应 `src/stories/search.json`，物证和故事条件见 `src/core/search.js` |
+| 观察位置与手部 | `src/render/inspection-orbit.js` 管眼高、环绕及局部放大，`inspection-space.js` 和 `inspection-room.js` 管门廊、室内和遮挡。`portrait-studio/hands.js` 管手模及材质，`phone-grip.js` 管握持、触屏和滑动形变，`sixth.js` 管第六指与掌缘连接。手型与线索测 `tests/phone-grip.mjs`、`tests/sixth-digit.mjs` 和 `tests/hand-traits.test.mjs` |
+| 手机动作包 | `src/core/phone-actions.js` 管掏取、查看、递出、等待和收回，`src/vigil.js` 每帧推进一次。`src/render/phone-motion.js` 给俯视和观察共用，`inspection-gesture.js` 建立近景手机，`phone-display.js` 管实际屏幕。用 `tests/phone-attention.mjs` 验收真实入口，`tests/phone-motion.mjs` 录制见[三维观察](docs/三维观察.md) |
 | UE 角色与网页头模 | [三维观察](docs/三维观察.md)。独立工程 `Unreal/Pineveil.uproject`，`Content/Python/household.json` 以剧本编号关联角色。`tools/inspection-faces.mjs` 转换几何，`inspection-ao.mjs` 烘焙遮蔽，`inspection-uv.mjs` 校验 UV，`inspection-textures.mjs` 转换贴图。网页和 UE 的实机验收分别记录 |
 | 独立捏脸与体型 | [造型室](portrait-studio/进度.md) 由 `portrait-studio/server.mjs` 在本机 2051 端口运行。`schema.js` 校验造型，`model.js` 组装脸、身形、毛发和皮肤，`preview.js` 仅在造型室的游戏预览中应用。人物 JSON 保存在本机，不能参与抽取。 |
+| 造型室角色库与头模融合 | `portrait-studio/portraits.js` 定义完整底稿，`library.js` 管预览、原件与副本，`anatomy.js` 定义分区与细调，`identity.js` 按同拓扑网格混合。`face-studies.js` 管脸型起点和按部位随机微调。用 `library-test.mjs` 验证切换、退出及另存，`studies.mjs` 看同机位实机对照。 |
 | 造型室胡须和眼唇 | `portrait-studio/beards.js` 定义胡型与分区，`whiskers.js` 将胡须绑定到脸部三角面，`features.js` 管眼唇预设，`sculpt.js` 塑形，`face-panel.js` 展示选项。用 `beard-cards.mjs --publish` 更新缩略图，`features-test.mjs`、`parts-test.mjs` 和 `audit.mjs` 验证实际画面。 |
+| 造型室眼部细节 | `portrait-studio/eyes.js` 管瞳孔、虹膜与眼白受光，`lashes.js` 沿上下眼睑绑定睫毛，`surface.js` 与 `sculpt.js` 共用闭眼修正。大小与眼皮预设独立，`features-test.mjs` 逐一验证组合与存读。 |
+| 低头与试装 | `src/render/inspection-neck.js` 管颈根绑定与喉结，`inspection-posture.js` 管视线和颈肩协调，`inspection-hair-motion.js` 管发尾下垂和后领避让。`inspection-shirt.js` 管衬衫胸背、翻领、纽扣和胸袋。造型室 `?view=shirt` 打开内搭斜侧机位，低头预览不写入角色。用 `node portrait-studio/neck-test.mjs --record` 在 E 盘生成动作对照，游戏观察另跑 `node tests/inspection.mjs`。 |
+| 造型室脸型、胖瘦与面部笔触 | `portrait-studio/face-fields.js` 定义局部参数，`face-studies.js` 与 `build-presets.js` 定义组合。`identity.js` 分配体积，`sculpt.js` 和 `fitting-shape.js` 分别变形。用 `detail-panel.js` 在中性头模上拾取落点，`face-paint.js` 生成皮肤和胡须遮罩，`detail-data.js` 校验存档。运行 `detail-test.mjs`、`fit-geometry.mjs` 和 `nose-study.mjs` 检查。 |
+| 造型室贴图库 | `portrait-studio/map-library.mjs` 只在本机服务读取 DCC 头图和按内容编号保存导入图。`map-panel.js` 管导入，`skin-maps.js` 管材质切换和实际分辨率。独立验证端口 2052，测试临时目录只用 E 盘。`map-test.mjs` 使用诊断 PNG 检查 4K、8K 上传，不用诊断图评价肤质。 |
 | 角色背景故事 | `portrait-studio/story-editor.js` 管保存窗口和本地富文本编辑，`story.js` 校验故事格式和生成摘要。故事仅用于角色档案，长文存取和游戏预览用 `node portrait-studio/story-test.mjs` 验证。 |
-| 造型室手模与训练服 | `portrait-studio/hand_mesh.py` 从本机身体 DNA 生成 E 盘缓存，`hands.js` 共用手型，`fitting-shape.js` 管体型形变，`fitting.js` 和 `training-kit.js` 管完整身体和训练服。验收运行 `fit-test.mjs` 和 `fit-geometry.mjs`，部件与滑块用 `parts-test.mjs` 和 `audit.mjs`。 |
+| 造型室手模与训练服 | `portrait-studio/hand_mesh.py` 从本机身体 DNA 生成 E 盘缓存，`hands.js` 共用手型，`fitting-shape.js` 管体型形变，`fitting.js` 和 `training-kit.js` 管完整身体和训练服。`palm-pattern.js` 管独立掌纹编号，`palm-surface.js` 在手模原始坐标上生成掌纹与指纹，`?view=palmDetail` 和 `?view=finger` 打开特写。验收运行 `palm-test.mjs`、`fit-test.mjs` 和 `fit-geometry.mjs`，部件与滑块用 `parts-test.mjs` 和 `audit.mjs`。 |
 | 造型室衣橱 | `portrait-studio/clothes.js` 登记单品和套装，`closet-panel.js` 管试穿，`wardrobe.js` 管部件与轮廓，`textiles.js` 管面料。用 `closet-cards.mjs` 生成实拍缩略图，`wardrobe-test.mjs` 和 `test.mjs` 验证换装、存读与游戏预览。 |
 | 造型室配饰 | `portrait-studio/ornaments.js` 管款式与套组，`jewelry.js` 与 `eyewear.js` 生成几何，`accessories.js` 绑定头模，`jewel-fit.js` 校验尺寸与塑形，`accessory-panel.js` 管分侧编辑。缩略图用 `jewel-cards.mjs`，验收用 `accessory-test.mjs`、`jewel-audit.mjs`、`piece-audit.mjs`。运行全部逐项测试后用 `audit-report.mjs` 汇总到 E 盘。 |
 | 顾卫东观察细节 | `src/render/inspection-mesh.js` 读取网格与眼球，`inspection-skin.js` 管近景皮肤，`inspection-locks.js` 和 `inspection-stubble.js` 管发绺、眉毛和胡须。`inspection-hands.js`、`inspection-coat.js`、`inspection-pack.js` 分管手部、衣领和背包。顾卫东对照 `gu.webp`、`gu-barn.webp`、`gu-turn.webp` 检查侧脸和全身比例 |
@@ -41,7 +52,7 @@
 - `core` 决定条件、状态与结算，必须能在 Node 中独立运行。不得依赖 DOM、WebGL、声音播放器或界面。输入只分发意图，界面按规则返回的可用话题展示，画面与音效只呈现结果。动作中断和重复触发不得重复扣物或结算。
 - 技能授权与空间阻挡各自独立。技能按人物档案和动作要求匹配，玩家、日程和随机反应共用判断。家具有占地，即使没人会布置也要绕行。座位、朝向、起身通道和交谈站位随家具定义，不能用某个人名或某个动作判断坐姿。俯视验收要看连续入座、交谈、起身、绕行、途中改点与前后遮挡。
 - 散点是可组合的配置。复用既有效果只写数据。新效果在 `trait-contracts.js` 声明初值、参数校验、适用条件和叠加规则，抽取、显式组合和编剧检查复用同一约束。没有对应形象、事实或剧情钩子时跳过。禁止为了增加一种组合复制整个人物或改全局抽取算法。
-- 未放行的旅客在门廊登记。复查沿用相同人物实例、证件、记忆与特征。场景按地点和模型编号取图，固定发型、面貌、衣领、衣色和挎包，验收对照俯视、近景和复查实机。未观察或未听说的信息不得出现在追问和记录里。
+- 正篇未放行的旅客在院外铁门登记，单夜片段保留门廊登记。复查沿用相同人物实例、证件、记忆与特征。场景按地点和模型编号取图，固定发型、面貌、衣领、衣色和挎包，验收对照俯视、近景和复查实机。未观察或未听说的信息不得出现在追问和记录里。
 - 存档用稳定的角色、特征、话题、岗位和案件编号。新字段要有旧档回退或版本迁移。存档只续接已发生的动作结果，不重播交互回调。重开不清除手动档和收藏。夜间实际经历、玩家感知、证人说法与已检查的物证分别存放。未检查的内容不得自动记进收藏。
 - 语言包只放文字和含字画面的本地化映射。默认简体中文，缺译逐条回退。按地区代码独立注册，避免语言分支参与剧情、抽取与存档。人物不配音，禁止引入语音合成、角色录音资源或重听对白按钮。保留环境和动作音效。
 - 更新模块职责或入口时同步修改上表。详细规则和长日志分开存放，项目规范只保留共用约定和定位入口。

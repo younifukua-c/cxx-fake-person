@@ -11,6 +11,10 @@
 <link rel="stylesheet" href="/manor.css">
 <link rel="stylesheet" href="/ledger.css">
 <link rel="stylesheet" href="/inspection.css">
+<link rel="stylesheet" href="/dialogue.css">
+<link rel="stylesheet" href="/life.css">
+<link rel="stylesheet" href="/heat.css">
+<link rel="stylesheet" href="/question-book.css">
 </head>
 <body>
 <main id="game">
@@ -18,7 +22,17 @@
   <div id="blend"></div>
   <div id="props"></div>
   <div id="residents"></div>
+  <div id="changeFeed" aria-live="polite"></div>
   <div id="work"></div>
+  <div id="lifeHud" hidden>
+    <nav id="lifeTools"></nav>
+    <button id="heatChip" data-do="life-heat" aria-controls="heatPanel"></button>
+    <button id="serveDish" hidden></button>
+    <section id="heatPanel" hidden></section>
+    <div id="places"></div>
+    <div id="sounds" aria-live="polite"></div>
+    <section id="naturePanel" hidden aria-label="人物参数"></section>
+  </div>
   <header>
     <div id="brand"><img src="/mark.svg" alt=""><b>雾松庄园</b></div>
     <button data-do="back" id="return"><i data-icon="back"></i>回大厅 <kbd>Esc</kbd></button>
@@ -30,12 +44,6 @@
       <button title="暂停 / 玩法" aria-label="暂停" data-do="pause"><i data-icon="pause"></i></button>
     </div>
   </header>
-  <div id="arrows">
-    <button data-do="left" aria-label="向左环视">‹</button>
-    <button data-do="right" aria-label="向右环视">›</button>
-    <button data-do="up" aria-label="向上看">‹</button>
-    <button data-do="down" aria-label="向下看">›</button>
-  </div>
   <div id="verbs">
     <button data-do="talk"><i data-icon="talk"></i>交谈</button>
     <button data-do="watch"><i data-icon="eye"></i>观察</button>

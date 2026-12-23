@@ -2,14 +2,15 @@ import * as T from '/three/three.module.js'
 import {portrait} from './model.js'
 import {fitting} from './fitting.js'
 import {appearance} from './identity.js'
+import {lookDown} from '/src/render/inspection-posture.js'
 
 export async function createView(canvas){
- const actor=await portrait()
+ const actor=await portrait(false,true)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(25,1,3,6000)
  const gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
  gl.setPixelRatio(Math.min(2,devicePixelRatio))
  gl.shadowMap.enabled=true
- gl.shadowMap.type=T.PCFSoftShadowMap
+ gl.shadowMap.type=T.PCFShadowMap
  const key=new T.DirectionalLight(),ring=new T.DirectionalLight(),bounce=new T.DirectionalLight()
  const hemi=new T.HemisphereLight(0xf7f6f4,0xbda49e,1)
  scene.add(actor.root,hemi,key,ring,bounce,key.target)
@@ -19,16 +20,18 @@ export async function createView(canvas){
  key.shadow.mapSize.set(2048,2048)
  key.shadow.bias=-.0004
  key.shadow.normalBias=.42
+ key.shadow.radius=3.5
  const fill=new T.DirectionalLight(0xfff1e2,0)
  scene.add(fill)
  const person={memory:{state:{seconds:0,patience:0}},effect:{fingers:5}}
  let yaw=-.30,pitch=0,span=351,time=5.2,live=true,removed=false,transition,zoom=0
  let prev=0,hideHair=false
  let fit,training=false,latest,targetPart
+ let bowed=false,nod=0
  const pivot=new T.Vector3(0,1090,12)
  function light(id){
     const values={
-      studio:[0xffe3c9,3.16,0xbcdafa,1.02,0xb1dfff,4.1,1.09,1],
+      studio:[0xffe7d4,2.94,0xc8ddfa,1.23,0xb1dfff,3.55,1.07,1],
       rain:[0xffbf79,3.7,0x91c9ff,1.22,0x6ebaff,5.2,.62,1.45],
       sun:[0xfff2dc,3.24,0xe1f3ff,1.32,0xffd9ab,3.1,1.4,-1],
       fire:[0xffa963,4.1,0xc7a095,.84,0xffbc77,3.7,.74,-1.5]
@@ -53,7 +56,7 @@ export async function createView(canvas){
  }
  function frame(name,instant=false){
    targetPart=name
-   for(const b of document.querySelectorAll('#views button'))b.classList.toggle('on',b.dataset.choice===(name==='palm'?'hand':name))
+   if(canvas.id==='portrait')for(const b of document.querySelectorAll(canvas.closest('dialog')?'#catalogViews button':'#views button'))b.classList.toggle('on',b.dataset.choice===(['palm','palmDetail','finger'].includes(name)?'hand':name))
    actor.pose(person,time,0,removed,0,0)
    actor.root.updateMatrixWorld(true)
    const hand=training?fit.hand():actor.hand.localToWorld(new T.Vector3(0,-45,0))
@@ -65,10 +68,13 @@ export async function createView(canvas){
    const jewel=actor.head.localToWorld(new T.Vector3(name==='leftJewel'?85:-85,44,-23))
    const tip=actor.head.localToWorld(new T.Vector3(0,40,84))
    const close={
+    study:[-.18,0,438*(1+.00125*(latest?.values.head??0)),portrait.x,portrait.y-30,portrait.z],
     leftJewel:[1.13,.02,114,...jewel.toArray()],rightJewel:[-1.13,.02,114,...jewel.toArray()],
     frames:[-.15,0,184,...eyes.toArray()],noseDetail:[0,.04,104,...tip.toArray()],
     coatView:[-.39,.045,1005,0,837+zoom,6],pants:[-.27,.06,864,0,339+.3*(latest?.values.legs??0),18],
     hand:[-1.27,.04,211,...hand.toArray()],palm:[1.17,-.32,201,...hand.toArray()],
+    palmDetail:[1.17,-.32,62,...(training?fit.closeup('center'):hand).toArray()],
+    finger:[1.17,-.32,43,...(training?fit.closeup('tip'):hand).toArray()],
     feet:training?[-.35,.54,305,0,32,64]:[-.46,.15,353,0,94,18],ear:[-1.46,.02,133,...ear.toArray()],
     eyes:[0,0,111,...eyes.toArray()],mouth:[0,0,110,...mouth.toArray()],
     beard:[-.06,0,124,...beard.toArray()],beardCard:[-.08,0,97,...beard.toArray()],
@@ -98,6 +104,11 @@ export async function createView(canvas){
  }
  function draw(){
    actor.pose(person,time,0,removed,0,0)
+   if(nod>0&&!training){
+     const ease=T.MathUtils.smoothstep
+     lookDown(actor.neck,actor.glanceDown,.18,ease(nod,0,.32),ease(nod,.11,.9),
+       ease(nod,.22,1),ease(nod,0,.85))
+   }
    // Keep the light and shadow frustum together when looking below the chest.
    const y=T.MathUtils.clamp(pivot.y,150,1090)
    key.target.position.set(pivot.x,y,pivot.z)
@@ -110,11 +121,13 @@ export async function createView(canvas){
    for(const child of actor.head.children)if(child.isLineSegments)child.layers.set(hideHair?1:0)
    aim()
    fill.position.copy(camera.position).sub(pivot)
-   fill.intensity=.72*(1-T.MathUtils.smoothstep(pivot.y,700,915))
+   fill.intensity=.72-.49*T.MathUtils.smoothstep(pivot.y,700,915)
    gl.render(scene,camera)
  }
  function tick(now){
-   if(live)time+=Math.min(.045,(now-prev)/1000)
+   const dt=Math.max(0,Math.min(.045,(now-prev)/1000))
+   if(live)time+=dt
+   nod=T.MathUtils.clamp(nod+(bowed?1:-1)*dt/.68,0,1)
    prev=now
    transition?.(now)
    draw()
@@ -155,7 +168,7 @@ export async function createView(canvas){
      return
    }
    const r=canvas.getBoundingClientRect(),u=e.clientX-r.left-r.width/2,v=e.clientY-r.top-r.height/2
-   const next=T.MathUtils.clamp(span*Math.exp(.0015*delta),60,1750)
+   const next=T.MathUtils.clamp(span*Math.exp(.0015*delta),training?32:60,1750)
    // Anchor on the selected surface, including toes, hands and garments.
    aim()
    const ray=new T.Raycaster()
@@ -176,7 +189,7 @@ export async function createView(canvas){
    latest=data
    if(training)fit.apply(appearance(data),data.parts)
    await actor.apply(data)
-   if(targetPart==='hand'||targetPart==='palm')frame(targetPart,true)
+   if(['hand','palm','palmDetail','finger'].includes(targetPart))frame(targetPart,true)
  }
  async function toggleFit(){
    fit??=await fitting(actor)
@@ -186,7 +199,23 @@ export async function createView(canvas){
    frame(['feet','hand','chest','neck'].includes(targetPart)?targetPart:'full',true)
    return training
  }
- return {apply,light,frame,draw,toggleFit,clearHair:on=>{hideHair=on},start:()=>gl.setAnimationLoop(tick),stop:()=>gl.setAnimationLoop(null),
-    pause:()=>live=!live,coat:()=>removed=!removed,actor,
+ // The library borrows the live viewport, never the editor's document.
+ // Restore the user's camera, clothing layer and training pose on cancel.
+ function browse(){
+   const state={yaw,pitch,span,targetPart,center:pivot.clone(),training,removed,hideHair}
+   drag=transition=targetPart=null
+   if(training)fit.visible(false)
+   training=removed=hideHair=false
+   return accepted=>{
+     transition=null
+     if(accepted){frame('study',true);return}
+     ;({yaw,pitch,span,targetPart,training,removed,hideHair}=state)
+     pivot.copy(state.center)
+     if(training){fit.apply(appearance(latest),latest.parts);fit.visible(true)}
+   }
+ }
+ return {apply,light,frame,draw,toggleFit,browse,resize,clearHair:on=>{hideHair=on},start:()=>gl.setAnimationLoop(tick),stop:()=>gl.setAnimationLoop(null),
+    pause:()=>{live=!live;actor.neck.userData.posePaused=!live;return live},
+    coat:()=>removed=!removed,bow:on=>{bowed=on},actor,camera,
     snapshot:()=>{draw();return canvas.toDataURL('image/webp',.91)}}
 }

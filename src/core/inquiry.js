@@ -36,7 +36,7 @@ function allege(s,c,crew,actual,roll){
     const own=jobs[p.job].place
     const falsePlace=clever?(safe.includes(own)?own:safe[0]):available[Math.floor(roll('excuse'+id)*available.length)]
     const claim=liar?(falsePlace||own):here
-    const sound=c.noise&&volume(Math.abs(rooms[here][1]-rooms[c.place][1]),c.noise)>.16
+    const sound=c.noise&&volume(Math.abs(rooms[here][1]-rooms[c.place][1]),c.noise,p.hearing)>.16
     c.accounts[id]={
       place:claim,seen:liar?[]:seen,
       sound:liar?(clever&&sound?c.noise:''):sound?c.noise:'',
@@ -61,7 +61,7 @@ export function incident(s){
   function noise(type){
     c.noise=type
     const d=Math.abs(rooms[actual.zhou][1]-rooms[c.place][1])
-    const gain=volume(d,type)
+    const gain=volume(d,type,s.people.zhou.hearing)
     if(gain>.018)c.heard.push({type,gain})
   }
   if(!source||!humans.length){

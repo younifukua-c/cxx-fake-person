@@ -53,7 +53,6 @@ button svg{flex-shrink:0}
 #verbs strong{color:#f7d59f;background:linear-gradient(90deg,#141918fa,#141918bb);font-size:1.04cqw;padding:.44em .73em}
 #verbs button,#verbs [data-do=watch]{font-size:clamp(12px,1.11cqw,23px);border-radius:2px;border:1px solid #d2bd8b73;background:linear-gradient(105deg,#0b1619f7,#1a201eeb);box-shadow:0 3px 8px #0005;padding:.39em 1em;color:#f7e9cb}
 #verbs button:hover,#verbs button:focus-visible{background:linear-gradient(105deg,#4d371deb,#261b0de8);border-color:#c7aa79;color:#ffdd98}
-#line{background:linear-gradient(90deg,transparent,#071015e6 4%,#071015fa 50%,#071015e6 96%,transparent);padding:.53em 1.95em .65em;border-bottom:1px solid;border-image:linear-gradient(90deg,transparent,#ba9d6366,transparent) 1}
 @keyframes unfold{from{opacity:.1;transform:translateY(8px)}}
 .still *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -15,6 +15,28 @@ export const lipFields=[
 
 // A preset replaces only the union of controls shown here. Identity, colour
 // and all unrelated edits stay intact. The entire change is one undo step.
+export const eyeSizes={
+ '细眯':{eyeSpan:-6,eyeOpen:-51,lidTop:-14,lidBase:-13},
+ '自然':{},
+ '大眼':{eyeSpan:57,eyeOpen:66,lidTop:22,lidBase:11},
+ '圆大眼':{eyeSpan:44,eyeOpen:87,lidTop:34,lidBase:26,innerAperture:22,outerAperture:32}
+}
+export const eyelids={
+ '单眼皮':{lidFold:-100,creaseHeight:-44,medialVeil:54,lidVolume:35,upperPad:26,outerPad:18,hood:23},
+ '内双':{lidFold:-16,creaseHeight:-58,creaseFan:43,medialVeil:51,lidVolume:18,upperPad:20,outerPad:8,hood:24},
+ '双眼皮':{lidFold:52,creaseHeight:16,creaseFan:12,medialVeil:10,lidVolume:12},
+ '开扇双':{lidFold:59,creaseHeight:3,creaseFan:79,medialVeil:45,lidVolume:8,upperPad:6},
+ '平行双':{lidFold:61,creaseHeight:43,creaseFan:-8,medialVeil:-13,lidVolume:14},
+ '浅双':{lidFold:5,creaseHeight:7,creaseFan:15,medialVeil:18,lidVolume:13,upperPad:9}
+}
+export const lashLooks={
+ '自然绒毛':{},
+ '短直':{lashLength:-37,lashCurl:-36,lashDensity:-17,lashGauge:-6,lowerLash:-27,lowerDensity:-14},
+ '纤长':{lashLength:46,lashCurl:15,lashGauge:-22,lashFan:18,lowerLash:36},
+ '根根分明':{lashCurl:36,lashDensity:-28,lashLength:24,lashFan:39,lashShade:40,lowerDensity:-29},
+ '浓密卷翘':{lashLength:38,lashCurl:46,lashDensity:53,lashGauge:19,lashShade:56,lowerLash:25,lowerDensity:25},
+ '无睫毛':{lashDensity:-100,lowerDensity:-100}
+}
 export const eyeLooks={
  '雨夜':{eyeOpen:-29,outerReach:40,outerTip:26,innerHook:-24,outerHook:12,tilt:23,lidTop:-27,lidFold:35,lowerRoll:24},
  '细长':{eyeSpan:32,eyeOpen:-36,innerReach:20,outerReach:39,innerTip:25,outerTip:40,lidTop:-20},
@@ -24,10 +46,14 @@ export const eyeLooks={
  '深眶':{depth:38,lidFold:63,lowerRoll:28,innerReach:26,innerHook:-12,eyeOpen:-8}
 }
 export const lipLooks={
+ '自然':{},
+ '放松':{lipSeal:-42,upperCenter:12,lowerCenter:22,cornerDepth:-9,lipArc:9},
+ '抿唇':{lipSeal:57,upper:-17,lower:-24,upperDepth:-21,lowerDepth:-20,cornerDimple:19},
+ '柔弧':{seamWave:29,bowValley:22,lipBeadWidth:13,lowerLobes:23,lowerRim:9,smileArc:14},
  '似笑':{smileArc:36,cornerHook:27,smirk:22,cornerReach:18,lipNotch:21},
  '平直':{smileArc:-16,lipArc:21,bow:-18,cornerHook:6,mouthTaper:25},
- '上扬':{corners:34,smileArc:46,cornerReach:27,cornerHook:23,lowerRim:21},
- '沉郁':{corners:-27,smileArc:-39,cornerHook:-27,cornerDepth:-28,lipArc:18},
+ '上扬':{corners:23,smileArc:39,cornerReach:27,cornerHook:16,lowerRim:16},
+ '沉郁':{corners:-24,smileArc:-31,cornerHook:-18,cornerDepth:-24,lipArc:13},
  '薄唇':{upper:-44,lower:-28,mouthTaper:38,cornerReach:36,flank:-25,bow:8},
  '弓唇':{bow:47,bowSpan:25,lipNotch:36,upperRim:33,lowerRim:19,flank:22,cornerReach:-12}
 }

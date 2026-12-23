@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'.work'
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
@@ -11,11 +12,11 @@ try{
   page.on('request',r=>{
     if(/\/voice\/|\.mp3|\/src\/(sound|story|traveler)\.js/.test(r.url()))faults.push(r.url())
   })
-  await mkdir('.work',{recursive:true})
-  const shot=async name=>page.screenshot({path:'.work/porch-'+name+'.jpg',quality:96})
+  await mkdir(output,{recursive:true})
+  const shot=async name=>page.screenshot({path:output+'/porch-'+name+'.jpg',quality:96})
   const wait=ms=>page.waitForTimeout(ms)
   const press=k=>page.keyboard.press(k)
-  await page.goto('http://127.0.0.1:2050/?seed=0')
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
   await page.waitForSelector('body[data-view=room]',{timeout:10000})
   await wait(960)
   await shot('room')
@@ -32,15 +33,15 @@ try{
   await wait(720)
   await shot('listen')
   await press('e')
-  await page.locator('body[data-view=close]').waitFor()
+  await page.locator('body[data-view=close][data-orbit=true]').waitFor()
   await wait(550)
   await shot('portrait')
   await press('Escape')
   await page.mouse.click(1461,722)
-  await page.locator('body[data-view=insert]').waitFor({timeout:8000})
+  await page.locator('body[data-view=room][data-gesture=write]').waitFor({timeout:8000})
   await press('Escape')
   await page.getByText('青溪镇临时通行证').waitFor()
-  await page.goto('http://127.0.0.1:2050/?seed=1&lang=en-US')
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=1&lang=en-US')
   await page.waitForSelector('html[lang="en-US"] body[data-view=room]')
   await page.getByText('Inspect',{exact:true}).waitFor()
   await press('t')

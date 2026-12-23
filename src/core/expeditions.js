@@ -1,4 +1,5 @@
 import {draw} from './random.js'
+import {shareActivity} from './relationships.js'
 import {places,pursuits,members,condition,change,drain} from './provisions.js'
 
 export function tripIssue(s,region,task,crew,mode){
@@ -19,7 +20,7 @@ export function travel(s,region,task,crew,mode,choice,work){
   const bonus=places[region].best===task
   const guard=mode==='guard',risk=choice==='risk'
   const group=crew.map(id=>s.people[id])
-  const power=group.reduce((n,p,i)=>n+condition(p)*(i===0?1:guard?.16:.45),0)
+  const power=group.reduce((n,p,i)=>n+condition(p)*(i===0?1:guard?.16:.45)*(1+((p.strength??50)-50)/180),0)
   const quantity=n=>Math.max(1,Math.round(n*power*(bonus?1.45:1)*(risk?1.4:1)))
   const amount={}
   let lost=false,wound=false
@@ -27,7 +28,8 @@ export function travel(s,region,task,crew,mode,choice,work){
   if(task==='hunt'){
     s.stock.ammo--
     const marksman=group.some(p=>p.skills.firearms)
-    if(roll('deer')<(marksman?.91:.59)+(bonus?.13:0))amount.food=quantity(4)
+    const trail=Math.max(...group.map(p=>p.skills.tracking||0))
+    if(roll('deer')<(marksman?.91:.59)+(bonus?.13:0)+trail*.025)amount.food=quantity(4)
     else amount.food=1
   }
   if(task==='search'){
@@ -51,5 +53,12 @@ export function travel(s,region,task,crew,mode,choice,work){
   change(s,amount)
   s.explored.push(region)
   s.minute+=pursuits[task].hours*60
-  return {region,task,crew:[...crew],mode,amount,wound,lost,caught:guard&&tamper}
+  const bonds=[]
+  for(let i=1;i<crew.length;i++){
+    for(let j=0;j<i;j++){
+      const gain=shareActivity(s,task,crew[j],crew[i])
+      if(gain)bonds.push(gain)
+    }
+  }
+  return {region,task,crew:[...crew],mode,amount,wound,lost,caught:guard&&tamper,bonds}
 }

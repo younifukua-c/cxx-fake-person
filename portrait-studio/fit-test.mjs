@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import {strict as assert} from 'node:assert'
-const url='http://127.0.0.1:2051/'
+const url='http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/'
 const root='E:/temp/Pineveil/Studio/'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{

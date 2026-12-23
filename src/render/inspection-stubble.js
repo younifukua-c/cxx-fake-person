@@ -18,21 +18,22 @@ export function visitorGroom(surface){
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=Math.abs(x),s=Math.sign(x)
     if(z<40||n.getZ(i)<.18)continue
-    const brow=u>10&&u<59&&Math.abs(y-99.3+.009*(u-39)**2-s)<1.6+3.7*Math.sin((u-9)/51*Math.PI)+roll()
-    const moustache=u<29&&u>.3&&y>15.7-.009*u*u&&y<23+roll()*3-.014*u*u
-    const whiskers=y<Math.min(22,-17+u*.52)+9*roll()&&y>-44&&u<48+roll()*17
+    const brow=u>10&&u<59&&Math.abs(y-98.6+.009*(u-39)**2-s)<1.6+3.7*Math.sin((u-9)/51*Math.PI)+roll()
+    const moustache=u<32+roll()*3&&u>.5&&y>15.4-.008*u*u&&y<20.5+roll()*4-.008*u*u
+    const tuft=y<-5&&y>-13+2*roll()&&u<11+.45*(y+5)+roll()*2
+    const whiskers=y<Math.min(22,-23+u*.6)+8*roll()&&y>-44&&u<48+roll()*17
       &&Math.hypot(u*.7,y-6)>14+4*roll()
-    if(!(brow||moustache||whiskers))continue
+    if(!(brow||moustache||whiskers||tuft))continue
     normal.fromBufferAttribute(n,i)
     side.set(s,0,0).addScaledVector(normal,-s*normal.x).normalize()
     up.crossVectors(normal,side).multiplyScalar(s)
-    const count=brow?6:moustache?4:y<-23?4:1
+    const count=brow?4:moustache?2:tuft?2:y<-28?4:1
     for(let h=0;h<count;h++){
-      const gray=roll()<(brow?.012:.019)
-      shade.setHex(gray?0xb4a69a:0x221712).multiplyScalar(.32+roll())
+      const gray=roll()<(brow?.029:moustache?.076:.095)
+      shade.setHex(gray?0x9d9486:0x151312).multiplyScalar(.32+roll())
       a.fromBufferAttribute(p,i).addScaledVector(normal,.14).addScaledVector(side,(roll()-.5)*3).addScaledVector(up,(roll()-.5)*2)
-      const length=(brow?4.4:moustache?4.8:y<-20?4:1.62)*(.6+roll()*.82)
-      const dx=brow?.65+.34*roll():moustache?.22+.52*roll():roll()-.48
+      const length=(brow?4.4:moustache?3.55:y<-24?3.8:1.62)*(.6+roll()*.82)
+      const dx=brow?.65+.34*roll():moustache?.43+.59*roll():roll()-.48
       const dy=brow?.43-(u-18)*.018+.48*(roll()-.5):-.79
       emit(i,a)
       a.addScaledVector(side,dx*length*.49).addScaledVector(up,dy*length*.45).addScaledVector(normal,brow?.95:.63)

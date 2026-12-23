@@ -2,11 +2,11 @@
 :root{color-scheme:dark;--ink:#0b1012;--bone:#efe7d6;--gold:#e7c082;--type:"STSong","Songti SC","SimSun",serif}
 html,body{height:100%;margin:0;overflow:hidden;background:#050708;color:var(--bone);font:15px/1.6 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;user-select:none}
 body{display:grid;place-items:center}
-#game{position:relative;width:min(100vw,177.68vh);aspect-ratio:1672/941;isolation:isolate;overflow:hidden;container-type:inline-size;background:black;--g:3.05cqw}
+#game{position:relative;width:min(100vw,177.68vh);aspect-ratio:1672/941;isolation:isolate;overflow:clip;container-type:inline-size;background:black;--g:3.05cqw}
 #game,#stage{touch-action:none}
-#stage,#blend,#props,#opening,#scrim,header,footer,#arrows{position:absolute;inset:0}
+#stage,#blend,#props,#opening,#scrim,header,footer{position:absolute;inset:0}
 #stage{width:100%;height:100%;cursor:default}
-#blend,#props,header,footer,#arrows,#aim,#hud,#line{pointer-events:none}
+#blend,#props,header,footer,#aim,#hud,#line{pointer-events:none}
 #blend{background:#03070a;opacity:0}
 button{cursor:pointer;pointer-events:auto;font:inherit;border:0;color:inherit;background:none;white-space:nowrap;padding:0;transition:color .16s,background .16s,border-color .16s}
 button:hover,button:focus-visible{color:#ffda96}
@@ -14,7 +14,7 @@ button:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
 svg{width:1.33em;height:1.33em;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle;display:block}
 i{display:inline-flex;align-items:center;font-style:normal}
 kbd{font:12px/1.6 Georgia,serif;padding:0 .45em;border:1px solid #f9e9ce57;color:#e9e2cc;border-radius:3px;min-width:1.75em;display:inline-grid;place-items:center}
-[hidden],#return,#arrows{display:none!important}
+[hidden],#return{display:none!important}
 header,footer,#brand,#tools,#tools span,#time,#return,#action,footer button,#hud,#aside>div{display:flex;align-items:center}
 header,footer{padding:0 1.65cqw;text-shadow:0 2px 5px black;gap:1.5cqw}
 header{bottom:auto;height:6.6cqw;align-items:flex-start;justify-content:space-between;background:linear-gradient(180deg,#04090992,transparent);color:#f2d5a2;filter:drop-shadow(0 2px 4px black)}
@@ -51,13 +51,7 @@ footer{top:auto;height:7.3cqw;justify-content:space-between;background:linear-gr
 footer button{gap:.62em;font-size:1.1em;border-bottom:1px solid #ddc39966;padding:.53em .08em;letter-spacing:.11em}
 footer button:first-child{color:var(--gold)}
 footer button:hover{color:white;border-bottom-color:white}
-#arrows button{position:absolute;width:3cqw;min-width:34px;line-height:1;font-family:Georgia,serif;font-size:clamp(32px,3.5cqw,70px);text-shadow:0 2px 4px #000;opacity:.72}
-#arrows button:hover{opacity:1}
-[data-do=left]{top:46%;left:1%}
-[data-do=right]{top:46%;right:1%}
-[data-do=up]{top:1%;left:48.5%;transform:rotate(90deg)}
-[data-do=down]{bottom:6.5%;left:48.5%;transform:rotate(90deg)}
-body[data-view=close] #arrows,body[data-view=close] #return,body[data-view=insert] #return{display:flex!important}
+body[data-view=close] #return{display:flex!important}
 body:not([data-view=room]) :is(#brand,#time,#tools span,#props,#speed,#verbs){display:none}
 body:not([data-view=room]) #stage{cursor:grab}
 body:not([data-view=room]) #stage:active{cursor:grabbing}
@@ -65,9 +59,6 @@ body:not([data-view=room]) #stage:active{cursor:grabbing}
 #opening,#scrim{background:#060a0c;display:grid;place-content:center;text-align:center;z-index:8}
 #opening img{width:9cqw;justify-self:center}
 #opening p{font:2cqw var(--type)}
-#line{position:absolute;bottom:8.15cqw;left:50%;max-width:72%;width:max-content;transform:translateX(-50%);padding:.45em 1.1em .55em;background:linear-gradient(90deg,transparent,#050a0dec 7%,#050a0dec 93%,transparent);text-align:center;font:bold clamp(16px,1.48cqw,30px)/1.65 var(--type);text-shadow:0 2px 5px #000;text-wrap:balance}
-#line b{font:normal .73em "Microsoft YaHei";letter-spacing:.12em;color:var(--gold);padding-right:1.2em}
-body[data-view=room] #line{bottom:4.5cqw;font-size:clamp(14px,1.29cqw,26px)}
 body[data-view=room] footer{height:4.2cqw;background:linear-gradient(transparent,#070807aa);justify-content:start}
 body[data-view=room] #help{font-size:.95em;opacity:.86}
 body[data-view=room] #action{position:absolute;right:12cqw}
@@ -85,7 +76,6 @@ body[data-view=room] :is(#aside,#choices){bottom:6cqw}
 #choices>button.used:hover{color:#f7e2af}
 #choices p,#aside p{margin:.4em 0 .8em;line-height:1.85}
 #choices button.next{color:var(--gold)}
-body:has(#choices:not([hidden])) #line{max-width:57%;left:36%}
 #scrim{background:#05090cba;backdrop-filter:blur(6px)}
 article{width:min(82vw,500px);padding:2em;background:#0e1517fa;border-top:2px solid var(--gold);text-align:left;font-size:clamp(12px,1.12cqw,20px);line-height:1.9}
 article h1{font:bold 2.1em var(--type);color:var(--gold);letter-spacing:.1em;margin:0 0 .4em}

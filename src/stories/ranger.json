@@ -1,4 +1,5 @@
 {
+  "life": {"career":"outdoors","fixedFlaw":"proud","morality":64,"family":80,"caution":70,"talk":40,"ties":{}},
   "identity": {
     "name": "来客",
     "title": "顾卫东",
@@ -10,6 +11,8 @@
   "skills": {},
   "appearance": {
     "search": {"coat":"jacket","pack":"satchel"},
+    "phoneHand": "left",
+    "alternatePhoneHand": true,
     "tread": "block",
     "model": "gu",
     "height": 229,
@@ -245,6 +248,7 @@
     },
     "contact": {
       "prompt": "你们还有联系吗？",
+      "gesture": "phone",
       "text": "没联系上。你瞧，摔完就再也没亮过。我能借你们的电话吗？",
       "leads": [
         "friend"
@@ -422,6 +426,7 @@
     },
     "secondPhone": {
       "prompt": "门口你给我看的，是哪天拍的？",
+      "gesture": "phone",
       "text": "在河堤上拍的。去年夏天吧。",
       "seen": [
         "black"

@@ -1,0 +1,62 @@
+#refTabs{flex-wrap:wrap}
+.bone-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.bone-picks button{background:#ffffff06;border-color:var(--line);padding:7px 0}
+.bone-picks button:is(:hover,.on){border-color:#edc38a88;background:#edc38a14;color:var(--accent)}
+#files{width:min(1220px,95vw);height:min(785px,92dvh);padding:0;overflow:hidden;background:#181c21}
+.library-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(378px,36vw,474px);height:100%}
+#sitter{position:relative;min-height:0;background:radial-gradient(ellipse at 47% 34%,#58615f,#24313a 54%,#121920);overflow:hidden}
+#sitter[data-light=rain]{background:radial-gradient(ellipse at 47% 34%,#3a505c,#142432 67%,#0b1117)}
+#sitter[data-light=fire]{background:radial-gradient(ellipse at 47% 34%,#6e4b38,#362620 67%,#171416)}
+#sitter[data-light=sun]{background:radial-gradient(ellipse at 47% 34%,#938e80,#494843 67%,#262625)}
+#sitter .caption{position:absolute;bottom:0;left:0;right:0;padding:80px 6% 5%;background:linear-gradient(transparent,#060b0fda);pointer-events:none;white-space:pre-line}
+#role{display:block;color:var(--accent);letter-spacing:.15em;font-size:13px}
+#sitterName{font:600 clamp(24px,2.4vw,36px)/1.36 "Songti SC",SimSun,serif;letter-spacing:.1em;margin:6px 0;color:#fff7e9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sitterStory{margin:0;color:#e1e2e4;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#catalogBusy{position:absolute;inset:0;display:grid;place-content:center;background:#18212b;color:#d2d5d9}
+#catalogViews{position:absolute;top:18px;left:50%;transform:translateX(-50%)}
+#catalogViews button{padding:6px 13px;font-size:13px}
+#sitter:has([data-choice=full].on) .caption{padding:38px 4% 3%;background:linear-gradient(transparent,#080b0d66)}
+#sitter:has([data-choice=full].on) #sitterStory{display:none}
+.collection{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);min-width:0}
+.library-head{display:flex;align-items:center;padding:17px 18px 16px 24px;border-bottom:1px solid var(--line);gap:4px}
+.library-head button{font-size:13px;padding:8px;gap:5px}
+.library-head h2{font-size:18px;font-weight:600;letter-spacing:.08em;margin:0 auto 0 0}
+.library-head .dismiss{margin-left:3px;color:var(--muted)}
+#collectionList{overflow:auto;flex:1;padding:0 22px 24px;overscroll-behavior:contain}
+#collectionList h3{font-size:14px;letter-spacing:.08em;font-weight:500;margin:23px 0 12px}
+#collectionList h3 small{color:var(--muted);font-size:12px;margin-left:5px}
+#collectionList .studies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:none;overflow:visible}
+#collectionList #saved:not(:has(button)){display:block;padding:22px 5px;font-size:13px;text-align:center;border:1px dashed var(--line);border-radius:9px}
+#collectionList .studies button{display:block;overflow:hidden;background:#22272d;text-align:left;border:1px solid #ffffff14;border-radius:10px;padding:0 0 10px;color:var(--ink)}
+#collectionList .studies button:hover{border-color:#ffffff50}
+#collectionList .studies [aria-pressed=true]{background:#3c3328;border-color:var(--accent);color:#ffdaa4}
+.studies img{display:block;width:100%;aspect-ratio:1/1.12;object-fit:cover;background:radial-gradient(ellipse at 57% 28%,#545b60,#212b30);margin-bottom:9px}
+.studies strong,.studies small{display:block;margin:0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.studies small{margin-top:3px;font-size:11px;color:#afb6be}
+.choose-record{background:#15191e;padding:16px 22px 20px;border-top:1px solid var(--line)}
+.choose-record span{display:block;font-size:12px;color:#acb4bd;margin-bottom:12px}
+.choose-record div{display:flex;gap:10px}
+.choose-record button{padding:11px;border-color:var(--line);flex:1}
+.portrait-booth{position:fixed;top:0;left:-500px;visibility:hidden;pointer-events:none}
+.portrait-booth canvas{width:244px;height:274px}
+@media(max-width:800px){
+ .library-layout{grid-template-columns:minmax(0,1fr) min(48vw,350px)}
+ .library-head,.choose-record{padding:10px}
+ #collectionList{padding:0 10px 13px}
+ .library-head button{font-size:12px;padding:6px}.library-head h2{font-size:15px}
+ #catalogViews button{padding:5px 8px}
+ .studies strong,.studies small{margin-inline:5px}
+}
+@media(max-width:630px){
+ .library-layout{display:flex;flex-direction:column}
+ #sitter{height:40%;flex-shrink:0}.collection{flex:1}
+ #sitter #portrait{top:38px;height:calc(100% - 38px)}
+ #catalogViews{top:6px}
+ #sitter .caption{padding:22px 14px 8px}
+ #sitterName{font-size:18px}
+ #sitterStory{display:none}
+ .studies img{aspect-ratio:1.05}
+ .choose-record span{margin-bottom:5px}
+ .choose-record button{padding:8px}
+ #collectionList h3{margin:11px 0 8px}
+}

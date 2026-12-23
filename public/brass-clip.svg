@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="76" viewBox="0 0 150 76">
+ <defs>
+  <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#d1b685"/><stop offset=".08" stop-color="#6d5535"/><stop offset=".4" stop-color="#362c20"/><stop offset=".63" stop-color="#826645"/><stop offset="1" stop-color="#17130e"/></linearGradient>
+  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#f1d7a4"/><stop offset=".14" stop-color="#946e48"/><stop offset=".35" stop-color="#e2c28c"/><stop offset=".66" stop-color="#5f492e"/><stop offset="1" stop-color="#302618"/></linearGradient>
+ </defs>
+ <path fill="url(#metal)" fill-rule="evenodd" stroke="#ceb181" d="M11 55L49 54Q59 53 57 38L56 24C49 -4 101 -4 94 24L93 38Q91 53 101 54L139 55V64H11ZM84 21A9 9 0 1 0 66 21A9 9 0 1 0 84 21"/>
+ <circle cx="75" cy="21" r="10" fill="none" stroke="#e4c68c" stroke-width="2"/>
+ <rect x="5" y="48" width="140" height="23" fill="url(#edge)" rx="5" stroke="#c3a476"/>
+ <path stroke="#261b11" opacity=".65" d="M10 66H140M10 63H140"/>
+</svg>

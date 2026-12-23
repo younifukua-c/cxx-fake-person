@@ -83,7 +83,7 @@ function seeds(geometry){
      p.copy(a).multiplyScalar(1-w).addScaledVector(b,r).addScaledVector(c,q)
      const u=Math.abs(p.x)
      if(p.z<15||p.y< -48||p.y>Math.max(29,.8*u-8)||u>78||Math.hypot(u/26,(p.y-6)/8)<.94)continue
-     list.push({i,j,k,a:1-w,b:r,c:q,x:p.x,y:p.y,dice:next(),size:next(),lean:next()-.5,shade:next(),phase:next()*6.28,white:next()})
+     list.push({i,j,k,a:1-w,b:r,c:q,x:p.x,y:p.y,z:p.z,dice:next(),size:next(),lean:next()-.5,shade:next(),phase:next()*6.28,white:next()})
    }
  }
  return list
@@ -135,9 +135,9 @@ export function createBeard(face){
  const jaw=g.morphAttributes.position[1]
  const blend=(a,m,h)=>a.array[m.i*3+h]*m.a+a.array[m.j*3+h]*m.b+a.array[m.k*3+h]*m.c
  let last=''
- return (parts,v,reshaped)=>{
+ return (parts,v,reshaped,ink)=>{
    const cut=resolveCut(parts)
-   const key=[...Object.values(cut),...beardKeys.map(id=>v[id])].join('/')
+   const key=[ink.revision,...Object.values(cut),...beardKeys.map(id=>v[id])].join('/')
    if(!reshaped&&key===last)return
    last=key
    const {amount,active,density,lengths,lipWidth}=contours(cut,v)
@@ -149,6 +149,9 @@ export function createBeard(face){
      if(z<15||y>55||y< -51)continue
      let dark=0
      for(const zone of zones)dark=Math.max(dark,amount(zone,u,y)*weights[zone])
+     const stroke=ink.sample(rest.getX(h),y,z)
+     if(stroke<0)dark*=1+stroke
+     if(stroke>0&&y<Math.max(29,.8*u-8)&&Math.hypot(u/26,(y-6)/8)>.94)dark=Math.max(dark,.69*stroke*(1+.83*v.beard))
      shadow.setX(h,Math.min(.88,dark)*S(z,15,47)*(1-.6*Math.max(0,v.beardGrey)))
    }
    shadow.needsUpdate=true
@@ -158,6 +161,14 @@ export function createBeard(face){
      for(const zone of zones){
        const value=amount(zone,Math.abs(m.x+m.lean*3),m.y+2*Math.sin(m.phase))*density[zone]
        if(value>best){m.zone=zone;best=value}
+     }
+     const stroke=ink.sample(m.x,m.y,m.z)
+     if(stroke<0)best*=1+stroke
+     if(stroke>0){
+       const u=Math.abs(m.x)
+       const local=u>32?3:m.y>5?0:m.y> -14&&u<14?1:2
+       const painted=stroke*(1+.83*v.beard)*(1+.74*[v.beardLip,0,v.beardChin,v.beardSide][local])
+       if(painted>best){best=painted;m.zone=local}
      }
      if(best*.82>m.dice){m.weight=best;chosen.push(m)}
    }
@@ -172,7 +183,7 @@ export function createBeard(face){
      const hook=lip&&cut.whiskers==='curl',trail=lip&&cut.whiskers==='trail'
      const tip=S(u,lipWidth*.47,lipWidth)
      const taper=chin?1-(cut.goatee==='point'?.83:.36)*S(u,3,35):1
-     const length=lengths[zone]*(.47+m.size*.95)*(.74+.26*sat(m.weight*2))*taper
+     const length=(lengths[zone]||6*(1+.72*v.beardLength))*(.47+m.size*.95)*(.74+.26*sat(m.weight*2))*taper
      const sweep=lip?(trail?.27:hook?.88:cut.whiskers==='walrus'?.21:.50):chin?-.24*sat(u/25):zone===3?-.19:.02
      const curl=lip?tip*(v.beardCurl*6+(hook?10:trail?-9:0)):0
      const spread=lip?(hook?tip*10:trail?0:tip*1.6):chin?-sat(u/20)*v.beardPoint*length*.47:0

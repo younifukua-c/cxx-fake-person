@@ -1,13 +1,20 @@
 // A cone on the floor plane, with a small circle for peripheral perception.
 export function perception(observer,target,night){
-  if(target===observer||!night)return 1
+  if(target===observer)return 1
+  if(target.zone&&target.zone!==observer.zone||target.private)return 0
+  if(!night)return 1
+  const profile=observer.nature
+  const field=profile?.field??50
+  const range=950*(.5+(profile?.sight??50)/100)*(.65+.35*(observer.condition??1))
+  const near=255+(profile?.alert??50)-50
   const dx=target.x-observer.x,dy=(target.y-observer.y)*1.65
   const d=Math.hypot(dx,dy)
-  const facing=(Math.cos(observer.heading)*dx+Math.sin(observer.heading)*dy)/Math.max(1,d)
-  const cone=Math.max(0,Math.min(1,(facing-.36)/.37))
-  return Math.max(0,Math.min(1,(255-d)/115,1),cone*Math.min(1,(950-d)/260))
+  const heading=observer.gaze??observer.heading
+  const facing=(Math.cos(heading)*dx+Math.sin(heading)*dy)/Math.max(1,d)
+  const cone=Math.max(0,Math.min(1,(facing-.36+(field-50)*.009)/.37))
+  return Math.max(0,Math.min(1,(near-d)/115),cone*Math.min(1,(range-d)/260))
 }
-export function volume(distance,sound){
-  const range={gun:1.74,help:1.04,crash:.93,steps:.75,glass:.86}[sound]||.7
+export function volume(distance,sound,hearing=50){
+  const range=({gun:1.74,help:1.04,crash:.93,steps:.75,glass:.86,bell:2,flush:.89,meal:1.6,call:1.25}[sound]||.7)*(.55+.009*hearing)
   return Math.max(0,1-distance/range)**1.35
 }

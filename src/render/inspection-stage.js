@@ -1,93 +1,19 @@
 import * as T from '/three/three.module.js'
-import {clamp,H,W} from './lens.js'
-import {inspectionPerson} from './inspection-person.js'
-
-// Stable orbit, fixed horizon. Pan and dolly are lens shifts in the focal
-// plane so the cursor stays anchored at any angle without crossing the face.
-export function orbit(){
-  let yaw,pitch,zoom,dx,dy,tween,ranger=false
-  function cut(rear=false){
-    yaw=rear===true?Math.PI:.055;pitch=-.025;zoom=1;dx=dy=0;tween=null
-  }
-  cut()
-  function pan(x,y){
-    tween=null
-    dx=clamp(dx+x,-W*zoom*.65,W*zoom*.65)
-    dy=clamp(dy+y,-H*zoom*2.3,H*zoom*.86)
-  }
-  function rotate(x,y){
-    tween=null
-    yaw+=x*.005
-    pitch=clamp(pitch+y*.0039,-1.16,1.25)
-  }
-  function glide(target){
-    const start=performance.now(),from=[yaw,pitch,zoom,dx,dy]
-    tween=()=>{
-      const t=T.MathUtils.smoothstep(performance.now()-start,0,270)
-      ;[yaw,pitch,zoom,dx,dy]=from.map((v,i)=>T.MathUtils.lerp(v,target[i],t))
-      if(t>=1)tween=null
-    }
-  }
-  function focus(u,v,part){
-    const next=Math.min(4.6,Math.max(part==='hand'?2.1:1.42,zoom*1.53)),f=next/zoom
-    glide([yaw,pitch,next,(dx+W/2-u)*f,(dy+H/2-v)*f])
-  }
-  function turn(id){
-    const a=({left:-1,right:1}[id]||0)*Math.PI/6
-    const b=({up:1,down:-1}[id]||0)*Math.PI/10
-    glide([yaw+a,clamp(pitch+b,-1.16,1.25),zoom,dx,dy])
-  }
-  function apply(camera){
-    tween?.()
-    const wide=ranger?1-T.MathUtils.smoothstep(zoom,.37,.68):0
-    const span=(492+wide*51)/zoom
-    const center=new T.Vector3(0,1042-439*wide,0)
-    const distance=1390+wide*1740
-    camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(center)
-    camera.lookAt(center)
-    camera.fov=2*Math.atan(span/(2*distance))*180/Math.PI
-    camera.setViewOffset(W,H,-dx,-dy-wide*422*H*zoom/492,W,H)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-  }
-  return {cut,rotate,pan,apply,focus,turn,fitGuest:on=>{ranger=on},point:(u,v)=>[u,v],
-    frame:()=>({shot:'orbit',scale:zoom,x:dx,y:dy,yaw,pitch}),
-    zoom(factor,u,v){
-      const next=clamp(zoom*factor,.37,4.6)
-      const ratio=next/zoom
-      zoom=next
-      pan((dx+W/2-u)*(ratio-1),(dy+H/2-v)*(ratio-1))
-      if(ratio<1&&zoom<.72){
-        const follow=(zoom-.37)/(Math.min(.72,zoom/ratio)-.37)
-        dx*=follow
-        dy=T.MathUtils.lerp(-422*H*zoom/492,dy,follow)
-      }
-    }}
-}
-
-// Empty portions of the corresponding room plate, excluding the portrait.
-const settings={
-  'gu-barn':[.003,.26,.25], 'gu-washroom':[.001,.055,.29],
-  'gu-hearth':[.003,.18,.365], 'gu-dinner':[.746,.10,.25],
-  dad:[.041,.286,.445],mom:[.255,0,.408],gu:[0,0,1]
-}
-async function setting(id,place){
-  const img=new Image()
-  img.src='/art/'+(place||(id==='gu'?'porch':'interior'))+'.webp'
-  await img.decode()
-  const plate=document.createElement('canvas')
-  plate.width=1960;plate.height=1104
-  const pen=plate.getContext('2d')
-  pen.filter=id==='gu'&&!place?'blur(3px) brightness(.72)':'blur(8px) brightness(.64)'
-  const [x,y,w]=settings[place||id]
-  pen.drawImage(img,x*img.width,Math.max(0,y)*img.height,w*img.width,w*img.height,-27,-27,2014,1158)
-  return plate
-}
+import {H,W} from './lens.js'
+import {inspectionPerson} from '/studio/game-cast.js'
+import {detailOrbit,sightLine} from './inspection-orbit.js'
+import {inspectionGesture} from './inspection-gesture.js'
+import {socialPose} from './social-pose.js'
+import {inspectionSpace} from './inspection-space.js'
+import {portraitPass} from './identity-photo.js'
 
 export function inspectionStage(canvas){
   const c=canvas.getContext('2d')
-  const lens=orbit(),scene=new T.Scene(),camera=new T.PerspectiveCamera(28,W/H,2,8000)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(28,W/H,2,8000)
+  const lens=detailOrbit(camera,cast)
+  scene.background=new T.Color(0x101b25)
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
+  renderer.localClippingEnabled=true
   const ambient=new T.HemisphereLight(0xfff7ef,0x946858,1.12)
   const key=new T.DirectionalLight(0xffdeb2,2.34),fill=new T.DirectionalLight(0xa0cfff,.96)
   const rim=new T.DirectionalLight(0xffbd74,2.8)
@@ -107,21 +33,41 @@ export function inspectionStage(canvas){
   const cache=new Map(),rooms=new Map(),rays=new T.Raycaster()
   let current=null,revision=0
   const amber=new URLSearchParams(location.search).get('figures')!=='olive'
-  async function show(id,rear,place){
-    const ticket=++revision
-    if(!cache.has(id))cache.set(id,inspectionPerson(id,amber).catch(e=>{cache.delete(id);throw e}))
+  function prepareRoom(id,place){
     const keyId=place||id
-    if(!rooms.has(keyId))rooms.set(keyId,setting(id,place).catch(e=>{rooms.delete(keyId);throw e}))
-    const [person,back]=await Promise.all([cache.get(id),rooms.get(keyId)])
+    if(!rooms.has(keyId))rooms.set(keyId,inspectionSpace(id,place).catch(e=>{rooms.delete(keyId);throw e}))
+    return rooms.get(keyId)
+  }
+  function loadActor(id){
+    if(!cache.has(id))cache.set(id,inspectionPerson(id,amber).then(person=>({
+      ...person,gestures:new Map()
+    })).catch(e=>{cache.delete(id);throw e}))
+    return cache.get(id)
+  }
+  const photo=portraitPass(renderer)
+  async function portrait(p){
+    const person=await loadActor(p.profile.appearance.model)
+    if(current?.person!==person)person.pose(p,0,0,false,0,0)
+    return photo(person.root,1066+(person.eyeOffset??0),369,-.18)
+  }
+  async function show(id,rear,place,observer={}){
+    const ticket=++revision
+    const [person,back]=await Promise.all([loadActor(id),prepareRoom(id,place)])
     if(ticket!==revision)return false
-    if(current)scene.remove(current.person.root)
-    current={id,person,back,porch:id==='gu'&&!place,first:true}
-    scene.add(person.root)
+    if(current){
+      current.gesture.reset()
+      scene.remove(current.person.root,current.back.group)
+    }
+    const side=observer.hand==='right'?'right':'left'
+    if(!person.gestures.has(side))person.gestures.set(side,inspectionGesture(person,side))
+    const eyes=sightLine(observer,person.eyeOffset)
+    current={id,person,gesture:person.gestures.get(side),back,eyes,porch:id==='gu'&&!place,first:true}
+    scene.add(back.group,person.root)
     const cold=current.porch
     ambient.color.setHex(cold?0xc5def6:0xfff7ef)
     ambient.intensity=cold?.91:1.08
     key.color.setHex(cold?0xffce98:0xffdeb2)
-    renderer.shadowMap.enabled=key.castShadow=id==='gu'
+    renderer.shadowMap.enabled=key.castShadow=id==='gu'||!!person.study
     key.position.set(cold?3.8:id==='dad'?-2:2,cold?1.54:1.4,cold?1.68:2.4)
       .setLength(940).add(key.target.position)
     key.intensity=cold?3.18:2.17
@@ -131,62 +77,86 @@ export function inspectionStage(canvas){
     rim.intensity=cold?3.65:2.5
     rim.position.x=id==='dad'?1.3:-1.3
     rim.color.setHex(current.porch||place==='gu-washroom'?0x8fcfff:0xffad53)
-    lens.fitGuest(id==='gu')
-    lens.cut(rear)
-    if(id==='gu'&&!rear)lens.rotate(-51,6)
+    lens.cut(false,person.eyeOffset??0,id==='gu',eyes.eye,back)
+    if(id==='gu')lens.rotate(-51,0)
+    lens.apply()
+    back.align(camera)
+    if(rear)lens.cut(true,person.eyeOffset??0,false)
     return true
   }
-  function hit(u,v){
+  function cast(u,v){
     if(!current)return
     rays.setFromCamera(new T.Vector2(2*u/W-1,1-2*v/H),camera)
-    for(const {object} of rays.intersectObject(current.person.root,true)){
-      let visible=true,part
+    for(const {object,point,face} of rays.intersectObject(current.person.root,true)){
+      if(object.material?.clippingPlanes?.some(plane=>plane.distanceToPoint(point)<0))continue
+      let visible=true,part,bone
       for(let node=object;node;node=node.parent){
         if(!node.visible){visible=false;break}
-        part??=node.userData.part
+        if(!part&&node.userData.part){
+          part=node.userData.part
+          if(['leg','shoe','hand','phone'].includes(part))bone=node
+        }
       }
-      if(visible)return part||'body'
+      if(visible){
+        const thumb=object.geometry?.attributes.thumb
+        const grippingThumb=!!(object.userData.gripping&&thumb&&face&&
+          (thumb.getX(face.a)+thumb.getX(face.b)+thumb.getX(face.c))>1.5)
+        return {part:part||'body',point,bone,grippingThumb}
+      }
     }
   }
-  function paint(p,t,talking,removed,progress){
-    const frame=lens.frame()
-    const {id,person,back}=current
+  function paint(p,t,talking,removed,progress,display=p.profile?.appearance?.phoneDisplay){
+    const {person,back,eyes,gesture}=current
     if(renderer.domElement.width!==canvas.width||renderer.domElement.height!==canvas.height){
       renderer.setSize(canvas.width,canvas.height,false)
     }
-    person.pose(p,t,talking,removed,progress,Math.sin(frame.yaw))
-    lens.apply(camera)
+    lens.apply()
+    const yaw=Math.atan2(camera.position.x,camera.position.z)
+    person.pose(p,t,talking,removed,progress,Math.sin(yaw))
+    gesture(p.phonePose??p.gesture,t,current.porch,eyes.delta,yaw,display)
+    const beat=socialPose(p)
+    if(beat){
+      person.neck.rotation.x+=beat.nod+beat.lean*.45
+      person.neck.rotation.y+=beat.yaw
+    }
+    back.update(t)
     if(current.first){
       renderer.render(scene,camera)
       current.first=false
     }
     renderer.render(scene,camera)
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
-    c.drawImage(back,-144+100*Math.sin(frame.yaw),-82+60*frame.pitch)
-    if(current.porch){
-      c.strokeStyle='rgba(195,219,228,.19)'
-      c.lineWidth=1.2;c.beginPath()
-      for(let i=0;i<220;i++){
-        const y=(i*83+t*(480+i%7*50))%980
-        const x=((i*811)%1780)-y*.11
-        c.moveTo(x,y);c.lineTo(x-2,y+16+i%14)
-      }
-      c.stroke()
-    }
-    if(id==='gu'&&frame.scale<.56){
-      const foot=new T.Vector3(0,-13,0).project(camera)
-      c.save()
-      c.translate((foot.x+1)*W/2,(1-foot.y)*H/2)
-      c.scale(1,.17+.19*Math.abs(Math.sin(frame.pitch)))
-      const shade=c.createRadialGradient(0,0,8,0,0,167)
-      shade.addColorStop(0,'rgba(3,6,7,.88)');shade.addColorStop(1,'rgba(3,6,7,0)')
-      c.fillStyle=shade;c.fillRect(-167,-167,334,334)
-      c.restore()
-    }
     c.drawImage(renderer.domElement,0,0,W,H)
     const vignette=c.createRadialGradient(W/2,H*.45,264,W/2,H*.45,1000)
     vignette.addColorStop(0,'rgba(9,8,8,0)');vignette.addColorStop(1,'rgba(0,4,7,.64)')
     c.fillStyle=vignette;c.fillRect(0,0,W,H)
   }
-  return {lens,show,paint,hit,get origin(){return current?.person.origin},cancel:()=>revision++}
+  const centre=new T.Vector3(),normal=new T.Vector3(),toward=new T.Vector3()
+  function phoneView(){
+    const prop=current?.gesture.presented()
+    if(!prop)return null
+    centre.setFromMatrixPosition(prop.matrixWorld)
+    normal.set(0,0,1).transformDirection(prop.matrixWorld)
+    const facing=toward.subVectors(camera.position,centre).normalize().dot(normal)
+    centre.project(camera)
+    const x=Math.abs(centre.x),y=Math.abs(centre.y)
+    const {scale:zoom,pitch}=lens.frame()
+    // At high magnification a fingertip can fill the frame and put the
+    // centre of the glass just outside it. Count that as inspecting too.
+    const margin=Math.max(0,zoom-1)*.16
+    const yaw=Math.abs(Math.atan2(camera.position.x,camera.position.z))
+    const distance=Math.max(yaw*.7,x,y)
+    if(centre.z>1||centre.z< -1||x>1+margin||y>1+margin)return {focus:'away',distance}
+    if(zoom>1.05)return {focus:'reading',distance}
+    if(facing<.12&&yaw>1.15)return {focus:'away',distance}
+    const reading=x<.16&&y<.2&&Math.abs(pitch)>.025
+    return {focus:reading?'reading':'idle',distance}
+  }
+  function roomPoint(x,y){
+    rays.setFromCamera(new T.Vector2(2*x/W-1,1-2*y/H),camera)
+    return current.back.point(rays)
+  }
+  return {lens,show,paint,portrait,prepareRoom,roomPoint,phoneView,hit:(x,y)=>cast(x,y)?.part,
+    grippingThumb:(x,y)=>cast(x,y)?.grippingThumb,
+    get origin(){return current?.person.origin},cancel:()=>revision++}
 }

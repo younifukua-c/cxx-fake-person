@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {oval} from './sculpt.js'
 import {rangerLocks} from './inspection-locks.js'
+import {drapeShader,strandFrames} from './inspection-hair-motion.js'
 
 // Trace horizontal sections of this person's scalp. Sample once on load,
 // interpolate between slices at the roots and tips of the individual locks.
@@ -48,30 +49,76 @@ function scalp(surface){
   }
 }
 
+// A narrow reflection runs across a lock as the viewer walks around it.
+// Interpolate the slope between segments so the gleam follows the curl.
+function wetHair(material,geometry,drape){
+  const p=geometry.attributes.position,tangents=new Float32Array(p.array.length)
+  const axis=new T.Vector3(),start=new T.Vector3(),previous=new T.Vector3()
+  for(let i=0;i<p.count;i+=2){
+    start.fromBufferAttribute(p,i)
+    axis.fromBufferAttribute(p,i+1).sub(start).normalize()
+    axis.toArray(tangents,i*3);axis.toArray(tangents,(i+1)*3)
+    if(i&&previous.fromBufferAttribute(p,i-1).equals(start)){
+      axis.add(previous.fromArray(tangents,(i-1)*3)).normalize()
+      axis.toArray(tangents,i*3);axis.toArray(tangents,(i-1)*3)
+    }
+  }
+  geometry.setAttribute('flow',new T.BufferAttribute(tangents,3))
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,drape.uniforms)
+    shader.vertexShader=drapeShader+'attribute vec3 flow; attribute float along,trailing;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=hangingStrand(position,along,trailing);')
+      .replace('#include <color_vertex>',`
+      #include <color_vertex>
+      vec3 point=hangingStrand(position,along,trailing);
+      vec3 fiber=normalize(normalMatrix*(hangingStrand(position+flow,along,trailing)-point));
+      vec3 pos=(modelViewMatrix*vec4(point,1.)).xyz;
+      vec3 view=normalize(-pos);
+      vec3 lantern=normalize(mat3(viewMatrix)*vec3(1.,.53,.48)+view);
+      vec3 sky=normalize(mat3(viewMatrix)*vec3(-.8,1.,-.82)+view);
+      float sun=dot(fiber,lantern);
+      float moon=dot(fiber,sky);
+      float sheen=smoothstep(54.,188.,position.y);
+      float halfLight=smoothstep(-72.,84.,position.x);
+      vColor.rgb+=(.18+.82*sheen)*(
+        vec3(.036,.022,.011)*exp(-66.*sun*sun)*halfLight+
+        vec3(.013,.025,.041)*exp(-49.*moon*moon)*(1.-halfLight));
+    `)
+  }
+}
+
 export function groom(parent,id,surface){
-  const points=[],colors=[]
+  const points=[],colors=[],along=[],trailing=[]
   const gray=id==='dad',tied=id==='mom'
   const base=new T.Color(gray?0x77726e:tied?0x34251f:0x121316)
   let seed=18
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function lock(path,color){
+    if(path.length<2)return
+    const spill=T.MathUtils.smoothstep(-path[path.length-1][1],63,132)
     for(let i=1;i<path.length;i++){
       points.push(...path[i-1],...path[i])
-      colors.push(...color,...color)
+      if(id==='gu'){
+        along.push((i-1)/(path.length-1),i/(path.length-1))
+        trailing.push(spill,spill)
+        const fade=j=>1-.95*T.MathUtils.smoothstep(j/(path.length-1),.62,1)
+        colors.push(...color,fade(i-1),...color,fade(i))
+      }else colors.push(...color,...color)
     }
   }
   const at=scalp(surface)
   const edge=a=>.196+.45*T.MathUtils.smoothstep(Math.abs(a),.25,2.67)+.123*T.MathUtils.smoothstep(Math.abs(a),1.96,3)
     +(id==='gu'?.15*Math.exp(-(((Math.abs(a)-1.31)*5.1)**2)):0)
   const silver=new T.Color(0x887c70)
-  for(let i=0;i<7100;i++){
+  const undercoat=id==='gu'?4100:7100
+  for(let i=0;i<undercoat;i++){
     const start=(rand()*2-1)*Math.PI,side=start<0?-1:1
     const f=.004+rand()**1.1*edge(start)
     const length=(gray?.046:tied?.104:.096)*(1+rand()*1.1)
     const depth=(gray?6.3:tied?4.9:12.4)*rand()**1.4
     const tint=(gray||rand()<.042?silver:base).clone().multiplyScalar(.24+rand()**2*2.05)
     const path=[]
-    const sweep=(.16+.62*rand())*(gray?.43:1)
+    const sweep=(.16+.62*rand())*(gray?.43:id==='gu'?.57:1)
     const wave=rand()*Math.PI*2
     for(let j=0;j<=9;j++){
       const t=j/9
@@ -83,61 +130,7 @@ export function groom(parent,id,surface){
     }
     lock(path,tint.toArray())
   }
-  if(!gray&&!tied){
-    rangerLocks(at,lock,rand)
-    // Curved bundles pass in front of the forehead and behind each ear.
-    // Individual flyaways catch the two contrasting porch lights.
-    const fringe=[
-      [[-22,184,55],[-30,162,83],[-23,133,97],[-16,106,100],[-20,74,98]],
-      [[13,194,32],[5,159,86],[-9,137,96],[-3,115,100],[-9,90,98]],
-      [[-29,185,43],[-49,165,68],[-44,136,83],[-39,113,82],[-46,92,79]],
-      [[28,184,44],[50,154,76],[53,126,78],[65,101,66],[63,78,65]],
-      [[55,156,44],[68,140,53],[78,113,48],[77,83,44],[72,58,42]]
-    ]
-    for(const knots of fringe){
-      for(let h=0;h<38;h++){
-        const shift=(rand()-.5)*15
-        const curve=new T.CatmullRomCurve3(knots.map(([x,y,z],j)=>
-          new T.Vector3(x+shift*(1.3-.21*j)+rand()*5-2,y+rand()*8,z+rand()*4-2)))
-        const limit=.36+.63*rand()**1.6
-        const path=Array.from({length:24},(_,j)=>curve.getPoint(j*limit/23).toArray())
-        lock(path,(h===1?silver:base).toArray())
-      }
-    }
-    for(const s of [-1,1]){
-      // Damp, tapered sideburns grow down from the temple in front of the ear.
-      for(let k=0;k<680;k++){
-        const a=1.12+rand()*.35,from=.24+rand()*.10
-        const to=.48+.132*rand()-.092*((a-1.32)/.19)**2
-        const path=[]
-        for(let j=0;j<=14;j++){
-          const t=j/14
-          path.push(at(from+(to-from)*t,s*(a-.13*(1-t)+.016*Math.sin(t*6+k)),.8+2.1*Math.sin(t*3)))
-        }
-        lock(path,(rand()<.013?silver:base).toArray())
-      }
-      for(let k=0;k<320;k++){
-        const a=s*(.62+rand()*.53),start=.08+rand()*.1,end=edge(a)+.10*rand()
-        const path=[]
-        for(let j=0;j<16;j++){
-          const t=j/15
-          path.push(at(start+(end-start)*t,a+s*.24*t,1+4*Math.sin(t*3)))
-        }
-        lock(path,base.clone().multiplyScalar(.65+rand()*.8).toArray())
-      }
-    }
-    for(let i=0;i<650;i++){
-      const start=rand()*6.28-3.14,s=start<0?-1:1
-      const f=rand()*.74*edge(start),length=.11+rand()*.23,phase=rand()*6.28
-      const path=[],lift=5+rand()**2*16
-      for(let j=0;j<18;j++){
-        const t=j/17,a=start+s*(t*.63+.15*Math.sin(phase+t*6)),v=f+t*length
-        if(v>edge(a)+.07)break
-        path.push(at(v,a,lift*Math.sin(t*2.9)+1))
-      }
-      lock(path,(rand()<.09?new T.Color(start<0?0x507387:0x845234):base).toArray())
-    }
-  }
+  if(id==='gu')rangerLocks(at,lock,rand)
   if(tied){
     oval(parent,0x231919,0,66,-108,55,48,51)
     for(let k=0;k<450;k++){
@@ -152,8 +145,16 @@ export function groom(parent,id,surface){
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const hair=new T.LineSegments(geometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.34,depthWrite:false}))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,id==='gu'?4:3))
+  const material=new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.34,depthWrite:false})
+  const hair=new T.LineSegments(geometry,material)
+  if(id==='gu'){
+    const drape=strandFrames(parent)
+    geometry.setAttribute('along',new T.Float32BufferAttribute(along,1))
+    geometry.setAttribute('trailing',new T.Float32BufferAttribute(trailing,1))
+    wetHair(material,geometry,drape)
+    hair.onBeforeRender=drape.update
+  }
   hair.raycast=()=>{}
   parent.add(hair)
 }

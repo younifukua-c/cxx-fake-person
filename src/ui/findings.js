@@ -14,8 +14,11 @@ export function learn(s,p,topic){
   if(p.effect.stutter)discover(s,'stutter')
   if(p.id==='gu'&&p.memory.state.patience>=6)discover(s,'uneasy')
 }
-export function lookAt(s,p,topic,shot){
-  if(topic==='hand'&&p.effect.fingers===6&&shot===p.profile.appearance.hands)discover(s,'six')
+export function lookAt(s,p,topic,shot,grippingThumb=false){
+  if(topic!=='hand'||!shot||shot!==p.profile.appearance.hands)return
+  if(p.effect.fingers===6)discover(s,'six')
+  if(p.effect.swappedHands)discover(s,'swappedHands')
+  if(grippingThumb&&p.effect.crookedThumb)discover(s,'crookedThumb')
 }
 export function examineScene(c){
   if(c.outcome==='damage')return '货架没倒，绳子从屋内一侧被割断。门外的泥地没有新脚印。'

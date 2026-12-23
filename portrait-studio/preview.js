@@ -1,6 +1,5 @@
-import {portrait} from './model.js'
 import {closet,originals} from './clothes.js'
-import {inspectionPerson as original} from '/src/render/inspection-person.js?base'
+import {validate} from './schema.js'
 
 // Only the studio preview replaces the stock raincoat print. Keep the game's
 // original clickable element, pocket coordinates, state and evidence handlers.
@@ -23,16 +22,16 @@ function jacketPrint(sculpt,id){
  printObserver.observe(choices,{childList:true})
 }
 
-export async function inspectionPerson(id,amber){
- if(id!=='gu')return original(id,amber)
- const key=new URLSearchParams(location.search).get('portrait')
- if(!key)return original(id,amber)
+export async function previewStudy(key){
+ if(!/^[a-f0-9-]{36}$/.test(key))throw Error('无效的本机角色编号')
  const response=await fetch('/characters/'+key)
  if(!response.ok)throw Error('找不到这份造型')
- const model=await portrait(amber)
- const data=await response.json()
- await model.apply(data)
- jacketPrint(model.origin,data.parts.jacket??originals.jacket)
+ const data=validate(await response.json(),key)
+ delete data.story
+ return data
+}
+
+export function markPreview(key,model,data){
+ if(model.study==='gu')jacketPrint(model.origin,data.parts.jacket??originals.jacket)
  document.body.dataset.portrait=key
- return model
 }

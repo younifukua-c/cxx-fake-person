@@ -1,23 +1,41 @@
 import {stops,level,facing,feet} from './room.js'
 import {settled,smooth} from './gait.js'
+import {rack,takeGear,needsProtection} from './hot-dishes.js'
+import {climate,cooling,steamLevel} from './temperature.js'
 
 // The item belongs to exactly one person at a time. Opening an inventory,
 // redirecting a walk or cancelling a transfer never commits the transaction.
-export function handling(world,signal=()=>{}){
+export function handling(world,signal=()=>{},estate=()=>null){
   const {player,people}=world
   const hero=player.person
   const box={lid:0,taken:false,phase:0}
   const soup={owner:null,delivered:false,blend:0}
   let pass=null,drink=0,search=false
+  // The visitor's single bowl has its own clock, separate from family meals.
+  const minutes=()=>{
+    const s=estate()
+    return s?1440*(s.day-1)+s.minute:hero.elapsed*1.5
+  }
+  function broth(){
+    const s=estate()??{day:1,minute:1247}
+    const start=s.life?.broth??soup.began
+    if(start==null)return 0
+    return cooling(s,82,s.minute-Math.min(240,Math.max(0,minutes()-start)),s.minute,20)
+  }
+  function releaseCloth(p){
+    if(!p.serving)p.heatGear=null
+  }
   function free(h){
     const p=h.person
     p.reserved=false
     p.transfer=null
     p.holding=false
+    releaseCloth(p)
     if(!p.focus)h.resume()
   }
   function served(){
     pass=null;hero.transfer=null;hero.holding=false
+    releaseCloth(hero)
     hero.task='idle'
     soup.delivered=true;drink=4.5
     people.gu.person.transfer=null
@@ -30,7 +48,7 @@ export function handling(world,signal=()=>{}){
       free(pass.partner)
       hero.transfer=null
       hero.holding=soup.owner==='zhou'
-      if(!hero.holding)soup.owner=null
+      if(!hero.holding){soup.owner=null;releaseCloth(hero)}
       soup.blend=0
       pass=null
       player.stop()
@@ -50,6 +68,7 @@ export function handling(world,signal=()=>{}){
     }
     soup.owner=null;soup.blend=0
     hero.holding=false;hero.transfer=null
+    releaseCloth(hero)
   }
   function openBox(){
     cancel()
@@ -83,22 +102,40 @@ export function handling(world,signal=()=>{}){
       other.target=theta+Math.PI
     }
     if(pickup){
-      partner.go([766,232],()=>{
-        other.target=2.16
-        other.task='serve'
-        other.holding=true
-        soup.owner=other.id
-      })
+      pass.preparing=true
+      partner.go(rack,()=>{other.target=-1.65})
     }
     player.go(stance,()=>{if(!other.walking)orient()},!pickup)
   }
   function deliver(){
-    if(soup.delivered||pass)return
+    if(soup.delivered||pass||hero.serving||people.gu.person.serving||people.mom.person.serving)return
+    if(soup.began==null){
+      const state=estate()?.life
+      soup.began=state?.broth??minutes()
+      if(state)state.broth=soup.began
+    }
     exchange(soup.owner==='zhou'?people.gu:people.mom,soup.owner!=='zhou')
   }
   function updateHandoff(dt){
     const {partner,pickup}=pass
     const other=partner.person
+    if(pass.preparing){
+      if(hero.walking||other.walking)return
+      hero.target=-1.52;other.target=-1.65
+      if(!settled(hero)||!settled(other))return
+      other.task=hero.task='inspect'
+      pass.wait=(pass.wait||0)+dt
+      if(pass.wait<.72)return
+      const temp=broth()
+      if(!takeGear(world,other,temp)||!takeGear(world,hero,temp))return
+      pass.preparing=false
+      hero.task='idle'
+      other.task='serve'
+      other.holding=true
+      soup.temperature=temp
+      soup.owner=other.id
+      return
+    }
     if(hero.walking||other.walking)return
     const theta=Math.atan2((feet(other)-feet(hero))*2.18,other.x-hero.x)
     hero.target=theta;other.target=theta+Math.PI
@@ -113,6 +150,7 @@ export function handling(world,signal=()=>{}){
     giver.task='offer';recipient.task='receive'
     soup.blend=smooth(.42,.65,f)
     if(f>=.55&&soup.owner!==recipient.id){
+      if(!pickup&&needsProtection(broth())&&!takeGear(world,recipient,broth(),true))return
       giver.holding=false;recipient.holding=true
       soup.owner=recipient.id
       signal('clink')
@@ -125,6 +163,10 @@ export function handling(world,signal=()=>{}){
     }else served()
   }
   function tick(dt){
+    if(soup.owner){
+      soup.temperature=broth()
+      soup.steam=steamLevel(soup.temperature,climate(estate()??{day:1,minute:1247}))
+    }
     if(search&&hero.active?.started){
       const t=hero.phase/hero.active.duration
       box.phase=t

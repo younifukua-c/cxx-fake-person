@@ -1,9 +1,12 @@
 import {chromium} from 'playwright-core'
+import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'.work'
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
+await storyRisk(p)
 p.setDefaultTimeout(19000)
 const errors=[]
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
@@ -11,7 +14,7 @@ p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const click=id=>p.locator('[data-do="'+id+'"]:visible').first().click()
 const key=k=>p.keyboard.press(k)
 const mode=v=>p.locator('body[data-view="'+v+'"]').waitFor()
-const shot=async name=>{await p.waitForTimeout(460);await p.screenshot({path:'.work/rounds-'+name+'.jpg',quality:96})}
+const shot=async name=>{await p.waitForTimeout(460);await p.screenshot({path:output+'/rounds-'+name+'.jpg',quality:96})}
 async function stopAt(location,x,y){
   await p.locator('[data-speed="4"]').click()
   await p.waitForFunction(([x,y])=>{
@@ -21,15 +24,18 @@ async function stopAt(location,x,y){
   await p.locator('[data-speed="1"]').click()
   await p.waitForTimeout(450)
   await shot(location+'-floor')
-  await p.mouse.click(x*1440/1672,(y-105)*810/941)
-  await mode('patrol')
+  // At the hearth a passer-by can obscure the lower half of the coat.
+  await p.mouse.click((x+18)*1440/1672,(y-157)*810/941)
+  await p.locator('#verbs strong').getByText('顾卫东').waitFor()
+  await p.locator('#verbs [data-do=watch]').click()
+  await p.waitForSelector('body[data-view=patrol][data-orbit=true]')
   await shot(location)
 }
 try{
-  await mkdir('.work',{recursive:true})
-  await p.goto('http://127.0.0.1:2050/?seed=0')
+  await mkdir(output,{recursive:true})
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
   await mode('room')
-  await click('sign');await mode('insert');await key('Escape')
+  await click('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await key('Escape')
   await click('decide');await click('admit')
   await p.waitForSelector('body[data-admitted=true]')
   await stopAt('dining',767,424)

@@ -1,5 +1,5 @@
 import {canPerform,validSkills} from '../src/core/skills.js'
-import {station,furniture} from '../src/core/furniture.js'
+import {station,furniture,seats} from '../src/core/furniture.js'
 import {routeFor} from '../src/core/rounds.js'
 import {invalidTrait,supports} from '../src/core/trait-contracts.js'
 import {existsSync} from 'node:fs'
@@ -9,6 +9,9 @@ import {level,porch,stops} from '../src/core/room.js'
 import {shots} from '../src/render/lens.js'
 import {icon} from '../src/icons.js'
 import {deck} from '../src/core/events.js'
+import {careers,motives} from '../src/core/nature.js'
+import chats from '../src/stories/small-talk.json' with {type:'json'}
+import {flawIds} from '../src/core/temperament.js'
 
 let count=0
 const faults=[]
@@ -23,7 +26,11 @@ function reachable(point){
 }
 for(const [id,point] of Object.entries(stops))check(reachable(point),id,'通道被家具挡住')
 const slots=['zhou','dad','mom','gu']
-const poses=new Set(['clean','watch','warm','cut','stir','serve','carry','idle','wait','inspect','write','radio','phone','listen','look','search','rest','rummage','offer','receive','drink'])
+check(chats.length>1,'small-talk','至少需要两个可以轮换的话题')
+for(const [i,lines] of chats.entries()){
+  check(Array.isArray(lines)&&lines.length===4&&lines.every(t=>typeof t==='string'&&t.trim()),'small-talk.'+i,'需要完整和简短的两组问答')
+}
+const poses=new Set(['clean','watch','warm','cut','stir','serve','carry','idle','wait','inspect','write','radio','phone','listen','look','search','rest','rummage','offer','receive','drink','dishes'])
 for(const [id,action] of Object.entries(actions)){
   check(validSkills(action.requires??{}),id,'技能要求不存在或等级无效')
   check(action.label&&poses.has(action.pose),id,'动作名称或姿态错误')
@@ -31,10 +38,9 @@ for(const [id,action] of Object.entries(actions)){
 }
 for(const [id,item] of Object.entries(furniture)){
   check(validSkills(item.requires)&&item.requires.furnishing,id,'家具布置要求无效')
-  if(item.seat){
-    const {at,approach,face}=item.seat
-    check(reachable(at)&&reachable(approach)&&Number.isFinite(face)&&level.clear(at,approach),id,'座位或起身通道被挡住')
-  }
+}
+for(const [id,{at,approach,face}] of Object.entries(seats)){
+  check(reachable(at)&&reachable(approach)&&Number.isFinite(face)&&level.clear(at,approach),id,'座位或起身通道被挡住')
 }
 function checkEffects(effect,where){
   for(const link of effect?.then||[]){
@@ -70,6 +76,14 @@ for(const slot of slots){
   check(chance(night.risk[slot]),'night.risk',slot+' 几率应在 0 到 1 之间')
   for(const id of night.cast[slot]||[]){
     const p=profiles[id],d=p.dialogue
+    if(p.life){
+      check(Object.hasOwn(careers,p.life.career),id,'职业经历不存在')
+      if('fixedFlaw' in p.life)check(flawIds.includes(p.life.fixedFlaw),id,'固定缺点不存在')
+      for(const k in motives)check(Number.isInteger(p.life[k])&&chance(p.life[k]/100),id,motives[k]+'应在 0 到 100 之间')
+      for(const [k,role] of Object.entries(p.life.ties||{})){
+        check(slots.includes(k)&&slot!==k&&['spouse','child','parent'].includes(role),id,'亲属关联无效 '+k)
+      }
+    }
     if(p.equipment?.includes('rifle'))check(canPerform(p,'clean'),id,'持枪者缺少枪械技能')
     check(validSkills(p.skills??{}),id,'人物技能不存在或等级无效')
     try{
@@ -100,7 +114,7 @@ for(const slot of slots){
       const outside=guest&&phase==='routine'
       for(const [i,entry] of schedule.entries()){
         const where=id+'.'+phase+'['+i+']'
-        if(entry.seat&&!furniture[entry.seat]?.seat){check(false,where,'未知座位 '+entry.seat);continue}
+        if(entry.seat&&!seats[entry.seat]){check(false,where,'未知座位 '+entry.seat);continue}
         const job=station(entry)
         if(phase==='afterAdmission'){
           check(p.visits?.some(v=>!v.time&&v.location===job.location),where,'缺少当前地点的复查镜头 '+job.location)

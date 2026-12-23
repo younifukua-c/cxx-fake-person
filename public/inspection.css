@@ -1,8 +1,9 @@
-body[data-orbit=true] #arrows,body[data-orbit=pending] #arrows{display:none!important}
 body[data-orbit=pending] #stage{filter:brightness(.42);cursor:progress!important}
 body[data-orbit=pending] #action span{color:#e7c490;letter-spacing:.08em}
 body[data-orbit=true][data-view=patrol] #help{font-size:clamp(11px,.95cqw,19px)}
 body[data-view=close] #action{gap:1.45cqw}
+body[data-orbit=true][data-gesture=phone] #choices[data-kit]{left:var(--g);right:auto}
+body[data-orbit=true][data-gesture=phone]:has(#choices[data-kit]:not([hidden])) #line{left:65%}
 body[data-view=close] #help{font-size:clamp(11px,.95cqw,19px)}
 body[data-view=close] #choices {
   background:linear-gradient(126deg,#1e201ff5 0%,#101619f7 44%,#0c1013f7);

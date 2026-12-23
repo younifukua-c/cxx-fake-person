@@ -1,22 +1,58 @@
 import {faceMesh} from '/src/render/inspection-mesh.js'
 import {MathUtils} from '/three/three.module.js'
+import {regions} from './anatomy.js'
+import {palmSeed} from './palm-pattern.js'
+
+function regionWeights(x,y,z){
+ const u=Math.abs(x),smooth=MathUtils.smoothstep
+ const softBox=(a,b)=>Math.exp(-(a**4+b**4))
+ const front=smooth(z,8,61)
+ const ear=(1-smooth(z,-17,16))*smooth(u,66,85)*softBox((y-57)/48,(z+31)/44)
+ const orbit=front*softBox((u-33)/31,(y-87)/27)
+ const nose=front*softBox(x/23,(y-48)/25)
+ const lips=front*softBox(x/36,(y-7)/18)
+ const jaw=(1-smooth(y,-4,32))*smooth(z,-66,0)
+ const cheek=smooth(z,-8,35)*softBox((u-45)/33,(y-42)/39)
+ // Peel off each region from the remainder. Weights sum to one even
+ // across the crowded boundaries at the bridge and corners of the mouth.
+ let rest=1
+ function take(weight){const amount=rest*weight;rest-=amount;return amount}
+ const e=take(ear),o=take(orbit),n=take(nose),m=take(lips),j=take(jaw),c=take(cheek)
+ return [rest,o,c,n,m,j,e]
+}
 
 // Use compatible MetaHuman vertices, not a substitute texture. Fade out
 // at the neckline and hair roots to keep the existing garment and scalp.
 export async function identityShape(face){
- const [man,woman,atlas]=await Promise.all([faceMesh('gu'),faceMesh('mom'),
+ const [man,woman,father,atlas]=await Promise.all([faceMesh('gu'),faceMesh('mom'),faceMesh('dad'),
    fetch('/art/inspect-atlas.json').then(r=>r.json())])
  const indices=new Uint16Array(Uint8Array.from(atob(atlas.source),c=>c.charCodeAt(0)).buffer)
  const pos=face.geometry.attributes.position
- if(indices.length!==pos.count||man.points.length!==woman.points.length)throw Error('基础面部拓扑不匹配')
- const shift=new Float32Array(pos.count*3)
+ if(indices.length!==pos.count||[woman,father].some(m=>m.points.length!==man.points.length))throw Error('基础面部拓扑不匹配')
+ const weights=new Float32Array(pos.count*regions.length)
+ const shift=new Float32Array(pos.count*3),mom=new Float32Array(shift.length),dad=new Float32Array(shift.length)
+ // The game rig has a sculpted expression baked into its rest pose. Recover
+ // the neutral surface by matching the original vertex, including UV splits.
+ // Preserve the closed-lid target, hairline and the neck inside the coat.
+ const neutral=new Float32Array(shift.length)
+ const lids=face.geometry.morphAttributes.position[0]
  const cell=(x,y,z)=>Math.round(x/4)+100*Math.round(y/4)+10000*Math.round(z/4)
  const cells=new Map()
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
    const k=indices[i]*3
    const w=MathUtils.smoothstep(y,-75,-29)*(1-MathUtils.smoothstep(y,110,178))
-   for(let j=0;j<3;j++)shift[i*3+j]=w*(woman.points[k+j]-man.points[k+j])
+   const faceMask=w*MathUtils.smoothstep(z,1,47)
+   const rest=.33+.024*Math.sign(x)
+   const lidY=lids.getY(i)*rest/((1-rest)*1.12)
+   neutral[i*3]=(man.points[k]-x)*faceMask
+   neutral[i*3+1]=(man.points[k+1]+lidY-y)*faceMask
+   neutral[i*3+2]=(man.points[k+2]+lids.getZ(i)*(.35/1.8)-z)*faceMask
+   weights.set(regionWeights(x,y,z),i*regions.length)
+   for(let j=0;j<3;j++){
+     mom[i*3+j]=w*(woman.points[k+j]-man.points[k+j])
+     dad[i*3+j]=w*(father.points[k+j]-man.points[k+j])
+   }
    if(z<30)continue
    const key=cell(x,y,z)
    if(!cells.has(key))cells.set(key,[])
@@ -25,6 +61,7 @@ export async function identityShape(face){
  // Each eyebrow or whisker has four segment endpoints sharing a root.
  const hairs=face.children.find(c=>c.isLineSegments).geometry.attributes.position
  const stubble=new Float32Array(hairs.count*3)
+ const anchors=[]
  for(let i=0;i<hairs.count;i+=4){
    const x=hairs.getX(i),y=hairs.getY(i),z=hairs.getZ(i),key=cell(x,y,z)
    let nearest=0,dist=Infinity
@@ -36,13 +73,30 @@ export async function identityShape(face){
        if(d<dist){dist=d;nearest=j}
      }
    }
-   if(dist<64)for(let j=i;j<i+4;j++)stubble.set(shift.subarray(nearest*3,nearest*3+3),j*3)
+   if(dist<64)anchors.push([i*3,nearest*3])
  }
- return {shift,stubble}
+ let last=[]
+ function blend(v){
+   const relaxed=Math.max(MathUtils.smoothstep(-v.years,0,.76),.82*MathUtils.smoothstep(v.adiposity,.04,.95))
+   const values=[...regions.map(([key])=>v[key]),relaxed]
+   if(values.every((n,i)=>n===last[i]))return relaxed
+   last=values
+   const left=values.map(n=>Math.max(0,-n)),right=values.map(n=>Math.max(0,n))
+   for(let i=0,k=0;i<shift.length;i+=3){
+     let a=0,b=0
+     for(let j=0;j<regions.length;j++,k++){a+=weights[k]*left[j];b+=weights[k]*right[j]}
+     for(let j=i;j<i+3;j++)shift[j]=neutral[j]*relaxed+mom[j]*a+dad[j]*b
+   }
+   for(const [start,k] of anchors)for(let j=0;j<12;j++)stubble[start+j]=shift[k+j%3]
+   return relaxed
+ }
+ const eyeSpacing=[woman,father].map(other=>other.centers[0][0]-man.centers[0][0])
+ return {shift,stubble,blend,eyeSpacing,origins:{gu:man.origin,dad:father.origin,mom:woman.origin}}
 }
 
-export function appearance({parts,values}){
+export function appearance({parts,values,name}){
  const v=Object.fromEntries(Object.entries(values).map(([key,x])=>[key,x/100]))
+ v.palmSeed=values.palmSeed??palmSeed(name)
  const age=(values.years-43)/(values.years<43?25:47),female=+(parts.gender==='female')
  v.years=age
  v.female=female
@@ -67,5 +121,17 @@ export function appearance({parts,values}){
  add('grey',age*.74)
  add('beardGrey',age*.74)
  add('handAge',.67*age+.36*v.wear)
+ // Distribute soft tissue independently from bone size. Keep local edits
+ // useful at both ends of the build slider and leave limb length alone.
+ const mass=v.adiposity??0,bulk=mass>0?mass:mass*.54
+ for(const [key,weight] of Object.entries({
+   body:.95,chest:1.08,waist:1.35,hip:1.04,seat:1.05,back:.87,belly:1.12,
+   shoulders:.42,stance:.73,armWidth:.98,forearm:.44,thigh:.93,calf:.46,legWidth:.65,
+   neck:1.05,fingerWidth:.34,cheekFat:.96,subchin:1.03,hollow:-.51,malarPad:.36,
+   jowl:.52,chinPad:.22,flanks:.74,gut:.96
+ })){
+   const value=v[key]+weight*bulk
+   v[key]=value>1?1+.55*Math.tanh((value-1)/.55):value< -1?-1+.24*Math.tanh((value+1)/.24):value
+ }
  return v
 }

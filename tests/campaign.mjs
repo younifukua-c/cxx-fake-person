@@ -1,12 +1,15 @@
 import {chromium} from 'playwright-core'
+import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'.work'
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
+await storyRisk(p)
 const errors=[]
 p.setDefaultTimeout(20000)
-p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
 p.on('response',r=>{if(r.status()>=400||r.url().includes('/voice/'))errors.push(r.url())})
 const act=id=>p.locator('[data-do="'+id+'"]:visible').first().click()
 const click=cmd=>p.locator('[data-cmd="'+cmd+'"]:visible').last().click()
@@ -17,7 +20,7 @@ const close=()=>key('Escape')
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 const snap=async name=>{
   await p.waitForTimeout(330)
-  await p.screenshot({path:'.work/'+name+'.jpg',quality:95})
+  await p.screenshot({path:output+'/'+name+'.jpg',quality:95})
 }
 async function work(region,inputs){
   await key('m')
@@ -31,10 +34,12 @@ async function work(region,inputs){
 }
 async function week(){
   await p.setViewportSize({width:1280,height:720})
-  await p.goto('http://127.0.0.1:2050/?campaign=1');await mode('title')
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=1');await mode('title')
   await click('settings');await click('sound');await click('back')
   await click('new');await click('enter');await mode('room')
   assert.equal((await state()).seed,1)
+  await p.locator('[data-cue=bell]').dblclick()
+  await p.locator('#verbs:visible').waitFor()
   await key('q');await p.locator('[data-do=refuse]').click()
   await p.locator('[data-item=drawer]').click();await p.locator('[data-do=clock]').click();await close()
   await p.waitForTimeout(500);await snap('drawerclock')
@@ -72,8 +77,8 @@ async function week(){
 }
 
 try{
-  await mkdir('.work',{recursive:true})
-  await p.goto('http://127.0.0.1:2050/?campaign=0')
+  await mkdir(output,{recursive:true})
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0')
   await mode('title')
   await snap('cover')
   await click('book');await click('tab cast')
@@ -81,8 +86,10 @@ try{
   await close()
   await click('new');await click('enter');await mode('room')
   assert.equal(await p.locator('#time').isVisible(),false)
+  await p.locator('[data-cue=bell]').dblclick()
+  await p.locator('#verbs:visible').waitFor()
   await key('t');await p.locator('#choices:visible').waitFor();await snap('chat');await close()
-  await act('sign');await mode('insert');await close();await act('decide');await act('admit')
+  await act('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await close();await act('decide');await act('admit')
   await p.waitForSelector('body[data-admitted=true]')
   assert.equal((await state()).stock.cash,350)
   await work('pine',['mark','mark','mark'])
@@ -128,6 +135,8 @@ try{
   await key('b');await click('tab cast')
   assert.match(await p.locator('#album').innerText(),/顾卫东/)
   await close()
+  await p.locator('[data-cue=bell]').dblclick()
+  await p.locator('#verbs:visible').waitFor()
   await key('q');await act('refuse');await key('n');await click('sleep');await sheet('morning')
   const restarted=await state()
   assert.equal(restarted.guest,'refuse')

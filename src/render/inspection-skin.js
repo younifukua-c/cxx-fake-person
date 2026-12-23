@@ -71,24 +71,43 @@ export function visitorSkin({color,normal,cavity}){
       float u=abs(vHead.x), h=vHead.y;
       float mask=smoothstep(40.,74.,vHead.z);
       float brow=exp(-.036*pow(abs(h-99.+.009*pow(abs(u-39.),2.)-sign(vHead.x)),2.))*smoothstep(8.,18.,u)*(1.-smoothstep(47.,60.,u));
-      float lip=1.-smoothstep(.25,1.,length(vec2(u/27.,(h-6.)/11.)));
-      float moustache=exp(-.031*pow(abs(h-20.+.015*u*u),2.))*smoothstep(1.,7.,u)*(1.-smoothstep(19.,31.,u));
-      float beard=(1.-smoothstep(-24.,-8.+u*.39,h))*(1.-smoothstep(43.,70.,u))*smoothstep(-53.,-35.,h);
+      float lip=1.-smoothstep(.25,1.,length(vec2(u/30.,(h-6.)/8.)));
+      float moustache=exp(-.025*pow(abs(h-17.8+.009*u*u),2.))*smoothstep(1.,6.,u)*(1.-smoothstep(25.,36.,u));
+      float beard=(1.-smoothstep(-33.+u*.13,-16.+u*.49,h))*(1.-smoothstep(43.,70.,u))*smoothstep(-53.,-35.,h);
+      float tuft=exp(-.017*u*u-.066*pow(abs(h+9.),2.));
       float bristle=fract(sin(dot(floor(vHead*2.1),vec3(5.42,23.13,71.47)))*3571.);
-      float shade=mask*max(.96*brow,(1.-lip)*max(.9*moustache,.57*beard));
-      float fatigue=exp(-.007*pow(abs(h-67.-.017*pow(abs(u-34.),2.)),2.)-.0031*pow(abs(u-34.),2.))*mask;
-      float furrow=abs(h-62.-.018*pow(abs(u-34.),2.));
+      float shade=mask*max(.76*brow,(1.-lip)*max(.67*moustache,max(.53*beard,.61*tuft)));
+      float orbitH=h-.021*pow(abs(u-34.),2.)-.07*(u-34.);
+      float fatigue=exp(-.005*pow(abs(orbitH-67.),2.)-.0023*pow(abs(u-34.),2.));
+      float furrow=exp(-.6*pow(abs(orbitH-68.),2.))+.58*exp(-.4*pow(abs(orbitH-57.),2.));
       float mottling=sin(h*.23+1.2*cos(u*.28))*cos(u*.38+.8*sin(h*.15));
-      diffuseColor.rgb*=vec3(.94,.97,.92)*mix(.49,1.05,cavity)*shadow*(1.+.064*mottling);
-      diffuseColor.rgb*=1.-mask*vec3(.28,.39,.39)*fatigue*(1.+.58*exp(-furrow*furrow));
-      diffuseColor.rgb*=1.-.19*mask*exp(-pow(abs(u-47.)/14.,2.)-pow(abs(h-18.)/24.,2.));
+      diffuseColor.rgb*=vec3(.93,.99,.93)*mix(.47,1.06,cavity)*shadow*(1.+.074*mottling);
+      diffuseColor.rgb*=1.-mask*vec3(.31,.42,.41)*fatigue*(1.+.39*furrow);
+      // Fine creases fan out from the corners without darkening the lid.
+      float fan=h-80.+.35*sin(u*.83)+.21*sin(h*1.37);
+      float crow=exp(-1.4*pow(abs(fan+.42*(u-45.)),2.))
+                +.86*exp(-1.1*pow(abs(fan+.11*(u-45.)+1.),2.))
+                +.63*exp(-1.5*pow(abs(fan+.65*(u-44.)+2.),2.));
+      diffuseColor.rgb*=1.-.25*exp(-pow(abs(u-56.)/7.4,2.))*crow*smoothstep(24.,49.,vHead.z);
+      float bridge=exp(-.048*pow(abs(u-5.+.16*(h-109.)),2.)-.008*pow(abs(h-107.),2.));
+      diffuseColor.rgb*=1.-.21*mask*bridge;
+      float cheek=mask*exp(-pow(abs(u-42.)/23.,2.)-pow(abs(h-41.)/25.,2.));
+      vec2 spots=vec2(vHead.x+.39*vHead.z,h)/4.8;
+      vec2 spotCell=floor(spots);
+      vec3 spotHash=fract(sin(vec3(dot(spotCell,vec2(51.31,21.5)),dot(spotCell,vec2(73.24,89.1)),dot(spotCell,vec2(87.16,71.44))))*1569.1);
+      float freckle=smoothstep(.57,1.,spotHash.z)*(1.-smoothstep(.01,.09+.12*spotHash.x,length(fract(spots)-.22-.56*spotHash.xy)));
+      diffuseColor.rgb*=1.-cheek*vec3(.38,.54,.56)*freckle;
+      diffuseColor.rgb*=1.-.27*mask*exp(-pow(abs(u-49.)/14.,2.)-pow(abs(h-21.)/20.,2.));
+      diffuseColor.rgb*=1.-.22*mask*exp(-pow(abs(u-36.+h*.41)/2.8,2.)-pow(abs(h-17.)/18.,2.));
+      diffuseColor.rgb*=1.-.22*mask*lip;
       diffuseColor.rgb*=1.-shade*(.78+.27*bristle);
       diffuseColor.rgb*=.32+.68*smoothstep(-123.,-49.,h);
       float angle=abs(atan(vHead.x,vHead.z+16.));
       float temple=exp(-pow(abs(angle-1.31)*5.1,2.));
       float scruff=smoothstep(1.01,1.25,angle)*(1.-smoothstep(1.43,1.66,angle))*smoothstep(18.,69.,h);
       diffuseColor.rgb*=1.-scruff*(.54+.42*bristle);
-      float hairHeight=154.-105.*smoothstep(.26,2.67,angle)-29.*smoothstep(1.96,3.,angle)-37.*temple;
+      float templeEdge=22.*exp(-pow(abs(angle-.85)*4.4,2.));
+      float hairHeight=150.-105.*smoothstep(.22,2.67,angle)-29.*smoothstep(1.96,3.,angle)-37.*temple-templeEdge;
       float hair=smoothstep(hairHeight-12.,hairHeight+14.,h);
       diffuseColor.rgb=mix(diffuseColor.rgb,hairLine*(.84+.16*cavity),hair);
     `)

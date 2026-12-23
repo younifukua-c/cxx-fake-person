@@ -1,6 +1,6 @@
 import {msg,promptFor} from '../languages.js'
 import {belongings,searchPocket} from '../core/search.js'
-import {$,heading,btn,handoff} from './controls.js'
+import {$,heading,btn} from './controls.js'
 import {displayName} from './dialogue.js'
 import {fx} from '../ambience.js'
 
@@ -25,22 +25,13 @@ export function inspection(canvas,controls){
   function decorate(){
     const s=session
     if(!s)return
-    document.body.dataset.orbit=s.busy&&!s.photo?'pending':String(live())
+    document.body.dataset.orbit=s.busy?'pending':'true'
     if(s.live)canvas.dataset.sculpt=renderer.origin
     else delete canvas.dataset.sculpt
-    if(s.live||s.busy)$('#help').innerHTML=label('orbitHelp')
-    const toggle=s.busy?'<span>'+label('loading')+'</span>':btn('orbit',handoff(label(s.live?'portrait':'orbit'),'F'))
+    $('#help').innerHTML=label('orbitHelp')
+    const wait=s.busy?'<span>'+label('loading')+'</span>':''
     const dress=s.removed&&s.live&&s.changing==null?btn('dress',label('putOn')):''
-    $('#action').insertAdjacentHTML('afterbegin',dress+toggle)
-  }
-  function changeMode(on){
-    const s=session
-    if(!s)return
-    s.live=on
-    s.photo=!on
-    s.changing=null
-    controls.clear()
-    controls.refresh()
+    $('#action').insertAdjacentHTML('afterbegin',dress+wait)
   }
   function prepare(){
     loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas))
@@ -50,29 +41,21 @@ export function inspection(canvas,controls){
   async function begin(person,rear,place){
     stop()
     const token=revision,model=person.profile.appearance.model
-    if(!person.profile.appearance.search)return
     session={person,place,live:false,busy:true,part:null,removed:false,changing:null}
     controls.refresh()
     try{
       const stage=await prepare()
-      if(revision!==token||!await stage.show(model,rear,place)||revision!==token)return
+      const observer={height:controls.viewerHeight(),subjectHeight:person.height,hand:person.phoneHand??person.profile.appearance.phoneHand}
+      if(revision!==token||!await stage.show(model,rear,place,observer)||revision!==token)return
       renderer=stage
-      session.ready=true
       session.busy=false
-      session.live=!session.photo
+      session.live=true
       controls.refresh()
     }catch(e){
       if(revision!==token)return
       console.warn('Orbit unavailable',e)
-      session.busy=false
-      session.failed=true
-      controls.refresh();controls.warn(label('photoError'))
+      controls.unavailable(label('error'))
     }
-  }
-  function photo(){
-    if(!session)return
-    session.photo=true
-    changeMode(false)
   }
   function open(content){
     controls.open()
@@ -98,10 +81,12 @@ export function inspection(canvas,controls){
       controls.save()
       const p=session.person
       const questions=p.memory.relatedTopics(result.topic).filter(controls.allowed).map(t=>btn('ask-'+t,promptFor(p,t),'next')).join('')
-      open(heading(label(result.id))+tile('find',result.tile)+questions+btn('kit',label('search')))
+      if(result.id==='phone')controls.showPhone()
+      open(heading(label(result.id))+(result.id==='phone'?'':tile('find',result.tile))+questions+btn('kit',label('search')))
     }
   }
   function change(){
+    controls.lower()
     session.changing=controls.now()
     controls.clear()
     fx('page')
@@ -111,36 +96,35 @@ export function inspection(canvas,controls){
     if(!live()||session.changing!=null)return
     const part=renderer.hit(x,y)
     const p=session.person
-    if(part==='face'||part==='hand'||part==='shoe'){
-      renderer.lens.focus(x,y,part)
-      if(session.place)return
-    }
-    if(part==='hand'){
-      controls.detail(null,'hand')
+    if(session.place&&!part){
+      const xy=renderer.roomPoint(x,y)
+      if(xy)controls.roomClue(...xy)
       return
     }
-    if(part==='shoe'&&p.profile.dialogue.shoe){controls.detail(null,'shoe');return}
+    if(part==='strap'&&session.place&&controls.strap())return
+    if(['face','hand','shoe','leg','phone'].includes(part)){
+      renderer.lens.focus(x,y,part)
+      if(session.place&&part==='hand'){controls.inspectHand(renderer.grippingThumb(x,y));return}
+      if(session.place||part==='leg'||part==='phone')return
+    }
+    if(part==='hand'){
+      controls.detail('hand',renderer.grippingThumb(x,y))
+      return
+    }
+    if(part==='shoe'&&p.profile.dialogue.shoe){controls.detail('shoe');return}
     if(part==='face')return
-    session.part=part==='shirt'?'coat':part
+    session.part=part==='shirt'?'coat':part==='strap'?'pack':part
     const kit=gear()
     if(!kit)return
     if(kit.remove&&session.removed){showKit();return}
-    const text=kit.remove?'remove':part==='pack'?'unpack':'pocket'
+    const text=kit.remove?'remove':session.part==='pack'?'unpack':'pocket'
     open(heading(displayName(p))+btn('kit',label(text),'next')+btn('close',label('cancel')))
   }
   function command(id){
     if(!session)return false
-    if(id==='orbit'){
-      if(session.changing!=null)return true
-      if(session.failed)begin(session.person,false,session.place)
-      else if(session.live)photo()
-      else if(session.ready)changeMode(true)
-      else photo()
-      return true
-    }
     if(['left','right','up','down'].includes(id)){
       if(session.live){renderer.lens.turn(id);return true}
-      if(session.busy&&!session.photo)return true
+      if(session.busy)return true
       return false
     }
     if(!live())return false
@@ -169,8 +153,12 @@ export function inspection(canvas,controls){
         if(s.removed&&!controls.occupied())showKit()
       }
     }
-    renderer.paint(s.person,t,talking,s.removed,progress)
+    renderer.paint(s.person,t,talking,s.removed,progress,s.display)
   }
   return {begin,stop,decorate,command,point,paint,live,prepare,
-    get active(){return !!session},get pending(){return session?.busy&&!session.photo},get lens(){return renderer.lens}}
+    get phoneView(){return live()?renderer.phoneView():null},
+    get offered(){return !!session?.offered},
+    get display(){return session?.display},
+    offer(display){if(session){session.offered=true;session.display=display}},
+    get pending(){return !!session?.busy},get lens(){return renderer.lens}}
 }

@@ -29,16 +29,22 @@ export function bindBody({xyz,wrist,basis,digits}){
      const front=ramp(z,2,13),back=1-ramp(z,-9,1)
      const px=x-9-2.5*v.bustSpan,py=y-128-4*v.bustY
      const bust=bell(px/(8+1.5*v.pec),py/9.6)
-     const width=.12*v.body+.12*v.hip*hip+.13*v.waist*waist
+     const flank=bell((y-105)/15)*ramp(x,6,17)
+     const belly=bell(x/19,(y-107+v.bellyDrop*6.3)/18)
+     const bulk=Math.max(0,v.adiposity)
+     const barrel=bulk*bell((y-113)/19)
+     const ribs=bulk*bell((y-132)/16)*(1-ramp(y,143,152))
+     const width=.12*v.body+.12*v.hip*hip+.13*v.waist*waist+.11*v.flanks*flank+.16*barrel+.20*ribs
      const girth=1+.14*v.legWidth+.13*v.thigh*bell((y-68)/15)+
        .15*v.calf*bell((y-35)/11)+.15*v.ankle*bell((y-13)/6)
      const legCenter=10+3*(1-ramp(y,12,54))
      const stance=v.stance*2.15+v.hip*.86
      let a=x+(x*width+front*bust*ramp(x,0,8)*(v.bustSpan+.92*v.pec))*(1-arm)*(1-leg)*(1-collar)
-     let b=y+v.bustY*1.85*front*bust*(1-arm)
+     let b=y+(v.bustY*1.85*bust-belly*(1.35*v.gut+1.95*v.bellyDrop))*front*(1-arm)
      let c=z+(1-arm)*(1-leg)*(1-collar)*(z*(v.chest*.16+waist*v.waist*.12)+
-       front*((4.6*v.bust+1.2*v.pec)*bust+v.belly*3.6*bell(x/13,(y-109)/12))-
-       back*(v.back*2.82*bell((y-129)/14)+v.seat*2.44*hip))
+       front*((4.6*v.bust+1.2*v.pec)*bust+v.belly*3.2*bell(x/15,(y-106+v.bellyDrop*6.3)/16)+
+         4.95*v.gut*belly-2.1*v.bellyDrop*bell(x/15,(y-115)/10)+2.7*ribs)-
+       back*(v.back*2.82*bell((y-129)/14)+v.seat*2.44*hip+3.2*barrel+1.3*ribs))
      // Spread the neck adjustment into the clavicles so the collar does
      // not float above a fixed shoulder line on short and broad necks.
      a+=x*collar*v.neck*.075
@@ -54,7 +60,7 @@ export function bindBody({xyz,wrist,basis,digits}){
      }
      if(arm+shoulder>0){
        const influence=Math.max(shoulder,arm)
-       a+=influence*(v.shoulders*2.96+v.body*2.05)
+       a+=influence*(v.shoulders*2.96+v.body*2.05+bulk*1.45)
        b-=influence*v.slope*1.94
        const t=MathUtils.clamp(((x-19)*17-(y-141)*20)/689,0,1)
        const u=MathUtils.clamp(((x-36)*12.75-(y-121)*15.6+z*14.7)/622,0,1)
@@ -62,7 +68,7 @@ export function bindBody({xyz,wrist,basis,digits}){
        const centerX=lerp(36+12.75*u,19+17*t,upper)
        const centerY=lerp(121-15.6*u,141-20*t,upper)
        const centerZ=lerp(14.7*u,t-1,upper)
-       const thick=.13*lerp(v.forearm,v.armWidth,upper)*arm*(1-ramp(u,.78,1))
+       const thick=(.13*lerp(v.forearm,v.armWidth,upper)+.046*bulk*upper)*arm*(1-ramp(u,.78,1))
        a+=(x-centerX)*thick+(centerX-19)*.113*v.arm*arm
        b+=(y-centerY)*thick+(centerY-141)*.113*v.arm*arm
        c+=(z-centerZ)*thick+centerZ*.113*v.arm*arm

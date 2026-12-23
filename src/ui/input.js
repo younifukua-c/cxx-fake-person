@@ -1,7 +1,7 @@
 import {W,H} from '../render/lens.js'
 import {unlockAudio} from '../ambience.js'
 
-const shortcuts={Escape:'escape',KeyF:'orbit',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
+const shortcuts={Escape:'escape',KeyP:'life-nature',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
@@ -22,6 +22,7 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
   document.addEventListener('pointerdown',()=>unlockAudio(),{capture:true})
   document.addEventListener('keydown',e=>{
     if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.isComposing||e.target.matches?.('input,select,textarea')&&e.code!=='Escape')return
     unlockAudio()
     if(e.code==='KeyC'&&!paused()){identify(true);return}
     const command=shortcuts[e.code]
@@ -44,7 +45,7 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
     if(e.button===2&&!active().rotate){act('observe');return}
     const [u,v]=coords(e)
     const lens=active()
-    drag={pan:e.shiftKey||e.button===2,u,v,x:u,y:v,moved:false,scale:lens.frame().scale,lens}
+    drag={pan:e.shiftKey||e.button===2,u,v,x:u,y:v,moved:false,lens}
     stage.setPointerCapture(e.pointerId)
   }
   stage.onpointermove=e=>{
@@ -64,14 +65,11 @@ export function bindInput(stage,{active,paused,act,hover,point,moveCamera,identi
   stage.onlostpointercapture=()=>{drag=null}
   stage.onpointerup=e=>{
     if(!drag||paused()||drag.lens!==active())return
-    const [u,v]=coords(e),dx=u-drag.u,dy=v-drag.v
-    const {moved,scale}=drag
+    const [u,v]=coords(e)
+    const {moved}=drag
     drag=null
     stage.style.cursor=hover(u,v)
     if(!moved){if(e.button===0)point(u,v);return}
-    if(!active().rotate&&scale===1&&Math.hypot(dx,dy)>60){
-      act(Math.abs(dx)>Math.abs(dy)?dx>0?'left':'right':dy>0?'up':'down')
-    }
   }
   return ()=>!!drag
 }

@@ -8,36 +8,61 @@ import {handAssets} from './hands.js'
 import {dressPreview} from './wardrobe.js'
 import {attachAccessories} from './accessories.js'
 import {createBeard} from './whiskers.js'
+import {facePaint} from './face-paint.js'
+import {attachLashes} from './lashes.js'
 
-export async function portrait(amber=false){
+// Mesh sources and body textures are immutable across all three inspections.
+// The hand geometry, pose and material uniforms remain per wearer.
+let handSource
+export async function portrait(amber=false,studio=false,resident=false){
  const person=await inspectionPerson('gu',amber)
  const face=person.root.getObjectByName('MH_GuWeidong')
  const head=face.parent,neck=head.parent,spine=neck.parent,pelvis=spine.parent
  const eyes=head.children.find(c=>c.geometry?.attributes.optical)
  const hair=attachHair(head)
- const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handAssets()])
- const outfit=bodyControls(pelvis,spine,neck,head,assets)
+ handSource??=handAssets().catch(error=>{handSource=null;throw error})
+ const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handSource])
+ const outfit=bodyControls(pelvis,spine,neck,head,assets,studio,person.coat)
+ const lashes=attachLashes(face)
  const dress=dressPreview(spine,pelvis,neck)
+ const coat=spine.children.find(c=>c.userData.part==='coat')
+ const pack=coat.children.find(c=>c.userData.part==='pack')
+ let indoor=false,knit=false
  const jewelry=attachAccessories(face)
  const beard=createBeard(face)
+ const paint=facePaint(face)
  let previous={}
  async function apply(data){
    const checked=validate(data),{parts}=checked
    const v=appearance(checked)
    dress(parts)
+   person.hairFit.cut=parts.jacket
+   knit=parts.jacket==='nordic'||parts.jacket==='sailor'
+   indoor=knit||parts.jacket==='hearth'||parts.jacket==='plum'
    const changed=i=>sections[i][2].some(([k])=>v[k]!==previous[k])
    const global=['years','female','wear'].some(k=>v[k]!==previous[k])
    const reshaped=global||changed(0)||changed(1)||changed(2)||changed(6)||
-     ['neck','fold','foldLength'].some(k=>v[k]!==previous[k])
+     ['neck','larynx','larynxY','larynxWidth','fold','foldLength'].some(k=>v[k]!==previous[k])
    if(reshaped)sculptFace(face,eyes,v,shape)
-   beard(parts,v,reshaped)
-   if(global||changed(5)||changed(7)||v.head!==previous.head||changed(4)||
+   if(global||changed(1))lashes.apply(v)
+   beard(parts,v,reshaped,paint(checked.details))
+   if(global||changed(5)||changed(7)||v.palmSeed!==previous.palmSeed||v.head!==previous.head||changed(4)||
       previous.pigment!==parts.pigment||previous.texture!==parts.texture)outfit.apply(v,parts)
-   shade(parts,v)
+   const materials=shade(parts,v,checked.maps)
    jewelry.apply(parts,checked.fitting)
    previous={...v,pigment:parts.pigment,texture:parts.texture}
-   await hair(parts.hair,v)
+   await Promise.all([materials,hair(parts.hair,v)])
  }
- function pose(...args){person.pose(...args);outfit.pose();jewelry.pose(args[1])}
- return {...person,apply,face,head,pose,hand:outfit.hand,bodyMaps:assets}
+ function pose(...args){
+   person.pose(...args)
+   face.userData.collar.value=+(knit&&coat.visible&&!face.userData.turtleneck.value)
+   // Only the visitor carries a searchable bag, even in a custom preview.
+   if(pack&&(resident||studio&&indoor))pack.visible=false
+   outfit.pose();lashes.pose();jewelry.pose(args[1])
+ }
+ function glanceDown(down,side){
+   person.glanceDown(down,side)
+   lashes.pose()
+ }
+ return {...person,apply,face,head,pose,glanceDown,hand:outfit.hand,bodyMaps:assets,origins:shape.origins}
 }

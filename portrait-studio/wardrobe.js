@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {closet,originals} from './clothes.js'
 import {fabricShader} from './textiles.js'
+import {shirtCollar} from './shirt-collar.js'
 import {form,joint,mesh,topology,seam} from '/src/render/sculpt.js'
 
 // Raised folds and collar rolls share the jacket's transform so removing the
@@ -24,8 +25,12 @@ function neckwear(outer){
       #include <color_fragment>
    `)
  }
- const roll=form(group,base,[[306,62,71,13],[321,75,77,10],[344,76,74,8],[349,72,70,8],
-   [354,75,75,7],[366,74,71,7],[375,70,67,7],[375,57,55,8],[365,48,48,9]],.018,96)
+ // A ribbed collar settles lower over the breastbone and folds back into
+ // the garment. Leave the back high enough to surround the nape.
+ const roll=form(group,base,[[283,56,61,15,0,-14],[307,70,79,11,0,-12],
+   [328,71,76,9,0,-9],[338,67,72,8,0,-11],[343,69,72,8,0,-10],
+   [357,67,69,7,0,-11],[368,64,65,7,0,-12],[372,61,62,7,0,-12],
+   [373,57,57,8,0,-12],[368,51,53,9,0,-12],[353,46,46,9,0,-9]],.03,96)
  const hood=form(group,base,[[279,62,82,4,0,4],[300,83,95,6,0,7],
    [321,94,93,2,0,6],[337,94,92,0,0,5],[350,96,92,-1,0,4],[366,87,88,-3,0,-3],
    [382,83,79,-1,0,-13],[388,72,69,0,0,-16],[373,56,49,7,0,-12]],.025,96)
@@ -44,7 +49,7 @@ function neckwear(outer){
    hood.visible=['rescue','alpine','storm','polar'].includes(id)
    zip.value=+(hood.visible||id==='forest'||id==='track')
    lapels.visible=id==='mariner'||id==='city'
-   roll.visible=!hood.visible
+   roll.visible=!hood.visible&&!['hearth','plum'].includes(id)
    roll.scale.y=['racer','forest','campus','track'].includes(id)?.975:1
    base.color.copy(dye).multiplyScalar(id==='nordic'?.91:.72)
    base.roughness=['racer','storm'].includes(id)?.48:.86
@@ -57,7 +62,20 @@ function bindSlot(items,slot){
    const stock=o.material
    const mat=stock.clone()
    mat.onBeforeCompile=stock.onBeforeCompile
-   o.geometry.setAttribute('patternPoint',o.geometry.attributes.position.clone())
+   const pattern=o.geometry.attributes.position.clone()
+   if(zone===3&&!front){
+     // The sleeves are turned about a sloping centreline. Recenter each
+     // ring in material space before any resizing or elbow articulation.
+     const around=o.userData.ringSize
+     if(around)for(let base=0;base<pattern.count;base+=around){
+       for(let i=0;i<around;i++){
+         const a=i*2*Math.PI/around
+         pattern.setX(base+i,39*Math.sin(a))
+         pattern.setZ(base+i,39*Math.cos(a))
+       }
+     }
+   }
+   o.geometry.setAttribute('patternPoint',pattern)
    fabricShader(mat,zone,front,uniforms)
    return {o,stock,mat}
  })
@@ -99,6 +117,7 @@ export function dressPreview(spine,pelvis,neck){
    }else if(o.material===shirt.material)lining.push([o,3,o===shirt])
  })
  const cut=neckwear(outer)
+ const collar=shirtCollar(outer)
  const options={jacket,lining,trousers,boots}
  const set={}
  for(const [id,items] of Object.entries(options)){
@@ -110,7 +129,7 @@ export function dressPreview(spine,pelvis,neck){
    for(const [slot,apply] of Object.entries(set)){
      if(previous[slot]===parts[slot])continue
      const dye=apply(parts[slot])
-     if(slot==='jacket')cut(parts.jacket,dye)
+     if(slot==='jacket'){cut(parts.jacket,dye);collar(parts.jacket)}
    }
    previous=parts
  }

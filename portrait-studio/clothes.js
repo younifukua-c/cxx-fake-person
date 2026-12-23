@@ -16,7 +16,9 @@ export const closet={
    marsh:['苔原野战衣','沼绿 · 碎斑迷彩','#899065'],
    city:['长款呢大衣','炭灰 · 细条纹','#44404a'],
    polar:['极地派克服','冰蓝 · 深色拼肩','#a9cad1'],
-   track:['田径外套','孔雀蓝 · 复古撞色','#1d626d']
+   track:['田径外套','孔雀蓝 · 复古撞色','#1d626d'],
+   hearth:['炭灰开衫','绞花针织 · 格衬衫领','#474246'],
+   plum:['梅紫衫与围裙','亚麻围裙 · 贴袋','#753852']
  },
  lining:{
    plaid:['灰绿格衬衫','原款','#444649'],flannel:['红黑法兰绒','磨毛粗格','#813c38'],
@@ -44,7 +46,8 @@ export const looks={
  mariner:['twill','khaki','oxblood'],nordic:['flannel','indigo','suede'],racer:['twill','coal','black'],
  denim:['flannel','khaki','trek'],forest:['plaid','field','suede'],
  campus:['gingham','indigo','snow'],timber:['cord','field','sienna'],storm:['rugby','coal','deck'],sailor:['chambray','rust','deck'],
- marsh:['linen','lichen','trail'],city:['twill','chalk','black'],polar:['flannel','coal','snow'],track:['rugby','runner','trail']
+ marsh:['linen','lichen','trail'],city:['twill','chalk','black'],polar:['flannel','coal','snow'],track:['rugby','runner','trail'],
+ hearth:['flannel','chalk','black'],plum:['twill','field','oxblood']
 }
 export function ensemble(jacket){
  const [lining,trousers,boots]=looks[jacket]

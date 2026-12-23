@@ -1,4 +1,5 @@
 import {feet} from '../core/room.js'
+import {stoveBack,vapor} from './kitchen-heat.js'
 import {smooth} from '../core/gait.js'
 
 const mix=(a,b,k)=>a+(b-a)*k
@@ -31,6 +32,7 @@ export function furnishings(c,art,print=false){
   floor.width=1672;floor.height=941
   const layer=floor.getContext('2d')
   layer.drawImage(art,0,0,1672,941)
+  if(!print)stoveBack(layer)
   const crop=(x,y,w,h,u,v,a,b)=>layer.drawImage(art,x*art.width/1672,y*art.height/941,w*art.width/1672,h*art.height/941,u,v,a,b)
   layer.save()
   layer.clip(gate)
@@ -127,17 +129,16 @@ export function furnishings(c,art,print=false){
     const scale=owner.height/221
     c.save()
     c.translate(x,y-2);c.scale(scale,scale)
+    if(owner.heatGear==='towel'){
+      polygon(c,[[-21,5],[17,5],[20,16],[-21,14]],'#ddc89c')
+      polygon(c,[[-21,10],[20,12],[20,13],[-21,11]],'#913422')
+    }
     if(print){
       polygon(c,[[-19,-3],[19,-3],[15,6],[8,12],[-9,12],[-16,7]],'#09141d')
       oval(c,0,-4,19,5,'#09141d')
       oval(c,0,-5,17,3.2,'#ffe4a6')
       oval(c,1,-5,13,1.6,'#ed8927')
-      const drift=Math.sin(time*3.5)*5
-      c.beginPath()
-      c.moveTo(-3,-9)
-      c.bezierCurveTo(14,-25,-26,-24,7+drift,-51)
-      c.bezierCurveTo(-14,-29,22,-24,-3,-9)
-      c.fillStyle='#fff0bcd9';c.fill()
+      vapor(c,0,-8,time,soup.steam,.85)
       c.restore()
       return
     }
@@ -149,14 +150,7 @@ export function furnishings(c,art,print=false){
     oval(c,0,-4,16.8,5.8,'#fbdeb4')
     oval(c,0,-3,15.7,4.3,'#b76d29')
     oval(c,-5,-4,3,1.6,'#667136');oval(c,7,-2,2.5,1.2,'#70813b')
-    for(let i=0;i<3;i++){
-      const age=(time*.89+i*.333)%1
-      const xx=-8+i*7+Math.sin(age*5)*4,yy=-7-age*42
-      const vapor=c.createRadialGradient(xx,yy,0,xx,yy,6+age*9)
-      vapor.addColorStop(0,'rgba(255,236,199,'+(.48*(1-age))+')')
-      vapor.addColorStop(1,'#ffead300')
-      c.fillStyle=vapor;c.fillRect(xx-16,yy-16,32,32)
-    }
+    vapor(c,0,-8,time,soup.steam,.85)
     c.restore()
   }
   return {room,objects,floor}

@@ -1,0 +1,71 @@
+#lifeHud{position:absolute;inset:0;pointer-events:none;font:clamp(11px,1.04cqw,19px)/1.55 "Microsoft YaHei UI",sans-serif}
+body:not([data-view=room]) #lifeHud,body[data-zone=yard] #props{display:none}
+#lifeTools,#sounds button,#places button{position:absolute;z-index:2;display:flex;align-items:center;gap:.46em;color:#ffe3af;background:linear-gradient(130deg,#171b1bf0,#0d100fcb);border:1px solid #d5b88454;border-radius:4px;box-shadow:0 2px 10px #06080166}
+#lifeTools{top:1.22cqw;left:56.1%;gap:0;font-size:.96em}
+#lifeTools button:nth-child(3){position:absolute;right:0;top:112%;background:#101615ed;border:1px solid #d5b88454;border-radius:3px}
+#lifeTools button,#lifeTools span,#places button{display:flex;align-items:center;gap:.45em;padding:.39em .83em}
+#lifeTools button+button{border-left:1px solid #e8d8b52b}
+#lifeTools button:hover,#places button:hover,#sounds button:hover{background-color:#3e301d;color:#fff}
+#places button,#sounds button{transform:translate(-50%,-50%);pointer-events:auto}
+#sounds button{opacity:var(--gain);line-height:1.6;display:grid;grid-template-columns:1.65em auto;column-gap:.68em;row-gap:0;text-align:left;padding:.5em 1em .5em .74em;box-shadow:0 4px 12px #08050466,0 0 18px #ffb84135;max-width:25em}
+#sounds button[data-cue=bell]{border-color:#f2c678af;font-weight:600}
+#sounds small{font-size:.81em;color:#e1d5bf;font-weight:400}
+#sounds i{grid-row:1/3;border:2px solid;border-width:0 2px;border-radius:50%;width:1.6em;height:1.66em;align-items:center;justify-content:center;animation:listen 2s ease-in-out infinite}
+#sounds i:before{content:"";width:.62em;height:66%;border:inherit;border-radius:50%}
+#sounds i:after{content:"";width:.28em;height:.28em;background:currentColor;position:absolute;border-radius:50%}
+@keyframes listen{50%{filter:drop-shadow(0 0 5px #ffe4a1);opacity:.7}}
+#naturePanel{position:absolute;pointer-events:auto;display:flex;flex-direction:column;width:clamp(304px,25.6cqw,420px);max-width:90%;max-height:84%;border:1px solid #c7a87399;border-radius:7px;background:linear-gradient(125deg,#252827f5,#101818fa 56%);box-shadow:0 12px 42px #050505ab;z-index:9;color:#efe7d6;overflow:hidden}
+.natureTop,.natureFoot,.career,.natureTabs,.natureWho{display:flex;align-items:center;justify-content:space-between}
+.natureTop{color:#ffe2a8;cursor:move;padding:.7em 1em 0;line-height:1.3}
+.natureTop b{font:600 1.35em var(--type);letter-spacing:.11em}
+.natureTop button{font-size:1.55em;padding:0 6px;color:#e5d8c0}
+.natureSummary,.natureReadout,.natureFoot,.natureFields small{color:#baafa1;font-size:.88em;line-height:1.6}
+.natureSummary,.natureReadout,.natureFoot{padding:0 1.2em .7em}
+.natureReadout{color:#cfdaba;padding-top:.7em;border-top:1px solid #f9d9a72c}
+.natureFoot button{color:var(--gold)}
+.natureWho,.natureTabs{padding:0 .84em;gap:.32em}
+.natureWho button,.natureTabs button{flex:1;padding:.35em .1em;color:#d1c9ba}
+.natureWho button{background:#060c0e91;border:1px solid #ead6b224;border-radius:3px}
+.natureWho button[aria-pressed=true]{background:#483925;border-color:#d4b0748a;color:#ffe8be}
+.natureTabs{margin-top:.4em;border-bottom:1px solid #ead6b231}
+.natureTabs button{padding:.44em 0 .52em;border-bottom:2px solid transparent}
+.natureTabs button[aria-pressed=true]{border-color:#e3ba75;color:#f6ce8a}
+.natureFields{overflow:auto;overscroll-behavior:contain;padding:.55em 1em 1em;scrollbar-width:thin;scrollbar-color:#8d7959 transparent}
+.natureFields p{margin:.6em 0}
+.natureTabs button{white-space:nowrap;font-size:.93em}
+.natureFields .habit,.natureFields h4{color:#e8c893}
+.natureFields .reverse{color:#9fd1c1}
+.natureFields h4{font:600 1.05em var(--type);margin:.85em 0 .25em}
+:is(.socialHistory,#changeFeed) article{width:100%;font:inherit;max-height:none;background:none;border:0}
+.socialHistory article{overflow:visible}
+#changeFeed{position:absolute;top:8.3cqw;left:2.1%;width:clamp(247px,22.7cqw,408px);z-index:4;color:#f4ebd6;font:clamp(11px,.94cqw,18px)/1.65 'Microsoft YaHei UI',sans-serif;pointer-events:none}
+body:not([data-view=room]) #changeFeed{left:auto;right:2%;top:7cqw}
+#game:has(#naturePanel:not([hidden])) #changeFeed{display:none}
+#changeFeed article{border-left:2px solid #cfad68;background:linear-gradient(95deg,#0c1517f7,#0c1517cf 83%,#0c151799);margin-bottom:.5em;padding:.5em .8em;animation:revealStats .19s ease-out}
+@keyframes revealStats{from{opacity:0;transform:translateY(4px)}}
+#naturePanel .socialHistory article{border-top:1px solid #e1c38e42;padding:.52em 0}
+:is(.socialHistory,#changeFeed) strong{display:block;color:#f1d399;font-weight:500}
+:is(.socialHistory,#changeFeed) .changeTime{float:right;color:#bdaa8e;letter-spacing:0;font-size:.85em;font-variant-numeric:tabular-nums}
+.tripBond{font-variant-numeric:tabular-nums;line-height:1.75}
+.tripBond b{color:#8cd6b0}
+:is(.socialHistory,#changeFeed) span{display:inline-block;margin-right:.7em;font-size:.93em;font-variant-numeric:tabular-nums}
+:is(.socialHistory,#changeFeed) .rise{color:#9bd7b7}
+:is(.socialHistory,#changeFeed) .fall{color:#ffa48c}
+.attribute{display:grid;grid-template-columns:6em minmax(3em,1fr) 2em;gap:.3em .6em;align-items:center;padding:.49em 0;border-bottom:1px solid #ecd6b11c}
+.attribute small{grid-column:1/-1;font-variant-numeric:tabular-nums}
+.attribute output{color:#ffda98;text-align:right;font-variant-numeric:tabular-nums}
+.attribute input{accent-color:#dfbb7d;width:100%;cursor:pointer}
+.career select{font:inherit;padding:.18em .4em;border-radius:3px;background:#141919;border:1px solid #fcdfb451;color:#efcf9c}
+#aside{max-height:76%;overflow:auto}
+#game:has(#aside:not([hidden]),#choices:not([hidden])) :is(#places,#sounds){visibility:hidden}
+@media(prefers-reduced-motion:reduce){#sounds i{animation:none}}
+.murmur{position:absolute;transform:translate(-50%,-100%);text-align:center;padding:.46em .9em;max-width:19em;border-radius:9px;background:#0e191bf2;color:#f8edd8;border:1px solid #c6b48a85;box-shadow:0 3px 9px #0005;z-index:2}
+.murmur:after{content:"";position:absolute;bottom:-.34em;left:50%;width:.61em;height:.61em;transform:rotate(45deg);background:#0e191b;border:solid #c6b48a85;border-width:0 1px 1px 0}
+.murmur.muted{padding:0 .54em;border-radius:1.4em;font-weight:bold;letter-spacing:.12em;color:#dfcfb2}
+.murmur.invite{color:#ffe4a4;border-color:#e9c281}
+.murmur.invite:hover{background:#513a1e}
+#game:has(#aside:not([hidden]),#choices:not([hidden])) .murmur.invite{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .murmur.muted{animation:murmur 1.7s ease-in-out infinite}
+  @keyframes murmur{50%{letter-spacing:.21em;color:#fff8df}}
+}

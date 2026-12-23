@@ -18,11 +18,7 @@ function handSkin(id){
         float crease=exp(-pow(abs(t-13.),2.)*.46)+exp(-pow(abs(t-26.),2.)*.21);
         float pore=fract(156.17*sin(dot(floor(q*4.),vec3(5.97,13.44,27.66))));
         float fold=sin(t*6.+.46*sin(t*11.))*.13+.15;
-        float vein=pow(abs(sin(.3*q.z+.055*q.y+.28*sin(q.y*.32))),18.);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.93,.98),vein*.7*weathering);
-        float basin=exp(-pow(abs(t-43.),2.)*.018);
-        float tendons=pow(.5+.5*cos(.43*q.z+.24*sin(t*.14)),4.);
-        diffuseColor.rgb*=1.-weathering*(.29*pore+crease*fold+.28*basin*tendons);
+        diffuseColor.rgb*=1.-weathering*(.29*pore+crease*fold);
         diffuseColor.rgb*=.69+.31*smoothstep(-9.,19.,t);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.94,.75,.69),smoothstep(26.,43.,t));
       `)
@@ -35,17 +31,9 @@ export function detailHand({sign:s,hand,fingers},id){
   const nail=new T.MeshStandardMaterial({color:id==='gu'?0xb58371:0xd9a18b,roughness:.37})
   const thumb=hand.children.find(c=>c.isGroup&&!fingers.includes(c))
   for(const o of [...hand.children])if(o.isMesh)hand.remove(o)
-  const palm=form(hand,skin,[[-55,6,23],[-52,10,27],[-45,13,29],[-38,14,29],
+  form(hand,skin,[[-55,6,23],[-52,10,27],[-45,13,29],[-38,14,29],
     [-29,14,28],[-19,15,25],[-12,16,22],[-7,16,21],[-4,17,21],
     [1,16,20],[7,17,21],[17,18,22],[27,19,23],[34,19,23]],.019,48)
-  const p=palm.geometry.attributes.position
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const tendon=Math.pow(.5+.5*Math.cos(.43*z+.24*Math.sin(y*.14)-Math.PI),4)
-    const knuckle=Math.exp(-(((y+42)/8)**2))
-    if(s*x>0)p.setX(i,x+s*tendon*(1+1.3*knuckle)*T.MathUtils.smoothstep(Math.abs(x),2,11))
-  }
-  palm.geometry.computeVertexNormals()
   for(const [i,finger] of fingers.entries()){
     finger.clear()
     const length=[49,54,51,41,37][i],w=[6.7,6.95,6.65,5.8,5.55][i]

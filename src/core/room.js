@@ -1,6 +1,8 @@
 import {furniture} from './furniture.js'
 import {advanceGait,angle,depth,height,makeGait} from './gait.js'
 import {plan} from './navigation.js'
+import {obstruction,passBy,walkPast,stepAside} from './traffic.js'
+import {strideFactor} from './nature.js'
 
 // The polygons describe the floor at boot height, independent of camera zoom.
 const floor=[
@@ -9,7 +11,8 @@ const floor=[
   [949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],[1275,504],
   [1384,563],[1364,639],[1324,683],[1350,742],[1434,781],[1558,767],[1573,813],[1490,840],[1435,835],[1406,838],[1316,739],[1225,737],[701,837],
   [655,826],[592,810],[502,846],[335,887],[275,897],[261,870],[309,854],
-  [414,834],[531,789],[589,754],[517,738],[443,649],[411,589],[330,581],
+  [414,834],[531,789],[570,777],[591,796],[648,782],[648,750],[611,728],[560,738],
+  [517,738],[443,649],[411,589],[330,581],
 ]
 export const level=plan(floor,Object.values(furniture).map(item=>item.boundary))
 // The public side of the porch has its own paths. An unregistered guest
@@ -17,17 +20,17 @@ export const level=plan(floor,Object.values(furniture).map(item=>item.boundary))
 export const porch=plan([[1474,788],[1556,777],[1568,809],[1491,836],[1474,826]],[])
 export const stops={
   desk:[1197,530],visitor:[1413,822],rates:[1413,822],ledger:[1413,822],drawer:[1003,548],
-  stove:[395,528],radio:[1337,573],father:furniture.fireside.seat.approach,mother:[717,352],
+  stove:[395,528],radio:[1337,573],tv:[891,580],father:furniture.fireside.seat.approach,mother:[717,352],
   exit:[1300,691],store:[442,842],phone:[1294,565],map:[801,437]
 }
 // Heading at the contact point, separate from the direction of travel.
 export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
-  ledger:-.52,rates:-.52,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49}
+  ledger:-.52,rates:-.52,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49,tv:-1.58}
 export const fixtures=[
   ['ledger',1413,697,1498,751],
   ['rates',1310,360,1420,498],
   ['ledger',1105,495,1234,565],['phone',1235,511,1292,574],
-  ['radio',1292,487,1376,559],['drawer',941,367,1071,490],
+  ['radio',1292,487,1376,559],['tv',843,379,940,452],['drawer',941,367,1071,490],
   ['stove',336,368,494,491],
   ['kitchen',644,138,837,281],['store',274,647,424,821],
   ['exit',1350,600,1640,838],['map',730,273,943,371],
@@ -37,16 +40,27 @@ export function target(x,y){
 }
 // The stove and counter hide the last part of the floor at their bases.
 export function feet(p){
+  if(p.zone&&p.zone!=='hall')return p.y
   const limit=n=>Math.min(1,Math.max(0,n))
   return p.y+59*limit((345-p.y)/117)*limit((1004-p.x)/150)+
     35*limit((p.x-1014)/153)*limit((1394-p.x)/119)*limit((654-p.y)/113)
 }
-export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area=level){
-  let route=[],next
+export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area=level,people=[]){
+  let route=[],next,waiting,bay,hold=0
   const person={id,x:at[0],y:at[1],dir:-1,heading,walking:false,pace:0,speed:0,task:'idle',target:heading}
-  function stop(){route=[];next=null;person.walking=false;person.speed=0}
-  function go(u,v,then){
-    route=area.route([person.x,person.y],[u,v])
+  function clearTraffic(){
+    waiting=bay=null;hold=0;person.blocker=null;person.yielding=false
+  }
+  function stop(){route=[];next=null;clearTraffic();person.walking=false;person.speed=0;person.running=false}
+  function go(u,v,then,via=[]){
+    route=[]
+    clearTraffic()
+    let from=[person.x,person.y]
+    for(const point of [...via,[u,v]]){
+      const segment=walkPast(area,person,people,from,point)
+      route.push(...segment)
+      from=segment.at(-1)
+    }
     next=then
     person.walking=true
     return route.at(-1)
@@ -54,7 +68,27 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
   function tick(dt,footstep){
     const p=person
     p.gait??=makeGait(p,feet(p))
-    const goal=p.rising?null:route[0]
+    if(hold>0){
+      hold-=dt
+      if(hold<=0)p.yielding=false
+    }
+    const obstacle=hold<=0&&!p.rising&&route.length&&obstruction(p,people,route[0])
+    p.blocker=obstacle?.id
+    if(obstacle){
+      // A third walker may have cleared a detour while the person ahead
+      // is still standing in the same place.
+      if(waiting?.other!==obstacle||Math.hypot(waiting.x-obstacle.x,waiting.y-obstacle.y)>8||
+        (waiting.delay-=dt)<=0){
+        let replanned=passBy(area,p,people,route)
+        if(!replanned&&!p.yielding){
+          bay=stepAside(area,p,people,route,obstacle)
+          replanned=p.yielding=!!bay
+        }
+        waiting=replanned?null:{other:obstacle,x:obstacle.x,y:obstacle.y,delay:.81}
+      }
+      if(waiting)p.speed=0
+    }else waiting=null
+    const goal=p.rising||waiting||hold>0?null:route[0]
     let remaining=0
     if(goal){
       const dx=goal[0]-p.x,dy=(goal[1]-p.y)/depth
@@ -63,7 +97,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
         // At the counter the floor runs behind the tabletop. Aim along
         // the projected path so the support foot stays beside the hip.
         const look=Math.min(1,38/distance)
-        const ahead=feet({x:p.x+dx*look,y:p.y+dy*depth*look})
+        const ahead=feet({zone:p.zone,x:p.x+dx*look,y:p.y+dy*depth*look})
         p.target=Math.atan2((ahead-feet(p))/depth,dx*look)
       }
       remaining=distance
@@ -79,7 +113,8 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
         remaining+=Math.hypot(x-goal[0],(y-goal[1])/depth)
       }
       const pivot=Math.max(0,Math.cos(p.target-p.heading))
-      const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace
+      const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace*
+        strideFactor(p)*(p.serving==='table'?.91:p.running?1.72:1)
       const targetSpeed=Math.min(Math.sqrt(2*520*remaining),pace*corner*(.06+.94*pivot))
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
@@ -93,6 +128,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       }else{
         p.x=goal[0];p.y=goal[1]
         route.shift()
+        if(bay===goal){hold=2.4;bay=null;p.speed=0}
         if(!route.length){const fn=next;stop();fn?.()}
       }
     }
@@ -100,5 +136,5 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
     p.heading+=Math.max(-dt*5.6,Math.min(dt*5.6,yaw))
     advanceGait(p,feet(p),dt,remaining,footstep)
   }
-  return {person,go,stop,tick,setArea(next){stop();area=next}}
+  return {person,go,stop,tick,nearest:point=>area.nearest(point),setArea(next){stop();area=next}}
 }

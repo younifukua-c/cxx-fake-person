@@ -3,13 +3,18 @@ import {readFile,unlink,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {initial,validate} from './schema.js'
 import {zones,beardFields,followCut} from './beards.js'
-import {eyeLooks,lipLooks,eyeFields,lipFields,patrolFeatures} from './features.js'
+import {eyeLooks,lipLooks,eyeFields,lipFields,patrolFeatures,eyeSizes,eyelids,lashLooks,lookValues} from './features.js'
+import {lashFields} from './face-fields.js'
 
 const legacy={...initial(),format:'pineveil.gu.studio/6',story:{ops:[{insert:'林场手记\n'}]}}
 for(const key of Object.keys(followCut))delete legacy.parts[key]
 for(const [id] of [...eyeFields,...lipFields,...beardFields])delete legacy.values[id]
 assert.deepEqual(validate(legacy),{...initial(),story:legacy.story})
-const dir='E:/temp/Pineveil/Studio/',url='http://127.0.0.1:2051/'
+const old=initial()
+for(const [key] of lashFields)delete old.values[key]
+assert.deepEqual(validate(old),initial())
+assert.throws(()=>validate({...old,values:{...old.values,lashLength:101}}))
+const dir='E:/temp/Pineveil/Studio/',url='http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:900}})
 const errors=[],samples=[],testName='face-check-'+Date.now()
@@ -71,6 +76,31 @@ try{
  await snap('mix')
  for(const [i,looks] of [[1,eyeLooks],[2,lipLooks]]){
    await click('#tabs [data-id="'+i+'"]');await p.waitForTimeout(450)
+   if(i===1){
+     const before=(await draft()).data.values
+     const pairs=new Set()
+     for(const [size,opening] of Object.entries(eyeSizes)){
+       await click('[data-aperture="'+size+'"]')
+       for(const [name,lid] of Object.entries(eyelids)){
+         await click('[data-eyelid="'+name+'"]')
+         pairs.add(await checksum())
+         assert.deepEqual((await draft()).data.values,{...before,...lookValues(eyeSizes,opening),...lookValues(eyelids,lid)})
+         assert.equal(await p.locator('[data-aperture].on').textContent(),size)
+         assert.equal(await p.locator('[data-eyelid].on').textContent(),name)
+       }
+     }
+     assert.equal(pairs.size,Object.keys(eyeSizes).length*Object.keys(eyelids).length)
+     console.log('PASS independent eye size and lid combinations',pairs.size)
+     const eyes=(await draft()).data.values,styles=new Set()
+     for(const [name,lash] of Object.entries(lashLooks)){
+       await click('[data-lashes="'+name+'"]')
+       styles.add(await checksum())
+       assert.deepEqual((await draft()).data.values,{...eyes,...lookValues(lashLooks,lash)})
+     }
+     assert.equal(styles.size,Object.keys(lashLooks).length)
+     await click('[data-lashes="纤长"]')
+     console.log('PASS distinct lash styles',styles.size)
+   }
    const hashes=new Set()
    for(const name of Object.keys(looks)){
      await click('[data-look="'+name+'"]')
@@ -109,7 +139,7 @@ try{
  await game.close()
  assert.deepEqual(errors,[])
  await writeFile(dir+'features.json',JSON.stringify(samples))
- console.log('PASS 12 feature starts, combined study, undo/redo, legacy, story and game preview')
+ console.log('PASS',Object.keys(eyeLooks).length+Object.keys(lipLooks).length,'feature starts, combined study, undo/redo, legacy, story and game preview')
 }catch(e){
  console.log(errors);await snap('failure');throw e
 }finally{

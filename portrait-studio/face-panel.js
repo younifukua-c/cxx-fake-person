@@ -51,16 +51,17 @@ export function cutShelf(parent,parts,choose,focus){
    select.title=title+' · '+list[cut[key]]
  }
 }
-export function featureShelf(parent,presets,title,values,choose){
- const head=heading(parent,title+'起点','')
+export function featureShelf(parent,presets,title,values,choose,group='look'){
+ const head=heading(parent,group==='look'?title+'起点':title,'')
  const blank=lookValues(presets,{})
  element(head,'button','','还原'+title).onclick=()=>choose('features',blank)
- const grid=element(parent,'div','swatches feature-start')
+ const grid=element(parent,'div',group==='aperture'?'swatches':'swatches feature-start')
  for(const [name,preset] of Object.entries(presets)){
    const next={...blank,...preset}
    const active=Object.keys(next).every(key=>values[key]===next[key])
    const b=element(grid,'button',active?'on':'',name)
-   b.dataset.look=name
+   b.dataset[group]=name
+   b.dataset.controls=Object.keys(next).join(' ')
    b.setAttribute('aria-pressed',String(active))
    b.onclick=()=>choose('features',next)
  }

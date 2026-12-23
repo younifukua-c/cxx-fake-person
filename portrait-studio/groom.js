@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {drapeShader,strandFrames} from '/src/render/inspection-hair-motion.js'
 
 // Only the strand guides and points come from the local UE assets. The
 // preview uses WebGL lines, its own shading and a scalp-space fit.
@@ -16,10 +17,12 @@ async function readStyle(id){
 function curves(bytes){
  const strands=new Uint32Array(bytes,0,1)[0],data=new Int16Array(bytes,4)
  const size=(data.length-strands)/3,points=new Float32Array(size*3)
+ const tipY=new Float32Array(size)
  const flow=new Float32Array(size*3),local=new Float32Array(size*3),index=new Uint32Array((size-strands)*2)
  let p=0,j=0,l=0
  for(let i=0;i<strands;i++){
    const count=data[p++]
+   tipY.fill(data[p+3*(count-1)+1]/32,j,j+count)
    const seed=(Math.imul(i+7,2654435761)>>>0)/4294967296
    const grey=(Math.imul(i+177,1709994337)>>>0)/4294967296
    for(let k=0;k<count;k++,j++){
@@ -34,6 +37,7 @@ function curves(bytes){
    }
  }
  const geo=new T.BufferGeometry()
+ geo.setAttribute('tipY',new T.BufferAttribute(tipY,1))
  for(const [name,array] of Object.entries({position:points,flow,local}))geo.setAttribute(name,new T.BufferAttribute(array,3))
  geo.setIndex(new T.BufferAttribute(index,1))
  return geo
@@ -43,7 +47,9 @@ function hairMaterial(){
    transparent:true,depthWrite:false,
    uniforms:Object.fromEntries(['lift','lengths','tone','shape','hairline','curve','dye'].map(k=>[k,{value:new T.Vector4()}])),
    vertexShader:`
+     ${drapeShader}
      attribute vec3 local,flow;
+     attribute float tipY;
      uniform vec4 lift,lengths,tone,shape,hairline,curve,dye;
      varying vec4 strand;
      void main(){
@@ -72,7 +78,11 @@ function hairMaterial(){
        p.z+=sign(p.z+21.)*(volume*14.+2.);
        p.y+=smoothstep(94.,186.,p.y)*(12.+volume*22.+shape.z*16.);
        p.y+=shape.w*(p.y-78.)*.076;
-       vec3 f=normalize(normalMatrix*normalize(flow+vec3(.001)));
+       vec3 tangent=normalize(flow+vec3(.001));
+       float trailing=smoothstep(63.,132.,-tipY+lengths.x*85.);
+       vec3 end=hangingStrand(p+tangent,t,trailing);
+       p=hangingStrand(p,t,trailing);
+       vec3 f=normalize(normalMatrix*normalize(end-p+vec3(.00001)));
        vec3 m=(modelViewMatrix*vec4(p,1.)).xyz;
        vec3 view=normalize(-m);
        float a=dot(f,normalize(mat3(viewMatrix)*vec3(.91,.6,.38)+view));
@@ -98,6 +108,8 @@ function hairMaterial(){
 export function attachHair(head){
  const old=head.children.find(o=>o.isLineSegments)
  const material=hairMaterial()
+ const drape=strandFrames(head)
+ Object.assign(material.uniforms,drape.uniforms)
  let current,revision=0,pending=null
  return async function update(style,v){
    const u=material.uniforms
@@ -119,6 +131,7 @@ export function attachHair(head){
      old.visible=style==='game'
      if(raw){
        current=new T.LineSegments(curves(raw),material)
+       current.onBeforeRender=drape.update
        current.name=style
        current.raycast=()=>{}
        current.frustumCulled=false

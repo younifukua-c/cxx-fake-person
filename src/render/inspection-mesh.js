@@ -70,8 +70,9 @@ export function eyes(parent,face,id){
       }`
   })
   mesh(parent,geo,mat).userData.part='face'
-  return (t,blink)=>{
+  return (t,blink,down=0,side=0)=>{
     lid.value=blink
-    aim.set(.94*Math.tanh(6*Math.sin(t*1.05))+.38*Math.sin(t*.94),-.42+.58*Math.tanh(6*Math.cos(t*.69)))
+    const glance=.94*Math.tanh(6*Math.sin(t*1.05))+.38*Math.sin(t*.94)
+    aim.set(glance*(1-down)+side*2.4,-.42+.58*Math.tanh(6*Math.cos(t*.69))*(1-down)-down*3.9)
   }
 }

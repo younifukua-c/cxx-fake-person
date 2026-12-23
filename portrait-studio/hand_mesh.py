@@ -65,7 +65,6 @@ for p in zip(x,y,z):
 keep = {i for i,(a,b,c) in enumerate(points) if abs(a)<61 and -139<b<40 and abs(c)<78}
 order = {}
 indices = []
-extra = []
 for face in faces:
     if not all(position[j] in keep for j in face):
         continue
@@ -73,8 +72,6 @@ for face in faces:
     for j in range(2,len(verts)):
         tri = [verts[0],verts[j-1],verts[j]]
         indices.extend(tri)
-        if all(points[position[k]][2]<-17 and points[position[k]][1]<-44 for k in face):
-            extra.extend(tri)
 
 # Independent phalanx and metacarpal weights. Do not split the palm,
 # cut the nail beds or cap the roots of the fingers.
@@ -90,7 +87,7 @@ if len(order)<5000 or not all(0<=a<=1 for a in coords):
     raise ValueError('Unexpected hand data')
 out.mkdir(parents=True,exist_ok=True)
 temp = out / 'wrist.tmp'
-temp.write_text(json.dumps(dict(xyz=xyz,uv=coords,index=indices,weights=blend,extra=extra),separators=(',',':')))
+temp.write_text(json.dumps(dict(xyz=xyz,uv=coords,index=indices,weights=blend),separators=(',',':')))
 temp.replace(out/'wrist.json')
 print(len(order),'vertices',len(indices)//3,'triangles')
 

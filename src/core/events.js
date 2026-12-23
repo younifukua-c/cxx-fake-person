@@ -56,7 +56,7 @@ export function eventLoop(seed,people,config=deck){
       return
     }
     const choices={},occupied=new Set()
-    const residents=Object.values(people).filter(h=>!h.person.absent)
+    const residents=Object.values(people).filter(h=>!h.person.absent&&!h.person.private&&(!h.person.zone||h.person.zone==='hall'))
     // An available position is reserved by the first person to react.
     const latency=h=>h.person.offsets.response+.35*draw(seed,turn,id,h.person.id)
     residents.sort((a,b)=>latency(a)-latency(b))

@@ -13,6 +13,10 @@ export function character(slot,options={}){
   const effect=compose(profile,traits,night)
   const {identity,appearance,personality,animation}=profile
   const random=(...channel)=>draw(seed,slot,id,...channel)
+  // Choose the carrying arm once. A reversed palm is a separate trait.
+  const primary=appearance.phoneHand
+  const phoneHand=primary&&appearance.alternatePhoneHand&&random('phoneHand')>=.5
+    ?(primary==='left'?'right':'left'):primary
   const variance=1+(random('tempo')-.5)*.10
   const build=appearance.height/220
   const energy=personality.tempo*personality.fitness*variance
@@ -23,8 +27,8 @@ export function character(slot,options={}){
     offset:animation.offset+random('breath')
   }
   const response=.25/personality.tempo+effect.reaction
-  return {id:slot,profileId:id,profile,traits,effect,random,gait,
-    can:task=>canPerform(profile,task),
+  return {id:slot,profileId:id,profile,traits,effect,random,gait,phoneHand,
+    can(task){return canPerform(this.profile,task)},
     name:identity.name,title:identity.title,height:appearance.height,
     offsets:{response},speed:169*energy*Math.sqrt(build),
     nextActivity(schedule,from,cycle,heard){

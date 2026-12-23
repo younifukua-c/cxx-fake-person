@@ -30,9 +30,12 @@ export function patrol(person,completed=0){
   function examine(x,y){
     const clue=Object.entries(current().portrait.evidence||{}).find(([,box])=>
       x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3])?.[0]
-    if(!clue)return []
+    return observe(clue)
+  }
+  function observe(clue){
+    if(!clue||!Object.hasOwn(current().portrait.evidence||{},clue))return []
     memory.notice(clue)
     return topics().filter(t=>profile.dialogue[t].seen?.includes(clue))
   }
-  return {at,current,enter,topics,examine,get completed(){return index+1},get next(){return stops[index+1]}}
+  return {at,current,enter,topics,examine,observe,get completed(){return index+1},get next(){return stops[index+1]}}
 }

@@ -1,6 +1,8 @@
 import {household} from './household.js'
 import {condition} from './provisions.js'
 import {level} from './room.js'
+import {areas,moveZone} from './grounds.js'
+import {initLife} from './daily-life.js'
 
 export function syncPeople(s,world){
   for(const p of world.all){
@@ -13,7 +15,7 @@ export function syncPeople(s,world){
 // Snapshot settled costs and testimony, never resume an animation callback.
 export function checkpoint(s,world,props,flags){
   const {x,y,heading}=world.player.person
-  return {version:1,estate:s,hero:{x,y,heading},flags,
+  return {version:1,estate:s,hero:{x,y,heading,zone:world.player.person.zone},flags,
     activities:Object.fromEntries(world.all.filter(p=>p!==world.player.person).map(p=>[p.id,world.people[p.id].activity()])),
     people:Object.fromEntries(world.all.map(p=>[p.id,p.memory.snapshot()])),
     events:world.events.snapshot(),box:props.box.taken,soup:props.soup.delivered||props.soup.owner==='gu'}
@@ -25,9 +27,21 @@ export function restoreWorld(saved){
   for(const p of world.all)p.memory.restore(saved.people[p.id])
   const gu=world.people.gu
   if(s.guest==='admit')gu.changeRoutine(gu.person.profile.afterAdmission,level)
-  for(const [id,data] of Object.entries(saved.activities||{}))world.people[id]?.restoreActivity(data)
+  if(s.life)initLife(s,world)
+  for(const [id,data] of Object.entries(saved.activities||{})){
+    const h=world.people[id]
+    if(!h)continue
+    if(s.life&&(data.daily||data.zone&&data.zone!=='hall')){
+      h.person.daily=true
+      moveZone(h,areas[data.zone]?data.zone:'hall',[data.x,data.y],data.heading)
+    }else h.restoreActivity(data)
+  }
   const {x,y,heading}=saved.hero
-  Object.assign(world.player.person,{x,y,heading,target:heading})
+  const [u,v]=level.nearest([x,y])
+  if(saved.hero.zone==='yard')moveZone(world.player,'yard',[x,y],heading)
+  else Object.assign(world.player.person,{x:u,y:v,heading,target:heading})
+  const using=s.life?.plan?.using?.id
+  if(using&&world.people[using])world.people[using].person.private=true
   world.events.restore(saved.events)
   syncPeople(s,world)
   return world

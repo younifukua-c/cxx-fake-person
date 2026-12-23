@@ -1,3 +1,5 @@
+import {advanceSeat} from './seat-actions.js'
+
 // The drawing plane and the walking plane share X. Depth projects down the
 // screen by the sine of the orthographic camera elevation.
 const {sin,cos,hypot,atan2,abs}=Math
@@ -46,8 +48,7 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
   g.accel=blend(g.accel,desired-g.velocity,1-Math.exp(-dt*8))
   g.velocity=blend(g.velocity,desired,damping)
   g.turn=blend(g.turn,Math.max(-1,Math.min(1,turn/(dt*4||1))),damping)
-  g.seatPhase=limit(g.seatPhase+dt*(p.seat?1/.74:-1/.54))
-  g.seat=ease(g.seatPhase)
+  advanceSeat(p,dt)
   const length=stride*(.46+.54*g.velocity)
   const nextStep=()=>{
     if(moving)return g.next

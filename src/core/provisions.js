@@ -89,7 +89,7 @@ export function overnight(s){
   for(const id of team){
     const p=s.people[id],rest=['rest','isolate'].includes(p.job)
     if(p.rations){
-      if(p.full<86)feed(s,id,'food')
+      if(p.full<86&&!s.life?.plan?.portions?.includes(id))feed(s,id,'food')
       if(p.water<91)feed(s,id,'water')
     }
     drain(p,rest?-68:p.job==='watch'?22:14,32,39)

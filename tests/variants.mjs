@@ -1,19 +1,22 @@
 import {chromium} from 'playwright-core'
+import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'.work'
 const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
-  await mkdir('.work',{recursive:true})
+  await mkdir(output,{recursive:true})
   const p=await b.newPage({viewport:{width:1440,height:810}})
+  await storyRisk(p)
   p.setDefaultTimeout(15500)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   const action=async name=>p.locator('[data-do="'+name+'"]:visible').first().click()
-  const shot=async name=>{await p.waitForTimeout(420);await p.screenshot({path:'.work/'+name+'.jpg',quality:95})}
+  const shot=async name=>{await p.waitForTimeout(420);await p.screenshot({path:output+'/'+name+'.jpg',quality:95})}
   const key=k=>p.keyboard.press(k)
   const load=async seed=>{
-    await p.goto('http://127.0.0.1:2050/?seed='+seed)
+    await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed='+seed)
     await p.waitForSelector('body[data-view=room]')
   }
   for(const [seed,id] of [[11,'gu'],[2,'mom'],[5,'dad']]){
@@ -24,18 +27,23 @@ try{
       await p.locator('#verbs strong').getByText(id==='dad'?'父亲':'母亲').waitFor()
     }
     await action('watch')
-    await p.waitForSelector('body[data-orbit=true]');await key('f')
-    if(id==='gu'){
-      await p.mouse.click(325,662)
-      await key('Escape')
-    }else await key('ArrowDown')
+    await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
+    await p.mouse.move(720,404);await p.mouse.wheel(0,710);await p.waitForTimeout(400)
+    await p.mouse.move(615,422);await p.mouse.wheel(0,-530)
     await shot(id+'-six')
   }
   await load(1)
-  await key('e');await key('f');await key('ArrowDown')
-  await p.mouse.click(226,562)
-  await action('ask-screen');await key('t');await action('ask-family')
+  await key('e');await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
+  await key('r');await p.waitForTimeout(360)
+  await p.mouse.click(683,540);await action('kit')
+  const kit=p.locator('.inspect-print.kit')
+  await kit.waitFor()
+  const box=await kit.boundingBox()
+  await p.mouse.click(box.x+.65*box.width,box.y+.71*box.height)
+  await action('ask-screen');await action('dress');await p.waitForTimeout(2000)
+  await key('t');await action('ask-family')
   await key('t');await action('ask-contact')
+  assert.equal(await p.getAttribute('body','data-gesture'),'phone')
   await shot('ordinary')
   assert.match(await p.locator('#line').innerText(),/没联系上/)
   assert.equal(await p.locator('body').getAttribute('data-view'),'close')

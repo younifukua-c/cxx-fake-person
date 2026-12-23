@@ -27,7 +27,7 @@ const shot=()=>p.evaluate(async()=>{
  return h>>>0
 })
 try{
- await p.goto('http://127.0.0.1:2051/?view=wardrobe')
+ await p.goto('http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/?view=wardrobe')
  await p.waitForSelector('body[data-ready=true]');await click('#freeze')
  for(const [slot,list] of Object.entries({set:closet.jacket,...closet})){
    await click('[data-slot="'+slot+'"]');await wait()

@@ -1,0 +1,23 @@
+/* Keep the fade behind the letters, independent of their line breaks. */
+#line {
+  position:absolute;bottom:6.4cqw;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:72%;text-align:center;text-wrap:balance;
+  font:500 clamp(12px,1.46cqw,32px)/1.5 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:#fffaf1;text-shadow:0 1px 3px #000,0 2px 9px #000,0 0 2px #000;
+}
+#line::before {
+  content:"";position:absolute;z-index:-1;inset:-3.5em -12cqw -4.4cqw;
+  background:radial-gradient(ellipse closest-side at 50% 49%,#050709ab,#06080b70 56%,transparent 100%);
+}
+body[data-view=room] #line {bottom:4.55cqw;font-size:clamp(12px,1.3cqw,26px)}
+body:has(#choices:not([hidden])) #line {max-width:57%;left:36%}
+#line b {
+  display:flex;align-items:center;justify-content:center;gap:.42em;
+  color:#e2c799;font:600 1.07em/1.3 var(--type);letter-spacing:.07em;
+  margin:0 auto .16em;text-shadow:0 1px 5px #000,0 0 12px #261601;
+}
+#line b::before,#line b::after {
+  content:"";flex:0 1 3.25em;height:.63em;transform:none;margin:0;border:0;
+  background:url('/flourish.svg') right center/100% 100% no-repeat;
+}
+#line b::after {transform:scaleX(-1)}

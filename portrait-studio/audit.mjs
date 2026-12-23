@@ -10,7 +10,7 @@ const p=await browser.newPage({viewport:{width:1160,height:760}})
 const errors=[],rows=[],chosen=process.argv.slice(2)
 const label='audit-'+Date.now()
 let record
-const origin='http://127.0.0.1:2051/'
+const origin='http://127.0.0.1:'+(process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051)+'/'
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
 p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -54,13 +54,21 @@ try{
    await tab(i)
    if(i===5){await p.click('[data-choice=side]');await p.waitForTimeout(370)}
    const measure=keys=>p.evaluate(async ([i,keys])=>{
-     const baseline=await window.capture(),out=[]
+     let baseline=await window.capture()
+     const out=[]
+     // Under GPU contention the frame finishing a camera move can arrive
+     // after the wall-clock delay. Still demand two identical baselines.
+     for(let i=0;i<5;i++){
+       const next=await window.capture()
+       if(!window.delta(baseline,next).changed)break
+       baseline=next
+     }
      if(!baseline.some(c=>c!==0))throw Error('Canvas empty')
      if(window.delta(baseline,await window.capture()).changed)throw Error('Camera or pose still moving')
-     for(const s of document.querySelectorAll('input[type=range]')){
+     for(const s of document.querySelectorAll('input[type=range][id^="s-"]')){
        const key=s.id.slice(2),name=s.labels[0].innerText
        if(i!==0&&s.closest('#identity'))continue
-       const detail=['neck','neckY','occiput']
+       const detail=['neck','neckY','occiput','larynx','larynxY','larynxWidth']
        if(keys?!keys.includes(key):detail.includes(key))continue
        const original=+s.value
        window.setRange(key,+s.min)
@@ -85,6 +93,8 @@ try{
      result.push(...await measure(['occiput']))
    }
    if(i===5){
+     await p.getByText('看颈部',{exact:true}).click();await p.waitForTimeout(420)
+     result.push(...await measure(['larynx','larynxY','larynxWidth']))
      await p.click('#fit');await p.waitForSelector('#fit[aria-pressed=true]')
      await p.getByText('看颈部',{exact:true}).click();await p.waitForTimeout(420)
      result.push(...await measure(['neck','neckY']))
@@ -125,6 +135,7 @@ try{
    await p.reload();await ready();assert.deepEqual((await draft()).data,expected)
    await p.click('#reset');await p.click('#library')
    await p.locator('#saved button').filter({hasText:label}).click()
+   await p.click('#editRecord')
    await p.waitForSelector('#files',{state:'hidden'})
    assert.deepEqual((await draft()).data,expected)
    console.log('PASS nonzero numbers, disk, reload and open',ids.length)

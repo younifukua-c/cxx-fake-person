@@ -7,6 +7,8 @@ import {travel,tripIssue} from '../core/expeditions.js'
 import {question,inspectSite,compareBoots} from '../core/inquiry.js'
 import {syncPeople} from '../core/checkpoint.js'
 import {perception} from '../core/senses.js'
+import {advanceLife,newMorning,catchUpLife} from '../core/daily-life.js'
+import {samePlace} from '../core/grounds.js'
 import {lightLevel} from '../render/sight.js'
 import {fx,nightSound,toggleMute,setAmbience} from '../ambience.js'
 import {campaignPage,dock} from './campaign-pages.js'
@@ -77,12 +79,17 @@ export function campaign(s,world,saveData,hooks,muted){
     save();show('end')
   }
   function step(dt){
-    advance(s,s.day>1?dt*1.5:dt/18)
+    advance(s,s.day>1||world.player.person.exchange&&s.guest!=='waiting'?dt*1.5:dt/18)
+    const reply=advanceLife(s,world,dt)
+    if(reply){toast(reply);save()}
     const dark=lightLevel(s)
+    const observer=world.player.person
     for(const p of world.all){
-      const light=perception(world.player.person,p,dark)
-      const d=Math.hypot(p.x-world.player.person.x,p.y-world.player.person.y)
-      p.visibility=light===1?1:Math.max(0,(1-dark*1.3)+dark*1.3*light,d<430?.23:0)
+      const across=observer.zone==='yard'&&p.zone==='outside'
+      if(p.private||(!samePlace(observer,p)&&!across)){p.visibility=0;continue}
+      const light=perception(observer,across?{x:p.x,y:p.y}:p,true)
+      const d=Math.hypot(p.x-observer.x,p.y-observer.y)
+      p.visibility=Math.max(light,(1-dark)*.42,d<430?.46:0)
     }
     if(!s.people.zhou.alive){s.ending='famine';finish();return}
     refresh-=dt;saving-=dt
@@ -96,6 +103,8 @@ export function campaign(s,world,saveData,hooks,muted){
     const asleep=s.people.zhou.job==='rest'
     attempts.clear()
     const c=dawn(s)
+    syncPeople(s,world)
+    newMorning(s,world)
     ui.current=c
     if(s.ending)discover(s,s.ending)
     hooks.morning()
@@ -120,9 +129,11 @@ export function campaign(s,world,saveData,hooks,muted){
   async function gather(choice){
     const {region,task,crew,mode}=plan
     hooks.pack()
+    const start=s.minute
     const result=travel(s,region,task,crew,mode,choice,ui.page==='work'?ui.work:null)
     if(!result)return
     busy=true
+    catchUpLife(s,world,start,result)
     ui.report=result
     discover(s,'trail')
     if(crew.length>1)discover(s,'partner')
@@ -227,7 +238,9 @@ export function campaign(s,world,saveData,hooks,muted){
     }
     if(key==='gather'&&['field','work'].includes(ui.page)){gather(k);return}
     if(key==='evening'&&s.minute<1200&&s.guest!=='waiting'){
-      hooks.pack();advance(s,1200-s.minute)
+      const start=s.minute
+      hooks.pack();advance(s,1200-start)
+      catchUpLife(s,world,start)
       hooks.returned()
       if(!s.people.zhou.alive){s.ending='famine';finish();return}
       close();changed('入夜了，按住 Shift 移动鼠标查看四周');return
@@ -254,6 +267,7 @@ export function campaign(s,world,saveData,hooks,muted){
     else if(command&&!e.composedPath().includes(el('album'))&&!e.composedPath().includes(el('cover')))handle(command)
   })
   document.addEventListener('keydown',e=>{
+    if(e.target.closest?.('.bookSearch')&&!ui.page&&!reading())return
     if(e.repeat)return
     if(!reading()&&!busy&&!ui.page&&!hotkeys[e.code]&&e.code!=='KeyB')return
     if(!['Tab','Enter'].includes(e.key))e.preventDefault()

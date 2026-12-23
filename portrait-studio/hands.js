@@ -1,4 +1,7 @@
 import * as T from '/three/three.module.js'
+import {sixDigitMesh} from './sixth.js'
+import {handsetGrip} from './phone-grip.js'
+import {palmSurface} from './palm-surface.js'
 import {skinTint,surfaces} from './dermis.js'
 
 export async function handAssets(){
@@ -16,7 +19,7 @@ export async function handAssets(){
 // Wrist-local centres of the first and last phalanges on the neutral hand.
 // The fifth (little) finger is the outermost ray. All meshes retain the
 // original shared palm and nail beds, including at UV seams.
-const rays=[
+export const rays=[
  ['thumb',-16,-31,24,-25,-65,36],
  ['index',6,-62,25,-10,-105,23],
  ['middle',11,-61,9,-8,-111,6],
@@ -53,6 +56,31 @@ export function handControls(hand,{mesh,map,normalMap,roughnessMap}){
  const joints=hand.children.filter(o=>o.isGroup&&o.position.y===-42)
  if(joints.length!==5)throw Error('手指关节数与基础模型不符')
  for(const old of hand.children)old.visible=false
+ // Keep the five-finger asset untouched. A cached actor can appear again
+ // with a different trait set after a restart, including mid-observation.
+ const regular=makeHand(hand,sign,mesh,map,normalMap,roughnessMap)
+ let current=regular,six,values,parts
+ hand.userData.holdPhone=(device,amount,touch)=>current.hold(device,amount,touch)
+ function set(v,p){
+   values=v;parts=p
+   current.set(v,p)
+ }
+ function pose(){
+   if(joints[4].visible&&!six)six=makeHand(hand,sign,sixDigitMesh(mesh),map,normalMap,roughnessMap)
+   const next=joints[4].visible?six:regular
+   if(next!==current){
+     current.skin.visible=false
+     current=next
+     current.skin.visible=true
+     current.set(values,parts)
+   }
+   current.flex.value=sign*joints[1].rotation.z+.236
+   for(const finger of joints)finger.visible=false
+ }
+ return {set,pose}
+}
+
+function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
  const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(mesh.xyz,3)
  geo.setAttribute('position',pos)
  geo.setAttribute('uv',new T.Float32BufferAttribute(mesh.uv,2))
@@ -62,57 +90,105 @@ export function handControls(hand,{mesh,map,normalMap,roughnessMap}){
    return out
  }
  geo.setIndex(winding(mesh.index))
+ // The scan splits vertices along UV islands. A bent wrist still has
+ // one continuous surface across every one of those seams.
+ const welds=new Map(),dorsum=new Float32Array(pos.count)
+ for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+   const key=x+','+y+','+z
+   if(!welds.has(key))welds.set(key,[])
+   welds.get(key).push(i)
+   dorsum[i]=ramp(x,-12,3)*(1-ramp(-y,51,77))
+ }
+ geo.setAttribute('dorsum',new T.BufferAttribute(dorsum,1))
+ geo.setAttribute('thumb',new T.BufferAttribute(Float32Array.from(dorsum,(_,i)=>mesh.weights[i*5]||0),1))
+ const seams=[...welds.values()].filter(g=>g.length>1)
+ const n=new T.Vector3(),sample=new T.Vector3()
+ function surface(){
+   geo.computeVertexNormals()
+   const normal=geo.attributes.normal
+   for(const group of seams){
+     n.set(0,0,0)
+     for(const i of group)n.add(sample.fromBufferAttribute(normal,i))
+     n.normalize()
+     for(const i of group)normal.setXYZ(i,n.x,n.y,n.z)
+   }
+   geo.computeBoundingSphere()
+ }
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap})
  const detail={value:0},flex={value:0}
  mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{handAge:detail,flex})
-   shader.vertexShader='uniform float flex; attribute float tendon;\n'+shader.vertexShader
-     .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=flex*tendon;')
-   shader.fragmentShader='uniform float handAge;\n'+shader.fragmentShader
+   shader.vertexShader='uniform float flex; attribute float tendon, dorsum; varying float backMask;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=flex*tendon;backMask=dorsum;')
+   shader.fragmentShader='uniform float handAge; varying float backMask;\n'+shader.fragmentShader
      .replace('#include <map_fragment>',`
         #include <map_fragment>
-        vec3 grain=diffuseColor.rgb-textureLod(map,vMapUv,2.6).rgb;
-        diffuseColor.rgb=max(vec3(.001),diffuseColor.rgb+grain*handAge*.78);
+        vec3 grain=diffuseColor.rgb-diffuse*textureLod(map,vMapUv,2.6).rgb;
+        vec3 base=diffuse*textureLod(map,vMapUv,3.6).rgb;
+        vec2 uvSkin=floor(vMapUv*8192.);
+        float pore=fract(61.83*sin(dot(uvSkin,vec2(3.27,5.73))))-.5;
+        float nearSkin=1.-smoothstep(.8,3.,length(fwidth(vMapUv)*8192.));
+        vec3 dorsal=base*(1.+.09*pore*nearSkin)+grain*.66;
+        diffuseColor.rgb=max(vec3(.001),mix(diffuseColor.rgb+grain*handAge*.78,dorsal,backMask));
+     `)
+     .replace('#include <normal_fragment_maps>',`
+        vec3 handSurface=normal;
+        #include <normal_fragment_maps>
+        normal=normalize(mix(normal,handSurface,backMask));
+     `)
+     .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.71,backMask);
      `)
  }
+ const print=palmSurface(geo,mat,mesh.xyz,rays,sign)
  const flexWeights=new Float32Array(pos.count)
  const skin=new T.Mesh(geo,mat)
  skin.castShadow=skin.receiveShadow=true
  skin.userData.part='hand'
  hand.add(skin)
  geo.setAttribute('tendon',new T.BufferAttribute(flexWeights,1))
- // The game alone controls extra digits. Use the same scanned little
- // finger surface only if the encounter requests it.
- const extra=new T.BufferGeometry()
- extra.setIndex(winding(mesh.extra))
- const sixth=new T.Mesh(extra,mat)
- sixth.userData.part='hand'
- sixth.visible=false
- sixth.position.set(0,5,-12)
- hand.add(sixth)
+ const wrist=new T.Quaternion()
+ let grip,last=0,hook,touching=false
+ function hold(device,amount,touch){
+   flex.value*=1-amount
+   skin.userData.gripping=device.visible&&amount>.98
+   if(!last&&!amount)return
+   if(!touching&&!touch?.reach&&amount===last&&hook===hand.userData.crookedThumb&&wrist.equals(hand.quaternion))return
+   touching=!!touch?.reach
+   if(!grip||hook!==hand.userData.crookedThumb){
+     hook=hand.userData.crookedThumb
+     grip=handsetGrip(pos,mesh,device,sign,hook)
+   }
+   wrist.copy(hand.quaternion)
+   if(hand.scale.z<0){wrist.x*=-1;wrist.y*=-1}
+   grip(amount,wrist,touch)
+   surface()
+   last=amount
+ }
  function set(v,parts){
-   hand.scale.setScalar(1+.14*v.hands)
+   print.update(v.palmSeed)
+   grip=null;last=0
+   const size=1+.14*v.hands
+   hand.scale.set(size,size,hand.scale.z<0?-size:size)
+   skin.userData.gripping=false
    mat.color.setRGB(...skinTint[parts.pigment]).multiplyScalar(2**(.9*v.handTone+.75*v.tone-.11*v.wear))
    const strength=surfaces[parts.texture][0]*(1+.7*v.handAge)*(1+.53*v.normal)
    mat.normalScale.set(strength,-strength)
    mat.roughness=1+.41*v.rough
    detail.value=v.handAge
-   for(let i=0;i<pos.count;i++){
-     const x=mesh.xyz[i*3],y=mesh.xyz[i*3+1],z=mesh.xyz[i*3+2]
+   const {xyz}=mesh.source||mesh
+   for(let i=0;i<(mesh.base??pos.count);i++){
+     const x=xyz[i*3],y=xyz[i*3+1],z=xyz[i*3+2]
      const [a,b,c,bend]=shapeFingers(v,x,y,z,mesh.weights,i)
      pos.setXYZ(i,a*sign,b,c)
      flexWeights[i]=bend*sign
    }
+   mesh.extend?.(pos,sign,flexWeights)
    geo.attributes.tendon.needsUpdate=true
    pos.needsUpdate=true
-   geo.computeVertexNormals();geo.computeBoundingSphere()
-   for(const [name,attr] of Object.entries(geo.attributes))extra.setAttribute(name,attr)
-   extra.computeBoundingSphere()
+   surface()
  }
- function pose(){
-   sixth.visible=joints[4].visible
-   flex.value=sign*joints[1].rotation.z+.236
-   for(const finger of joints)finger.visible=false
- }
- return {set,pose}
+ return {set,hold,skin,flex}
 }

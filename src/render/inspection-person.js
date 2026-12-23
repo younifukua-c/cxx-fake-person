@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {actorRig} from './actor-rig.js'
+import {actorRig,handAnatomy} from './actor-rig.js'
 import {form,joint,oval,seam} from './sculpt.js'
 import {wardrobe} from './miniature-fabric.js'
 import {legClothes,sleeves,dress} from './miniature-costume.js'
@@ -7,6 +7,10 @@ import {inspectionHead} from './inspection-head.js'
 import {shearling,rainShell} from './inspection-coat.js'
 import {detailHand} from './inspection-hands.js'
 import {fieldPack,satchel} from './inspection-pack.js'
+import {fitShoulders,sleeveFit} from './inspection-fit.js'
+import {shirtFront,shirtRows} from './inspection-shirt.js'
+import {hairClothing} from './inspection-hair-motion.js'
+import {hikingTrousers} from './inspection-trousers.js'
 
 // Shared skin sampling and lighting at the collar seam. Blend into the
 // original garment along its V, then fade into the neck above the collar.
@@ -64,41 +68,54 @@ function plaid(id){
 function innerShirt(id,spine,limbs){
   const cloth=plaid(id),parts=[]
   function shirtPart(parent,lines){
-    const garment=form(parent,cloth,lines,.032,64)
+    const around=64
+    const garment=form(parent,cloth,lines,.032,around)
+    garment.userData.ringSize=around
     const pos=garment.geometry.getAttribute('position')
     const uv=[]
-    for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)+pos.getZ(i)*.31)/192,pos.getY(i)/192)
+    const sleeve=id==='gu'&&parent!==spine
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+      const cap=sleeve?T.MathUtils.smoothstep(y,-52,19):0
+      // Unroll the cylinder, then lay the checks flat over the sleeve cap.
+      const arc=sleeve?Math.asin(Math.cos(i%around*2*Math.PI/around+.58))*50:x+.31*z
+      uv.push(T.MathUtils.lerp(arc,z-.38*x,cap)/192,(y+.33*Math.abs(x)*cap)/192)
+    }
     garment.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     parts.push(garment)
     return garment
   }
-  const body=shirtPart(spine,[[-62,132,101],[-53,133,107],[45,116,89],[65,119,94],[78,116,97,0,0,9,-8],
+  const body=shirtPart(spine,id==='gu'?shirtRows:[[-62,132,101],[-53,133,107],[45,116,89],[65,119,94],[78,116,97,0,0,9,-8],
     [111,119,94],[217,123,98],[290,137,94],[327,148,78],[349,106,67],[383,64,56],[394,54,52]])
   body.userData.part='shirt'
-  for(let i=0;i<6;i++){
-    const stud=oval(body,0x36291c,0,30+56*i,103,6,6,2)
-    stud.position.z=i===5?89:99
+  if(id!=='gu')for(let i=0;i<6;i++){
+    oval(body,0x36291c,0,30+56*i,i===5?89:99,6,6,2)
   }
   if(id==='gu'){
-    const p=body.geometry.attributes.position
-    for(let i=0;i<p.count;i++){
-      const dip=T.MathUtils.smoothstep(p.getY(i),283,389)*T.MathUtils.smoothstep(p.getZ(i),-7,38)
-        *(1-T.MathUtils.smoothstep(Math.abs(p.getX(i)),12,59))
-      p.setY(i,p.getY(i)-dip*62)
-      p.setZ(i,p.getZ(i)-dip*36)
-    }
-    body.geometry.computeVertexNormals()
-    for(const s of [-1,1]){
-      const collar=joint(body,s*49,358,42)
-      collar.rotation.set(.69,s*.33,s*.32)
-      form(collar,cloth,[[-39,4,2],[-24,14,4],[6,18,6],[28,14,5],[34,9,5]],.02)
-      const g=collar.children[0].geometry,v=g.attributes.position,uv=[]
-      for(let i=0;i<v.count;i++)uv.push(v.getX(i)/173,v.getY(i)/173)
-      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    }
+    shirtFront(body)
+    const knit=new T.MeshStandardMaterial({color:0x272527,roughness:.93})
+    // Seat the undershirt behind the button placket and turn its edge
+    // inwards inside the opening, above the hollow of the clavicles.
+    form(body,knit,[[312,39,21,43],[334,38,18,40],[348,36,16,39,0,-4],
+      [353,35,14,39,0,-4],[354,34,12,38,0,-4],[347,32,10,37,0,-4]],.012,64)
   }else for(const s of [-1,1])seam(body,0x222428,6,[[s*58,372,13],[s*49,347,68],[s*16,315,92],[s*4,290,96]])
   for(const {arm,elbow,sign:s} of limbs){
-    shirtPart(arm,[[-197,41,47,0,s*20],[-170,45,52,0,s*19],[-91,44,48,0,s*10],[-35,49,56],[7,46,50],[21,37,34,0,-s*14],[30,22,21,0,-s*22]])
+    const upper=[[-197,41,47,0,s*20],[-170,45,52,0,s*19],[-91,44,48,0,s*10],[-35,49,56]]
+    const crown=id==='gu'
+      ?[[-17,49,56],[0,47,52],[10,44,47,0,-s*2],[18,41,40,0,-s*6],
+        [24,34,32,0,-s*11],[28,27,25,0,-s*16],[31,17,17,0,-s*20],[32,9,9,0,-s*21]]
+      :[[7,46,50],[21,37,34,0,-s*14],[30,22,21,0,-s*22]]
+    const shoulder=shirtPart(arm,upper.concat(crown))
+    if(id==='gu'){
+      const p=shoulder.geometry.attributes.position
+      for(let i=0;i<p.count;i++){
+        const cap=T.MathUtils.smoothstep(p.getY(i),-54,23)
+        const local=p.getX(i)*s
+        p.setY(i,p.getY(i)+cap*(-8-local*.42-.004*local*local))
+        p.setZ(i,p.getZ(i)*(1-.08*cap)-8*cap)
+      }
+      shoulder.geometry.computeVertexNormals()
+    }
     shirtPart(elbow,[[-181,34,38,4,7*s],[-161,37,36,5,6*s],[-158,40,44,5,5*s],[-113,38,44],[-62,42,46],[-15,43,45],[10,40,41],[28,27,25]])
   }
   return parts
@@ -129,7 +146,7 @@ export async function inspectionPerson(id,amber){
     const inner=T.MathUtils.smoothstep(y,285,395)*T.MathUtils.smoothstep(z,0,44)
       *(1-T.MathUtils.smoothstep(Math.abs(x),22,64))
     pos.setY(i,y-inner*28)
-    pos.setZ(i,z-inner*(id==='gu'?51:9))
+    pos.setZ(i,z-inner*(id==='gu'?32:9))
     if(id==='gu')tex.setY(i,tex.getY(i)-.024*inner)
   }
   tunic.geometry.computeVertexNormals()
@@ -137,28 +154,16 @@ export async function inspectionPerson(id,amber){
   const cuffs=[]
   for(const limb of limbs){
     legClothes(limb,w)
-    if(id==='gu'){
-      const trouser=limb.thigh.children.find(o=>o.geometry?.attributes.tailoring)
-      const {position,uv,tailoring}=trouser.geometry.attributes
-      for(let i=0;i<position.count;i++){
-        const y=position.getY(i)
-        if(y<-162)continue
-        // Continue the clean knee fabric up to the hem. The upper strip
-        // of the profile swatch includes the hand and the edge of the bag.
-        uv.setY(i,1-((w.amber?351:346)-.204*(y+162))/627)
-        tailoring.setY(i,(w.amber?307:302)/627)
-      }
-    }
+    if(id==='gu')hikingTrousers(limb,w.amber)
     limb.boot.userData.part='shoe'
     limb.hand.userData.part='hand'
     const jacketArm=joint(limb.arm),jacketElbow=joint(limb.elbow)
     for(const o of [jacketArm,jacketElbow]){o.userData.part='coat';cuffs.push(o)}
     sleeves({...limb,arm:jacketArm,elbow:jacketElbow},id,w)
     if(id==='gu'){
-      jacketArm.scale.set(.92,1,.95)
-      jacketElbow.scale.set(1,1.01,1)
+      sleeveFit(jacketArm,jacketElbow,limb.sign)
+      detailHand(limb,id)
     }
-    if(id==='gu')detailHand(limb,id)
     for(const o of [...jacketElbow.children])if(o.isMesh&&!o.material.map){
       if(id==='gu')jacketElbow.remove(o)
       else limb.elbow.add(o)
@@ -167,8 +172,18 @@ export async function inspectionPerson(id,amber){
     limb.thigh.rotation.z=.048*limb.sign
     limb.boot.rotation.y=.12*limb.sign
   }
-  if(id==='gu')rainShell(root,tunic)
+  if(id==='gu')rainShell(root,tunic,w.amber)
   const shirt=id==='mom'?[]:innerShirt(id,spine,limbs)
+  if(id==='gu'){
+    fitShoulders(limbs,tunic,shirt[0],pack,w.amber)
+    shirt[0].userData.fitButtons()
+    head.position.y+=7
+  }
+  const hairFit=hairClothing(head,outer,shirt[0],w.amber?pack:null)
+  let speech=0
+  function glanceDown(down,side){
+    face.animate(head.userData.poseTime,speech,down,side)
+  }
   const pose=(p,t,talking,removed,progress,attention)=>{
     const tired=Math.min(1,p.memory.state.seconds/100+p.memory.state.patience*.07)
     const breath=Math.sin(t*1.84)+.31*Math.sin(t*3.3)
@@ -178,23 +193,31 @@ export async function inspectionPerson(id,amber){
     const slide=removed?1-change:change
     const bare=slide>=.54
     outer.visible=!bare
-    outer.position.set(0,-96*slide,-39*slide)
+    const fit=id==='gu'
+    // Let the shell clear the undershirt as the shoulders open. Both
+    // sleeves follow the same arm chain until the garment changes hands.
+    outer.position.set(0,-(fit?20:96)*slide,fit?0:-39*slide)
+    if(fit)outer.scale.set(1+.06*slide,1,1+.06*slide)
     if(pack)pack.visible=slide<.33
-    for(const piece of cuffs){piece.visible=!bare;piece.position.y=-28*slide}
-    for(const piece of shirt)piece.visible=slide>.15
+    for(const piece of cuffs){piece.visible=!bare;piece.position.y=-(fit?20:28)*slide}
+    for(const piece of shirt)piece.visible=fit?bare:slide>.15
+    head.userData.poseTime=t
+    speech=talking
     pelvis.position.set(shift*5,648+breath*1.4,0)
     spine.rotation.x=.024+.008*breath+gesture*.105
     spine.rotation.z=.016*shift+.016*gesture
     spine.rotation.y=.025*Math.sin(t*.92)
     const glance=Math.sin(t*.94+1)+.44*Math.sin(t*.44)
-    head.rotation.set((id==='gu'?.144:.035)+.019*Math.sin(t*1.18)+gesture*.28+.08*tired+.026*talking,
-      .102*glance+.09*tired*shift+attention*.082,.03*Math.sin(.7*t)+.018*talking,'YXZ')
-    face.animate(t,talking)
+    if(fit)head.position.z=12+2.6*gesture+.6*breath
+    head.rotation.set((fit?.136:.035)+.019*Math.sin(t*1.18)+gesture*(fit?.193:.28)+.08*tired+.026*talking,
+      (fit?.052:.102)*glance+.09*tired*shift+attention*.082,.03*Math.sin(.7*t)+.018*talking,'YXZ')
+    face.animate(t,talking,fit?gesture*.71:0)
     for(const {arm,elbow,hand,sign,fingers} of limbs){
-      arm.rotation.set(.063+sign*.033*shift+gesture*(id==='mom'?-.52:.64),sign*.07,sign*((id==='gu'?.032:.16)+.015*breath+gesture*.32))
+      arm.rotation.set(.063+sign*.033*shift+gesture*(id==='mom'?-.52:.64),sign*.07,sign*((id==='gu'?.081:.16)+.015*breath+gesture*.32))
       elbow.rotation.set(-.34-.064*Math.sin(t*.9+sign)-gesture*.79,-sign*(.12+.16*gesture),0,'YXZ')
-      hand.rotation.y=sign*.25
-      hand.rotation.z=-sign*(.13+.035*shift)
+      hand.rotation.set(0,sign*.25,-sign*(.13+.035*shift))
+      handAnatomy(hand,p.effect)
+      hand.userData.crookedThumb=!!p.effect.crookedThumb
       for(const [i,finger] of fingers.entries()){
         finger.visible=i<4||p.effect.fingers===6
         if(id==='gu')finger.position.z=p.effect.fingers===6?23.5-i*12:21-i*14
@@ -203,5 +226,5 @@ export async function inspectionPerson(id,amber){
       }
     }
   }
-  return {root,pose,origin:face.origin}
+  return {root,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit}
 }

@@ -2,8 +2,7 @@
 // and prop transforms. All measurements here are in the actor's local units.
 import {Vector3} from '/three/three.module.js'
 import {depth} from '../core/gait.js'
-
-const up=Math.sqrt(1-depth*depth)
+import {palm,vertical as up} from './actor-contacts.js'
 const ink='#08131d',navy='#122b38',paper='#ffdc96',gold='#ffab46'
 const skin={
   zhou:['#eea660','#9f482b'],dad:['#cd7e47','#743a26'],
@@ -66,7 +65,7 @@ function leg(c,a,b,d,dir,near,id){
 function arm(c,part,id,holding){
   const [body,shade,light]=dyes[id]
   const {a,b,w,palm,sign}=part
-  const [lit,warm]=skin[id]
+  const [lit,warm]=part.gear==='amber'?['#e39143','#963d18']:part.gear==='blue'?['#689eb2','#253945']:skin[id]
   const rain=id==='gu',short=id==='zhou'
   const h=along(c,a,b)
   cut(c,ink,-48,-13,-17,-45,43,-21,54,h+7,-39,h+32,-57,h-45)
@@ -109,6 +108,10 @@ function arm(c,part,id,holding){
   cut(c,lit,-21,n-26,-33,n-14,-36,n+1,-26,n-4,-1,n-15)
   cut(c,ink,7,n+32,13,n+2,15,n+20)
   if(holding)cut(c,paper,-39,n-15,-22,n-26,-26,n-17)
+  if(part.gear==='towel'){
+    cut(c,paper,-28,n+12,32,n+6,36,n+68,-23,n+63)
+    cut(c,'#943722',-24,n+47,34,n+51,35,n+56,-24,n+51)
+  }
   c.restore()
 }
 
@@ -218,7 +221,7 @@ function tool(c,bone,project,type){
     cut(c,ink,-27,0,38,0,3,span*.31,28,span*.40,15,span*.45,11,span+8,-13,span+8,-13,span*.42)
     cut(c,gold,-16,1,-15,span+7,-9,span*.55)
   }else{
-    const a=project(bone,0,-23,0),b=project(bone,0,-119,0)
+    const a=project(bone,0,type==='phone'?30:-23,0),b=project(bone,0,type==='phone'?-58:-119,0)
     const span=along(c,a,b)
     if(type==='knife')cut(c,paper,-5,0,19,0,65,span,9,span)
     if(type==='phone'){
@@ -255,8 +258,8 @@ export function silhouette(c,rig,id,p,portrait){
   })).sort((a,b)=>a.d[2]-b.d[2])
   for(const [i,limb] of legs.entries())leg(c,limb.a,limb.b,limb.d,limb.dir,i===1,id)
   const arms=limbs.map(({arm,elbow,hand,sign})=>({
-    sign,
-    a:project(arm),b:project(elbow),w:project(hand),palm:project(hand,0,-49,5)
+    sign,gear:p.heatGear,
+    a:project(arm),b:project(elbow),w:project(hand),palm:project(hand,...palm)
   })).sort((a,b)=>a.a[2]-b.a[2])
   const holding=!!(p.holding||p.transfer)
   const behind=arm=>arm.a[2]<shoulders[2]-39||arm.w[2]<hip[2]-30

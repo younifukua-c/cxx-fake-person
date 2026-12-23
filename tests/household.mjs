@@ -1,24 +1,61 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/furniture'
+await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1440,height:810}})
-page.setDefaultTimeout(13000)
+page.setDefaultTimeout(30000)
 const faults=[]
 page.on('pageerror',e=>{faults.push(e.message);console.error(e.stack)})
 page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,300))})
 page.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
 const wait=n=>page.waitForTimeout(n)
-const shot=name=>page.screenshot({path:'.work/'+name+'.jpg',quality:95})
+const shot=name=>page.screenshot({path:output+'/'+name+'.jpg',quality:95})
 const press=k=>page.keyboard.press(k)
 const click=act=>page.locator('button[data-do="'+act+'"]:visible').first().click()
 const person=id=>page.locator('[data-person="'+id+'"]')
 async function select(id){
-  const point=await person(id).boundingBox()
-  await page.mouse.click(point.x+point.width/2,point.y+.47*point.height)
+  const spot=await page.waitForFunction(id=>{
+    const r=document.querySelector('[data-person="'+id+'"]').getBoundingClientRect()
+    for(const k of [.38,.25,.54,.62]){
+      const x=r.x+r.width/2,y=r.y+r.height*k
+      if(document.elementFromPoint(x,y)?.id==='stage')return [x,y]
+    }
+  },id)
+  await page.mouse.click(...await spot.jsonValue())
   await page.locator('#verbs strong').getByText(id==='mom'?'母亲':id==='dad'?'父亲':'来客').waitFor()
 }
+async function inspectHand(){
+  // Locate the visible hand on the actual animated mesh, then click it
+  // through the regular gesture handler, without revealing the clue.
+  await page.mouse.move(720,400)
+  await page.mouse.wheel(0,680)
+  const hit=await page.evaluate(async()=>{
+    const {Scene,Box3,Vector3}=await import('/three/three.module.js')
+    const saved=Scene.prototype.onBeforeRender
+    return new Promise(resolve=>{
+      Scene.prototype.onBeforeRender=function(renderer,scene,camera,...rest){
+        saved.call(this,renderer,scene,camera,...rest)
+        let target
+        this.traverseVisible(node=>{
+          if(!node.isMesh||node.userData.part!=='hand')return
+          const pt=new Box3().setFromObject(node,true).getCenter(new Vector3()).project(camera)
+          if(Math.abs(pt.y)<.85&&(!target||pt.x>target.x))target=pt
+        })
+        if(!target)return
+        Scene.prototype.onBeforeRender=saved
+        const r=document.querySelector('#stage').getBoundingClientRect()
+        resolve([r.x+(1+target.x)*r.width/2,r.y+(1-target.y)*r.height/2])
+      }
+      setTimeout(()=>{Scene.prototype.onBeforeRender=saved;resolve(null)},5000)
+    })
+  })
+  assert.ok(hit,'Expected a visible hand on the resident')
+  await page.mouse.click(...hit)
+}
 try{
-  await page.goto('http://127.0.0.1:2050/?seed=0')
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
   await page.waitForSelector('body[data-view=room]')
   await wait(800)
   await shot('live')
@@ -31,19 +68,23 @@ try{
     await select(id)
     await shot(id+'-talk')
     await click('watch')
-    await wait(650);await shot(id+'-close')
-    await press('f');await press('ArrowDown');await wait(470);await shot(id+'-detail')
-    await page.mouse.click(721,441);await click('ask-hand')
+    await page.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
+    await shot(id+'-close')
+    await inspectHand()
+    await wait(470);await shot(id+'-detail')
+    await click('ask-hand')
     await wait(650)
     assert.match(await page.locator('#line').textContent(),id==='mom'?/碗/:/钥匙/)
-    await press('Escape');await press('t');await click('ask-duty')
+    await press('t');await click('ask-duty')
     await wait(500)
     assert.match(await page.locator('#line').textContent(),id==='mom'?/切/:/枪/)
-    await page.mouse.click(660,633)
+    await press('Escape')
+    await page.waitForSelector('body[data-view=room]')
     await wait(2200)
   }
   await shot('after')
-  await select('gu');await click('watch');await wait(520)
+  await select('gu');await click('watch')
+  await page.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
   await shot('guest-inspection');await press('Escape')
   assert.deepEqual(faults,[])
   console.log('PASS autonomous activities, selected both parents, family portraits, close inspection and distinct lines, return to guest')

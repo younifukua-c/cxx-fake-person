@@ -44,6 +44,7 @@ async function libraryOpen(label){
  await click('#library')
  const btn=page.locator('#saved button').filter({hasText:label}).first()
  await btn.click()
+ await click('#editRecord')
  await page.waitForSelector('#files',{state:'hidden'})
 }
 try{

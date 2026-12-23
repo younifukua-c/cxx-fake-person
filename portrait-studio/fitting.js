@@ -1,6 +1,8 @@
 import * as T from '/three/three.module.js'
 import {bindBody} from './fitting-shape.js'
 import {trainingKit} from './training-kit.js'
+import {rays} from './hands.js'
+import {palmSurface} from './palm-surface.js'
 import {skinTint,surfaces} from './dermis.js'
 
 // The source head and body use different poses in the browser. Finish the
@@ -58,11 +60,13 @@ export async function fitting(actor){
  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
  geo.setAttribute('tailor',new T.Float32BufferAttribute(tailor,4))
  const mat=trainingKit(actor.bodyMaps)
+ const print=palmSurface(geo,mat,local,rays,0,data.xyz)
  const model=new T.Mesh(geo,mat)
  model.name='MetaHuman • LOD0 • 训练服'
  model.castShadow=model.receiveShadow=true
  const neck=actor.head.parent,spine=neck.parent,pelvis=spine.parent
  pelvis.add(model)
+ actor.hairFit.training=model
  // Reunite the two normals on each duplicated UV seam.
  const refs=new Map(),pairs=[]
  for(const [i,id] of data.source.entries()){
@@ -71,6 +75,7 @@ export async function fitting(actor){
  }
  const hand=new T.Vector3()
  function apply(v,parts){
+   print.update(v.palmSeed)
    shape(v,positions)
    finish(positions,v)
    positions.needsUpdate=true
@@ -103,5 +108,6 @@ export async function fitting(actor){
      part.traverse(child=>child.layers.set(on?2:0))
    }
  }
- return {apply,visible,model,hand:()=>model.localToWorld(hand.clone())}
+ const closeup=part=>model.localToWorld(new T.Vector3().fromBufferAttribute(positions,print[part]))
+ return {apply,visible,model,closeup,hand:()=>model.localToWorld(hand.clone())}
 }

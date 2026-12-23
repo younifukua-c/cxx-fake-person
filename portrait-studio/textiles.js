@@ -12,7 +12,13 @@ float repeatBand(float x,float n,float halfWidth){
  return stripe(mod(x+n*.5,n)-n*.5,halfWidth);
 }
 float arclength(vec3 p){
+ #if ZONE==3
+   // The back panel is continuous across the spine. Polar coordinates
+   // wrap there and give the relief shader a false sharp ridge.
+   return p.x+.12*p.z;
+ #else
  return atan(p.x,p.z)*length(p.xz);
+ #endif
 }
 float fieldPrint(vec3 p){
  vec3 a=p*.091;
@@ -57,6 +63,18 @@ vec3 decorate(vec3 p,vec3 source){
  vec3 gold=vec3(.65,.395,.16),silver=vec3(.55,.6,.62),ink=vec3(.012,.017,.021);
  #if ZONE==3
    c=dye*thread*mix(.93,1.2,grain)*(.89+.21*wrinkle);
+   // Wrap a whole number of repeats around a panel. A planar X projection
+   // makes a thin check swell into a white loop at the outside of a bent
+   // elbow. Keep the fold normals continuous by wrapping only the print.
+   #if FRONT==1
+     float turns=atan(p.x*.82,p.z+.001)/6.2831853;
+     float span=725.;
+   #else
+     float turns=atan(p.x,p.z+.001)/6.2831853;
+     float span=224.;
+   #endif
+   float period=cut==1.?55.:cut==3.?8.:cut==4.?19.:0.;
+   if(period>0.)uv.x=turns*period*floor(span/period+.5);
    if(cut==1.){
      vec2 b=mod(uv,55.)-27.5;
      c*=1.-.53*stripe(b.x,10.);c*=1.-.53*stripe(b.y,10.);
@@ -68,9 +86,6 @@ vec3 decorate(vec3 p,vec3 source){
    else if(cut==5.)c*=.84+.19*cos(1.35*uv.x);
    else if(cut==6.)c=mix(c,vec3(.67,.57,.39)*thread,repeatBand(y,71.,13.));
    else c*=.92+.15*cos(uv.x*3.)*cos(y*1.5)+.18*repeatBand(y+.04*uv.x,27.,.6);
-   #if FRONT==1
-     c*=1.-.54*f*stripe(u-9.,1.23);
-   #endif
    return c;
  #elif ZONE==4
    c=dye*thread*clamp(.44+sqrt(lum)*2.4,.52,1.73);
@@ -258,8 +273,42 @@ vec3 decorate(vec3 p,vec3 source){
    c=mix(c,vec3(.56,.15,.032)*thread,stripe(v+26.,6.));
    c*=1.-.4*smoothstep(31.,35.,v);
  }
+ if(cut==16.){
+   float cable=mod(uv.x,24.)-12.;
+   float twist=cos(y*.13+floor(uv.x/24.)*1.57);
+   float stitchY=y*1.76+abs(fract(uv.x*.24)-.5)*5.;
+   c*=.92+.14*sin(stitchY)+.13*cos(uv.x*1.48);
+   c*=1.+.19*stripe(abs(cable)-abs(twist)*6.,2.9)-.23*stripe(abs(cable)-9.,1.);
+   c*=1.-stripe(hem,24.)*(.32+.13*sin(uv.x*2.25));
+ }
  #if ZONE==1
-   if(cut==1.||cut==2.||cut==5.||cut==7.||cut==12.||cut>=14.){
+   if(cut==16.||cut==17.){
+     float inset=max(0.,(y-204.)*.43);
+     if(cut==16.){
+       vec3 flannel=vec3(.188,.058,.052)*thread*(1.-.54*repeatBand(x,24.,4.5))*(1.-.54*repeatBand(y,24.,5.));
+       flannel+=vec3(.1,.076,.056)*max(repeatBand(x+7.,24.,.58),repeatBand(y+7.,24.,.58));
+       c=mix(c,flannel,f*smoothstep(0.,2.,inset-u));
+       c=mix(c,dye*(.72+.12*sin(1.5*(y+u))),stripe(u-inset-7.,8.)*f);
+     }
+     c*=1.-f*.53*stripe(u-(cut==16.?inset:0.)-12.,1.3);
+     float button=length(vec2(x,mod(y-10.,46.)-23.));
+     float radius=cut==16.?6.4:4.2;
+     float buttons=f*(1.-smoothstep(radius-.55,radius+.5,button));
+     c=mix(c,mix(vec3(.083,.04,.026),gold,.2*stripe(button-radius+1.6,.63)),buttons);
+     if(cut==17.){
+       float top=105.-.06*u+2.*sin(x*.047);
+       float straps=stripe(u-63.+.036*(y-220.),7.3)*smoothstep(185.,215.,y);
+       float bib=stripe(u,72.)*(1.-smoothstep(206.,208.,y));
+       float apron=max(stripe(y-top,12.),(1.-smoothstep(top,top+2.,y))*smoothstep(-43.,32.,z));
+       apron=max(apron,max(straps,bib)*f);
+       vec3 linen=vec3(.52,.323,.183)*thread*fold*(.93+.12*wrinkle+.065*cos(.13*x));
+       linen*=1.-.29*stripe(y-top-11.,1.2)-.25*stripe(y-top+11.,1.25)-.28*stripe(y-201.,1.1);
+       float pocket=max(u-56.,abs(y+17.)-49.);
+       linen*=1.-.48*stripe(pocket,1.4)-.15*stripe(pocket+4.,.62)*stitch;
+       c=mix(c,linen,apron);
+     }
+   }
+   if(cut==1.||cut==2.||cut==5.||cut==7.||cut==12.||cut==14.||cut==15.){
      c=mix(c,ink,f*stripe(zip,6.6));
      c=mix(c,cut==5.?gold:silver,f*stripe(zip,2.24)*(.5+.46*stitch));
      c*=1.-.31*stripe(abs(zip)-9.,.82)*f*stitch;
@@ -298,9 +347,9 @@ export function fabricShader(mat,zone,front,uniforms){
          transformed.xz*=1.-tuck*.37;
          transformed.y-=25.*tuck;
        }
-       if(cut==3.||cut==10.||cut==13.||cut==14.){
+       if(cut==3.||cut==10.||cut==13.||cut==14.||cut==17.){
          float tail=1.-smoothstep(-50.,38.,patternPoint.y);
-         transformed.y-=tail*(cut==13.?127.:cut==3.?91.:49.);
+         transformed.y-=tail*(cut==13.?127.:cut==3.?91.:cut==17.?83.:49.);
          transformed.xz*=1.+.1*tail;
        }`:''}`:''}
      `)
@@ -315,7 +364,12 @@ export function fabricShader(mat,zone,front,uniforms){
        vec3 bumpGrad=sign(fdet)*(dFdx(relief)*rx+dFdy(relief)*ry);
        normal=normalize(normal-bumpGrad/max(.001,abs(fdet)));
      `)
-     .replace('#include <alphamap_fragment>',`
+     // Dye the cloth before the shared shirt shader draws the placket,
+     // lining and yoke, including for light fabric variants.
+     .replace(zone===3?'#include <color_fragment>':'#include <alphamap_fragment>',zone===3?`
+       #include <color_fragment>
+       diffuseColor.rgb=decorate(dressPoint,diffuseColor.rgb);
+     `:`
        diffuseColor.rgb=decorate(dressPoint,diffuseColor.rgb);
        #include <alphamap_fragment>
      `)

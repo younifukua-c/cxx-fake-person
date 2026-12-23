@@ -1,10 +1,16 @@
 import {huntingProp} from './hunting-prop.js'
 import {wardrobe} from './miniature-fabric.js'
-import {dress,legClothes,sleeves} from './miniature-costume.js'
+import {dress,miniatureLeg,sleeves} from './miniature-costume.js'
 import {headSculpt,faceData} from './miniature-head.js'
 import {joint as group,batchParts} from './sculpt.js'
 import * as T from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {miniatureGrip} from './miniature-grip.js'
+import {miniaturePhone} from './miniature-phone.js'
+import {portraitPass} from './identity-photo.js'
+import {kitchenTools,placeSoup} from './miniature-kitchen.js'
+import {projectBowl} from './actor-contacts.js'
+import {kitchenTextiles} from './kitchen-textiles.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
 const {sin}=Math
@@ -12,13 +18,11 @@ const amber=new URLSearchParams(location.search).get('figures')!=='olive'
 
 function model(scene,id,maps,w){
   const rig=actorRig(scene,id)
-  const {root,pelvis,spine,head,limbs,rifle,bowl,ladle,handset,knife}=rig
+  const {root,pelvis,spine,head,limbs,rifle,handset}=rig
   rig.expression=headSculpt(head,id,maps)
   rig.drape=dress(spine,pelvis,id,w)
-  for(const limb of limbs){
-    legClothes(limb,w)
-    sleeves(limb,id,w)
-  }
+  const shoes=limbs.map(limb=>miniatureLeg(limb,w))
+  const hands=limbs.map(limb=>sleeves(limb,id,w))
   batchParts(root)
   function prop(holder,size,position,color){
     const o=new T.Mesh(new T.BoxGeometry(...size),new T.MeshStandardMaterial({color}))
@@ -26,11 +30,28 @@ function model(scene,id,maps,w){
     return o
   }
   huntingProp(rifle)
-  bowl.add(new T.Mesh(new T.CylinderGeometry(79,47,54,24),new T.MeshStandardMaterial({color:0xe1d9bd})))
-  prop(ladle,[10,161,10],[0,-58,10],0xad7234)
-  prop(handset,[58,117,14],[0,-47,8],0x0c1113)
-  prop(knife,[6,38,104],[0,-34,34],0xb3b1a5)
-  return rig.update
+  const kitchen=kitchenTools(rig,hands)
+  const protective=kitchenTextiles(rig,hands)
+  handset.position.set(0,-47,8)
+  prop(handset,[55,110,7.8],[0,0,0],0x0c1113)
+  const fit=miniatureGrip(rig,hands)
+  const phone=miniaturePhone(rig,hands)
+  const update=(person,dt)=>{
+    kitchen.prepare()
+    phone.prepare(person.effect)
+    rig.update(person,dt)
+    if(person.gait){
+      pelvis.updateMatrix()
+      shoes.forEach((plant,i)=>plant(person.gait.legs[i].lift))
+    }
+    fit()
+    phone.finish()
+    kitchen.fit()
+    protective(person)
+    projectBowl(person,rig)
+    if(!rifle.visible&&(person.holding||person.transfer))return {p:person,rig}
+  }
+  return {update,rig}
 }
 
 // Render the four articulated actors into separate cells of one transparent
@@ -66,19 +87,36 @@ export async function cast(){
   let cell=0,tall=0
   const cells=ids.map((_,i)=>group(scene,(i-1.5)*1275))
   const variants=cells.map(()=>new Map())
-  function pose(p,dt){
+  function variant(p){
     const slot=ids.indexOf(p.id)
     const key=p.profile.appearance.model
     const cache=variants[slot]
     if(!cache.has(key)){
       const node=group(cells[slot])
-      cache.set(key,{node,update:model(node,key,maps,clothing[key])})
+      cache.set(key,{node,...model(node,key,maps,clothing[key])})
     }
     for(const [name,item] of cache)item.node.visible=name===key
-    cache.get(key).update(p,dt)
+    return cache.get(key)
   }
+  const photo=portraitPass(renderer)
   let last=-1
   return {
+    portrait(p){
+      // Use the same dressed miniature, including the selected colourway.
+      const {node,rig:{root,pelvis,spine,head}}=variant(p)
+      const bones=[root,pelvis,spine,head],rotations=bones.map(o=>o.quaternion.clone())
+      const position=pelvis.position.clone()
+      try{
+        for(const bone of bones)bone.rotation.set(0,0,0)
+        pelvis.position.set(0,654,0)
+        head.rotation.x=.03
+        return photo(node,1104,377,-.18)
+      }finally{
+        pelvis.position.copy(position)
+        bones.forEach((bone,i)=>bone.quaternion.copy(rotations[i]))
+        node.updateWorldMatrix(true,true)
+      }
+    },
     frame(people,magnification=1){
       // Increase actor resolution only at close zoom. Keep the same world
       // extent and never change a foot position as resolution changes.
@@ -91,7 +129,12 @@ export async function cast(){
       const t=people[0].elapsed
       const dt=last<0||t<last?.12:Math.min(t-last,.12)
       last=t
-      for(const p of people)pose(p,dt)
+      const carriers=[]
+      for(const p of people){
+        const meal=variant(p).update(p,dt)
+        if(meal)carriers.push(meal)
+      }
+      placeSoup(carriers)
       renderer.render(scene,camera)
     },
     paint(c,p,h){

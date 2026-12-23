@@ -1,17 +1,30 @@
-import {furniture} from './furniture.js'
+import {seats} from './furniture.js'
 import {level,porch,stops,feet} from './room.js'
 import {eventLoop} from './events.js'
 import {human} from './humans.js'
 import {night} from './catalog.js'
+import {atGate,yard,moveZone,samePlace} from './grounds.js'
+import {canMeet} from './conversation.js'
+import {endTalk} from './small-talk.js'
+
+// Human modelling pass. Apply at new-game creation only, before any
+// scatter. Keep authored probabilities, replay fixtures and saves intact.
+export function newHousehold(seed,classic=false){
+  const roles={}
+  for(const slot of Object.keys(night.cast)){
+    if(night.humanOnly||(!classic&&slot==='zhou'))roles[slot]={traits:[]}
+  }
+  return household(seed,roles)
+}
 
 export function household(seed=0,roles={}){
-  const people={}
+  const people={},all=[]
   for(const slot of Object.keys(night.cast)){
     const start=slot==='zhou'?{start:stops.visitor,heading:-.52}:{}
-    people[slot]=human(slot,{seed,...start,...roles[slot],area:slot==='gu'?porch:level})
+    people[slot]=human(slot,{seed,...start,...roles[slot],area:slot==='gu'?porch:level,occupants:all})
+    all.push(people[slot].person)
   }
   const player=people.zhou
-  const all=Object.values(people).map(h=>h.person)
   const events=eventLoop(seed,people)
   for(const p of all)p.onComplete=effects=>events.apply(effects,p.id)
   function tick(dt,step){
@@ -21,7 +34,8 @@ export function household(seed=0,roles={}){
     }
   }
   function pick(x,y){
-    return all.filter(p=>p!==player.person&&!p.absent&&!(p.visibility<.42)).sort((a,b)=>b.y-a.y)
+    return all.filter(p=>p!==player.person&&!p.absent&&!p.private&&!(p.visibility<.42)).sort((a,b)=>b.y-a.y)
+      .filter(p=>samePlace(player.person,p)||player.person.zone==='yard'&&p.zone==='outside')
       .find(p=>Math.abs(p.x-x)<44&&y>feet(p)-p.height*.94&&y<feet(p)+10)
   }
   function admit(){
@@ -29,27 +43,48 @@ export function household(seed=0,roles={}){
     const state=guest.memory.state
     if(state.admitted||!state.asked.has('sign')||state.over)return false
     state.admitted=true
+    if(guest.zone==='outside'){
+      guest.daily=false
+      moveZone(people.gu,'hall',[1391,815],-2.2)
+    }
     if(guest.profile.afterAdmission?.length)people.gu.changeRoutine(guest.profile.afterAdmission,level)
     return true
   }
-  function approach(id,done){
+  function approach(id,done,cancel=()=>{},retries=4){
     const other=people[id],who=other.person
-    other.attend(player.person,10)
+    if(who.absent||who.private||player.person.private)return cancel()
+    if(who.zone==='outside'){
+      if(atGate(player.person)){
+        player.stop()
+        player.face(who);other.attend(player.person,6)
+        done()
+      }else cancel()
+      return
+    }
+    if(!samePlace(player.person,who))return cancel()
     const arrive=()=>{
+      if(!canMeet(player.person,who)){
+        if(retries)return approach(id,done,cancel,retries-1)
+        return cancel()
+      }
+      endTalk({people,player},who)
       player.face(who)
+      // A resident may have just resumed walking after a chat. Stop at
+      // speaking distance even if the normal attention delay hasn't elapsed.
       other.attend(player.person,6)
+      if(who.walking)other.stop()
       done()
     }
     const outside=id==='gu'&&!who.memory.state.admitted
-    const seat=furniture[who.seat]?.seat
+    const seat=seats[who.seat]
     const distance=seat?Math.hypot(seat.approach[0]-player.person.x,seat.approach[1]-player.person.y):
       outside?Math.hypot(stops.visitor[0]-player.person.x,stops.visitor[1]-player.person.y):
       Math.hypot(who.x-player.person.x,who.y-player.person.y)
-    if(distance<(outside||seat?26:165)){
+    if(distance<(outside||seat?26:165)&&canMeet(player.person,who)){
       player.stop();arrive();return
     }
-    const point=seat?seat.approach:outside?stops.visitor:
-      who.id==='mom'&&who.y<260?stops.mother:
+    const point=who.zone==='yard'?yard.nearest([who.x-76,who.y+18]):seat?seat.approach:outside?stops.visitor:
+      who.y<260&&who.x<805?stops.mother:
       level.nearest([who.x+(who.x<850?81:-81),who.y+26])
     player.go(point,arrive)
   }

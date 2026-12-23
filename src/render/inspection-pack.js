@@ -24,7 +24,7 @@ export function satchel(pack,map){
 function strap(pack,s,webbing,brass){
   const path=new T.CatmullRomCurve3([
     [105,54,-146],[137,134,-52],[140,166,16],[127,214,63],[108,273,83],
-    [99,318,76],[101,352,46],[102,365,8],[102,361,-31],[96,339,-76],[89,282,-122]
+    [99,318,76],[101,346,46],[102,355,8],[102,351,-31],[96,337,-76],[89,282,-122]
   ].map(([x,y,z])=>new T.Vector3(s*x,y,z)))
   const pos=[],idx=[],uv=[],axis=new T.Vector3(1,0,0)
   const ticks=116
@@ -46,8 +46,9 @@ function strap(pack,s,webbing,brass){
   }
   const geo=topology(pos,idx)
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  mesh(pack,geo,webbing)
+  mesh(pack,geo,webbing).userData.part='strap'
   const frame=joint(pack,s*108,273,87)
+  frame.userData.part='strap'
   frame.rotation.set(.12,s*.53,s*.22)
   const corners=[[-17,-12],[17,-12],[20,-10],[20,10],[17,12],[-17,12],[-20,10],[-20,-10],[-17,-12]]
   seam(frame,brass,2,corners.map(([x,y])=>[x,y,2]))

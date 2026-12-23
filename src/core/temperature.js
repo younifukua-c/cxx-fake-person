@@ -1,0 +1,131 @@
+// Temperatures are simulated in °C and game minutes. Only thermal events
+// are stored; reading a value or switching cameras never advances the clock.
+const climates={
+  spring:[12,6,.72],summer:[25,6,.66],autumn:[10,7,.77],winter:[-3,5,.83]
+}
+export const seasons=Object.keys(climates)
+const clamp=x=>Math.max(0,Math.min(1,x))
+const at=s=>1440*(s.day-1)+s.minute
+const outside=new Set(['garden','barn','pen','shed','gate','home'])
+// Thermal inertia in game minutes. Surfaces near the fire and on the
+// outside wall use a blend of their local heat sources.
+const lag={stove:55,store:100,tea:42,desk:75,drawer:68,sofa:34,table:46,
+  garden:180,barn:90,pen:60,shed:80,gate:12,exit:45,home:70}
+export function climate(s,minute=s.minute){
+  const season=Object.hasOwn(climates,s.life?.season)?s.life.season:'autumn'
+  const [base,range,moisture]=climates[season]
+  const sun=Math.cos((minute-870)*Math.PI/720)
+  const frost=s.weather?.id==='frost',rain=s.day===1||['leak','flood'].includes(s.weather?.id)
+  const yard=base+range*sun-(frost?9:rain?3:0)
+  const hall=18+.29*(yard-10)+(s.life?.fire||frost&&s.weather.prepared?4:0)
+  return {season,yard,hall,humidity:clamp(moisture+(rain?.1:0)-.055*sun),sun}
+}
+export function setSeason(s,id){
+  if(!Object.hasOwn(climates,id)||!s.life||climate(s).season===id)return false
+  settleFood(s)
+  s.life.season=id
+  return true
+}
+export function lightFire(s,on){
+  if(!s?.life)return
+  settleFood(s)
+  const start=surface(s,'stove')
+  s.life.fire=on
+  s.life.hearth={start,at:at(s)}
+}
+export function switchOn(s,id){
+  if(!s?.life||!['radio','tv'].includes(id))return
+  const devices=s.life.devices??={}
+  devices[id]??=at(s)
+}
+export const currentMeal=s=>s.life?.plan?.meals?.find(m=>m.began!=null&&!m.done&&!m.cleaned)
+export function temperature(s,id,air=climate(s)){
+  const region=outside.has(id)?'yard':'hall'
+  const room=lag[id]?climate(s,s.minute-lag[id])[region]:air[region]
+  if(id==='stove'){
+    const f=s.life?.hearth
+    const target=s.life?.fire?148:room+4
+    return f?target+(f.start-target)*Math.exp(-Math.max(0,at(s)-f.at)/(s.life.fire?6:34)):target
+  }
+  if(id==='kitchen'||id==='pot'){
+    const m=currentMeal(s)
+    if(m?.lift)return cooling(s,m.lift.contact,m.lift.at,s.minute,23)
+    if(m)return foodTemperature(s,m)
+    return s.day===1&&s.life?.simmer!=null?cooling(s,91,s.life.simmer,s.minute,26):room
+  }
+  if(id==='exit')return (air.yard+room)/2
+  if(id==='fire')return room+(temperature(s,'stove',air)-room)*.05
+  if(id==='table'&&currentMeal(s)?.ready!=null)return room+.08*(foodTemperature(s,currentMeal(s))-room)
+  if(id==='garden'||id==='barn'||id==='shed')return air.yard+2*Math.max(0,air.sun)
+  if(id==='gate')return air.yard+8*Math.max(0,air.sun)
+  const since=s.life?.devices?.[id]
+  if(since!=null)return room+(id==='tv'?13:6)*(1-Math.exp(-Math.max(0,at(s)-since)/8))
+  return room
+}
+export function surface(s,id,air=climate(s)){
+  const value=temperature(s,id,air)
+  if((id==='pot'||id==='kitchen')&&!currentMeal(s)?.lift)return Math.min(value,air.hall+.81*(value-air.hall))
+  return value
+}
+
+// A deep pot retains heat longer than a shallow serving dish or individual bowl.
+// Sample the ambient curve on a fixed grid independent of frame rate.
+export function cooling(s,start,from,to,tau,zone='hall'){
+  let value=start
+  for(let t=from;t<to;){
+    const bucket=Math.floor(t/10)*10
+    const end=Math.min(to,bucket+10)
+    const air=climate(s,bucket+5)[zone]
+    value=air+(value-air)*Math.exp(-(end-t)/tau)
+    t=end
+  }
+  return value
+}
+export function foodTemperature(s,m,now=s.minute){
+  if(m.heat)return cooling(s,m.heat.value,m.heat.time,now,m.ready!=null?32:58)
+  if(m.ready!=null)return cooling(s,84,m.ready,now,32)
+  const air=climate(s,now).hall
+  const progress=(now-m.began)/m.minutes
+  return air+(94-air)*clamp((progress-.3)/.51)
+}
+export function portionTemperature(s,m,id){
+  const served=m.portions?.[id]
+  return served?cooling(s,served.value,served.time,s.minute,13):foodTemperature(s,m)
+}
+export function settleFood(s){
+  const m=currentMeal(s)
+  if(!m?.heat)return
+  m.heat={time:s.minute,value:foodTemperature(s,m)}
+  for(const id of Object.keys(m.portions??{})){
+    m.portions[id]={time:s.minute,value:portionTemperature(s,m,id)}
+  }
+}
+export function steamLevel(celsius,air,outdoors=false){
+  const ambient=outdoors?air.yard:air.hall
+  const excess=celsius-ambient
+  const wet=clamp((air.humidity-.42)*1.7)
+  return clamp((excess-17+wet*7)/56)*clamp((celsius-29)/36)*
+    clamp(.68+wet*.29+(19-ambient)*.014)
+}
+
+export function kitchenHeat(s,people){
+  const air=climate(s),m=currentMeal(s)
+  const result={air,pot:0,table:0,portions:{},served:m?.ready!=null,
+    cooking:m&&m.ready==null&&m.service?.phase!=='table'&&s.minute>=m.began+m.minutes*.3}
+  if(!m){
+    if(s.day===1&&s.life?.simmer!=null){
+      result.pot=steamLevel(temperature(s,'pot',air),air)
+      result.cooking=result.pot>0
+    }
+    return result
+  }
+  const food=foodTemperature(s,m),mist=steamLevel(food,air)*(m.moisture??1)
+  if(m.ready!=null){
+    result.table=mist
+    for(const p of people){
+      if(p.task==='eat'&&m.ate.includes(p.id))result.portions[p.id]=steamLevel(portionTemperature(s,m,p.id),air)*(m.moisture??1)
+    }
+  }else if(m.service?.phase==='table')result.portions[m.service.who]=mist
+  else result.pot=mist
+  return result
+}

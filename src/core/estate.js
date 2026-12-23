@@ -57,7 +57,7 @@ export function dawn(s){
   if(!s.ending&&s.day===1)discover(s,'dawn')
   if(s.land.length===3&&lines.some(line=>line.amount))discover(s,'harvest')
   record(s,{kind:'night',outcome:detail.outcome,amount:delta})
-  s.day++;s.minute=420;s.explored=[]
+  s.day++;s.minute=s.life?325:420;s.explored=[]
   prepareTrader(s)
   s.weather=forecast(s)
   if(s.ending)discover(s,s.ending)

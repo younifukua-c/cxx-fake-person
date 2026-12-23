@@ -2,9 +2,9 @@ import {perception} from '../core/senses.js'
 import {W,H} from './lens.js'
 
 export function lightLevel(s){
-  if(!s)return 0
-  if(s.minute<1080)return 0
-  return Math.min(1,.38+(s.minute-1080)/520+s.day*.022)
+  if(!s)return .57
+  const dusk=Math.min(1,Math.max(0,(s.minute-1050)/255,(430-s.minute)/135))
+  return .41+.53*dusk
 }
 
 // Low-resolution falloff mask. The character alpha and the visible cone
@@ -16,7 +16,9 @@ export function lamp(){
   let key=''
   return (ctx,observer,level)=>{
     if(!level)return
-    const next=[Math.floor(observer.x/3),Math.floor(observer.y/3),Math.round(observer.heading*90),level.toFixed(2)].join()
+    const n=observer.nature
+    const next=[Math.floor(observer.x/3),Math.floor(observer.y/3),Math.round((observer.gaze??observer.heading)*90),level.toFixed(2),
+      n?.sight,n?.field,n?.alert,observer.condition].join()
     if(key!==next){
       const pt={x:0,y:0}
       for(let i=0;i<pixels.data.length;i+=4){

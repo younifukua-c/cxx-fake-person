@@ -1,0 +1,58 @@
+import {initial,validate} from './schema.js'
+import {ensemble} from './clothes.js'
+import {allRegions} from './anatomy.js'
+import {patrolFeatures} from './features.js'
+
+// A studio study is an independent document. No cast, encounter or trait
+// object travels into the studio, and choosing a study never advances a seed.
+const presets={
+ dad:{
+   name:'周建山',role:'父亲',story:'退休巡山员，和家人商定过回家敲门的暗号。',
+   parts:{...ensemble('hearth'),hair:'Hair_S_BrushCut',beard:'ranger',specs:'boston',metal:'night',skin:'field'},
+   spectacles:{tall:-49,curve:-23,gauge:-39,level:-69,spread:-64},
+   values:{...allRegions(100),years:64,wear:36,width:9,head:1,chinWidth:33,jaw:25,jawY:-12,lowerThird:11,
+     chinPad:16,cheek:37,cheekDrop:41,masseter:18,hollow:12,jowl:22,temple:-16,glabella:24,
+     brow:13,browPinch:-19,browHair:3,browSize:-13,browArc:-19,eyeOpen:7,tilt:-12,outerHook:-9,hood:24,tearTrough:21,
+     lidFold:26,bags:-14,shadow:-57,bridge:19,hump:20,noseLength:16,wing:14,lip:-21,corners:-32,mentalCrease:23,
+     grey:18,salt:46,strand:5,beardGrey:32,beard:-13,beardLength:-24,beardJaw:-18,beardChin:-17,
+     volume:-8,sweep:5,fringe:-5,shine:-24,crown:-17,fly:22,templeHair:27,
+     fold:32,foreheadLines:63,crow:41,frown:52,spots:25,moisture:-96,age:15,
+     neck:5,neckY:-27,body:7,shoulders:6,slope:24,back:22,waist:27,belly:20,hands:11,handAge:16}
+ },
+ mom:{
+   name:'沈兰',role:'母亲',story:'开过小饭馆，平时做饭，记得家里的每一只旧碗。',
+   parts:{...ensemble('plum'),gender:'female',hair:'Hair_S_LowPonytail',beard:'clean',skin:'natural'},
+   values:{...allRegions(-100),years:58,wear:12,head:5,length:-36,width:33,lowerThird:-38,chin:-25,
+     jaw:49,cheekY:12,cheekDrop:38,cheek:-20,malarPad:53,hollow:-80,mid:22,chinPad:-15,jowl:54,
+     brow:13,browPinch:38,browDepth:-36,browArc:16,browSize:-48,browTail:-21,glabella:-51,tilt:16,outerHook:2,
+     eyeOpen:9,eyeSpan:9,eyeHeight:-21,lidTop:17,lidFold:12,lowerRoll:19,hood:8,tearTrough:-11,
+     noseLength:-24,nose:-32,bridge:-38,wing:-9,tipWidth:-7,lip:-17,lipTone:16,mouth:2,corners:18,smileArc:10,cornerHook:8,lipArc:-4,cornerReach:6,
+     grey:-9,volume:16,curl:25,fly:14,salt:9,strand:9,hue:12,shine:-33,blush:13,tone:23,freckle:-47,shadow:-16,
+     fold:8,marionette:-46,crow:62,foreheadLines:72,normal:-12,moisture:-99,browHair:-45,age:31,beardGrey:-28,
+     neckY:-47,body:2,torso:-38,legs:-58,arm:-15,shoulders:-5,slope:25,waist:32,belly:9,stance:-27,foot:-21,hands:-16}
+ },
+ gu:{
+   name:'顾卫东',role:'访客',story:'从山洪中绕路赶来，手机摔坏，惦记独自在家的女儿。',
+   parts:{...ensemble('ranger'),hair:'Hair_M_SideSweptFringe',beard:'patrol',skin:'dew'},
+   values:{...patrolFeatures,years:42,wear:31,head:-6,width:-11,hollow:33,cheek:28,cheekY:11,cheekBias:7,
+     brow:-17,browDepth:21,glabella:16,browPinch:-12,browHair:-22,browSize:-24,depth:12,tearTrough:17,shadow:10,
+     eyeOpen:-18,outerReach:23,lidTop:-10,noseLength:8,bridge:11,nose:9,wing:14,
+     corners:-5,smileArc:13,cornerHook:11,smirk:14,lip:-10,jaw:3,chinWidth:8,chinOut:15,
+     grey:1,salt:9,curl:65,volume:7,fringe:-32,density:-18,shine:26,fly:66,ends:33,nape:-23,sweep:-21,beardLip:-18,beardChin:-19,beardSide:17,
+     fold:8,freckle:14,normal:7,moisture:28,spec:-21,rough:14,neckY:-57,body:-13,shoulders:14,waist:-28,arm:8,legs:12}
+ }
+}
+export const castKeys=Object.keys(presets)
+export function study(key){
+ const {parts,values,name,story}=presets[key]
+ const doc=initial(key)
+ Object.assign(doc.fitting.specs,presets[key].spectacles)
+ return validate({...doc,name,parts:{...doc.parts,...parts},values:{...doc.values,...values},story:{ops:[{insert:story+'\n'}]}})
+}
+export const castTitles=Object.fromEntries(castKeys.map(k=>[k,presets[k].role]))
+export function fork(source){
+ const next=validate(source)
+ const suffix=' · 副本'
+ next.name=next.name.replace(/ · 副本$/u,'').slice(0,42-suffix.length).replace(/[\uD800-\uDBFF]$/u,'')+suffix
+ return next
+}

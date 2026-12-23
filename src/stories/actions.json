@@ -1,4 +1,9 @@
 {
+  "eat":     {"label":"吃饭", "pose":"drink"},
+  "wash":    {"label":"洗漱", "pose":"inspect"},
+  "dishes":  {"label":"洗碗", "pose":"dishes"},
+  "tend":    {"label":"照看牲畜", "pose":"look"},
+  "chat":    {"label":"闲谈", "pose":"listen"},
   "clean":   {"label":"擦拭猎枪", "pose":"clean", "requires":{"firearms":1}},
   "watch":   {"label":"检查门闩", "pose":"watch"},
   "warm":    {"label":"添柴", "pose":"warm"},

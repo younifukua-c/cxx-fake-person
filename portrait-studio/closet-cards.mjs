@@ -35,6 +35,7 @@ try{
  })
  for(const [slot,items] of Object.entries({...closet,set:closet.jacket})){
    for(const id of Object.keys(items)){
+     if(process.argv.length>2&&!process.argv.slice(2).includes(id))continue
      const raw=await p.evaluate(([slot,recipe])=>window.renderSlot(slot,recipe),[slot,slot==='set'?ensemble(id):{[slot]:id}])
      if(errors.length)throw Error('Shader compilation failed')
      await writeFile(new URL((slot==='set'?'set':'')+id+'.webp',dir),Buffer.from(raw,'base64'))

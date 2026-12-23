@@ -5,6 +5,18 @@ const additive=()=>({
   merge:(total,n)=>total+n
 })
 export const effects={
+  crookedThumb:{
+    initial:false,
+    valid:value=>value===true,
+    accepts:p=>!!p.appearance?.hands&&['left','right'].includes(p.appearance.phoneHand),
+    merge:()=>true
+  },
+  swappedHands:{
+    initial:false,
+    valid:value=>value===true,
+    accepts:p=>!!p.appearance?.hands,
+    merge:()=>true
+  },
   fingers:{
     initial:5,
     valid:n=>n===6,

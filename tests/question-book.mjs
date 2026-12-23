@@ -1,0 +1,58 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/life'
+await mkdir(output,{recursive:true})
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
+const p=await browser.newPage({viewport:{width:1440,height:810}})
+const errors=[]
+p.setDefaultTimeout(21000)
+p.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+const key=k=>p.keyboard.press(k)
+const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:output+'/book-'+name+'.jpg',quality:96})}
+const go=path=>p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/'+path)
+const item=k=>p.locator('#choices [data-do="'+k+'"]')
+const book=p.locator('#choices[data-book]')
+const search=book.locator('input')
+const tab=k=>book.locator('[data-group='+k+']').click()
+try{
+  await go('?seed=0')
+  await p.waitForSelector('body[data-view=room]')
+  await key('t')
+  await book.locator('.identityImage canvas').waitFor()
+  await shot('room')
+  await tab('check')
+  await book.locator('[data-photo=both]').click()
+  await book.locator('.identityImage canvas').nth(1).waitFor({timeout:65000})
+  await shot('compare')
+  assert.equal(await p.locator('body').getAttribute('data-view'),'room')
+  await book.locator('[data-photo=detail]').click()
+  await search.fill('姓名')
+  await shot('found')
+  await item('ask-work').click()
+  await key('e')
+  await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]',{timeout:60000})
+  await p.mouse.move(720,370);await p.mouse.wheel(0,-420)
+  await key('t')
+  await book.waitFor()
+  await shot('inspect')
+  await tab('act')
+  await shot('action')
+  await key('Escape');await key('Escape')
+  await p.waitForSelector('body[data-view=room]')
+  await go('?seed=1&lang=en-US')
+  await p.waitForSelector('body[data-view=room]')
+  await key('t');await book.waitFor()
+  await search.focus()
+  await p.keyboard.type('name')
+  await shot('english')
+  await item('ask-work').click()
+  await p.getByText(/forest ranger/).first().waitFor()
+  assert.deepEqual(errors,[])
+  console.log('PASS 2.5D, 3D, comparison, room, live inspection, keyword search and English prompts')
+}catch(e){
+  await shot('fail')
+  console.log(errors,(await p.locator('body').innerText()).slice(-450))
+  throw e
+}finally{await browser.close()}

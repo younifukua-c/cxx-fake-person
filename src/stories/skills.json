@@ -1,4 +1,6 @@
 {
+  "tracking":  {"label":"追踪"},
+  "verify":    {"label":"约定核验"},
   "firearms":   {"label":"枪械使用"},
   "cooking":    {"label":"烹饪"},
   "planting":   {"label":"种植"},

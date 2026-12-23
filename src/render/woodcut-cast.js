@@ -1,6 +1,7 @@
 import {portraitFor} from './woodcut-portrait.js'
 import {Group} from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {projectBowl} from './actor-contacts.js'
 import {silhouette} from './woodcut-puppet.js'
 
 // One reusable print surface for the whole cast. Its alpha mask is the
@@ -41,6 +42,7 @@ export function woodcutCast(faces){
         cast.set(p.id,actor)
       }
       actor.rig.update(p,dt)
+      projectBowl(p,actor.rig)
     }
   }
   function paint(c,p,h){

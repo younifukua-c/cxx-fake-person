@@ -27,7 +27,8 @@ function badge(el,p,left,top,occupied){
   el.style.setProperty('--raise',lift/W*100+'cqw')
 }
 const icons=[
-  ['kitchen','stove','kitchen',693,205],['drawer','drawer','cabinet',1005,399],
+  ['tv','screen','book.device.tv',891,412],['radio','radio','book.device.radio',1337,514],
+  ['kitchen','stove','kitchen',649,193],['drawer','drawer','cabinet',1005,399],
   ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
 ]
 
@@ -37,7 +38,7 @@ export function mountOverlay(slots){
   for(const button of document.querySelectorAll('#verbs button'))button.lastChild.textContent=msg(button.dataset.do)
   $('[data-do="pause"]').setAttribute('aria-label',msg('pause'))
   for(const el of document.querySelectorAll('i[data-icon]'))el.innerHTML=icon(el.dataset.icon)
-  $('#props').innerHTML=icons.map(([name,shape,text])=>`<button data-item="${name}" aria-label="${msg(text)}">${icon(shape)}<span>${msg(text)}</span></button>`).join('')
+  $('#props').innerHTML=icons.map(([name,shape,text])=>`<button data-item="${name}" aria-label="${msg(text)}">${['tv','radio'].includes(name)?'<i></i>':icon(shape)}<span>${msg(text)}</span></button>`).join('')
   for(const id of slots){
     const el=document.createElement('button')
     el.dataset.person=id
@@ -54,14 +55,15 @@ export function positions(frame,world,pointed,panel,elapsed){
   $('#residents').classList.toggle('identifying',showNames)
   for(const p of world.all){
     const el=subjects[p.id]
-    el.hidden=!!p.absent||p.visibility<.42
+    el.hidden=!!p.absent||!!p.private||p.visibility<.42||
+      (world.player.person.zone==='yard')!==['yard','outside'].includes(p.zone)
     if(el.hidden)continue
     el.style.left=(x+p.x*scale)/W*100+'%'
     el.style.top=(y+feet(p)*scale)/H*100+'%'
     el.style.width=82*scale/W*100+'%'
     el.style.height=height(p)*scale/H*100+'%'
     const selected=pointed===p.id
-    const reason=p.reactionLabel||(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))
+    const reason=p.reactionLabel||p.dailyLabel||(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))
     const name=displayName(p)
     if(showNames)badge(el,p,x+p.x*scale,y+(feet(p)-1.08*height(p))*scale,occupied)
     const title=showNames?name:p.id==='zhou'?msg('player'):name+' · '+reason
@@ -94,15 +96,13 @@ export function alignToPerson(frame,p,hideStore){
   }
 }
 
-export function describeView(view,film,rounds){
+export function describeView(view,rounds){
   identify(false)
   document.body.dataset.view=view
   const close=view==='close'
-  $('#return').innerHTML=icon('back')+(film?msg('stopInspect'):msg('returnHall'))+' <kbd>Esc</kbd>'
-  $('#help').innerHTML=film?msg('inspectHelp'):
-    close?msg('portraitHelp'):
-      msg('roomHelp')
-  $('#action').innerHTML=film?btn('back',msg('resumeAction')+icon('walk')):
+  $('#return').innerHTML=icon('back')+msg('returnHall')+' <kbd>Esc</kbd>'
+  $('#help').innerHTML=close?msg('inspect.orbitHelp'):msg('roomHelp')
+  $('#action').innerHTML=
     (close?btn('talk',icon('talk')+handoff(msg('talk'),'T')):'')+btn('decide',icon('key')+handoff(rounds?(rounds.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg('finish')):msg('decide'),'Q'))
   $('#hud').textContent=''
 }

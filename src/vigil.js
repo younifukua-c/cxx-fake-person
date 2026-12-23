@@ -1,4 +1,14 @@
 import {estate,record} from './core/estate.js'
+import {initLife} from './core/daily-life.js'
+import {currentMeal,kitchenHeat,lightFire,switchOn} from './core/temperature.js'
+import {atGate,samePlace,enterZone} from './core/grounds.js'
+import {chat} from './core/recollections.js'
+import {socialBeat,tuneIn} from './core/conversation.js'
+import {socialEffect} from './core/relationships.js'
+import {showBook,label,word} from './ui/question-book.js'
+import {endTalk} from './core/small-talk.js'
+import {lifeUI} from './ui/life.js'
+import {phoneOffer,stepPhone} from './core/phone-actions.js'
 import {checkpoint,restoreWorld} from './core/checkpoint.js'
 import {lightLevel} from './render/sight.js'
 import {campaign} from './ui/campaign.js'
@@ -10,22 +20,23 @@ import {describeVisit} from './ui/rounds.js'
 import {icon} from './icons.js'
 import {night} from './core/catalog.js'
 import {toggleMute,fx,setAmbience} from './ambience.js'
-import {W,H,clamp,lens,interest} from './render/lens.js'
+import {W,H,clamp,lens} from './render/lens.js'
 import {target,stops,facing} from './core/room.js'
 import {handling} from './core/handling.js'
 import {picture} from './render/illustration.js'
-import {household} from './core/household.js'
+import {newHousehold} from './core/household.js'
 import {tasks} from './core/actions.js'
 import {caption,msg,loadLanguage} from './languages.js'
 
 import {$,btn,heading} from './ui/controls.js'
 import {pauseMenu,outcomeMenu} from './ui/results.js'
-import {conversation,displayName,followUps,papers} from './ui/dialogue.js'
+import {conversation,displayName,papers} from './ui/dialogue.js'
 import {mountOverlay,identify,positions,alignToPerson,describeView,markDestination,updateTime,visitTime} from './ui/overlay.js'
 import {inspection} from './ui/inspection.js'
 import {bindInput} from './ui/input.js'
 
 const stage=$('#stage'),line=$('#line'),aside=$('#aside'),choices=$('#choices'),scrim=$('#scrim')
+let questions,selectedFromFloor=false
 
 const newSeed=()=>Math.floor(Math.random()*1e9)
 const query=new URL(location.href)
@@ -39,22 +50,28 @@ if(query.searchParams.has('new')){query.searchParams.delete('new');history.repla
 if(start.save)seed=start.save.estate.seed
 else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
 const draw=await picture(stage)
-const room=lens(),camera=lens(),insert=lens()
+const room=lens()
 room.cut('lodge')
-let camp,run
-let world,actor,scene,subject='gu',pointed='',clock=0,view='room',film=null,elapsed=0,until=0,lastSpeech=-10
+let camp,run,life
+let world,actor,scene,subject='gu',pointed='',clock=0,view='room',performanceCue=null,elapsed=0,until=0,lastSpeech=-10
 let rounds=null,pendingVisit=false
 let panel='',paused=false,ended=false,pauseAt=0
-let talking=0,lastLook=0,seen=false,radio=false,coals=false,hasKey=false
-let speakingUntil=0,standby='',dwell=0
-let speed=1,lastBehind=false,muted=!!start.muted,showVerbs=true,props
+let talking=0,radio=false,coals=false,hasKey=false
+let speakingUntil=0
+let speed=1,muted=!!start.muted,showVerbs=true,props
 const person=()=>world.people[subject].person
 const memory=()=>person().memory
 
 const left=()=>run&&(!run.people.gu.alive||['refuse','leave'].includes(run.guest))
 const near=()=>!person().absent&&nearPerson()
-const nearPerson=()=>subject==='gu'&&!rounds?Math.hypot(actor.person.x-stops.visitor[0],actor.person.y-stops.visitor[1])<40:
-  Math.hypot(actor.person.x-person().x,actor.person.y-person().y)<305
+function nearPerson(){
+  const p=person(),hero=actor.person
+  if(p.private||hero.private)return false
+  if(p.zone==='outside')return atGate(hero)
+  if(!samePlace(hero,p))return false
+  if(subject==='gu'&&!rounds)return Math.hypot(hero.x-stops.visitor[0],hero.y-stops.visitor[1])<40
+  return Math.hypot(hero.x-p.x,hero.y-p.y)<305
+}
 function behind(){
   const p=person(),viewer=actor.person
   return subject==='gu'&&(viewer.x-p.x)*Math.cos(p.heading)+(viewer.y-p.y)*2.18*Math.sin(p.heading)<-32
@@ -62,7 +79,8 @@ function behind(){
 const faceGuest=()=>actor.face(person())
 
 function select(id){
-  if(subject!==id){seen=false;clearLine()}
+  selectedFromFloor=false
+  if(subject!==id){finishGesture(false);clearLine()}
   subject=id
   document.body.dataset.family=subject!=='gu'
   align()
@@ -93,31 +111,47 @@ function signal(item){
   }
 }
 const orbit=inspection(stage,{
-  clear:hidePanel,refresh:hud,warn:toast,now:()=>elapsed,save:()=>camp?.save(),
+  viewerHeight:()=>actor.person.height,
+  clear:hidePanel,refresh:hud,now:()=>elapsed,save:()=>camp?.save(),
   allowed:topic=>view!=='patrol'||rounds.topics().includes(topic),
   blocked:()=>paused||camp?.blocked(),occupied:()=>!!panel||!aside.hidden,
   open(){hidePanel();panel='kit';choices.classList.remove('atLeft')},
-  detail(shot,topic){
-    if(shot){camera.cut(shot);shade()}
-    if(topic)examine(topic)
-  }
+  detail:examine,showPhone,lower:finishGesture,
+  inspectHand(thumb){if(run){lookAt(run,person(),'hand',person().profile.appearance.hands,thumb);camp.save()}},
+  unavailable(text){back();toast(text)},
+  roomClue(x,y){offer(rounds.examine(x,y))},
+  strap(){return offer(rounds.observe('strap'))}
 })
 const orbiting=()=>['close','patrol'].includes(view)&&orbit.live()
-const active=()=>view==='room'?room:view==='insert'?insert:orbiting()?orbit.lens:camera
+const active=()=>orbiting()?orbit.lens:room
+function offer(topics){
+  if(!topics.length)return false
+  talkMenu('object',topics)
+  return true
+}
 function align(){
   alignToPerson(room.frame(),person(),props?.box.lid>0||actor.person.task==='rummage')
 }
 function hud(){
   if(view==='patrol'){
     describeVisit(rounds.current(),run?.day>1?null:rounds.next,run?(run.clock?time(run.minute):''):undefined)
-    if(orbit.active)orbit.decorate()
-    else $('#action').insertAdjacentHTML('afterbegin',btn('orbit',msg('inspect.orbit')+' <kbd>F</kbd>'))
-    return
+    orbit.decorate()
+  }else{
+    if(view==='room'){
+      orbit.stop()
+      // Keep the hit boxes at the same floor coordinates even before the
+      // first animation frame after entering or returning to the lodge.
+      positions(room.frame(),world,pointed,panel,elapsed)
+    }
+    describeView(view,rounds)
+    if(view==='close')orbit.decorate()
   }
-  if(view==='room')orbit.stop()
-  describeView(view,film,rounds)
-  if(view==='close')orbit.decorate()
-  if(run&&!film&&(world.people.gu.person.absent||rounds&&!rounds.next||rounds&&run.day>1)){
+  if(view!=='room'){
+    if(performanceCue?.kind==='phone')$('#action').insertAdjacentHTML('afterbegin',btn('lower',msg('inspect.lower')))
+    else if(!performanceCue&&orbit.offered)$('#action').insertAdjacentHTML('afterbegin',btn('show-again',msg('inspect.again')))
+  }
+  if(view==='patrol')return
+  if(run&&(world.people.gu.person.absent||rounds&&!rounds.next||rounds&&run.day>1)){
     const decide=$('#action [data-do=decide]')
     if(decide)decide.innerHTML=icon('moon')+' 过夜 <kbd>Q</kbd>'
   }
@@ -129,6 +163,8 @@ function shade(){
 function hidePanel(){
   panel=''
   choices.hidden=true
+  questions=null
+  delete choices.dataset.book
   delete choices.dataset.kit
   aside.hidden=true
   choices.innerHTML=''
@@ -154,29 +190,51 @@ function inspect(fromBack=false){
   actor.stop()
   faceGuest()
   view='close'
-  if(!seen||fromBack!==lastBehind)camera.cut(fromBack?'rear':person().profile.appearance.portrait)
-  lastBehind=fromBack
-  seen=true
-  lastLook=elapsed
   orbit.begin(person(),fromBack)
-  if(!orbit.active)hud()
+  if(performanceCue?.kind==='phone')showPhone()
   shade()
 }
-function startInsert(shot,seconds,after){
-  hidePanel()
-  film={back:view,at:elapsed+seconds,after}
-  insert.cut(shot);view='insert'
-  hud();shade()
+// These gestures own no camera. They can be interrupted without changing
+// the observed person, the lens, the conversation or the room position.
+function finishGesture(notify=true){
+  if(!performanceCue)return
+  const {wearer,after}=performanceCue
+  wearer.gesture=null
+  performanceCue=null
+  delete document.body.dataset.gesture
+  hud()
+  if(notify)after?.()
+}
+function performGesture(kind,seconds,after){
+  const wearer=person()
+  if(performanceCue?.wearer!==wearer||performanceCue?.kind!==kind)finishGesture(false)
+  wearer.gesture=kind
+  document.body.dataset.gesture=kind
+  performanceCue={kind,wearer,until:elapsed+seconds,after}
+  hud()
+}
+function showPhone(display){
+  if(view!=='room')orbit.offer(display)
+  performGesture('phone',view==='room'?8:Infinity)
+  if(view!=='room')performanceCue.offer=phoneOffer()
+}
+function updateOffer(dt){
+  if(!performanceCue?.offer||!orbiting()||panel||!aside.hidden)return
+  const event=performanceCue.offer(dt,orbit.phoneView,line.hidden||elapsed>=until)
+  if(!event)return
+  if(event!=='lower'&&(line.hidden||elapsed>=until)){
+    lastSpeech=elapsed
+    subtitle(msg('inspect.'+event),displayName(person()),2.6)
+    speakingUntil=elapsed+(event==='offer'?1.15:1.8)
+  }
+  if(event!=='offer')finishGesture()
 }
 function back(){
+  finishGesture(false)
   if(view==='patrol'){
     hidePanel();clearLine();view='room';setAmbience('room')
     world.people.gu.resume()
     hud();shade()
-  }else if(film){
-    const previous=film
-    view=previous.back;film=null;person().gesture=null
-    hud();shade();previous.after?.()
   }else if(view==='close'){
     hidePanel();view='room';hud();shade()
   }
@@ -190,14 +248,12 @@ function showLine(data){
   subtitle(caption(person(),data),displayName(person()),topic==='contact'?7:6)
   speakingUntil=elapsed+clamp(data.text.length*.14,1.2,5.4)
   person().attention=Math.max(6,person().attention)
-  if(data.shot)person().gesture=topic==='sign'?'write':'phone'
   if(topic==='sign'){
     fx('page')
     const doc=papers(world.people.gu.person)
     const show=()=>note(doc.title,doc.text,(person().profile.dialogue.date?btn('ask-date',msg('askDate')):'')+btn('decide',msg('decideLodging')))
-    if(data.shot)startInsert(data.shot,5.3,show)
-    else show()
-  }else if(data.shot)startInsert(data.shot,data.seconds||7.4)
+    performGesture('write',2.5,show)
+  }else if(data.gesture==='phone')showPhone()
   if(topic==='leave'){pauseAt=elapsed+3.7;hidePanel();if(subject!=='gu')world.people[subject].resume()}
 }
 function ask(t){
@@ -205,26 +261,34 @@ function ask(t){
   hidePanel()
 
   world.people[subject].attend(actor.person,6)
+  const repeated=memory().state.asked.has(t)
   const data=memory().say(t)
+  if(run&&data&&repeated)socialEffect(run,actor.person,person(),'repeat')
+  if(run&&data&&run.people[subject].home)chat(run,person(),actor.person,caption(person(),data),true)
   if(data)showLine(data)
 }
 function approach(fn){
+  endTalk(world,actor.person)
+  selectedFromFloor=false
   hidePanel()
-  const done=()=>{showVerbs=true;align();fn()}
+  const id=subject
+  const done=()=>{if(subject===id){showVerbs=true;align();fn()}}
   if(view!=='room'){done();return}
   props.cancel()
-  world.approach(subject,done)
+  world.approach(subject,done,()=>toast(word('left')))
 }
-function talkMenu(tab='talk'){
+function talkMenu(tab='talk',follow){
   hidePanel()
   panel=tab
   const frame=room.frame()
   choices.classList.toggle('atLeft',view==='room'&&frame.x+person().x*frame.scale>W*.55)
-  choices.innerHTML=conversation(tab,person(),hasKey,view==='patrol'?rounds.topics():null)
-  if(run&&tab==='talk'){
-    const last=run.cases.find(c=>c.accounts[subject])
-    if(last)choices.querySelector('.head').insertAdjacentHTML('afterend',btn('question','第 '+last.day+' 夜，你在做什么？','next'))
+  if(tab==='talk'||follow){
+    const p=person()
+    questions=showBook(choices,run,actor.person,p,{room:view==='room',visit:view==='patrol'?rounds.topics():null,follow},
+      mode=>mode==='mini'?draw.portrait(p):orbit.prepare().then(stage=>stage.portrait(p)))
+    return
   }
+  choices.innerHTML=conversation(tab,person(),hasKey)
   choices.hidden=false
   choices.scrollTop=0
 }
@@ -235,6 +299,21 @@ function awaken(){
 }
 function walkTo(id){
   if(view!=='room'||scene.state.over&&!left())return
+  if(life&&id==='kitchen'&&currentMeal(run)){life.command('kitchen');return}
+  if(life&&!life.free())return
+  if(life?.gatePending()){
+    if(id==='exit'||id==='visitor'&&life.addressed()){life.command('gate');return}
+    if(id==='ledger'||id==='rates'){
+      if(life.addressed()){note('铁门登记','登记簿在外院铁门边。',btn('life-gate','走去铁门'));return}
+      select('gu');awaken()
+      if(id==='rates'){ask('price');return}
+      if(!scene.state.asked.has('sign'))ask('sign')
+      else note(msg('ledger'),papers(person()).text,btn('decide',msg('decideGuest')))
+      return
+    }
+    if(id==='kitchen'){camp.show('warehouse');return}
+  }
+  if(life&&id==='exit'){life.command('yard');return}
   if((left()||world.people.gu.person.absent)&&['visitor','ledger','rates'].includes(id)){camp.show('log');return}
   if(run&&id==='kitchen'&&(world.people.mom.person.absent||world.people.gu.person.absent)){camp.show('warehouse');return}
   hidePanel()
@@ -245,7 +324,6 @@ function walkTo(id){
     return
   }
   if(id==='store'){showVerbs=false;props.openBox();return}
-  if(id==='visitor'&&rounds){callResident();return}
   if(rounds&&(id==='ledger'||id==='rates')){
     note(msg('registered'),papers(world.people.gu.person).text,btn('notes',msg('testimony')))
     select('gu')
@@ -253,13 +331,12 @@ function walkTo(id){
   }
   if(id==='visitor'||id==='dad'||id==='mom'){
     select(id==='visitor'?'gu':id)
-    showVerbs=false
-    approach(awaken)
+    if(actor.person.walking)actor.stop()
+    selectedFromFloor=showVerbs=true
     return
   }
   if(id==='rates'||id==='ledger'){
     select('gu')
-    world.people.gu.attend(actor.person,9)
   }
   const [x,y]=stops[id==='kitchen'?'mother':id]
   showVerbs=false
@@ -281,14 +358,17 @@ function walkTo(id){
     }
     if(id==='stove'){
       coals=!coals
+      lightFire(run,coals)
       note(msg('stove'),coals?msg('fireOn'):msg('fireOff'))
       fx('step')
     }
-    if(id==='radio'){
-
-      fx('radio');radio=true
-      scene.notice('bridge')
-      note(msg('station'),msg('bulletin'))
+    if(id==='radio'||id==='tv'){
+      switchOn(run,id)
+      if(id==='radio'){fx('radio');radio=true;scene.notice('bridge')}
+      const fresh=tuneIn(run,actor.person,id)
+      const report=(id==='radio'?msg('bulletin')+'<br><br>':'')+word('report.'+id)
+      note(word(id+'Name'),report+(fresh?'<br><br>'+word('learn'):''))
+      camp?.save()
     }
     if(id==='map'){scene.notice('water');if(run){camp.show('map');return}note(msg('tableMap'),msg('route')+(radio?msg('bridgeClosed'):''))}
     if(id==='kitchen'&&run&&(left()||!run.stock.food))return camp.show('warehouse')
@@ -301,11 +381,11 @@ function walkTo(id){
       note(msg('porch'),marks+(facts.has('latched')?msg('secured'):''),facts.has('latched')?'':btn('secure',msg('lockDoor')))
     }
   }
-  const work={radio:'radio',phone:'phone',drawer:'search',ledger:'inspect',stove:'warm'}
+  const work={radio:'radio',tv:'look',phone:'phone',drawer:'search',ledger:'inspect',stove:'warm'}
   actor.go([x,y],()=>{
     actor.person.target=facing[id]??-1.55
     if(!work[id])return arrive()
-    actor.perform(work[id],id==='radio'?1.46:.88,arrive)
+    actor.perform(work[id],id==='radio'||id==='tv'?1.46:.88,arrive)
   })
 }
 function callResident(){
@@ -322,11 +402,13 @@ async function nextVisit(visit=rounds.next){
   const activePatrol=rounds
   if(!visit){if(run)camp.show('night');else end('admit');return}
   select('gu')
+  finishGesture(false)
   pendingVisit=true
   orbit.stop()
   hidePanel();clearLine()
   try{
-    await draw.prepare(visit.portrait.shot)
+    const stage=await orbit.prepare()
+    await stage.prepareRoom(person().profile.appearance.model,visit.portrait.shot)
   }catch(error){
     console.error(error)
     note(visit.label,msg('noScene'),btn('retry',msg('retry'))+btn('finish',msg('finish')))
@@ -343,13 +425,18 @@ async function nextVisit(visit=rounds.next){
   $('#incident').hidden=true
   setAmbience(visit.location)
   view='patrol'
-  camera.cut(visit.portrait.shot)
   orbit.begin(person(),false,visit.portrait.shot)
-  if(!orbit.active)hud()
   shade();showLine(opening)
+}
+function leaveGate(){
+  if(!life?.gatePending())return
+  run.life.gate=false
+  enterZone(world,actor,'hall')
+  room.cut('lodge')
 }
 function admit(){
   if(!world.admit())return
+  leaveGate()
   rounds=patrol(person())
   if(!rounds){end('admit');return}
   if(run)camp.resolve('admit')
@@ -371,8 +458,10 @@ function pause(){
 function end(result){
   if(run){
     if(result==='admit'){camp.show('night');return}
+    leaveGate()
     props.putAway();actor.stop();hidePanel();clearLine()
-    view='room';film=null;showVerbs=false
+    finishGesture(false)
+    view='room';showVerbs=false
     camp.resolve(result)
     $('#hud').textContent=''
     document.body.dataset.admitted='true'
@@ -393,32 +482,35 @@ function reset(){
   $('#incident').hidden=true
   if(classic)query.searchParams.set('seed',seed)
   history.replaceState(null,'',query)
-  paused=ended=radio=coals=seen=hasKey=false
+  paused=ended=radio=coals=hasKey=false
   scrim.hidden=true;hidePanel();clearLine()
-  film=null;view='room'
-  world=start.save?restoreWorld(start.save):household(seed,classic?{}:{zhou:{traits:[]}})
+  performanceCue=null;delete document.body.dataset.gesture;view='room'
+  world=start.save?restoreWorld(start.save):newHousehold(seed,classic)
   actor=world.player;scene=world.people.gu.person.memory;subject='gu';document.body.dataset.family='false';clock=0
-  room.cut('lodge');camera.cut('gu')
-  elapsed=0;lastSpeech=-10;standby=''
+  room.cut('lodge')
+  elapsed=0;lastSpeech=-10
   $('#cash').innerHTML=icon('coin')+'260'
-  props=handling(world,signal)
+  props=handling(world,signal,()=>run)
   if(!classic)beginCampaign(start.save)
-  showVerbs=!left();lastBehind=false;stock();setSpeed(1)
+  selectedFromFloor=false
+  showVerbs=!left()&&!life?.addressed();stock();setSpeed(1)
   hud();shade()
   if(run&&!start.save)subtitle('点人交谈或观察　·　按住 Shift 移动鼠标，转身看向屋内','',7)
 }
 function beginCampaign(saved){
   run=saved?.estate??estate(world)
+  initLife(run,world,!!saved)
   if(saved){
     const flags=saved.flags
     ;({radio,coals,hasKey}=flags)
+    if(radio)tuneIn(run,actor.person,'radio')
     props.box.taken=saved.box;props.box.lid=Number(saved.box)
     props.soup.delivered=saved.soup
     if(run.guest==='admit')rounds=patrol(world.people.gu.person,flags.completed)
     document.body.dataset.admitted=String(run.guest!=='waiting')
   }
   function returnHome(){
-    props.putAway();actor.stop();hidePanel();clearLine();film=null
+    props.putAway();actor.stop();hidePanel();clearLine();finishGesture(false)
     showVerbs=false;view='room';setAmbience('room');hud()
     $('#incident').hidden=true
   }
@@ -439,9 +531,55 @@ function beginCampaign(saved){
     decide:()=>{returnHome();act('decide')},
     interview:id=>{returnHome();select(id);act('talk')}
   },muted)
+  life=lifeUI(run,world,{
+    soup:props.soup,
+    note,select,save:()=>camp.save(),open:page=>camp.show(page),
+    clear(){hidePanel();clearLine();props.cancel();showVerbs=false},
+    cut(){room.cut('lodge');hud();shade()},
+    arrive(){
+      if(!atGate(actor.person)||run.guest!=='waiting')return
+      select('gu');world.people.gu.attend(actor.person,8)
+      showVerbs=true;awaken();hud()
+    },
+    speak(p,text){hidePanel();subtitle(text,p.name)}
+  })
+}
+function respondTo(row){
+  const p=person(),hero=actor.person
+  approach(()=>{
+    if(row.id==='question'){act(row.id);return}
+    if(row.topic){ask(row.topic);return}
+    if(row.id.startsWith('life-')){life.command(row.id.slice(5),p);return}
+    const answer=socialBeat(run,hero,p,row)
+    if(!answer)return toast(word('busy'))
+    const text=word(answer.startsWith('weather.')?answer:'answer.'+answer)
+    if(run){
+      chat(run,hero,p,label(p,row))
+      chat(run,p,hero,text,true)
+      camp.save()
+    }
+    subtitle(text,displayName(p),5)
+    lastSpeech=elapsed;speakingUntil=elapsed+2.3
+  })
 }
 function act(id,value){
   if(camp?.blocked())return
+  if(!paused&&questions?.has(id))return respondTo(questions.get(id))
+  if(life&&view==='room'){
+    if(id==='escape'&&!$('#heatPanel').hidden){life.command('heat');return}
+    if(id==='escape'&&!$('#naturePanel').hidden){life.panel.toggle();return}
+    if(/^life-(about-|promise-|signal-|test$|people$)/.test(id)){
+      approach(()=>life.command(id.slice(5),person()))
+      return
+    }
+    if(id.startsWith('life-')){life.command(id.slice(5),person());return}
+    if(!life.free()&&!['escape','pause','speed','reset-camera','close'].includes(id))return
+    if(life.addressed()&&(['decide','admit','refuse','sign'].includes(id)||subject==='gu'&&
+        (['talk','watch','observe','notes'].includes(id)||id.startsWith('ask-')))){
+      note('铁门登记','到铁门前才能当面交谈和登记。',btn('life-gate','走去铁门'))
+      return
+    }
+  }
   if(run&&id==='clock'){
     run.foundClock=true;run.clock=true
     camp.changed('座钟恢复走动，时间已显示在右上角')
@@ -454,12 +592,13 @@ function act(id,value){
     return
   }
   if(run&&id==='decide'&&(world.people.gu.person.absent||rounds&&(!rounds.next||run.day>1))){camp.show('night');return}
-  if(run&&person().absent&&['talk','watch','observe','more','notes'].includes(id)&&view==='room'){
+  if(run&&person().absent&&['talk','watch','observe','notes'].includes(id)&&view==='room'){
     toast('先点一位在场的住户');return
   }
   if(id==='escape'){
     if(paused)act('resume')
     else if(panel||!aside.hidden)hidePanel()
+    else if(performanceCue)finishGesture()
     else if(view!=='room')back()
     else pause()
     return
@@ -499,11 +638,12 @@ function act(id,value){
     }).catch(error=>{console.error(error);toast(msg('style.failed'))})
     return
   }
-  if(view==='patrol'&&id==='orbit'&&!orbit.active){
-    hidePanel()
-    orbit.begin(person(),false,rounds.current().portrait.shot)
+  if(id==='lower'){finishGesture();return}
+  if(id==='show-again'){
+    if(orbiting()&&orbit.offered&&!performanceCue){clearLine();showPhone(orbit.display)}
     return
   }
+  if(performanceCue?.kind==='write')return
   if((view==='close'||view==='patrol')&&orbit.command(id))return
   if(id==='reset-camera'){active().cut(active().frame().shot);align();return}
   if(id==='close'){hidePanel();return}
@@ -522,12 +662,12 @@ function act(id,value){
   if(rounds&&view==='room'){
     if(id==='decide'){props.cancel();nextVisit();return}
     if(subject==='gu'){
-      if(['watch','talk'].includes(id)){callResident();return}
+      if(id==='watch'){callResident();return}
       if(id==='notes'){talkMenu('notes');return}
       if(id==='sign'||id.startsWith('ask-'))return
     }
   }
-  if(film||scene.state.over&&!left())return
+  if(scene.state.over&&!left())return
   if(id==='secure'){
     hidePanel()
     actor.person.target=.2
@@ -563,70 +703,40 @@ function act(id,value){
   if(id==='watch'){approach(()=>{awaken();inspect(behind())});return}
   if(id==='admit'&&scene.state.asked.has('sign')){admit();return}
   if(id==='refuse'){end(id);return}
-  if(['talk','more','notes','decide'].includes(id)){
+  if(['talk','notes','decide'].includes(id)){
     if(panel===id){hidePanel();return}
-    approach(()=>{awaken();talkMenu(id)})
+    if(id==='decide')approach(()=>{awaken();talkMenu(id)})
+    else talkMenu(id)
     return
   }
   if(id.startsWith('ask-')){ask(id.slice(4));return}
-  if(view==='close'&&['left','right','up','down'].includes(id)){
-    hidePanel()
-    const before=camera.frame().shot
-    camera.look(id);lastLook=elapsed
-    if(before!==camera.frame().shot)shade()
-  }
 }
-function examine(topic){
-  if(!topic||film)return
+// Only a hit on the actual hand mesh can record an extra digit.
+function examine(topic,thumb=false){
+  if(!topic)return
   hidePanel()
   memory().notice(topic)
-  const shot=person().profile.appearance.hands
-  if(topic==='hand'&&camera.frame().shot!==shot){
-    camera.cut(shot);shade()
-  }
-  if(run){lookAt(run,person(),topic,camera.frame().shot);camp.save()}
-  const related=memory().relatedTopics(topic)
-  if(!related.length)return
-  choices.innerHTML=followUps(person(),related)
-  choices.hidden=false
-  panel='object'
+  if(run){lookAt(run,person(),topic,person().profile.appearance.hands,thumb);camp.save()}
+  offer(memory().relatedTopics(topic))
 }
 function hover(u,v){
   if(view!=='room')return 'grab'
   const xy=room.point(u,v)
   pointed=world.pick(...xy)?.id||''
-  return (pointed||target(...xy))?'pointer':room.frame().scale>1?'grab':'default'
+  return (pointed||actor.person.zone!=='yard'&&target(...xy))?'pointer':room.frame().scale>1?'grab':'default'
 }
-function moveCamera(u,v){
-  if(view==='room'){align();return}
-  lastLook=elapsed
-  if(orbiting()||orbit.pending)return
-  if(view==='patrol'&&u!==undefined&&camera.frame().scale>1.36)rounds.examine(...camera.point(u,v))
-  if(view==='close'&&u!==undefined&&camera.frame().scale>1.36){
-    const topic=interest(camera.frame().shot,...camera.point(u,v))
-    if(topic)memory().notice(topic)
-  }
+function moveCamera(){
+  if(view==='room')align()
 }
 function point(u,v){
-  if(film||orbit.pending||pendingVisit)return
+  if(orbit.pending||pendingVisit||performanceCue?.kind==='write')return
   if(panel||!aside.hidden){hidePanel();if(view!=='room')return}
   if(orbiting()){orbit.point(u,v);return}
-  const [x,y]=active().point(u,v)
-  if(view==='patrol'){
-    const topics=rounds.examine(x,y)
-    if(topics.length){
-      choices.innerHTML=followUps(person(),topics)
-      choices.hidden=false
-      panel='object'
-    }
-    return
-  }
-  if(view==='close'){
-    const topic=interest(camera.frame().shot,x,y)
-    if(topic)examine(topic)
-    return
-  }
-  const prop=target(x,y)
+  if(view!=='room')return
+  const [x,y]=room.point(u,v)
+  if(life&&!life.free())return
+  endTalk(world,actor.person)
+  const prop=actor.person.zone!=='yard'&&target(x,y)
   if(prop?.[0]==='ledger'){walkTo('ledger');return}
   const npc=world.pick(x,y)
   if(npc){walkTo(npc.id==='gu'?'visitor':npc.id);return}
@@ -635,7 +745,7 @@ function point(u,v){
   props.cancel()
   markDestination(room.frame(),actor.go([x,y]))
 }
-const dragging=bindInput(stage,{active,identify,paused:()=>paused||camp?.blocked(),act,hover,point,moveCamera})
+bindInput(stage,{active,identify,paused:()=>paused||orbit.pending||pendingVisit||camp?.blocked(),act,hover,point,moveCamera})
 stage.addEventListener('pointermove',e=>{
   if(!run||view!=='room'||!e.shiftKey||camp.blocked()||actor.person.walking||actor.person.active)return
   const box=stage.getBoundingClientRect()
@@ -649,6 +759,10 @@ function tick(now){
   requestAnimationFrame(tick)
   if(paused||camp?.blocked())return
   elapsed+=dt
+  life?.showChanges(elapsed)
+  if(performanceCue&&elapsed>=performanceCue.until)finishGesture()
+  if(!orbit.pending&&!pendingVisit)for(const p of world.all)stepPhone(p,dt)
+  updateOffer(dt)
   if(view==='patrol'||pendingVisit){
     if(elapsed>until)line.hidden=true
     if(!left()&&scene.state.over&&pauseAt<=elapsed){end('admit');return}
@@ -658,10 +772,11 @@ function tick(now){
   const rate=view==='room'?speed:1
   clock+=dt*rate
   camp?.step(dt*rate)
-  if((view!=='room'||panel)&&person().focus)person().attention=Math.max(person().attention,.38)
+  if(view!=='room'&&person().focus)person().attention=Math.max(person().attention,dt*rate+.38)
   world.tick(dt*rate,()=>fx('step'))
   props.tick(dt*rate)
-  const news=world.events.tick(dt*rate,view==='room'&&!panel&&aside.hidden&&(!scene.state.over||left()))
+  const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
+    actor.person.zone!=='yard'&&view==='room'&&(!panel||!!questions)&&aside.hidden&&(!scene.state.over||left()))
   if(news){
     const notice=$('#incident')
     notice.textContent=msg('event.'+news.id,news.message)
@@ -670,36 +785,35 @@ function tick(now){
     fx(news.sound)
   }
   if(!$('#incident').hidden&&elapsed>Number($('#incident').dataset.until))$('#incident').hidden=true
-  if(view==='room'){positions(room.frame(),world,pointed,panel,elapsed);if(showVerbs||actor.person.task==='rummage')align()}
-  $('#verbs').hidden=!!props.pass||!showVerbs||actor.person.walking||!near()||!!panel||!aside.hidden||scene.state.over&&!left()
-  if(film&&film.at<elapsed)back()
+  if(view==='room'){
+    const frame=room.frame()
+    positions(frame,world,pointed,panel,elapsed)
+    life?.update(frame,elapsed)
+    if(showVerbs||actor.person.task==='rummage')align()
+  }
+  const selected=selectedFromFloor&&!person().absent&&!person().private&&samePlace(actor.person,person())&&!(person().visibility<.42)
+  $('#verbs').hidden=!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||!!panel||!aside.hidden||scene.state.over&&!left()
   if(!left()&&scene.state.over&&pauseAt<=elapsed){end('leave');return}
   if(elapsed>pauseAt)aside.hidden=true
   if(elapsed>until)line.hidden=true
-  const wait=!world.people.gu.person.absent&&scene.wait(dt*rate,film||elapsed-lastSpeech<6)
+  const wait=!world.people.gu.person.absent&&scene.wait(dt*rate,performanceCue?.kind==='write'||elapsed-lastSpeech<6)
   if(wait){
     if(subject==='gu')showLine(wait)
     else if(wait.topic==='leave'){pauseAt=elapsed+3.7;subtitle(caption(world.people.gu.person,wait),msg('visitor'))}
     else if(!panel)subtitle(caption(world.people.gu.person,wait),msg('visitor'))
-  }
-  if(view==='close'&&!orbiting()&&!orbit.pending){
-    const {shot,scale}=camera.frame()
-    const topic=scale>1.36&&interest(shot,...camera.point(W/2,H/2))
-    if(standby!==topic){standby=topic;dwell=elapsed}
-    if(topic&&!dragging()&&elapsed-dwell>.55)memory().notice(topic)
   }
   renderFrame(dt)
   updateTime(clock,scene.state,run?.minute)
   if(world.people.gu.person.absent)$('#hud').textContent=''
 }
 function renderFrame(dt){
-  if(!film&&(orbit.pending||pendingVisit))return
-  const f=active().frame()
+  if(orbit.pending||pendingVisit)return
   const articulation=elapsed<speakingUntil?Math.max(0,.35+.27*Math.sin(21*elapsed)+.22*Math.sin(35*elapsed)):0
   talking+=(articulation-talking)*(1-Math.exp(-18*dt))
   if(orbiting()){orbit.paint(elapsed,talking);return}
   props.clock=run?.clock?run.minute:null
-  draw(f,elapsed,world.all,talking,f.scale<1.2&&!dragging()&&elapsed-lastLook>.5,person(),world.events.facts,props,lightLevel(run))
+  props.heat=run?kitchenHeat(run,world.all):null
+  if(view==='room')draw(room.frame(),elapsed,world.all,world.events.facts,props,lightLevel(run))
 }
 reset()
 $('#cover').hidden=true
@@ -709,4 +823,17 @@ const inspectionTarget=query.searchParams.get('inspect')
 if(classic&&['gu','dad','mom'].includes(inspectionTarget)){
   select(inspectionTarget)
   act('watch')
+  // Single-night motion preview only. It doesn't ask a question, inspect
+  // a pocket or mark the phone as discovered.
+  if(inspectionTarget==='gu'&&query.searchParams.get('demo')==='phone'&&view==='close'){
+    clearLine()
+    const album=query.searchParams.get('device')==='working'
+    showPhone(album?'album':undefined)
+    const entry=document.createElement('a')
+    entry.id='storyEntry'
+    entry.href=query.searchParams.has('lang')?'/?lang='+encodeURIComponent(document.documentElement.lang):'/'
+    entry.textContent=msg('inspect.play')
+    if(album)entry.dataset.preview=msg('inspect.demoPhone')
+    $('#game').append(entry)
+  }
 }

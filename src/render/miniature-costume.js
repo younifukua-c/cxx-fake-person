@@ -1,3 +1,4 @@
+import * as T from '/three/three.module.js'
 import {form,oval,panel,paint,seam,joint} from './sculpt.js'
 
 const leather=paint(0x45271a,1),strap=paint(0x322118,1),brass=paint(0xc89048,2)
@@ -80,22 +81,60 @@ export function dress(spine,pelvis,id,{cut,amber}){
     panel(pelvis,brass,10,43,111,26,5,2,1)
   }
   if(keeper)return
-  // Follow the corresponding knee at the hem. Fade to the rigid torso
-  // at the belt so an apron can move without pulling the collar with it.
+  // The front folds over the upper thighs. The side seams spread around
+  // the hips, while the back stays with the pelvis.
   const pos=tunic.geometry.attributes.position
   const rest=pos.array.slice()
+  const longSkirt=T.MathUtils.smoothstep(-hem,85,145)
+  const local=new T.Matrix4(),v=new T.Vector3()
+  const legs=[0,1].map(()=>({into:new T.Matrix4(),out:new T.Matrix4()}))
   return (limbs,lean)=>{
+    spine.updateMatrix();coat.updateMatrix()
+    local.multiplyMatrices(spine.matrix,coat.matrix)
+    for(const [i,{thigh}] of limbs.entries()){
+      thigh.updateMatrix()
+      legs[i].into.copy(thigh.matrix).invert().multiply(local)
+      legs[i].out.copy(legs[i].into).invert()
+    }
     for(let i=0;i<pos.count;i++){
       const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2]
-      if(y>=35)continue
-      const thigh=limbs[x>0?1:0].thigh
-      const forward=Math.max(-.76,Math.min(1.25,lean-thigh.rotation.x))
-      const reach=35-y
-      const follow=Math.min(1,Math.max(0,.55+Math.sign(forward)*z/160))
-      pos.setXYZ(i,x+thigh.rotation.z*reach*.59,
-        y+follow*reach*(1-Math.cos(forward)),z+follow*reach*Math.sin(forward))
+      if(y>=162)continue
+      const side=x>0?1:0,thigh=limbs[side].thigh
+      // Cloth hanging below the belt follows the pelvis. Only the upper
+      // panel travels with the chest when the wearer leans over the counter.
+      const gravity=lean*longSkirt*(1-T.MathUtils.smoothstep(y,-105,94))
+      const bend=Math.max(-.76,Math.min(1.95,lean-gravity-thigh.rotation.x))
+      const lift=Math.max(0,Math.min(1,bend/.95))
+      const pivot=35+lift*82
+      const reach=Math.max(0,pivot-y)
+      const front=Math.min(1,Math.max(0,(Math.sign(bend)*z+15)/83))
+      const follow=front*front*(3-2*front)
+      const loosen=1+lift*Math.max(0,1-y/145)*.095*(1-follow)
+      const sweep=reach*follow*(1-.66*lift)
+      v.set(x*loosen+thigh.rotation.z*sweep,
+        y+follow*reach-sweep*Math.cos(bend),z+sweep*Math.sin(bend))
+      if(gravity){
+        const c=Math.cos(gravity),s=Math.sin(gravity)
+        v.set(v.x,c*v.y+s*v.z,c*v.z-s*v.y)
+      }
+      // Work in the moving trouser leg's own section, including the
+      // side swing. Do not let the hem cut back through a lifted thigh.
+      for(const {into,out} of legs){
+        v.applyMatrix4(into)
+        if(v.y<50&&v.y>-270){
+          const taper=T.MathUtils.smoothstep(-v.y,40,219)
+          const radius=Math.hypot(v.x/(72-11*taper),v.z/(87-24*taper))
+          if(radius<1&&radius>0){
+            const ratio=1+(1/radius-1)*(1-T.MathUtils.smoothstep(v.y,24,50))
+            v.x*=ratio;v.z*=ratio
+          }
+        }
+        v.applyMatrix4(out)
+      }
+      pos.setXYZ(i,v.x,v.y,v.z)
     }
     pos.needsUpdate=true
+    tunic.geometry.computeVertexNormals()
   }
 }
 
@@ -105,10 +144,34 @@ export function legClothes(limb,{cut}){
     [-243,56,60,1,0,9,-6],[-215,55,57],[-154,60,71],[-112,64,74],[-67,66,80],[-21,67,82],[39,58,70],[61,42,53]],s,.051)
   cut(shin,'calf',[[-219,39,45],[-187,48,52],[-172,57,52,2,0,3,3],[-156,51,49,-4,0,5,-7],
     [-126,53,53,-6],[-87,50,58,-6],[-57,52,53,-2,0,-5,9],[-46,58,57,0,0,4,3],[-25,53,51],[7,53,57],[25,44,47]],s,.062)
-  form(boot,welt,[[-108,50,88,39],[-104,56,98,41],[-87,56,98,41],[-84,51,97,42]],.016)
+  const sole=form(boot,welt,[[-108,50,88,39],[-104,56,98,41],[-87,56,98,41],[-84,51,97,42]],.016)
   form(boot,leather,[[-88,56,99,41],[-81,55,98,42],[-79,52,94,42]])
   cut(boot,'boot',[[-84,54,97,42],[-62,55,94,40],[-49,53,89,34],[-38,52,82,32],[-22,48,68,22],
     [6,46,53],[61,48,55],[85,53,58],[96,50,55],[101,47,51]],s,.017)
+  return sole
+}
+
+// The gait solver plants the ankle. Account for the actual heel, toe and
+// tilted sole at that ankle without changing a step or a contact socket.
+export function miniatureLeg(limb,outfit){
+  const {thigh,shin,boot}=limb
+  const shoe=joint(boot)
+  const outsole=legClothes({...limb,boot:shoe},outfit)
+  outsole.name='outsole'
+  const sole=outsole.geometry.attributes.position
+  const matrix=new T.Matrix4()
+  return lift=>{
+    thigh.updateMatrix();shin.updateMatrix();boot.updateMatrix()
+    matrix.copy(thigh.parent.matrix).multiply(thigh.matrix).multiply(shin.matrix).multiply(boot.matrix)
+    const m=matrix.elements
+    let bottom=Infinity
+    for(let i=0;i<sole.count;i++){
+      bottom=Math.min(bottom,m[1]*sole.getX(i)+m[5]*sole.getY(i)+m[9]*sole.getZ(i)+m[13])
+    }
+    const compression=1-T.MathUtils.smoothstep(lift,0,18)
+    const correction=T.MathUtils.clamp(Math.max(-bottom,-bottom*compression),-12,12)
+    shoe.position.set(m[1],m[5],m[9]).multiplyScalar(correction)
+  }
 }
 
 export function sleeves(limb,id,{cut}){
@@ -129,17 +192,21 @@ export function sleeves(limb,id,{cut}){
       [0,45,46],[26,36,42],[35,20,22]],s,.049)
     form(elbow,skin,[[-194,18,22,8,7*s],[-185,22,28,7,6*s],[-158,23,29,7,5*s]])
   }
-  form(hand,skin,[[-55,10,26],[-47,15,30],[-36,18,32],[-20,19,29],[-8,19,25],[6,18,22],[19,17,20]])
+  const palm=form(hand,skin,[[-55,10,26],[-47,15,30],[-36,18,32],[-20,19,29],[-8,19,25],[6,18,22],[19,17,20]])
+  const digits=[]
   const nail=paint(id==='gu'?0xd69370:0xe5a279)
   for(let i=0;i<5;i++){
     const finger=joint(hand,0,-42,21-i*14)
     const length=[46,52,49,40,36][i]
-    form(finger,skin,[[-length,3,3,0,-s*13],[-length+5,6.5,6.1,0,-s*10],
+    const pad=form(finger,skin,[[-length,3,3,0,-s*13],[-length+5,6.5,6.1,0,-s*10],
       [-length*.60,6,6,0,-s*3],[-length*.52,7,6.5,0,-s*2],[-13,6.5,6.5],[0,8,7.5],[7,8,7.2]],0,10)
-    oval(finger,nail,-s*3.4,10-length,0,1.25,5,4).rotation.z=-.41*s
+    const plate=oval(finger,nail,-s*3.4,10-length,0,1.25,5,4)
+    plate.rotation.z=-.41*s
+    digits.push({pad,plate,length})
     fingers.push(finger)
   }
   const thumb=joint(hand,-s*9,-12,18)
   thumb.rotation.z=-s*.34;thumb.rotation.x=-.47
-  form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
+  const thenar=form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
+  return {palm,digits,thenar,cuff:elbow.children.filter(node=>node.isMesh)}
 }

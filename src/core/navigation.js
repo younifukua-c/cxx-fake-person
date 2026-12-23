@@ -1,4 +1,4 @@
-// Visibility graph on the floor plan. Only furniture corners are waypoints.
+// The static visibility graph contains floor and furniture corners.
 // Continuous destinations give the mouse the full floor area between them.
 const length=([x,y],[u,v])=>Math.hypot(u-x,(v-y)*1.23)
 function edgeDistance(a,b,p){
@@ -71,22 +71,30 @@ export function plan(floor,furniture){
   }
   const corners=[...new Map(edges.flat().map(p=>[p.map(n=>n.toFixed(5)).join(),p])).values()]
   const links=corners.map(a=>corners.map(b=>clear(a,b)?length(a,b):Infinity))
-  function route(from,to){
+  function route(from,to,avoid){
     const start=nearest(from),goal=nearest(to)
-    if(clear(start,goal))return [goal]
-    const n=corners.length,nodes=[...corners,goal]
-    const cost=nodes.map(p=>clear(start,p)?length(start,p):Infinity)
+    // Add temporary waypoints for this walk. A pedestrian never changes
+    // the floor boundary, the requested destination or the shared graph.
+    const visible=(a,b)=>(!avoid||avoid.clear(a,b))&&clear(a,b)
+    if(visible(start,goal))return [goal]
+    const nodes=avoid?[...corners,...avoid.corners.filter(walkable),goal]:[...corners,goal]
+    const n=nodes.length-1
+    const cost=nodes.map(p=>visible(start,p)?length(start,p):Infinity)
     const prev=nodes.map(()=>-1),done=new Set()
     while(done.size<nodes.length){
       let best=-1
       for(let i=0;i<nodes.length;i++){
         if(!done.has(i)&&(best<0||cost[i]<cost[best]))best=i
       }
-      if(!Number.isFinite(cost[best]))return [start]
+      if(!Number.isFinite(cost[best]))return avoid?null:[start]
       if(best===n)break
       done.add(best)
       for(let j=0;j<=n;j++){
-        const step=j===n?(clear(nodes[best],goal)?length(nodes[best],goal):Infinity):links[best][j]
+        if(done.has(j)||cost[best]>=cost[j])continue
+        const a=nodes[best],b=nodes[j]
+        const cached=links[best]?.[j]
+        if(cached===Infinity||avoid&&!avoid.clear(a,b))continue
+        const step=cached??(clear(a,b)?length(a,b):Infinity)
         if(cost[best]+step<cost[j]){
           cost[j]=cost[best]+step
           prev[j]=best
