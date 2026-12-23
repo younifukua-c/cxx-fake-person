@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {mesh,topology,joint} from './sculpt.js'
+import {mesh,topology,joint,seam} from './sculpt.js'
 import {crownToChin,faceRing} from './miniature-profile.js'
 import {hairSculpt} from './miniature-hair.js'
 
@@ -64,7 +64,7 @@ function swatch(data,config){
 }
 
 function cranium(root,id,pixel){
-  const points=[],colors=[],faces=[],closed=[],steps=188,slices=174
+  const points=[],colors=[],faces=[],closed=[],landmarks=[],steps=188,slices=174
   for(let j=0;j<=slices;j++){
     const t=j/slices
     const f=(t+.22*t*(1-t))*crownToChin
@@ -74,6 +74,7 @@ function cranium(root,id,pixel){
       const angle=radial-.45*Math.sin(radial)
       const {x,y,z,width}=ring(angle)
       points.push(x*width,y,z+5)
+      landmarks.push(x,f,Math.abs(angle))
       const c=pixel(x,f,z,Math.abs(angle))
       colors.push(c.r,c.g,c.b)
       const lid=Math.abs(angle)<.87?Math.max(0,1-((Math.abs(x)-35)/17)**2)*falloff((f-.55)/.036):0
@@ -84,15 +85,85 @@ function cranium(root,id,pixel){
   }
   const geo=topology(points,faces)
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setAttribute('landmark',new T.Float32BufferAttribute(landmarks,3))
   geo.morphTargetsRelative=true
   geo.morphAttributes.position=[new T.Float32BufferAttribute(closed,3)]
-  const surface=new T.MeshPhongMaterial({vertexColors:true,specular:0x17110f,shininess:28})
+  const surface=new T.MeshPhongMaterial({vertexColors:true,specular:0x100e0c,shininess:24})
+  // Pigment and the eyelid highlight stay registered to the same ring
+  // during blinking and turns, including at portrait magnification.
+  const blink={value:0}
+  surface.onBeforeCompile=shader=>{
+    shader.uniforms.blink=blink
+    shader.vertexShader='attribute vec3 landmark;varying vec3 feature;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nfeature=landmark;')
+    shader.fragmentShader='varying vec3 feature;uniform float blink;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float u=abs(feature.x), h=feature.y;
+        float frontal=1.-smoothstep(.81,1.38,feature.z);
+        float skin=smoothstep(.32,.55,h)*(1.-smoothstep(1.42,1.98,feature.z));
+        vec3 pigment=diffuseColor.rgb;
+        float lum=dot(pigment,vec3(.24,.68,.08));
+        diffuseColor.rgb=mix(pigment,mix(pigment,vec3(lum),.105)*vec3(.94,1.,1.065),skin);
+        vec2 eye=vec2(u-34.,(h-.552)*250.);
+        float orbit=frontal*exp(-dot(eye*vec2(.039,.067),eye*vec2(.039,.067)));
+        diffuseColor.rgb*=1.-.15*orbit;
+        vec2 spot=eye+vec2(sign(feature.x)*2.5,1.4);
+        float radius=1.25+min(2.,fwidth(spot.x)*.45);
+        float gleam=exp(-dot(spot,spot)/(radius*radius));
+        diffuseColor.rgb+=vec3(.23,.195,.159)*gleam*orbit*(1.-blink);
+      `)
+  }
   const face=mesh(root,geo,surface)
   face.receiveShadow=false
   return t=>{
     const phase=(t+.38*Math.sin(t*.51))%4.95
-    face.morphTargetInfluences[0]=.96*falloff((phase-1.45)/.064)
+    blink.value=face.morphTargetInfluences[0]=.96*falloff((phase-1.45)/.064)
   }
+}
+
+function readingGlasses(head){
+  const metal=new T.MeshStandardMaterial({color:0x241f19,metalness:.27,roughness:.34})
+  for(const s of [-1,1]){
+    const rim=[]
+    for(let j=0;j<=36;j++){
+      const t=Math.PI*2*j/36
+      const x=37+27*Math.sign(Math.cos(t))*Math.abs(Math.cos(t))**.78
+      const y=80+21*Math.sign(Math.sin(t))*Math.abs(Math.sin(t))**.79
+      rim.push([s*x,y,105-.006*x*x])
+    }
+    seam(head,metal,1.64,rim)
+    seam(head,metal,1.52,[[s*63,86,81],[s*73,89,71],[s*81,90,30],[s*86,84,0],[s*87,76,-12]])
+  }
+  seam(head,metal,1.84,[[-11,87,104],[0,90,105],[11,87,104]])
+}
+
+// Place short whiskers directly on the fitted cheek, upper lip and chin.
+// No flat beard card or silhouette change as the camera turns.
+function whiskers(head,id){
+  const grey=id==='dad',pos=[],color=[]
+  const root=new T.Color(grey?0x504339:0x221915)
+  const tip=new T.Color(grey?0xb0a293:0x584334)
+  for(let i=0;i<5200;i++){
+    const lip=i<1100
+    const a=((i*.618033989)%1-.5)*(lip?1.01:2.67)
+    const amp=Math.abs(a)
+    const pick=(i*.3234171)%1
+    const grain=.5+.5*Math.sin(i*2.871+i*i*.7359)
+    const f=lip?.751+amp*.059+.025*pick+.012*grain:.876+.113*pick-.122*amp*amp+.018*grain
+    if(!lip&&f<.945-.104*amp*amp&&grain<.83)continue
+    if(lip&&(amp<.054||amp>.365+.082*grain))continue
+    if(grain<(lip?.27+.36*amp:grey?.42:.71))continue
+    const {x,y,z,width}=faceRing(id,f)(a)
+    const light=tip.clone().lerp(root,.15+.79*(i*.7567%1))
+    const length=(grey?6:4)*(.44+.75*grain)
+    pos.push(x*width+.8*Math.sin(a),y,z+5.7,x*width+(lip?5:1.9)*Math.sin(a*2)+pick,y-length,z+6.3+pick)
+    color.push(...root.toArray(),...light.toArray())
+  }
+  const strands=new T.BufferGeometry()
+  strands.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  strands.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  head.add(new T.LineSegments(strands,new T.LineBasicMaterial({vertexColors:true,opacity:grey?.31:.38,transparent:true,depthWrite:false})))
 }
 export function headSculpt(head,id,atlas){
   const config=fit[id]
@@ -104,5 +175,7 @@ export function headSculpt(head,id,atlas){
   const pixel=swatch(atlas[config.atlas],config)
   const animate=cranium(root,id,pixel)
   hairSculpt(root,id,config.hair)
+  if(id==='dad')readingGlasses(root)
+  if(id==='dad'||id==='gu')whiskers(root,id)
   return animate
 }

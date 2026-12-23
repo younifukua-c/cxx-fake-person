@@ -3,7 +3,7 @@ import {level,porch,stops,feet} from './room.js'
 import {eventLoop} from './events.js'
 import {human} from './humans.js'
 import {night} from './catalog.js'
-import {atGate,yard,moveZone,samePlace} from './grounds.js'
+import {atGate,yard,entryLane,samePlace,door,enterZone} from './grounds.js'
 import {canMeet} from './conversation.js'
 import {endTalk} from './small-talk.js'
 
@@ -27,9 +27,31 @@ export function household(seed=0,roles={}){
   const player=people.zhou
   const events=eventLoop(seed,people)
   for(const p of all)p.onComplete=effects=>events.apply(effects,p.id)
+  function escort(){
+    const guest=people.gu,p=guest.person
+    if(!p.arriving||p.absent||p.focus||p.walking)return
+    if(p.arriving==='gate'){
+      if(Math.hypot(p.x-1200,p.y-458)>3){
+        guest.go([1200,458])
+        return
+      }
+      guest.relocate(yard,'yard',[p.x,p.y],p.heading)
+      p.arriving='porch'
+    }
+    if(Math.hypot(p.x-door.yard[0],p.y-door.yard[1])>2){
+      guest.go(door.yard)
+      return
+    }
+    if(!enterZone({all},guest,'hall'))return
+    p.daily=false
+    delete p.arriving
+    p.dailyLabel=''
+    guest.changeRoutine(p.profile.afterAdmission,level)
+  }
   function tick(dt,step){
     const slices=Math.ceil(dt/(1/90))
     for(let i=0;i<slices;i++){
+      if(people.gu.person.arriving)escort()
       for(const h of Object.values(people))if(!h.person.absent)h.tick(dt/slices,h===player?step:null)
     }
   }
@@ -44,8 +66,11 @@ export function household(seed=0,roles={}){
     if(state.admitted||!state.asked.has('sign')||state.over)return false
     state.admitted=true
     if(guest.zone==='outside'){
-      guest.daily=false
-      moveZone(people.gu,'hall',[1391,815],-2.2)
+      people.gu.relocate(entryLane,'yard',[guest.x,guest.y],guest.heading)
+      guest.arriving='gate'
+      guest.daily=true
+      guest.dailyLabel='跟着进屋'
+      return true
     }
     if(guest.profile.afterAdmission?.length)people.gu.changeRoutine(guest.profile.afterAdmission,level)
     return true

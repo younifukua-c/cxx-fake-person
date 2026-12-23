@@ -14,8 +14,11 @@ import {runCost} from '../core/nature.js'
 import {smallTalk,endTalk,overhear,invitation} from '../core/small-talk.js'
 import {feet} from '../core/room.js'
 import {height} from '../core/gait.js'
+import {washing,queued,leaveQueue} from '../core/washroom.js'
+import {yardWork} from './yard-work.js'
+import {directory} from './directory.js'
 
-const siteIcons={home:'back',shed:'drop',garden:'leaf',barn:'crate',pen:'feather',gate:'key'}
+const siteIcons={indoor:'drop',home:'back',shed:'drop',garden:'leaf',barn:'crate',pen:'feather',gate:'key'}
 const position=(el,frame,x,y)=>{
   el.style.left=clamp(100*(x*frame.scale+frame.x)/W,9,91)+'%'
   el.style.top=clamp(100*(y*frame.scale+frame.y)/H,15,82)+'%'
@@ -29,6 +32,12 @@ export function lifeUI(s,w,hooks){
   const sheet=$('#naturePanel'),panel=naturePanel(sheet,s,w,hooks.save)
   const heat=heatPanel(s,w,hooks.save,hooks.soup)
   const l=s.life
+  const town=directory(s,w,hooks)
+  const work=yardWork(s,w,hooks,town.parcel)
+  const status=document.createElement('div')
+  status.className='placeStatus'
+  status.hidden=true
+  root.append(status)
   const bubble=new Map()
   const invite=document.createElement('button')
   invite.className='murmur invite'
@@ -38,7 +47,7 @@ export function lifeUI(s,w,hooks){
   const meal=()=>l.plan.meals.find(m=>m.ready&&!m.ate.includes(hero.id)&&s.minute<m.ready+52)
   const gatePending=()=>l.gate&&s.guest==='waiting'
   const addressed=()=>gatePending()&&!atGate(hero)
-  const free=()=>!hero.serving&&!hero.private&&!l.plan.queue.includes(hero.id)
+  const free=()=>!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
   const button=(key,text,shape)=>btn('life-'+key,icon(shape)+text)
   let previous='',cueKey='',delay
   root.hidden=false
@@ -53,7 +62,7 @@ export function lifeUI(s,w,hooks){
     if(hero.zone===dest){after?.();return}
     move(door[hero.zone],()=>{
       if(!enterZone(w,player,dest))return toast('门边有人，稍等一下。')
-      hooks.cut()
+      hooks.arrivedAtDoor()
       after?.()
     },running)
   }
@@ -100,26 +109,24 @@ export function lifeUI(s,w,hooks){
       }else toast('已用过这一餐，或没有可分配的口粮')
     }))
   }
-  function interactSite(key){
+  function interactSite(key,mode='toilet'){
     if(key==='gate'&&gatePending()){approachGate();return}
-    if(key==='home'){cross('hall');return}
-    if(key==='shed'){
-      if(gatePending())return toast('今晚先处理铁门外的动静。')
-      hooks.clear()
-      player.stop()
-      requestWash(s,hero.id)
+    if(key==='home'){
+      // Leave the narrow lane in front of the counter to the arriving guest.
+      const receiving=!!visitor.arriving
+      cross('hall',()=>move(receiving?[1305,551]:[1116,665],()=>{
+        if(receiving)player.face({x:door.hall[0],y:door.hall[1]})
+      }))
       return
     }
-    move(sites[key].at,()=>{
-      const info={
-        barn:'谷棚里堆着干草和工具。可以在这里清点仓库。',
-        garden:s.land.includes('garden')?'菜地已经扩好，安排人浇地才能收获。':'屋边只有一小畦菜。可以扩建菜地。',
-        pen:s.land.includes('coop')?'鸡、鸭和牛都在栏里。今天谁负责喂养？':'旧围栏还能挡雨，扩建后可以安排养殖。',
-        gate:'铁门闩好了。门外的路通往林场。'
-      }
-      const page=key==='barn'?'warehouse':key==='gate'?'map':s.land.includes(key==='garden'?'garden':'coop')?'jobs':'plots'
-      hooks.note(sites[key].label,info[key],btn('life-open-'+page,{warehouse:'清点仓库',map:'查看地图',jobs:'安排岗位',plots:'扩建'}[page]))
-    })
+    if(key==='shed'||key==='indoor'){
+      if((key==='indoor')!==(hero.zone==='hall'))return
+      hooks.clear();endTalk(w,hero)
+      player.stop()
+      if(requestWash(s,hero.id,key==='indoor',mode))hooks.save()
+      return
+    }
+    move(sites[key].at,()=>work.show(key))
   }
   function social(key,target){
     if(!target||target.absent||target.private||!samePlace(hero,target))return
@@ -184,9 +191,25 @@ export function lifeUI(s,w,hooks){
   function command(key,target){
     if(heat.command(key))return
     if(key==='nature'){panel.toggle();return}
-    if(key==='cancel'){l.plan.queue=l.plan.queue.filter(id=>id!==hero.id);player.stop();return}
-    if(key==='spray'){deodorize(s,hero.id);return}
+    if(key==='cancel'){
+      if(leaveQueue(l.plan,hero.id)){player.stop();hooks.save()}
+      return
+    }
+    if(key==='spray'){if(deodorize(s,hero.id))hooks.save();return}
+    if(key==='hands'&&queued(l.plan,hero.id)){
+      l.plan.purpose[hero.id]=l.plan.purpose[hero.id]==='wash'?'toilet':'wash'
+      hooks.save()
+      return
+    }
     if(!free())return
+    if(key==='wash'||key==='wash-yard'){
+      const inside=key==='wash'
+      cross(inside?'hall':'yard',()=>interactSite(inside?'indoor':'shed','wash'))
+      return
+    }
+    if(key==='town-send'){command('barn');return}
+    if(key.startsWith('town-')){town.handle(key.slice(5));return}
+    if(key.startsWith('work-')){work.start(key.slice(5));return}
     if(key==='invite'){
       const npc=invitation(s,w)
       if(npc&&smallTalk(s,w,npc,hero)){
@@ -203,8 +226,12 @@ export function lifeUI(s,w,hooks){
     }
     if(key==='eat'){joinMeal();return}
     if(key==='run'){approachGate(true);return}
-    if(key==='yard'){cross('yard');return}
-    if(Object.hasOwn(sites,key)){interactSite(key);return}
+    if(key==='yard'){cross('yard',()=>move([687,528]));return}
+    if(Object.hasOwn(sites,key)){
+      if(key==='home'||key==='gate'&&gatePending())interactSite(key)
+      else cross(key==='indoor'?'hall':'yard',()=>interactSite(key))
+      return
+    }
     if(key.startsWith('open-')){hooks.clear();hooks.open(key.slice(5));return}
     social(key,target)
   }
@@ -214,7 +241,18 @@ export function lifeUI(s,w,hooks){
     const outside=hero.zone==='yard'
     document.body.dataset.zone=hero.zone
     const m=meal()
-    const key=[hero.zone,free(),hero.serving,hero.private,!!m,l.plan.airUntil>s.minute,atGate(hero),gatePending(),l.answered].join()
+    const active=washing(l.plan,hero.id)
+    const queue=outside?l.plan.queue:l.plan.indoorQueue||[]
+    const ahead=queue.indexOf(hero.id)
+    const occupied=outside?l.plan.using:l.plan.indoor
+    const air=outside&&ahead===0&&l.plan.airUntil>s.minute&&l.plan.smelled===l.plan.airUntil
+    const hands=l.plan.purpose?.[hero.id]==='wash'
+    const facility=outside?sites.shed:sites.indoor
+    const [dx,dy]=facility.iconAt||facility.at
+    const tx=dx*frame.scale+frame.x,ty=dy*frame.scale+frame.y
+    status.hidden=!active||tx<0||tx>W||ty<0||ty>H
+    const key=[hero.zone,free(),hero.serving,hero.private,!!m,air,hands,ahead,l.plan.indoor?.id,l.plan.using?.id,atGate(hero),gatePending(),l.answered].join()
+    if(!active&&tools.querySelector('.washProgress')){toast(msg('yard.done'));hooks.save()}
     if(key!==previous){
       previous=key
       tools.innerHTML=button('nature','人物 <kbd>P</kbd>','adjust')+
@@ -222,16 +260,36 @@ export function lifeUI(s,w,hooks){
           (l.answered&&addressed()&&!outside?button('gate','去铁门','key'):'')+
           (m?button('eat',msg('heat.eat'),'rice'):''):
           hero.serving?'<span>'+msg('heat.'+({pot:'lift',table:'carry'}[hero.serving]||hero.serving))+'</span>':
-          hero.private?'<span>洗漱中…</span>':button('cancel','离开队伍','back')+
-          (l.plan.airUntil>s.minute?button('spray','喷除臭剂','drop'):''))
-      places.innerHTML=outside&&free()?Object.entries(sites).map(([id,v])=>
-        '<button data-site="'+id+'" data-do="life-'+id+'">'+icon(siteIcons[id])+v.label+'</button>').join(''):''
+          active?'<span class="washProgress" role="status"></span>':
+          '<span class="washWait">'+(air?msg('yard.air'):ahead>0||occupied?msg('yard.queue')+' '+(ahead+Number(!!occupied)):msg('yard.walk'))+'</span>'+
+          button('cancel',msg('yard.leave'),'back')+button('hands',msg(hands?'yard.use':'yard.hands'),'drop')+
+          (air?button('spray',msg('yard.spray'),'drop'):''))
+      tools.classList.toggle('washing',!!active||ahead>=0)
+      places.innerHTML=free()?Object.entries(sites).filter(([id])=>id!=='home'||outside).map(([id,v])=>
+        '<button data-site="'+id+'" data-do="life-'+id+'">'+icon(siteIcons[id])+msg(id==='gate'&&!gatePending()?'yard.iron':['home','gate'].includes(id)?'yard.'+id:'heat.'+id,v.label)+
+        ((id==='shed'&&l.plan.using||id==='indoor'&&l.plan.indoor)?' · '+msg('yard.busy'):'')+'</button>').join('')+
+        '<button class="washOnly" data-site="indoor" data-do="life-wash">'+msg('yard.hands')+'</button>'+
+        '<button class="washOnly" data-site="shed" data-do="life-wash-yard">'+msg('yard.hands')+'</button>':''
+    }
+    if(active){
+      const progress=tools.querySelector('.washProgress')
+      const fraction=clamp(1-(active.until-s.minute)/(active.until-active.started||1),0,1)
+      progress.textContent=msg(active.mode==='wash'||fraction>.76?'yard.washing':'yard.using')+'　'+Math.round(fraction*100)+'%'
+      progress.style.setProperty('--progress',fraction*100+'%')
+      if(!status.hidden){
+        position(status,frame,dx,dy-30)
+        status.textContent=progress.textContent
+        status.style.setProperty('--progress',fraction*100+'%')
+      }
     }
     for(const el of places.children){
-      const [x,y]=sites[el.dataset.site].at
-      const u=x*frame.scale+frame.x,v=y*frame.scale+frame.y
-      el.hidden=u<0||u>W||v<80||v>H||el.dataset.site==='gate'&&atGate(hero)&&gatePending()
-      position(el,frame,x+(el.dataset.site==='pen'?130:0),el.dataset.site==='pen'?y-115:y+27)
+      const site=sites[el.dataset.site]
+      const [x,y]=site.iconAt||site.at
+      const f=(el.dataset.site==='indoor'?frame.hall:frame.yard)||frame
+      const u=x*f.scale+f.x,v=y*f.scale+f.y
+      el.hidden=u<0||u>W||v<80||v>H-35||el.dataset.site==='gate'&&(atGate(hero)&&gatePending()||visitor.arriving==='gate')
+      position(el,f,x+(el.dataset.site==='pen'?130:0),el.dataset.site==='pen'?y-115:y+27)
+      if(el.classList.contains('washOnly'))el.style.marginTop='2.35em'
     }
     const latest=l.cues.findLast(c=>c.type!=='bell'&&(!c.heard||c.heard.includes(hero.id))&&
       s.minute-c.at<(s.day===1?.32:9)&&audible(hero,c)>.025)
@@ -242,12 +300,13 @@ export function lifeUI(s,w,hooks){
     if(next!==cueKey){
       cueKey=next
       sounds.innerHTML=cues.map(c=>'<button data-cue="'+c.type+'" '+(c.type==='bell'?'title="单击回应，双击跑过去"':'')+'><i></i>'+
-        escapeText(c.text)+(c.type==='bell'?'<small>单击回应　双击跑去</small>':'')+'</button>').join('')
+        escapeText(c.type==='bell'?msg('yard.bell'):c.type==='flush'?msg(c.zone==='hall'?'yard.indoor':'yard.flush'):c.text)+(c.type==='bell'?'<small>单击回应　双击跑去</small>':'')+'</button>').join('')
     }
     Array.from(sounds.children).forEach((el,i)=>{
       const c=cues[i]
-      const [x,y]=c.zone===hero.zone?[c.x,c.y]:door[hero.zone]
-      position(el,frame,x-64,y-143-i*84)
+      const f=(c.zone==='hall'?frame.hall:frame.yard)||frame
+      if(c.type==='bell')position(el,f,c.x+152,c.y-330)
+      else position(el,f,c.x-64,c.y-143-i*84)
       el.style.setProperty('--gain',Math.max(.52,Math.sqrt(audible(hero,c))))
     })
     const npc=invitation(s,w)
@@ -280,5 +339,5 @@ export function lifeUI(s,w,hooks){
     }
     panel.update(frame,t)
   }
-  return {update,command,panel,free,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
+  return {update,command,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
 }

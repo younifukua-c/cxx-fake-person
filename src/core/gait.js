@@ -1,10 +1,17 @@
 import {advanceSeat} from './seat-actions.js'
+import {door,yardOrigin,outdoors} from './property-space.js'
 
 // The drawing plane and the walking plane share X. Depth projects down the
 // screen by the sine of the orthographic camera elevation.
 const {sin,cos,hypot,atan2,abs}=Math
 export const depth=2320/hypot(2320,4500)
-export const height=p=>p.height+(p.y-627)*.104
+// Preserve apparent height at the shared step, then ease back to the
+// courtyard's depth gradient away from the porch.
+export const height=p=>{
+  const [x,y]=door.yard
+  const near=outdoors(p.zone)?Math.max(0,1-Math.hypot(p.x-x,p.y-y)/490):0
+  return p.height+(p.y+yardOrigin[1]*near-627)*.104
+}
 export const angle=a=>atan2(sin(a),cos(a))
 const limit=x=>Math.max(0,Math.min(1,x))
 const ease=x=>x*x*(3-2*x)

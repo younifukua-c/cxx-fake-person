@@ -1,7 +1,7 @@
 import {household} from './household.js'
 import {condition} from './provisions.js'
 import {level} from './room.js'
-import {areas,moveZone} from './grounds.js'
+import {areas,moveZone,entryLane} from './grounds.js'
 import {initLife} from './daily-life.js'
 
 export function syncPeople(s,world){
@@ -26,11 +26,17 @@ export function restoreWorld(saved){
   const world=household(s.seed,roles)
   for(const p of world.all)p.memory.restore(saved.people[p.id])
   const gu=world.people.gu
-  if(s.guest==='admit')gu.changeRoutine(gu.person.profile.afterAdmission,level)
+  if(s.guest==='admit'&&!saved.activities?.gu?.arriving)gu.changeRoutine(gu.person.profile.afterAdmission,level)
   if(s.life)initLife(s,world)
   for(const [id,data] of Object.entries(saved.activities||{})){
     const h=world.people[id]
     if(!h)continue
+    if(s.life&&data.arriving){
+      h.relocate(data.arriving==='gate'?entryLane:areas.yard,'yard',[data.x,data.y],data.heading)
+      h.person.daily=true
+      h.person.arriving=data.arriving
+      continue
+    }
     if(s.life&&(data.daily||data.zone&&data.zone!=='hall')){
       h.person.daily=true
       moveZone(h,areas[data.zone]?data.zone:'hall',[data.x,data.y],data.heading)
@@ -40,8 +46,10 @@ export function restoreWorld(saved){
   const [u,v]=level.nearest([x,y])
   if(saved.hero.zone==='yard')moveZone(world.player,'yard',[x,y],heading)
   else Object.assign(world.player.person,{x:u,y:v,heading,target:heading})
-  const using=s.life?.plan?.using?.id
-  if(using&&world.people[using])world.people[using].person.private=true
+  for(const slot of ['using','indoor']){
+    const using=s.life?.plan?.[slot]?.id
+    if(using&&world.people[using])world.people[using].person.private=true
+  }
   world.events.restore(saved.events)
   syncPeople(s,world)
   return world

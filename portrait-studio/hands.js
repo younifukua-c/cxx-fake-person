@@ -75,6 +75,7 @@ export function handControls(hand,{mesh,map,normalMap,roughnessMap}){
      current.set(values,parts)
    }
    current.flex.value=sign*joints[1].rotation.z+.236
+   current.fabricGrip.value=hand.userData.fabricGrip||0
    for(const finger of joints)finger.visible=false
  }
  return {set,pose}
@@ -116,11 +117,17 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
    geo.computeBoundingSphere()
  }
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap})
- const detail={value:0},flex={value:0}
+ const detail={value:0},flex={value:0},fabricGrip={value:0}
  mat.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{handAge:detail,flex})
-   shader.vertexShader='uniform float flex; attribute float tendon, dorsum; varying float backMask;\n'+shader.vertexShader
-     .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=flex*tendon;backMask=dorsum;')
+   Object.assign(shader.uniforms,{handAge:detail,flex,fabricGrip})
+   shader.vertexShader='uniform float flex, fabricGrip; attribute float tendon, dorsum; varying float backMask;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       float grasp=smoothstep(56.,106.,-position.y)*fabricGrip;
+       transformed.y+=grasp*18.;
+       transformed.x+=mix(flex,-1.42,grasp)*tendon;
+       backMask=dorsum;
+     `)
    shader.fragmentShader='uniform float handAge; varying float backMask;\n'+shader.fragmentShader
      .replace('#include <map_fragment>',`
         #include <map_fragment>
@@ -190,5 +197,5 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
    pos.needsUpdate=true
    surface()
  }
- return {set,hold,skin,flex}
+ return {set,hold,skin,flex,fabricGrip}
 }

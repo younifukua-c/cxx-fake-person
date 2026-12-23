@@ -11,6 +11,7 @@ import {fitShoulders,sleeveFit} from './inspection-fit.js'
 import {shirtFront,shirtRows} from './inspection-shirt.js'
 import {hairClothing} from './inspection-hair-motion.js'
 import {hikingTrousers} from './inspection-trousers.js'
+import {dressingMotion} from './inspection-dressing.js'
 
 // Shared skin sampling and lighting at the collar seam. Blend into the
 // original garment along its V, then fade into the neck above the collar.
@@ -180,6 +181,11 @@ export async function inspectionPerson(id,amber){
     head.position.y+=7
   }
   const hairFit=hairClothing(head,outer,shirt[0],w.amber?pack:null)
+  const changeClothes=dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hairFit)
+  let undress=0,holdingSide=1
+  function settle(){
+    changeClothes(undress,holdingSide,!!pack&&!outer.userData.noBag)
+  }
   let speech=0
   function glanceDown(down,side){
     face.animate(head.userData.poseTime,speech,down,side)
@@ -188,19 +194,11 @@ export async function inspectionPerson(id,amber){
     const tired=Math.min(1,p.memory.state.seconds/100+p.memory.state.patience*.07)
     const breath=Math.sin(t*1.84)+.31*Math.sin(t*3.3)
     const shift=Math.sin(t*.51+.6)
-    const gesture=Math.sin(Math.PI*progress)**2
-    const change=T.MathUtils.smoothstep(progress,.27,.73)
-    const slide=removed?1-change:change
-    const bare=slide>=.54
-    outer.visible=!bare
+    const u=shirt.length?T.MathUtils.clamp(removed?1-progress:progress,0,1):0
+    undress=u
+    holdingSide=(p.phoneHand??p.profile?.appearance?.phoneHand)==='left'?-1:1
+    const gesture=Math.sin(Math.PI*u)**2
     const fit=id==='gu'
-    // Let the shell clear the undershirt as the shoulders open. Both
-    // sleeves follow the same arm chain until the garment changes hands.
-    outer.position.set(0,-(fit?20:96)*slide,fit?0:-39*slide)
-    if(fit)outer.scale.set(1+.06*slide,1,1+.06*slide)
-    if(pack)pack.visible=slide<.33
-    for(const piece of cuffs){piece.visible=!bare;piece.position.y=-(fit?20:28)*slide}
-    for(const piece of shirt)piece.visible=fit?bare:slide>.15
     head.userData.poseTime=t
     speech=talking
     pelvis.position.set(shift*5,648+breath*1.4,0)
@@ -213,18 +211,23 @@ export async function inspectionPerson(id,amber){
       (fit?.052:.102)*glance+.09*tired*shift+attention*.082,.03*Math.sin(.7*t)+.018*talking,'YXZ')
     face.animate(t,talking,fit?gesture*.71:0)
     for(const {arm,elbow,hand,sign,fingers} of limbs){
-      arm.rotation.set(.063+sign*.033*shift+gesture*(id==='mom'?-.52:.64),sign*.07,sign*((id==='gu'?.081:.16)+.015*breath+gesture*.32))
-      elbow.rotation.set(-.34-.064*Math.sin(t*.9+sign)-gesture*.79,-sign*(.12+.16*gesture),0,'YXZ')
-      hand.rotation.set(0,sign*.25,-sign*(.13+.035*shift))
+      const hold=sign===holdingSide&&!outer.userData.fittingRoom?T.MathUtils.smoothstep(u,.45,.94):0
+      const slip=Math.sin(Math.PI*T.MathUtils.smoothstep(u,0,sign===holdingSide?1:.83))**2
+      arm.rotation.set(.063+sign*.033*shift+slip*.67+hold*.17,sign*.07,
+        sign*((fit?.081:.16)+.015*breath+slip*.34+hold*.27))
+      elbow.rotation.set(-.34-.064*Math.sin(t*.9+sign)+slip*.12-hold*.07,-sign*(.12+.16*slip),0,'YXZ')
+      hand.rotation.set(0,sign*(.25+hold*.64),-sign*(.13+.035*shift+hold*.27))
       handAnatomy(hand,p.effect)
+      hand.userData.fabricGrip=hold
       hand.userData.crookedThumb=!!p.effect.crookedThumb
       for(const [i,finger] of fingers.entries()){
         finger.visible=i<4||p.effect.fingers===6
         if(id==='gu')finger.position.z=p.effect.fingers===6?23.5-i*12:21-i*14
         finger.rotation.x=(i-1.55)*.082
-        finger.rotation.z=-sign*(.18+.056*i+.044*Math.sin(1.77*t+i*.4)+gesture*.38)
+        finger.rotation.z=-sign*(.18+.056*i+.044*Math.sin(1.77*t+i*.4)+gesture*.38+hold*.64)
       }
     }
+    if(!outer.userData.deferFitting)settle()
   }
-  return {root,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit}
+  return {root,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit,settle}
 }

@@ -9,11 +9,12 @@ import {applyNature,nameOf,runCost} from './nature.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
 import {door,gate,visitor,sites,moveZone,enterZone,atGate,samePlace} from './grounds.js'
 import {sound,chat,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
+import {washroom,requestWash} from './washroom.js'
+export {requestWash,deodorize} from './washroom.js'
 
 const seat=furniture.fireside.seat
 const kitchen=[765,232],sink=[853,216]
 const diningSeats=Object.keys(furniture.dining.seats).map(id=>'dining-'+id)
-const queue=[[311,535],[385,498],[452,551],[527,495]]
 const mealNames=['早饭','午饭','晚饭']
 const recipes=[
   [{dish:'小米粥和煎蛋',moisture:1},{dish:'葱油面',moisture:.86}],
@@ -67,6 +68,7 @@ export function newMorning(s,world){
   const life=s.life
   for(const meal of life.plan.meals)stopService(world,meal)
   life.cues=[]
+  if(['leak','flood'].includes(s.weather?.id))life.gardenDry=false
   world.player.person.inviter=null
   world.player.person.idleTime=0
   life.gate=false
@@ -75,6 +77,7 @@ export function newMorning(s,world){
     const p=h.person
     endTalk(world,p)
     restOvernight(s,p)
+    delete p.arriving
     p.private=false;p.daily=p!==world.player.person;p.dailyLabel=''
     p.signal=null;p.reaction?.cancel('morning');p.reaction=null
     p.reactionLabel='';p.reserved=false
@@ -114,7 +117,8 @@ function go(w,h,zone,key,point,action,face,label,seatId){
   if(p.zone!==zone){
     const origin=p.zone
     if(!door[origin])return false
-    if(within(p,door[origin],60)||h.guide('door-'+zone,door[origin],'idle',0))enterZone(w,h,zone)
+    if(within(p,door[origin],2))enterZone(w,h,zone)
+    else h.guide('door-'+zone,door[origin],'idle',0)
     return false
   }
   return h.guide(key,point,action,face,seatId)
@@ -142,68 +146,6 @@ function checkBell(s,w){
   }else if(go(w,h,'hall','check',[1191,710],'watch',.23,'去门边查听')&&!l.checked){
     l.checked=true
     sceneFact(s,w,p,'去门边听了听动静。')
-  }
-}
-
-export function requestWash(s,id){
-  const plan=s.life.plan
-  if(!plan||plan.queue.includes(id)||plan.using?.id===id)return false
-  plan.queue.push(id)
-  return true
-}
-export function deodorize(s,id){
-  const plan=s.life.plan
-  if(s.minute>=plan.airUntil||plan.queue[0]!==id)return false
-  plan.airUntil=s.minute
-  remember(s,id,id,'我在外厕门口喷了除臭剂。','self')
-  return true
-}
-function washroom(s,w,team){
-  const plan=s.life.plan,now=s.minute
-  const active=plan.using
-  if(active){
-    const p=w.people[active.id].person
-    if(now>=active.until||p.absent){
-      p.private=false
-      p.dailyLabel=''
-      if(!p.absent){
-        plan.washed.push(p.id)
-        sceneFact(s,w,p,'洗漱好，从外厕出来了。')
-        sound(s,w,'flush',areaPoint(sites.shed.at),'外厕传来冲水声',p.id)
-        if(active.long)plan.airUntil=now+(s.day===1?.27:9)
-      }
-      plan.using=null
-      if(p===w.player.person){
-        p.task='idle'
-        if(plan.queue.length)w.player.go([296,597])
-      }
-    }
-  }
-  plan.queue=plan.queue.filter(id=>team.some(p=>p.id===id))
-  for(const [index,id] of plan.queue.entries()){
-    const h=w.people[id],p=h.person,player=h===w.player
-    const near=p.zone==='yard'&&within(p,sites.shed.at,135)
-    if(!index&&plan.airUntil>now&&near&&plan.smelled!==plan.airUntil){
-      plan.smelled=plan.airUntil
-      const spray=!player&&p.nature.caution>=65
-      const text=spray?'门口味道有点重，我喷点除臭剂。':'味道还没散，等一会儿。'
-      remember(s,id,id,text,'self')
-      sound(s,w,'call',p,text,id)
-      if(spray)deodorize(s,id)
-    }
-    const wait=!!plan.using||index>0||plan.airUntil>now
-    const point=wait?queue[index]:sites.shed.at
-    if(player){
-      if(!p.walking&&p.zone==='yard'&&!within(p,point))h.go(point)
-      if(wait||p.walking||p.zone!=='yard'||!within(p,point))continue
-    }else if(!go(w,h,'yard','wash-'+(wait?index:'inside'),point,'wash',2.8,wait?'在外厕排队':'洗漱')||wait)continue
-    if(plan.using)continue
-    plan.queue.shift()
-    const long=roll(s,id,'bath',plan.washed.length)<.46
-    plan.using={id,until:now+(s.day===1?.32:long?14:8),long}
-    p.private=true
-    p.dailyLabel='正在洗漱'
-    break
   }
 }
 
@@ -362,7 +304,7 @@ export function advanceLife(s,w,dt){
     if(team.some(p=>p.task==='stir'&&!p.walking&&within(p,pot,27)))l.simmer=s.minute
     if(l.gate&&s.guest==='waiting'&&!atGate(hero)&&l.rang==null)ring(s,w)
     checkBell(s,w)
-    washroom(s,w,team)
+    washroom(s,w,team,go,dt)
   }else{
     const free=[]
     for(const p of team){
@@ -376,7 +318,7 @@ export function advanceLife(s,w,dt){
       if(!plan.washed.includes(p.id)&&plan.using?.id!==p.id)requestWash(s,p.id)
       if(plan.washed.includes(p.id)&&!plan.queue.includes(p.id)&&plan.using?.id!==p.id)free.push(p)
     }
-    washroom(s,w,team)
+    washroom(s,w,team,go,dt)
     const busy=mealTime(s,w,team,free)||[]
     const idle=free.filter(p=>!busy.includes(p))
     for(const p of idle)downtime(s,w,p,idle)
@@ -400,6 +342,7 @@ export function catchUpLife(s,w,start,trip){
     if(p.focus)w.people[p.id].resume()
     p.absent=true
     if(plan.using?.id===p.id)plan.using=null
+    if(plan.indoor?.id===p.id)plan.indoor=null
   }
   s.stock.food-=food
   try{

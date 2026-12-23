@@ -1,4 +1,5 @@
 import {dawn,depart,advance,discover,record,decision} from '../core/estate.js'
+import {onEstate} from '../core/property-space.js'
 import {build,feed,assign,members,transact,price,pursuits,places,plots,jobs} from '../core/provisions.js'
 import {prepare,hazards} from '../core/weather.js'
 import {practice} from '../core/fieldwork.js'
@@ -10,7 +11,9 @@ import {perception} from '../core/senses.js'
 import {advanceLife,newMorning,catchUpLife} from '../core/daily-life.js'
 import {samePlace} from '../core/grounds.js'
 import {lightLevel} from '../render/sight.js'
-import {fx,nightSound,toggleMute,setAmbience} from '../ambience.js'
+import {fx,nightSound,toggleMute,setAmbience,householdSound} from '../ambience.js'
+import {audible} from '../core/recollections.js'
+import {msg} from '../languages.js'
 import {campaignPage,dock} from './campaign-pages.js'
 import {art,toast,pick,who} from './paper.js'
 import {hear} from './reports.js'
@@ -80,16 +83,26 @@ export function campaign(s,world,saveData,hooks,muted){
   }
   function step(dt){
     advance(s,s.day>1||world.player.person.exchange&&s.guest!=='waiting'?dt*1.5:dt/18)
+    // Only live cues created during this tick. Saves and time skips contain history.
+    const cues=s.life.cues,last=cues.at(-1)
     const reply=advanceLife(s,world,dt)
+    if(last!==cues.at(-1))for(const cue of cues.slice(cues.lastIndexOf(last)+1)){
+      const hero=world.player.person
+      householdSound(cue,audible(hero,cue),hero,s.life)
+      if(cue.type==='flush'&&cue.source===hero.id)save()
+    }
     if(reply){toast(reply);save()}
     const dark=lightLevel(s)
     const observer=world.player.person
     for(const p of world.all){
-      const across=observer.zone==='yard'&&p.zone==='outside'
-      if(p.private||(!samePlace(observer,p)&&!across)){p.visibility=0;continue}
-      const light=perception(observer,across?{x:p.x,y:p.y}:p,true)
-      const d=Math.hypot(p.x-observer.x,p.y-observer.y)
-      p.visibility=Math.max(light,(1-dark)*.42,d<430?.46:0)
+      if(p.private||p.absent){p.visibility=0;continue}
+      const [x,y]=onEstate(p.zone,p.x,p.y),[u,v]=onEstate(observer.zone,observer.x,observer.y)
+      const d=Math.hypot(x-u,y-v)
+      const open=samePlace(observer,p)||p.zone==='outside'&&observer.zone==='yard'
+      const light=perception(observer,{x:observer.x+x-u,y:observer.y+y-v},true)
+      // Distant silhouettes do not unlock facts, conversation or names.
+      p.visibility=open?Math.max(light,(1-dark)*.42,d<430?.46:0):
+        p.zone==='outside'&&s.life.gate ? .4 : Math.max(.19,Math.min(.40,light))
     }
     if(!s.people.zhou.alive){s.ending='famine';finish();return}
     refresh-=dt;saving-=dt
@@ -162,6 +175,10 @@ export function campaign(s,world,saveData,hooks,muted){
   function handle(command){
     if(!command||busy||reading())return
     const [key,k]=command.split(' ')
+    if(!ui.page&&key==='page'&&(world.player.person.private||world.player.person.serving||s.life.plan.queue.includes(world.player.person.id)||s.life.plan.indoorQueue?.includes(world.player.person.id))){
+      toast(msg('yard.finishFirst'))
+      return
+    }
     if(key==='book'){remember(s);toggleBook();return}
     if(key==='home'){
       if(save())returnToTitle()

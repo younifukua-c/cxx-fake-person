@@ -100,10 +100,12 @@ try{
     .some(r=>r.reason==='dine'&&[r.who,r.other].includes('zhou')))
   // Watch from the far side of the room. The parents must not give the
   // player their words or display them in a subtitle across the room.
-  await p.mouse.click(592,660)
+  // Far side of the hall in the full-property framing.
+  const fit=1672/(1672+1024)
+  await p.mouse.click(592*fit,660*fit)
   await p.waitForTimeout(3600)
   await p.keyboard.down('Shift')
-  await p.mouse.move(912,548)
+  await p.mouse.move(912*fit,548*fit)
   await p.keyboard.up('Shift')
   await p.waitForFunction(()=>Array.from(document.querySelectorAll('.murmur.muted')).some(el=>!el.hidden),
     null,{timeout:30000})

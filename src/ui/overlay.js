@@ -27,7 +27,7 @@ function badge(el,p,left,top,occupied){
   el.style.setProperty('--raise',lift/W*100+'cqw')
 }
 const icons=[
-  ['tv','screen','book.device.tv',891,412],['radio','radio','book.device.radio',1337,514],
+  ['phone','phone','switchboard',1263,552],['tv','screen','book.device.tv',891,412],['radio','radio','book.device.radio',1337,514],
   ['kitchen','stove','kitchen',649,193],['drawer','drawer','cabinet',1005,399],
   ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
 ]
@@ -75,7 +75,7 @@ export function positions(frame,world,pointed,panel,elapsed){
   if(p.active){
     if(!work.firstChild)work.innerHTML='<span></span>'
     const el=work.firstChild
-    el.textContent=msg('action.'+p.active.task,tasks[p.active.task])
+    el.textContent=p.active.chore?msg('yard.'+p.active.chore):msg('action.'+p.active.task,tasks[p.active.task])
     el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-226)*scale)/H*100+'%'
     el.style.setProperty('--done',100*p.phase/p.active.duration+'%')
   }else if(work.firstChild)work.innerHTML=''
@@ -88,9 +88,10 @@ export function alignToPerson(frame,p,hideStore){
   verbs.style.top=clamp((y+(p.y-(p.id==='gu'?98:142))*scale)/H*100,22,73)+'%'
   if(!verbs.querySelector('strong'))verbs.insertAdjacentHTML('afterbegin','<strong></strong>')
   verbs.firstChild.textContent=displayName(p)
+  const hall=frame.hall||frame
   for(const [id,,,u,v] of icons){
     const el=$('[data-item="'+id+'"]')
-    const px=(x+u*scale)/W,py=(y+v*scale)/H
+    const px=(hall.x+u*scale)/W,py=(hall.y+v*scale)/H
     el.hidden=px<0||px>1||py<.14||py>.85||id==='store'&&hideStore
     el.style.left=px*100+'%';el.style.top=py*100+'%'
   }

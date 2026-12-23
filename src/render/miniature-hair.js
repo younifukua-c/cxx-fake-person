@@ -4,7 +4,7 @@ import {mesh,topology,oval} from './sculpt.js'
 // Each tuft follows a cubic spine, lenticular at the root and tapered
 // to a fine point. Vary the ridges across a lock, not the whole scalp.
 export function hairSculpt(root,id,base){
-  const points=[],faces=[],colors=[]
+  const points=[],faces=[],colors=[],strands=[],tints=[]
   const gray=id==='dad',tied=id==='mom',young=id==='zhou',wet=id==='gu'
   const color=new T.Color(base).multiplyScalar(gray?1.12:1.28)
   const v=coords=>new T.Vector3(...coords)
@@ -12,13 +12,32 @@ export function hairSculpt(root,id,base){
   function tuft(nodes,width,depth,pigment=color){
     const path=new T.CubicBezierCurve3(...nodes.map(v))
     const shade=(gray?.78:1.03)+.28*Math.sin(++index*17)
-    const steps=12,count=12
+    const steps=15,count=12
+    const hairs=9,previous=[]
     for(let j=0;j<=steps;j++){
       const t=j/steps
       const p=path.getPoint(t),forward=path.getTangent(t)
       const across=forward.clone().cross(v([p.x,(p.y-117)*.9,p.z+12])).normalize()
       const normal=across.clone().cross(forward).normalize()
       const size=(1-t*t)*(.69+.31*Math.sin(t*5))+.012
+      // Fine strands sit on the outer half of the lock. Lift strays at
+      // the ends and vary the taper along its own tangent, never by time.
+      for(let k=0;k<hairs;k++){
+        const phase=5.63*k+index*2.66
+        const a=(k-4)*.27+.32*Math.sin(phase+t*4)+.15*Math.cos(phase*2)
+        const light=.64+.42*Math.sin(phase*7)+.14*Math.cos(phase+t*6)
+        const lifted=Math.sin(t*3.1)*(k%3===0?3.6:1.5)
+        const point=p.clone().addScaledVector(across,Math.sin(a)*width*size+2*t*Math.sin(phase))
+          .addScaledVector(normal,Math.cos(a)*(depth*size+lifted)+.95)
+          .addScaledVector(forward,t*t*5.2*Math.sin(phase))
+        if(j){
+          strands.push(...previous[k].toArray(),...point.toArray())
+          const sheen=light*(gray?.17:tied?.054:.023)
+          const r=pigment.r*.48+sheen,g=pigment.g*.48+sheen*.85,b=pigment.b*.48+sheen*.78
+          tints.push(r,g,b,r,g,b)
+        }
+        previous[k]=point
+      }
       for(let k=0;k<count;k++){
         const a=k*Math.PI*2/count
         const h=Math.cos(a)
@@ -34,11 +53,27 @@ export function hairSculpt(root,id,base){
   }
   if(tied){
     oval(root,base,0,68,-110,60,53,54)
+    for(let i=0;i<23;i++){
+      const theta=i*2.4,s=Math.sin(theta),c=Math.cos(theta)
+      tuft([[21*s,72+16*c,-104],[86*s,68+75*c,-101],
+        [67*s-22*c,68+63*c+22*s,-174],[11*s,68+9*c,-164]],12,5)
+    }
     oval(root,0x8c3824,0,96,-108,62,12,48)
     for(const s of [-1,1]){
       tuft([[s*12,93,-137],[s*52,107,-166],[s*74,57,-178],[s*55,11,-167]],11,6,new T.Color(0xa94326))
       tuft([[s*5,191,54],[s*69,200,67],[s*105,120,53],[s*78,103,10]],12,6,new T.Color(0xb5a397))
     }
+  }
+  // Brush short silver hair back at the temples. The visitor's part is
+  // broken up by longer waves that trail behind the ear.
+  if(gray||tied||wet)for(let i=-14;i<=14;i++){
+    const a=i/14,x=a*82,r=Math.sin(i*13.21)
+    const part=wet?-20:gray?4:22
+    const y=157-28*a*a+4*r
+    const spread=gray?10:19
+    tuft([[x,y,77-42*a*a],[x+(x-part)*.31,230-48*a*a+7*r,83-55*a*a],
+      [x+spread*Math.sin(a*2)-8,246-70*a*a+9*r,-34],
+      [x*.78-10,wet?68+12*r:130+12*r,-92+44*a*a]],wet?10:8,gray?5:4)
   }
   for(const s of [-1,1]){
     const len=tied?4:7
@@ -91,7 +126,7 @@ export function hairSculpt(root,id,base){
       [[18,207,43],[-20,167,96],[-5,134,98],[9,118,90]],
       [[8,195,54],[53,210,90],[35,169,92],[66,119,71]],
       [[31,183,35],[74,200,64],[73,146,75],[98,131,44]],
-      [[17,182,26],[7,255,71],[-70,223,41],[-99,217,12]],
+      [[17,182,26],[7,239,71],[-70,208,41],[-90,184,12]],
       [[-14,196,31],[-56,176,74],[-93,167,44],[-110,173,31]]
     ]:[
       [[-35,182,42],[0,217,81],[26,172,100],[66,140,76]],
@@ -105,5 +140,9 @@ export function hairSculpt(root,id,base){
   }
   const g=topology(points,faces)
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  mesh(root,g,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x211b18,shininess:20}))
+  mesh(root,g,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x100e0c,shininess:27}))
+  const detail=new T.BufferGeometry()
+  detail.setAttribute('position',new T.Float32BufferAttribute(strands,3))
+  detail.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  root.add(new T.LineSegments(detail,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:gray?.25:.34,depthWrite:false})))
 }

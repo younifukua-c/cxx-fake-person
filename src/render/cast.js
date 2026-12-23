@@ -11,10 +11,25 @@ import {portraitPass} from './identity-photo.js'
 import {kitchenTools,placeSoup} from './miniature-kitchen.js'
 import {projectBowl} from './actor-contacts.js'
 import {kitchenTextiles} from './kitchen-textiles.js'
+import {depth} from '../core/gait.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
 const {sin}=Math
 const amber=new URLSearchParams(location.search).get('figures')!=='olive'
+
+// The first draw can precede the first gait tick. The soles already have
+// floor positions then, but no thigh-local coordinates. Project those two
+// points for the renderer only, without advancing a step or moving a foot.
+function posedFigure(person){
+  const g=person.gait
+  if(!g||g.legs.every(leg=>Number.isFinite(leg.forward)&&Number.isFinite(leg.side)))return person
+  const lateral=sin(g.yaw),forward=Math.cos(g.yaw)
+  const legs=g.legs.map(leg=>{
+    const dx=(leg.x-g.x)/g.scale,dz=(leg.y-g.y)/(g.scale*depth)
+    return {...leg,side:lateral*dx-forward*dz,forward:forward*dx+lateral*dz}
+  })
+  return {...person,gait:{...g,legs}}
+}
 
 function model(scene,id,maps,w){
   const rig=actorRig(scene,id)
@@ -39,7 +54,9 @@ function model(scene,id,maps,w){
   const update=(person,dt)=>{
     kitchen.prepare()
     phone.prepare(person.effect)
-    rig.update(person,dt)
+    const figure=posedFigure(person)
+    rig.update(figure,dt)
+    if(figure!==person&&figure.palms)person.palms=figure.palms
     if(person.gait){
       pelvis.updateMatrix()
       shoes.forEach((plant,i)=>plant(person.gait.legs[i].lift))

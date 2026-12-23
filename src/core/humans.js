@@ -192,7 +192,7 @@ export function human(id,options={},routine){
   function activity(){
     const {x,y,heading,seat}=p
     const current=routine[duty]
-    return {x,y,heading,seat,zone:p.zone,daily:p.daily,sequence,cycle,duty,jobDuration,jobTime,job:current?.key||current?.location||current?.action}
+    return {x,y,heading,seat,zone:p.zone,daily:p.daily,arriving:p.arriving,sequence,cycle,duty,jobDuration,jobTime,job:current?.key||current?.location||current?.action}
   }
   // Restore a resident at their saved spot and resume the scheduled activity.
   // Never replay a completed hand-off, conversation or event callback.

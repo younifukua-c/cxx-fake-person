@@ -1,0 +1,86 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+
+const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/WorldDelivery'
+await mkdir(out,{recursive:true})
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
+const viewport={width:1440,height:810},record=process.argv.includes('--record')
+const p=await browser.newPage({viewport,...(record?{recordVideo:{dir:out,size:viewport}}:{})})
+const snap=id=>p.screenshot({path:out+'/continuous-'+id+'.jpg',quality:94})
+const faults=[]
+p.on('pageerror',e=>{console.log(e.stack);faults.push(e.message)})
+p.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
+p.setDefaultTimeout(18000)
+try{
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
+  await p.waitForSelector('[data-cue=bell]')
+  await p.mouse.move(600,520)
+
+  await p.waitForTimeout(450)
+  await snap('wide')
+  const coords=()=>p.evaluate(()=>Array.from(document.querySelectorAll('#places [data-site]'),el=>[el.dataset.site,el.hidden,el.style.left,el.style.top]))
+  const wide=await coords()
+  assert.ok(wide.filter(([,hidden])=>!hidden).length>=6)
+  const shed=p.locator('[data-do=life-shed]')
+  await shed.click()
+  await p.waitForSelector('.washWait')
+  await p.waitForSelector('body[data-zone=yard]')
+  await snap('steps')
+  assert.equal(await p.locator('#blend').evaluate(e=>e.getAnimations().length),0)
+  await p.waitForSelector('.washProgress')
+  await snap('shed')
+  await p.waitForSelector('[data-do=life-indoor]')
+  await p.locator('[data-do=life-indoor]').click()
+  await p.waitForSelector('body[data-zone=hall]')
+  await p.waitForSelector('.washProgress')
+  await p.waitForSelector('[data-do=life-yard]')
+  await p.mouse.move(406,321)
+  await p.mouse.wheel(0,-250)
+  await p.waitForTimeout(340)
+  await p.locator('[data-cue=bell]').dblclick()
+  await p.waitForSelector('body[data-zone=yard]')
+  await snap('walking')
+  await p.waitForSelector('#verbs')
+  await p.waitForTimeout(700)
+  await snap('gate')
+  await p.locator('[data-do=sign]').click()
+  await p.waitForSelector('body[data-gesture=write]')
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('q')
+  await p.locator('[data-do=admit]').click()
+  await p.mouse.move(450,410)
+  await p.mouse.wheel(0,650)
+  await p.waitForTimeout(1500)
+  await snap('passage')
+  await p.waitForSelector('body[data-zone=hall]')
+  // Turn at the counter to watch the guest cross the threshold.
+  if(record){
+    await p.mouse.move(592,213)
+    await p.mouse.wheel(0,-218)
+    await p.keyboard.down('Shift')
+    for(let i=0;i<23;i++){
+      await p.mouse.move(885-i*2,498-i)
+      await p.waitForTimeout(120)
+    }
+    await p.keyboard.up('Shift')
+  }
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).activities.gu.zone==='hall',null,{timeout:32000})
+  if(record){
+    await p.keyboard.down('Shift')
+    await p.mouse.move(485,312,{steps:14})
+    await p.keyboard.up('Shift')
+    await p.waitForTimeout(3550)
+  }
+  await snap('returned')
+  assert.deepEqual(faults,[])
+  console.log('PASS uninterrupted lodge to courtyard and back, direct room selection and run to gate')
+}catch(e){await snap('fault');throw e}finally{
+  try{
+    if(record){
+      const clip=p.video()
+      await p.context().close()
+      await clip.saveAs(out+'/from-door.webm')
+    }
+  }finally{await browser.close()}
+}

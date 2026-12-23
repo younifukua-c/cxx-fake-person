@@ -1,8 +1,17 @@
 #lifeHud{position:absolute;inset:0;pointer-events:none;font:clamp(11px,1.04cqw,19px)/1.55 "Microsoft YaHei UI",sans-serif}
-body:not([data-view=room]) #lifeHud,body[data-zone=yard] #props{display:none}
+body:not([data-view=room]) #lifeHud{display:none}
 #lifeTools,#sounds button,#places button{position:absolute;z-index:2;display:flex;align-items:center;gap:.46em;color:#ffe3af;background:linear-gradient(130deg,#171b1bf0,#0d100fcb);border:1px solid #d5b88454;border-radius:4px;box-shadow:0 2px 10px #06080166}
 #lifeTools{top:1.22cqw;left:56.1%;gap:0;font-size:.96em}
 #lifeTools button:nth-child(3){position:absolute;right:0;top:112%;background:#101615ed;border:1px solid #d5b88454;border-radius:3px}
+#lifeTools.washing{left:50%;transform:translateX(-50%);top:9%;padding:.25em;white-space:nowrap}
+#lifeTools.washing button{position:static;pointer-events:auto}
+#lifeTools .washProgress{min-width:11em;justify-content:center;background:linear-gradient(to right,#a06c324f var(--progress),transparent var(--progress));border-bottom:2px solid #ccab72}
+#lifeTools .washWait{color:#f6ddb0}
+#aside .yardChoice,#aside .yardReceipt{display:block;width:100%;margin:.25em 0;padding:.54em .75em;text-align:left;border-left:2px solid #e3b576;background:linear-gradient(95deg,#8e602f54,transparent)}
+#aside .yardChoice.unavailable,#aside .yardReceipt{color:#c1bbaa;opacity:.8;border-color:#998565;background:#0002}
+#aside .yardChoice:hover{color:#fff5d1;background-color:#9c794a55}
+#lifeHud .placeStatus{position:absolute;z-index:3;display:block;transform:translate(-50%,-100%);color:#f7e3bf;padding:.4em .9em;background:#161211e6;border:1px solid #d3b67970;border-radius:3px;box-shadow:0 4px 20px #140c0677;pointer-events:none}
+#lifeHud .placeStatus::after{content:'';display:block;background:#ffcf8c;width:var(--progress,0%);height:2px;margin-top:.2em}
 #lifeTools button,#lifeTools span,#places button{display:flex;align-items:center;gap:.45em;padding:.39em .83em}
 #lifeTools button+button{border-left:1px solid #e8d8b52b}
 #lifeTools button:hover,#places button:hover,#sounds button:hover{background-color:#3e301d;color:#fff}
@@ -57,6 +66,10 @@ body:not([data-view=room]) #changeFeed{left:auto;right:2%;top:7cqw}
 .attribute input{accent-color:#dfbb7d;width:100%;cursor:pointer}
 .career select{font:inherit;padding:.18em .4em;border-radius:3px;background:#141919;border:1px solid #fcdfb451;color:#efcf9c}
 #aside{max-height:76%;overflow:auto}
+#aside .phoneList input{width:100%;box-sizing:border-box;font:inherit;color:#fff3da;padding:.65em .75em;background:#080e11b0;border:1px solid #ac926370;border-radius:3px}
+#aside .phoneList nav{max-height:32cqh;overflow:auto;scrollbar-color:#b48c54 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#aside .phoneList .yardChoice{font-size:.95em;line-height:1.7;border-bottom:1px solid #a0855838;padding:.7em .55em}
+#aside .phoneList small{float:right;color:#f3c07f}
 #game:has(#aside:not([hidden]),#choices:not([hidden])) :is(#places,#sounds){visibility:hidden}
 @media(prefers-reduced-motion:reduce){#sounds i{animation:none}}
 .murmur{position:absolute;transform:translate(-50%,-100%);text-align:center;padding:.46em .9em;max-width:19em;border-radius:9px;background:#0e191bf2;color:#f8edd8;border:1px solid #c6b48a85;box-shadow:0 3px 9px #0005;z-index:2}

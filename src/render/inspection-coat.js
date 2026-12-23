@@ -56,7 +56,11 @@ export function rainShell(root,tunic,amber){
   tunic.material.onBeforeCompile=original.onBeforeCompile
   const fabrics=new Set()
   root.traverse(part=>{
-    if(part.geometry?.attributes.tailoring)fabrics.add(part.material)
+    if(!part.geometry?.attributes.tailoring)return
+    // The moving copy deforms in spine space. Keep the weave, droplets
+    // and neckline in the original panel coordinates throughout the move.
+    part.geometry.setAttribute('weavePoint',part.geometry.attributes.position)
+    fabrics.add(part.material)
   })
   for(const mat of fabrics){
     const compose=mat.onBeforeCompile
@@ -64,8 +68,8 @@ export function rainShell(root,tunic,amber){
     mat.customProgramCacheKey=()=>(body?'ranger-jacket':'ranger-cloth')+(amber?'-amber':'')
     mat.onBeforeCompile=shader=>{
       compose(shader)
-      shader.vertexShader='varying vec3 coatPoint;\n'+shader.vertexShader
-        .replace('#include <begin_vertex>','#include <begin_vertex>\ncoatPoint=position;')
+      shader.vertexShader='attribute vec3 weavePoint; varying vec3 coatPoint;\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\ncoatPoint=weavePoint;')
       shader.fragmentShader='varying vec3 coatPoint;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`
           #include <color_fragment>
@@ -93,15 +97,23 @@ export function rainShell(root,tunic,amber){
           float fiber=fract(sin(dot(floor(coatPoint*2.7),vec3(4.7,2.45,61.2)))*3174.);
           diffuseColor.rgb*=.78+.16*fiber+detail*(.067*thread-.46*bead);
           ${body?`
-          float oldCollar=smoothstep(312.,330.,coatPoint.y)*(1.-smoothstep(96.,122.,abs(coatPoint.x)));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.041,.045,.039)*(.73+.55*fiber+.07*thread),oldCollar);
-          float v=coatPoint.y-abs(coatPoint.x)*1.14;
-          float knit=smoothstep(287.,299.,v)*smoothstep(17.,37.,coatPoint.z);
-          float rim=coatPoint.y-.007*coatPoint.x*coatPoint.x;
-          float rib=cos(2.67*coatPoint.x+.32*coatPoint.z);
-          float welt=smoothstep(317.,319.,rim)*(1.-smoothstep(328.,331.,rim));
-          vec3 jersey=vec3(.041,.039,.036)*(.7+.20*thread+.57*fiber+welt*(.24+.17*rib));
-          diffuseColor.rgb=mix(diffuseColor.rgb,jersey,knit);
+          // Continue the open placket around the base of the neck. The
+          // original flat cut across the chest looked like a separate head.
+          float cx=coatPoint.x,cy=coatPoint.y;
+          float front=smoothstep(5.,40.,coatPoint.z);
+          float seamLine=abs(cx+.049*(cy-330.))-.63*(cy-284.);
+          float neckArea=smoothstep(312.,353.,cy)*(1.-smoothstep(65.,114.,abs(cx)));
+          vec3 nap=vec3(.038,.039,.034)*(.77+.42*fiber+.09*thread);
+          diffuseColor.rgb=mix(diffuseColor.rgb,nap,neckArea);
+          float rim=cy-.009*cx*cx;
+          float rib=cos(2.5*cx+.18*coatPoint.z);
+          float welt=smoothstep(315.,317.,rim)*(1.-smoothstep(327.,329.,rim));
+          vec3 jersey=nap*(.78+welt*(.3+.21*rib)-.22*smoothstep(327.,345.,rim));
+          float flap=smoothstep(-1.,1.,seamLine)*(1.-smoothstep(9.,12.,seamLine));
+          float hem=1.-smoothstep(.3,1.4,abs(seamLine-2.));
+          vec3 binding=vec3(.078,.061,.046)*(.62+.37*fiber+.07*thread+.46*hem);
+          diffuseColor.rgb=mix(diffuseColor.rgb,jersey,front*(1.-smoothstep(-1.,1.,seamLine)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,binding,front*flap*smoothstep(284.,301.,cy));
           `:''}
           float glint=1.-smoothstep(.01,.045,length(beadUV-vec2(.018,.033)));
           diffuseColor.rgb+=detail*glint*bead*vec3(.53,.63,.68);
@@ -178,7 +190,7 @@ export function shearling(parent,amber){
       diffuseColor.rgb*=.41+loop*1.03;
     `)
   }
-  mesh(parent,geo,wool)
+  mesh(parent,geo,wool).userData.fleeceSection=cross
   const strands=new T.BufferGeometry()
   strands.setAttribute('position',new T.Float32BufferAttribute(curl,3))
   strands.setAttribute('color',new T.Float32BufferAttribute(shading,3))
@@ -187,6 +199,7 @@ export function shearling(parent,amber){
   // bounding centres flips their order as the head nods. The opaque roll
   // still depth-tests every strand, while its fuzz resolves before hair.
   fur.renderOrder=-1
+  fur.userData.fleeceSection=cross*10
   fur.raycast=()=>{}
   parent.add(fur)
 }

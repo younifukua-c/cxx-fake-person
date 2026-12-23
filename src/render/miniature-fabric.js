@@ -49,7 +49,24 @@ function weave(map){
         vec2 cloth=vec2(vCut.z>0.?vMapUv.x:vCut.x,vMapUv.y);
         vec4 fabric=texture2D(map,cloth);
         vec4 profile=texture2D(map,vec2(vCut.y,vMapUv.y));
-        diffuseColor*=mix(profile,fabric,smoothstep(.13,.65,abs(vCut.z)));
+        vec4 clothSample=mix(profile,fabric,smoothstep(.13,.65,abs(vCut.z)));
+        // A few contours on the source turnarounds touch the magenta
+        // extraction matte. Sample farther inside the same panel there.
+        float spill=min(clothSample.r,clothSample.b)-clothSample.g;
+        float edgeFade=smoothstep(.069,.224,spill);
+        vec3 leftPanel=texture2D(map,cloth-vec2(.006,0.)).rgb;
+        vec3 rightPanel=texture2D(map,cloth+vec2(.006,0.)).rgb;
+        vec3 interior=leftPanel.b-leftPanel.g<rightPanel.b-rightPanel.g?leftPanel:rightPanel;
+        float clean=1.-smoothstep(.059,.147,min(interior.r,interior.b)-interior.g);
+        vec3 cleanCloth=mix(vec3(.068,.033,.03),interior,clean);
+        clothSample.rgb=mix(clothSample.rgb,cleanCloth,edgeFade);
+        // The lower part of the sheet contains dark trousers and boots.
+        // Filter residual pink in their side views without muting plum tops.
+        float trouserSpill=min(clothSample.r,clothSample.b)-clothSample.g;
+        float lower=1.-smoothstep(.48,.54,vMapUv.y);
+        vec3 leather=vec3(1.,.66,.46)*dot(clothSample.rgb,vec3(.36,.72,.19));
+        clothSample.rgb=mix(clothSample.rgb,leather,lower*smoothstep(.004,.04,trouserSpill));
+        diffuseColor*=clothSample;
       `)
   }
   return material
@@ -60,7 +77,12 @@ export async function wardrobe(ids,amber){
   await Promise.all(ids.map(async id=>{
     const guide=guides[id==='gu'&&amber?'amber':id]??houseGuide(id)
     const texture=sheet(guide.art)
-    await texture.userData.source.decode()
+    // decode() may resolve before the load event which builds the padded
+    // atlas. Do not hand an uninitialised texture to the first render.
+    const image=texture.userData.source
+    await image.decode()
+    if(!texture.image)await new Promise(resolve=>image.addEventListener('load',resolve,{once:true}))
+    if(!texture.image)throw Error('衣料图集未完成 '+guide.art)
     texture.anisotropy=4
     const fabric=weave(texture)
     outfits[id]={amber:id==='gu'&&amber,cut:(parent,key,rings,sign=0,fold=.036)=>{

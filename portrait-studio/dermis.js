@@ -11,6 +11,27 @@ export const surfaces={
  speckle:[.92,.14,0,0,1],pock:[1.23,0,.21,.66,.56]
 }
 export const relief=`
+  // Sub-texel relief, locked to the scan UVs. Resolve elongated pores
+  // with an analytic gradient, then fade them as the pixel footprint
+  // approaches the feature size. Do not sharpen the scan at a distance.
+  vec2 poreUV=vMapUv*8192.;
+  vec2 traceWidth=fwidth(poreUV);
+  float resolved=1.-smoothstep(1.1,4.7,max(traceWidth.x,traceWidth.y));
+  float exposed=mask*(1.-max(lip,hair))*(1.-shade)*specAccess;
+  float grainStrength=resolved*exposed*(1.-tint.w)*clamp(.7+detail.y,0.,1.7);
+  vec2 tileCoord=poreUV*mat2(.41,-.19,.19,.41);
+  vec2 tileIndex=floor(tileCoord);
+  vec3 randCell=fract(vec3(tileIndex.xyx)*vec3(.1031,.1030,.0973));
+  randCell+=dot(randCell,randCell.yzx+33.33);
+  vec3 offsetCell=fract((randCell.xxy+randCell.yzz)*randCell.zyx);
+  vec2 qPore=(fract(tileCoord)-.25-.5*offsetCell.xy)*vec2(6.1,5.1);
+  float opening=exp(-dot(qPore,qPore))*grainStrength*(.32+.68*offsetCell.z);
+  float lidCover=1.-smoothstep(3.,14.,abs(orbitH-82.));
+  opening*=1.-.9*lidCover;
+  vec3 poreSlope=normalMatrix*vec3(-qPore*.23*opening,0.);
+  normal=normalize(normal+poreSlope-dot(poreSlope,normal)*normal);
+  diffuseColor.rgb*=1.-.092*opening;
+  roughnessFactor=clamp(roughnessFactor+.054*opening,.26,.96);
   // A cheek/temple mask prevents deposits on lips, eyelids and hair.
   float zone=mask*(1.-smoothstep(126.,151.,h))*smoothstep(-19.,22.,h)
     *smoothstep(5.,19.,abs(h-81.))*(1.-lip)*max(.41,smoothstep(10.,36.,u));

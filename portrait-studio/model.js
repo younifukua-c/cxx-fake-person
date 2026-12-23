@@ -26,7 +26,8 @@ export async function portrait(amber=false,studio=false,resident=false){
  const lashes=attachLashes(face)
  const dress=dressPreview(spine,pelvis,neck)
  const coat=spine.children.find(c=>c.userData.part==='coat')
- const pack=coat.children.find(c=>c.userData.part==='pack')
+ coat.userData.deferFitting=true
+ coat.userData.fittingRoom=studio
  let indoor=false,knit=false
  const jewelry=attachAccessories(face)
  const beard=createBeard(face)
@@ -55,10 +56,11 @@ export async function portrait(amber=false,studio=false,resident=false){
  }
  function pose(...args){
    person.pose(...args)
-   face.userData.collar.value=+(knit&&coat.visible&&!face.userData.turtleneck.value)
    // Only the visitor carries a searchable bag, even in a custom preview.
-   if(pack&&(resident||studio&&indoor))pack.visible=false
-   outfit.pose();lashes.pose();jewelry.pose(args[1])
+   coat.userData.noBag=resident||studio&&indoor
+   outfit.pose();person.settle()
+   face.userData.collar.value=knit&&!face.userData.turtleneck.value?1-person.hairFit.release:0
+   lashes.pose();jewelry.pose(args[1])
  }
  function glanceDown(down,side){
    person.glanceDown(down,side)

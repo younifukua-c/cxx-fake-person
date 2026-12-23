@@ -1,6 +1,8 @@
 import {drawClock} from './clock.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
 import {lamp} from './sight.js'
+import {property,mapWidth,mapHeight} from './property.js'
+import {yardOrigin,onEstate,gateDesk} from '../core/grounds.js'
 import {assetFor} from '../languages.js'
 import {prepareLodge} from './lodge-style.js'
 import {feet} from '../core/room.js'
@@ -32,7 +34,10 @@ export async function picture(canvas){
   const lodge=await prepareLodge(c,load,style)
   const courtyard=new Image()
   courtyard.src='/art/homestead.png'
-  await courtyard.decode()
+  const woods=new Image()
+  woods.src='/art/woodland.png'
+  await Promise.all([courtyard.decode(),woods.decode()])
+  const grounds=property(c,courtyard,woods)
   const coverNight=lamp()
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
@@ -68,14 +73,20 @@ export async function picture(canvas){
   }
   function drawPeople(people,outdoors=false,heat,t){
     const {actors}=lodge.current
-    actors.frame(people,c.getTransform().a)
+    if(!outdoors)actors.frame(people,c.getTransform().a)
     for(const p of [...people].sort((a,b)=>a.y-b.y)){
-      if(p.absent||p.private||p.visibility===0||outdoors!==['outside','yard'].includes(p.zone))continue
+      if(p.absent||p.private||p.visibility===0&&!p.arriving||outdoors!==['outside','yard'].includes(p.zone))continue
       c.save()
-      c.globalAlpha=p.visibility??1
+      // Keep the arrival readable without granting sight or knowledge to the player.
+      c.globalAlpha=p.arriving?Math.max(.72,p.visibility??1):p.visibility??1
       const {x}=p
       const h=height(p)
       if(!outdoors)clipToRoom(c,p)
+      else if(p.y<430&&p.x<620){
+        c.translate(-yardOrigin[0],-yardOrigin[1])
+        clipToRoom(c,{...p,x:p.x+yardOrigin[0],y:p.y+yardOrigin[1]})
+        c.translate(...yardOrigin)
+      }
       c.save()
       c.translate(x,feet(p))
       c.scale(1,.45)
@@ -120,17 +131,16 @@ export async function picture(canvas){
     }
   }
   function render(frame,t,person,facts,props,darkness=0){
-    const {scale,x,y}=frame
+    const {scale,x,y}=frame.hall||frame
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     c.translate(x,y);c.scale(scale,scale)
     const observer=person.find(p=>p.id==='zhou')
-    if(observer.zone==='yard'){
-      c.drawImage(courtyard,0,0,W,H)
-      drawPeople(person,true)
-      coverNight(c,observer,darkness)
-      return
+    if(frame.hall){
+      grounds.landscape(t,props.life)
+      c.save();c.clip(grounds.hall)
     }
     lodge.current.furnishingsLayer.room(props.box)
+    if(frame.hall)c.restore()
     if(facts.has('printsInside')){
       c.save()
       c.fillStyle='rgba(22,12,5,.59)'
@@ -145,9 +155,22 @@ export async function picture(canvas){
     atmosphere('lodge',t)
     if(props.clock!=null)drawClock(c,props.clock)
     drawPeople(person,false,props.heat,t)
-    lodge.current.stand()
+    if(!frame.hall)lodge.current.stand()
     lodge.current.furnishingsLayer.objects(props,person,t)
-    coverNight(c,person.find(p=>p.id==='zhou'),darkness)
+    if(frame.hall){
+      c.save()
+      c.translate(...yardOrigin)
+      grounds.gate.open(person.find(p=>p.arriving==='gate'),t)
+      drawPeople(person,true)
+      grounds.gate.foreground()
+      c.save()
+      c.translate(gateDesk.x,gateDesk.y);c.scale(gateDesk.scale,gateDesk.scale);c.translate(-1470,-832)
+      lodge.current.stand()
+      c.restore()
+      c.restore()
+      const [x,y]=onEstate(observer.zone,observer.x,observer.y)
+      coverNight(c,{...observer,x,y},darkness,mapWidth,mapHeight)
+    }else coverNight(c,observer,darkness)
   }
   render.switchStyle=lodge.switchStyle
   render.portrait=p=>lodge.current.actors.portrait?.(p)

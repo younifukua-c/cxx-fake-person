@@ -1,3 +1,4 @@
+import {onEstate} from './core/property-space.js'
 let ctx, output, white, weather, muted = false
 let room='room'
 const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
@@ -47,6 +48,34 @@ function tone(hz, end, power, duration, delay=0, shape='sine', attack=.006) {
   if (duration) osc.stop(t+duration)
 }
 
+const sounds=new Map()
+let waitingBell
+export function householdSound(cue,volume,listener,life){
+  if(muted||volume<.025||!cue.heard.includes(listener.id))return
+  const file={bell:'gate',flush:'flush'}[cue.type]
+  if(!file)return
+  if(!ctx){
+    if(cue.type==='bell')waitingBell=()=>{if(life.gate&&!life.answered)householdSound(cue,volume,listener,life)}
+    return
+  }
+  const gain=Math.sqrt(volume)*(file==='gate'?.87:.7)
+  const [ear]=onEstate(listener.zone,listener.x,listener.y)
+  const [sourceX]=onEstate(cue.zone,cue.x,cue.y)
+  const pan=Math.max(-.88,Math.min(.88,(sourceX-ear)/725))
+  const throughWall=listener.zone!==cue.zone
+  if(!sounds.has(file))sounds.set(file,fetch('/sound/'+file+'.mp3')
+    .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)))
+  sounds.get(file).then(buffer=>{
+    if(muted||document.hidden||!life.cues.includes(cue))return
+    const source=ctx.createBufferSource(),level=ctx.createGain(),filter=ctx.createBiquadFilter(),stereo=ctx.createStereoPanner()
+    source.buffer=buffer
+    level.gain.value=gain
+    filter.frequency.value=throughWall?2350:14000
+    stereo.pan.value=pan
+    source.connect(filter).connect(stereo).connect(level).connect(output)
+    source.start()
+  }).catch(()=>sounds.delete(file))
+}
 export function unlockAudio() {
   if (ctx) {
     if (ctx.state === 'suspended') ctx.resume()
@@ -55,8 +84,10 @@ export function unlockAudio() {
   if (!window.AudioContext) return
   ctx = new AudioContext()
   output = ctx.createGain()
-  output.gain.value = .65
+  output.gain.value = muted?0:.65
   output.connect(ctx.destination)
+  waitingBell?.()
+  waitingBell=null
   weather=ctx.createGain()
   weather.gain.value=interior[room]??1
   weather.connect(output)

@@ -59,9 +59,10 @@ try{
   const atBox=await position()
   assert.ok(atBox[0]<30)
 
-  await p.mouse.click(889,690)
-  await p.waitForFunction(()=>parseFloat(document.querySelector('[data-person=zhou]').style.left)>51)
-  await p.waitForTimeout(980)
+  await p.locator('[data-do=life-garden]').click()
+  await p.locator('[data-do=life-work-pick]').waitFor()
+  await key('Escape')
+  assert.ok((await position())[0]>51)
   const after=await position()
   assert.ok(atBox[0]+17<after[0])
   await snap('after')

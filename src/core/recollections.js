@@ -1,5 +1,5 @@
 import {perception,volume} from './senses.js'
-import {samePlace,atGate} from './grounds.js'
+import {samePlace,atGate,onEstate} from './grounds.js'
 import {nameOf} from './nature.js'
 import {socialEffect} from './relationships.js'
 
@@ -35,7 +35,8 @@ export function chat(s,a,b,text,reply=false){
 export function audible(p,event){
   if(!present(p))return 0
   const wall=p.zone!==event.zone?.34:0
-  const d=distance(p,event)/1250+wall
+  const [a,b]=onEstate(p.zone,p.x,p.y),[x,y]=onEstate(event.zone,event.x,event.y)
+  const d=Math.hypot(a-x,(b-y)*1.65)/1250+wall
   return volume(d,event.type,p.nature?.hearing)
 }
 export function sound(s,world,type,point,text,source){

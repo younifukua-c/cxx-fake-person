@@ -4,6 +4,7 @@ import {extname} from 'node:path'
 import {gameFile,available} from './portrait-studio/game-assets.mjs'
 
 const types = {'.json':'application/json; charset=utf-8', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png','.strand':'application/octet-stream'}
+types['.mp3']='audio/mpeg'
 const port = Number(process.env.PORT || 2050)
 const server = createServer(async (req, res) => {
   try {

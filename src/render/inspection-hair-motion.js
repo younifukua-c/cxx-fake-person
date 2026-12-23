@@ -16,7 +16,7 @@ function profile(root,space,out,skip){
   out.fill(0)
   let top=0
   function sample(o){
-    if(!o.visible||o===skip)return
+    if((o!==root&&!o.visible)||o===skip)return
     if(o.isMesh){
       const p=o.geometry.attributes.position
       relative.multiplyMatrices(local,o.matrixWorld)
@@ -120,7 +120,8 @@ export function strandFrames(head){
   const up=new T.Vector3(),lastUp=new T.Vector3(),lag=new T.Vector3()
   const uniforms={strandToChest:{value:forward},chestToStrand:{value:inverse},
     strandLag:{value:lag},clothDepth:{value:new Float32Array(rows*4)},clothTop:{value:0},bedroll:{value:0}}
-  let lastTime,lastGarment,revision,cut
+  const jacket=new Float32Array(rows*4),shirt=new Float32Array(rows*4)
+  let lastTime,lastGarment,revision,cut,jacketTop,shirtTop
   function update(){
     forward.multiplyMatrices(head.parent.matrix,head.matrix)
     inverse.copy(forward).invert()
@@ -128,14 +129,18 @@ export function strandFrames(head){
     const worn=fittings.get(head.parent)
     if(worn){
       const {coat,lining,pack,training}=worn
-      const outer=coat.visible&&!training?.visible
-      const garment=training?.visible?training:outer?coat:lining
-      const stamp=(training?.visible?training:lining)?.geometry?.attributes.position.version
+      const garment=training?.visible?training:lining
+      const stamp=garment?.geometry?.attributes.position.version
       if(garment!==lastGarment||revision!==stamp||cut!==worn.cut){
-        uniforms.clothTop.value=profile(garment,outer?coat:head.parent.parent,uniforms.clothDepth.value,pack)
+        jacketTop=profile(coat,coat,jacket,pack)
+        shirtTop=profile(garment,head.parent.parent,shirt)
         lastGarment=garment;revision=stamp;cut=worn.cut
       }
-      uniforms.bedroll.value=+(outer&&!!pack?.visible)
+      const release=training?.visible?1:worn.release??+!coat.visible
+      const depth=uniforms.clothDepth.value
+      for(let i=0;i<depth.length;i++)depth[i]=T.MathUtils.lerp(jacket[i],shirt[i],release)
+      uniforms.clothTop.value=T.MathUtils.lerp(jacketTop,shirtTop,release)
+      uniforms.bedroll.value=pack?.visible?1-release:0
     }
     const m=head.matrixWorld.elements
     up.set(m[1],m[5],m[9]).normalize()
