@@ -38,7 +38,7 @@ export const sites={
   shed:{label:'外厕',at:[213,559]},
   garden:{label:'菜畦',at:[432,652]},
   barn:{label:'谷棚',at:[940,284],iconAt:[935,136]},
-  pen:{label:'鸡鸭与牛',at:[1188,370]},
+  pen:{label:'鸡鸭与牛',at:[1188,370],iconAt:[1318,253]},
   gate:{label:'铁门登记',at:gate}
 }
 // Hit the painted object itself, including when its caption is off screen.

@@ -1,3 +1,4 @@
+import {usePlace} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
@@ -41,7 +42,7 @@ async function week(){
   await p.locator('[data-cue=bell]').dblclick()
   await p.locator('#verbs:visible').waitFor()
   await key('q');await p.locator('[data-do=refuse]').click()
-  await p.locator('[data-item=drawer]').click();await p.locator('[data-do=clock]').click();await close()
+  await usePlace(p,'drawer');await p.locator('[data-do=clock]').click();await close()
   await p.waitForTimeout(500);await snap('drawerclock')
   await key('m');await click('join dad');await click('join mom');await snap('campaign-map')
   await click('venture');await click('gather steady');await sheet('return');await close()

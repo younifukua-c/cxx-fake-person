@@ -68,7 +68,7 @@ export function positions(frame,world,pointed,panel,elapsed){
     if(showNames)badge(el,p,x+p.x*scale,y+(feet(p)-1.08*height(p))*scale,occupied)
     const title=showNames?name:p.id==='zhou'?msg('player'):name+' · '+reason
     if(el.firstChild.textContent!==title)el.firstChild.textContent=title
-    el.classList.toggle('show',selected||p.id==='zhou'&&elapsed<5.5||!!p.reactionLabel&&!panel&&!p.focus)
+    el.classList.toggle('show',selected||!frame.hall&&p.id==='zhou'&&elapsed<5.5||!!p.reactionLabel&&!panel&&!p.focus)
   }
   const p=world.player.person
   const work=$('#work')
@@ -88,7 +88,8 @@ export function alignToPerson(frame,p,hideStore){
   verbs.style.top=clamp((y+(p.y-(p.id==='gu'?98:142))*scale)/H*100,22,73)+'%'
   if(!verbs.querySelector('strong'))verbs.insertAdjacentHTML('afterbegin','<strong></strong>')
   verbs.firstChild.textContent=displayName(p)
-  const hall=frame.hall||frame
+  if(frame.hall)return
+  const hall=frame
   for(const [id,,,u,v] of icons){
     const el=$('[data-item="'+id+'"]')
     const px=(hall.x+u*scale)/W,py=(hall.y+v*scale)/H

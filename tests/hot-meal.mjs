@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {openPlace,group,choose,joinTable} from './place-input.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/life'
 const towel=process.argv.includes('--towel')
@@ -37,9 +38,17 @@ try{
   await show('#folio[data-page=morning]')
   await key('Escape')
   await speed(4)
-  await p.locator('#serveDish').waitFor({timeout:62000})
   await act('life-heat')
-  await act(towel?'life-serve-towel':'life-serve-auto')
+  await p.locator('[data-do=life-serve-auto]').waitFor({timeout:62000})
+  if(towel)await act('life-serve-towel')
+  else{
+    await key('Escape')
+    await openPlace(p,'kitchen')
+    await group(p,'serve')
+    await choose(p,'serve-auto')
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.meals[0].volunteer==='auto')
+    await act('life-heat')
+  }
   await p.locator('.mealReading').getByText(/烹调中/).waitFor()
   await p.waitForFunction(()=>parseFloat(document.querySelector('.mealReading b')?.textContent)>82)
   await speed(1)
@@ -62,9 +71,11 @@ try{
   await snap('walk')
   await p.locator('.mealReading').getByText(/归还防烫用品/).waitFor()
   await snap('table')
-  await show('[data-do="life-eat"]')
+  await p.waitForFunction(()=>!document.querySelector('#lifeTools span')&&document.querySelector('.mealReady'))
   assert.match(await p.locator('.kitReading').innerText(),/2\/2.*1\/1/)
-  await act('life-eat')
+  await key('Escape')
+  await joinTable(p)
+  await act('life-heat')
   await show('#work span')
   await p.waitForTimeout(1200)
   await snap('dinner')

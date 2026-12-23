@@ -1,3 +1,4 @@
+import {usePlace,waitWash,joinTable} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -82,15 +83,14 @@ try{
   await show('#folio[data-page=morning]')
   await key('Escape')
   await p.locator('[data-speed="4"]').click()
-  await act('life-yard')
+  await usePlace(p,'shed')
   await show('body[data-zone=yard]')
-  await act('life-shed')
-  await show('#lifeTools span')
-  await show('#lifeTools [data-do=life-home]')
-  await act('life-home')
+  await waitWash(p)
+  await usePlace(p,'home')
   await show('body[data-zone=hall]')
-  await p.locator('[data-do=life-eat]').waitFor({timeout:52000})
-  await act('life-eat')
+  await p.waitForSelector('#places .mealReady',{state:'attached',timeout:52000})
+  assert.equal(await p.locator('[data-do=life-eat]').count(),0)
+  await joinTable(p)
   await p.locator('#work span',{hasText:'吃饭'}).waitFor()
   await p.waitForTimeout(1200)
   await snap('breakfast')

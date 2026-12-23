@@ -58,7 +58,7 @@ export function directory(s,w,hooks){
     if(!action)return ''
     const n=s.life.calls[s.life.parcel].person
     const label=action==='pack'?' · '+t(n.need)+' −1':action==='collect'?' · '+gift(n):''
-    return button('mail-'+n.id,safe(n.name)+' · '+t(action)+label)
+    return {id:'town-mail-'+n.id,shape:'mail',label:n.name+' · '+t(action)+label}
   }
   function handle(key){
     const [op,id]=key.split('-')

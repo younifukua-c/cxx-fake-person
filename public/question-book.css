@@ -88,11 +88,11 @@ body[data-view=room]:has(#choices[data-book]:not([hidden])) #line{left:50%;max-w
 html[lang^=en] #choices[data-book=inspect] .bookTabs button{font-size:.83em;letter-spacing:.03em}
 html[lang^=en] #choices[data-book=room] .identityCard{min-width:130px}
 body:has(#choices[data-book=inspect]:not([hidden])) #line{left:50%;max-width:42%}
-#props [data-item=tv] i,#props [data-item=radio] i{display:block;position:relative;width:4.1cqw;height:2.83cqw;background:linear-gradient(100deg,#64442c,#372820);border:.19cqw solid #291c14;box-shadow:inset 0 0 0 1px #b08653,0 .3em .5em #000b;border-radius:.25em;transform:skewY(-6deg)}
-#props [data-item=tv] i:before,#props [data-item=radio] i:before{content:'';position:absolute;inset:10% 26% 10% 7%;background:radial-gradient(ellipse at 25% 10%,#74807a,#283331 64%);border:2px solid #161512;border-radius:22%}
-#props [data-item=tv] i:after,#props [data-item=radio] i:after{content:'';position:absolute;width:11%;aspect-ratio:1;right:9%;top:16%;border-radius:50%;background:#241b14;border:1px solid #a68250;box-shadow:0 .9cqw #1c1713}
-#props [data-item=radio] i{width:2.65cqw;height:1.72cqw;transform:skewY(10deg)}
-#props [data-item=radio] i:before{background:repeating-linear-gradient(#211b15 0 1px,#91643a 1px 2px);border-radius:2px}
+#props :is([data-item=tv],[data-appliance=tv]) i,#props :is([data-item=radio],[data-appliance=radio]) i{display:block;position:relative;width:4.1cqw;height:2.83cqw;background:linear-gradient(100deg,#64442c,#372820);border:.19cqw solid #291c14;box-shadow:inset 0 0 0 1px #b08653,0 .3em .5em #000b;border-radius:.25em;transform:skewY(-6deg)}
+#props :is([data-item=tv],[data-appliance=tv]) i:before,#props :is([data-item=radio],[data-appliance=radio]) i:before{content:'';position:absolute;inset:10% 26% 10% 7%;background:radial-gradient(ellipse at 25% 10%,#74807a,#283331 64%);border:2px solid #161512;border-radius:22%}
+#props :is([data-item=tv],[data-appliance=tv]) i:after,#props :is([data-item=radio],[data-appliance=radio]) i:after{content:'';position:absolute;width:11%;aspect-ratio:1;right:9%;top:16%;border-radius:50%;background:#241b14;border:1px solid #a68250;box-shadow:0 .9cqw #1c1713}
+#props :is([data-item=radio],[data-appliance=radio]) i{width:2.65cqw;height:1.72cqw;transform:skewY(10deg)}
+#props :is([data-item=radio],[data-appliance=radio]) i:before{background:repeating-linear-gradient(#211b15 0 1px,#91643a 1px 2px);border-radius:2px}
 #props [data-item]:hover i{outline:1px solid #ffe3a2}
 @media(max-width:940px){
  #choices[data-book=room]{width:31cqw;bottom:9.6cqw}

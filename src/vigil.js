@@ -163,6 +163,7 @@ function shade(){
   $('#blend').animate([{opacity:.63},{opacity:0}],{duration:245,easing:'ease-out'})
 }
 function hidePanel(){
+  life?.menu.close()
   panel=''
   choices.hidden=true
   questions=null
@@ -299,7 +300,7 @@ function awaken(){
   memory().state.started=true
   showLine(memory().say('hello',true))
 }
-function walkTo(id){
+function walkTo(id,intent){
   if(view!=='room'||scene.state.over&&!left())return
 
   if(life&&id==='kitchen'&&currentMeal(run)){life.command('kitchen');return}
@@ -318,7 +319,7 @@ function walkTo(id){
   }
   if(life&&id==='exit'){life.command('yard');return}
   if(life&&actor.person.zone==='yard'&&!['visitor','mom','dad'].includes(id)){
-    life.cross('hall',()=>walkTo(id));return
+    life.cross('hall',()=>walkTo(id,intent));return
   }
   if((left()||world.people.gu.person.absent)&&['visitor','ledger','rates'].includes(id)){camp.show('log');return}
   if(run&&id==='kitchen'&&(world.people.mom.person.absent||world.people.gu.person.absent)){camp.show('warehouse');return}
@@ -380,6 +381,7 @@ function walkTo(id){
     if(id==='kitchen'&&run&&(left()||!run.stock.food))return camp.show('warehouse')
     if(id==='kitchen')note(msg('mother'),props.soup.delivered?msg('warmSoup'):msg('giveSoup'),props.soup.delivered?'':btn('soup',msg('sendSoup')))
     if(id==='phone'){
+      if(intent==='directory'){life.command('town-book');return}
       const dad=world.people.dad.person
       fx('radio')
       const status=dad.absent?'听筒里只有电流声。':msg('dadDuty')+(dad.walking?msg('walkingIndoor'):tasks[dad.task])+'。'
@@ -505,7 +507,7 @@ function reset(){
   selectedFromFloor=false
   showVerbs=!left()&&!life?.addressed();stock();setSpeed(1)
   hud();shade()
-  if(run&&!start.save)subtitle('点人交谈或观察　·　按住 Shift 移动鼠标，转身看向屋内','',7)
+  if(run&&!start.save)subtitle(msg('place.help'),'',7)
 }
 function beginCampaign(saved){
   run=saved?.estate??estate(world)
@@ -542,7 +544,8 @@ function beginCampaign(saved){
     interview:id=>{returnHome();select(id);act('talk')}
   },muted)
   life=lifeUI(run,world,{
-    soup:props.soup,
+    soup:props.soup,useItem:walkTo,
+    dismiss(){hidePanel();showVerbs=false},
     note,select,save:()=>camp.save(),open:page=>camp.show(page),
     clear(){hidePanel();clearLine();props.cancel();showVerbs=false},
     arrivedAtDoor(){hud()},
@@ -576,6 +579,8 @@ function act(id,value){
   if(camp?.blocked())return
   if(!paused&&questions?.has(id))return respondTo(questions.get(id))
   if(life&&view==='room'){
+    if(id==='escape'&&life.menu.showing()){life.menu.back();return}
+    if(!id.startsWith('life-')&&id!=='item')life.menu.close()
     if(id==='escape'&&!$('#heatPanel').hidden){life.command('heat');return}
     if(id==='escape'&&!$('#naturePanel').hidden){life.panel.toggle();return}
     if(/^life-(about-|promise-|signal-|test$|people$)/.test(id)){
@@ -635,7 +640,7 @@ function act(id,value){
   if(id==='pause'){pause();return}
   if(pendingVisit)return
   if(id==='speed'){setSpeed(value);return}
-  if(id==='item'){walkTo(value);return}
+  if(id==='item'){if(life)life.inspect(value);else walkTo(value);return}
   if(id==='observe')id=view==='room'?'watch':'back'
   if(id==='style'){
     if(view!=='room')return
@@ -749,9 +754,14 @@ function point(u,v){
   const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
   const prop=zone==='hall'&&target(x,y)
   const npc=world.pick(...room.point(u,v))
-  if(npc&&prop?.[0]!=='ledger'){walkTo(npc.id==='gu'?'visitor':npc.id);return}
   const site=life&&siteAt(zone,x,y)
-  if(site){life.command(site);return}
+  if(life?.menu.showing()&&!site&&!life.menu.known(prop?.[0]))life.menu.close()
+  if(npc&&prop?.[0]!=='ledger'){walkTo(npc.id==='gu'?'visitor':npc.id);return}
+  if(site){life.inspect(site);return}
+  if(life&&prop&&life.menu.known(prop[0])){
+    life.inspect(prop[0]==='exit'&&actor.person.zone==='yard'?'home':prop[0])
+    return
+  }
   if(life&&zone!==actor.person.zone){
     if(zone==='yard'&&!yard.walkable([x,y]))return
     life.cross(zone,()=>prop?walkTo(prop[0]):actor.go([x,y]))
@@ -806,11 +816,12 @@ function tick(now){
     room.step(dt)
     const frame=room.frame()
     positions(frame,world,pointed,panel,elapsed)
-    life?.update(frame,elapsed)
+    life?.update(frame,elapsed,!!panel||!aside.hidden||!!props.pass||!!performanceCue,
+      props.box.lid>0||actor.person.task==='rummage')
     if(life||showVerbs||actor.person.task==='rummage')align()
   }
   const selected=selectedFromFloor&&!person().absent&&!person().private&&samePlace(actor.person,person())&&!(person().visibility<.42)
-  $('#verbs').hidden=!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||!!panel||!aside.hidden||scene.state.over&&!left()
+  $('#verbs').hidden=!!life?.menu.showing()||!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||!!panel||!aside.hidden||scene.state.over&&!left()
   if(!left()&&scene.state.over&&pauseAt<=elapsed){end('leave');return}
   if(elapsed>pauseAt&&!aside.querySelector('[data-do^="life-town-"]'))aside.hidden=true
   if(elapsed>until)line.hidden=true

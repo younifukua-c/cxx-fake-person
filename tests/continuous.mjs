@@ -1,3 +1,4 @@
+import {openPlace,choose,waitWash} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -19,22 +20,21 @@ try{
 
   await p.waitForTimeout(450)
   await snap('wide')
-  const coords=()=>p.evaluate(()=>Array.from(document.querySelectorAll('#places [data-site]'),el=>[el.dataset.site,el.hidden,el.style.left,el.style.top]))
-  const wide=await coords()
-  assert.ok(wide.filter(([,hidden])=>!hidden).length>=6)
-  const shed=p.locator('[data-do=life-shed]')
-  await shed.click()
-  await p.waitForSelector('.washWait')
+  assert.equal(await p.locator('#places').innerText(),'')
+  assert.ok(!await p.locator('#places [data-site=shed]').isVisible())
+  await openPlace(p,'shed')
+  await choose(p)
+  await p.waitForSelector('.washWait,.washProgress')
   await p.waitForSelector('body[data-zone=yard]')
   await snap('steps')
   assert.equal(await p.locator('#blend').evaluate(e=>e.getAnimations().length),0)
   await p.waitForSelector('.washProgress')
   await snap('shed')
-  await p.waitForSelector('[data-do=life-indoor]')
-  await p.locator('[data-do=life-indoor]').click()
+  await waitWash(p)
+  await openPlace(p,'indoor')
+  await choose(p)
   await p.waitForSelector('body[data-zone=hall]')
-  await p.waitForSelector('.washProgress')
-  await p.waitForSelector('[data-do=life-yard]')
+  await waitWash(p)
   await p.mouse.move(406,321)
   await p.mouse.wheel(0,-250)
   await p.waitForTimeout(340)

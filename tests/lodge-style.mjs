@@ -1,3 +1,4 @@
+import {usePlace,openPlace,group} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -47,9 +48,9 @@ try{
   await key('Escape');await key('Escape');await mode('room')
   assert.deepEqual(await position(),start)
 
-  await p.locator('#lifeTools [data-do=life-home]').click()
+  await usePlace(p,'home')
   await p.locator('body[data-zone=hall]').waitFor()
-  await p.locator('[data-item=store]').click()
+  await usePlace(p,'store')
   await p.locator('#work span').filter({hasText:/开箱翻找/}).waitFor()
   await p.waitForTimeout(1420)
   await snap('search')
@@ -59,8 +60,10 @@ try{
   const atBox=await position()
   assert.ok(atBox[0]<30)
 
-  await p.locator('[data-do=life-garden]').click()
-  await p.locator('[data-do=life-work-pick]').waitFor()
+  await openPlace(p,'garden')
+  await group(p)
+  await p.locator('[data-do=life-choose-work-pick]').waitFor()
+  await key('Escape')
   await key('Escape')
   assert.ok((await position())[0]>51)
   const after=await position()

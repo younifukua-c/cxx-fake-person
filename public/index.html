@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/life.css">
 <link rel="stylesheet" href="/heat.css">
 <link rel="stylesheet" href="/question-book.css">
+<link rel="stylesheet" href="/place-menu.css">
 </head>
 <body>
 <main id="game">
@@ -27,9 +28,9 @@
   <div id="lifeHud" hidden>
     <nav id="lifeTools"></nav>
     <button id="heatChip" data-do="life-heat" aria-controls="heatPanel"></button>
-    <button id="serveDish" hidden></button>
     <section id="heatPanel" hidden></section>
     <div id="places"></div>
+    <section id="placeMenu" hidden aria-labelledby="placeTitle"></section>
     <div id="sounds" aria-live="polite"></div>
     <section id="naturePanel" hidden aria-label="人物参数"></section>
   </div>

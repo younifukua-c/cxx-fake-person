@@ -1,3 +1,4 @@
+import {openPlace,choose,usePlace} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -16,8 +17,8 @@ try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('[data-cue=bell]')
   await p.locator('[data-speed="4"]').click()
-  await p.locator('[data-item=phone]').click()
-  await act('book')
+  await usePlace(p,'phone','directory')
+  await p.waitForSelector('#phoneSearch')
   assert.ok(await p.locator('.phoneList nav button').count()>=100)
   await snap('list')
   await p.locator('#phoneSearch').fill('林秋萍')
@@ -27,7 +28,7 @@ try{
   const start=await estate()
   assert.equal(start.life.parcel,'pine101')
   await act('send')
-  await act('mail-pine101')
+  await choose(p,'town-mail-pine101')
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.sent)
   assert.equal((await estate()).stock.food,start.stock.food-1)
   await p.keyboard.press('Escape')
@@ -41,8 +42,8 @@ try{
   await p.waitForSelector('#folio[data-page=morning]')
   await p.keyboard.press('Escape')
   const before=(await estate()).stock.wood
-  await p.locator('[data-do=life-barn]').click()
-  await act('mail-pine101')
+  await openPlace(p,'barn')
+  await choose(p,'town-mail-pine101')
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.calls.pine101.status==='received')
   assert.equal((await estate()).stock.wood,before+1)
   await snap('received')

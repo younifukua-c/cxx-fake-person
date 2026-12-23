@@ -1,24 +1,34 @@
 import {chores,duties,obstacle,finishChore,today} from '../core/yard-work.js'
 import {msg} from '../languages.js'
 import {toast} from './paper.js'
-import {btn} from './controls.js'
+import {inReach} from '../core/interaction-range.js'
 
 const t=k=>msg('yard.'+k)
 export function yardWork(s,w,hooks,parcel){
   const hero=w.player.person
-  function show(site){
-    const plot=site==='garden'?'garden':'coop'
-    const page=site==='barn'?'warehouse':site==='gate'?'map':s.land.includes(plot)?'jobs':'plots'
-    const title=t(site==='gate'?'iron':site)
-    const lines=duties(site).map(id=>{
-      const reason=obstacle(s,hero,id)
-      const label=t(id)+'　'+(reason?t(reason==='done'?'already':reason):'−'+chores[id].effort+' '+t('energy'))
-      if(reason==='done')return '<div class="yardReceipt">✓ '+t(id)+' · '+w.people[today(s)[id].by].person.name+'</div>'
-      return btn('life-work-'+id,label,'yardChoice'+(reason?' unavailable':''))
+  const shapes={pick:'leaf',water:'drop',straw:'leaf',wood:'axe',feed:'rice',eggs:'egg',latch:'lock'}
+  function options(site){
+    const jobs=duties(site).map(key=>{
+      const reason=obstacle(s,hero,key)
+      const done=today(s)[key]
+      const hint=done?t('already')+' · '+w.people[done.by].person.name:
+        reason&&reason!=='away'?t(reason):'−'+chores[key].effort+' '+t('energy')
+      return {id:'work-'+key,label:t(key),shape:shapes[key],hint,done:!!done,blocked:!!reason&&reason!=='away'}
     })
-    hooks.note(title,t('at'+site),(site==='barn'?parcel():'')+lines.join('')+btn('life-open-'+page,t(page)))
+    const manage=(id,shape)=>({id:'open-'+id,label:t(id),shape})
+    if(site==='gate')return [...jobs,manage('map','map')]
+    const result=[
+      {id:'chores',shape:site==='garden'?'sprout':site==='pen'?'feather':'hand',label:msg('place.'+site),children:jobs},
+      {id:'manage',shape:'book',label:msg(site==='barn'?'place.supplies':'place.manage'),
+        children:[site==='barn'?manage('warehouse','crate'):manage('plots','expand'),manage('jobs','group')]}
+    ]
+    if(site==='barn'&&s.life.parcel){
+      const post=parcel()
+      result.push(post||{id:'post',shape:'mail',label:msg('place.post')})
+    }
+    return result
   }
-  function start(id){
+  function start(id,show){
     const reason=obstacle(s,hero,id)
     if(reason)return toast(t(reason))
     const day=s.day,job=chores[id]
@@ -27,12 +37,12 @@ export function yardWork(s,w,hooks,parcel){
     const onDone=()=>{
       if(!finishChore(s,w,hero,id,day))return toast(t('away'))
       hooks.save()
-      show(job.site)
+      if(inReach(hero,job.site))show(job.site,'chores')
       toast(t('result'+id))
     }
     if(w.player.perform(job.task,job.seconds,onDone)===false)return toast(t('away'))
     hero.active.chore=id
     hero.target={garden:2.25,barn:-1.62,pen:-.74,gate:.39}[job.site]
   }
-  return {show,start}
+  return {options,start}
 }

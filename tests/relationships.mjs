@@ -1,3 +1,4 @@
+import {usePlace} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await show('[data-cue=bell]')
   for(const device of ['tv','radio']){
-    await p.locator('[data-item='+device+']').click()
+    await usePlace(p,device)
     await show('#aside')
     await shot(device)
     assert.ok((await state()).life.broadcasts.zhou.includes(device))

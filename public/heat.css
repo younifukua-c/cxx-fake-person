@@ -1,7 +1,7 @@
-#heatChip,#serveDish,#heatPanel{position:absolute;z-index:4;pointer-events:auto;color:#f2dfbb;background:linear-gradient(115deg,#1e2220f7,#0f1212ee);border:1px solid #e6c28455;border-radius:4px;box-shadow:0 .24em 1.1em #0a070855;font:inherit}
+#heatChip,#heatPanel{position:absolute;z-index:4;pointer-events:auto;color:#f2dfbb;background:linear-gradient(115deg,#1e2220f7,#0f1212ee);border:1px solid #e6c28455;border-radius:4px;box-shadow:0 .24em 1.1em #0a070855;font:inherit}
 #heatChip{left:2.03cqw;top:6.35cqw;letter-spacing:.06em;font-size:.88em;padding:.21em .65em}
 #heatChip:before{content:"";display:inline-block;border:1px solid #e5bb77;width:.31em;height:.81em;border-radius:1em;margin-right:.53em;vertical-align:-.06em;background:linear-gradient(to top,#e6b86a 60%,transparent 60%)}
-#serveDish{top:5cqw;left:56.1%;padding:.29em .85em;color:#ffe8b8;max-width:29%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 #heatPanel{left:2cqw;top:9.2cqw;max-height:69%;width:clamp(276px,24cqw,415px);padding:1em 1.15em;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b69965 #22211e}
 #heatPanel b{font-family:Georgia,serif;letter-spacing:.02em;font-variant-numeric:tabular-nums;font-weight:400}
 .heatTitle,.weatherLine,.seasons,.serveOptions,.heatObjects>div>div,.mealReading strong{display:flex;gap:.32em;justify-content:space-between;align-items:center}
@@ -9,7 +9,7 @@
 .heatTitle button{font:1.22em Georgia;color:#c3b297;line-height:1}
 .seasons button,.serveOptions button{flex:1;padding:.35em .16em;border:1px solid #d6bb8340;border-radius:3px;font-size:.91em}
 .seasons button[aria-pressed=true],.serveOptions button:first-child{color:#211810;background:#e5c28a}
-#heatPanel button:hover,#serveDish:hover,#heatChip:hover{color:white;background:#644424}
+#heatPanel button:hover,#heatChip:hover{color:white;background:#644424}
 .weatherLine{font-size:.87em;color:#d9c6a2;margin:1em .3em}
 .weatherLine b{display:block;color:#fff2db;font-size:1.35em}
 .mealReading{background:linear-gradient(110deg,#60412577,#b4804122);border-left:2px solid #d69d59;margin:.6em 0;padding:.55em .72em;color:#f8eace}
@@ -21,4 +21,4 @@
 .heatObjects>div{display:grid;grid-template-columns:1fr 1fr;column-gap:1.32em;font-size:.85em;color:#d2c9b7;line-height:1.9}
 .heatObjects b{color:#ebe7df}
 .heatObjects .hot b{color:#ffab67}
-@media(max-width:1100px){#heatChip{top:7cqw}#heatPanel{top:10.5cqw}#serveDish{font-size:.86em}}
+@media(max-width:1100px){#heatChip{top:7cqw}#heatPanel{top:10.5cqw}}

@@ -1,0 +1,41 @@
+/* The prop art follows the camera. Interaction marks stay readable at any zoom. */
+#props [data-appliance]{position:absolute;pointer-events:none;transform:translate(-50%,-50%) scale(var(--size));filter:drop-shadow(.12em .25em .22em #000a)}
+#places{position:absolute;inset:0;pointer-events:none}
+#places .placeMark{
+  display:grid;place-items:center;aspect-ratio:1;width:clamp(27px,2.25cqw,43px);padding:0;
+  font-size:clamp(14px,1.22cqw,22px);color:#f5d59c;border-radius:50%;
+  background:radial-gradient(#1a150ffe 8%,#19140edb 60%,#18120d88);
+  border:1px solid #debb7b8f;box-shadow:0 2px 7px #0009,inset 0 0 0 2px #180f0875
+}
+#places .placeMark:is(:hover,:focus-visible,[aria-expanded=true]){color:#ffedbd;border-color:#ffdb95;background:#54381be6;box-shadow:0 0 12px #ffb44c77}
+#places .placeMark svg,#placeMenu svg{width:1.15em;height:1.15em;flex-shrink:0}
+#places .placeMark.mealReady{color:#ffe5a6;border-color:#fff0c2;box-shadow:0 0 .8em #ffb44c88}
+.murmur.invite[aria-expanded=false]{padding:.43em;border-radius:50%;line-height:1}
+.murmur.invite svg,.serveOptions svg{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em}
+.serveOptions svg{margin-right:.3em}
+.serveOptions button{white-space:normal}
+#placeMenu{
+  position:absolute;z-index:6;pointer-events:auto;color:var(--bone);
+  width:clamp(204px,18.5cqw,325px);max-width:77%;max-height:76%;
+  display:flex;flex-direction:column;overflow:hidden;padding:.34em .66em .61em;
+  font-size:clamp(12px,1.08cqw,21px);background:linear-gradient(145deg,#302821fa,#14191afa 67%);
+  border:1px solid #bd975899;box-shadow:0 .65em 2em #050403ab,inset 0 0 0 3px #140e0a77,inset 0 0 0 4px #ccaa6b22;
+  border-radius:4px
+}
+.placeHead,.placeRows button{display:flex;align-items:center;gap:.64em}
+.placeHead{padding:.3em .15em .45em;color:#e7c182;border-bottom:1px solid #d5b27469}
+.placeHead strong{font:600 1.13em/1.22 var(--type);flex:1}
+.placeHead small{color:#bba990;font-size:.76em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.placeHead button{display:grid;place-items:center;min-width:1.85em;min-height:1.95em}
+.placeRows{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c39f60 transparent}
+.placeRows button{width:100%;padding:.52em .42em;min-height:2.78em;white-space:normal;text-align:left;border-bottom:1px solid #f8cd8122;line-height:1.32}
+.placeRows button:last-child{border:none}
+.placeRows button:not(:disabled):not([aria-disabled]):is(:hover,:focus-visible){background:linear-gradient(95deg,#b47e3a66,#c18c3c12);color:#ffe8b5;outline-offset:-2px}
+.placeRows button span{flex:1}
+.placeRows button em{display:block;font-size:.83em;font-style:normal;color:#dabb87;margin-top:.27em}
+.placeRows button b,.placeRows button svg{color:#e0be84}
+.placeRows button b{font-size:1.35em;font-weight:400}
+.placeRows button:disabled,.placeRows button[aria-disabled]{cursor:default;color:#a6a297}
+.placeRows button[aria-disabled] em{color:#e0aa83}
+#game:has(#placeMenu:not([hidden])) #places button[aria-expanded=false]{opacity:.48}
+body:not([data-view=room]) #placeMenu{display:none}

@@ -5,6 +5,7 @@ import {seasons,setSeason,climate,surface,currentMeal,foodTemperature,portionTem
 import {availableGear,volunteer,stopService} from '../core/hot-dishes.js'
 import {displayName} from './dialogue.js'
 import {btn,$} from './controls.js'
+import {icon} from '../icons.js'
 
 const text=id=>msg('heat.'+id)
 const degrees=v=>v.toFixed(1)+'°'
@@ -13,9 +14,8 @@ const objects=[...new Set([...fixtures.map(row=>row[0]),'desk','fire','sofa','te
 const stageName={rack:'rack',pot:'lift',table:'carry',return:'return'}
 
 export function heatPanel(s,w,save,soup){
-  const hero=w.player.person,root=$('#heatPanel'),chip=$('#heatChip'),action=$('#serveDish')
+  const hero=w.player.person,root=$('#heatPanel'),chip=$('#heatChip')
   const buttons=seasons.map(k=>btn('life-season-'+k,text(k))).join('')
-  const propLabels=[...document.querySelectorAll('#props [data-item]')].map(node=>[node.dataset.item,node.querySelector('span')])
   root.innerHTML='<div class="heatTitle">'+text('title')+btn('life-heat','×')+'</div>'+
     '<div class="seasons" title="'+text('season')+'">'+buttons+'</div>'+
     '<div class="weatherLine"></div><div class="mealReading"></div><div class="serveOptions"></div>'+
@@ -30,6 +30,17 @@ export function heatPanel(s,w,save,soup){
     return [id,row]
   })
   let last='',options=''
+  function serviceOptions(){
+    const m=currentMeal(s),job=m?.service
+    if(!m||hero.zone!=='hall'||hero.absent||hero.private)return []
+    const row=(id,shape,key)=>({id:'serve-'+id,shape,label:text(key),hint:text(m.dish)})
+    if(job){
+      return job.who===hero.id&&['rack','pot'].includes(job.phase)?[row('cancel','back','cancel')]:[]
+    }
+    if(m.ready!=null||hero.holding||hero.reserved||hero.transfer)return []
+    if(m.volunteer)return [row('cancel','back','cancel')]
+    return [row('auto','hand','reserve'),row('towel','towel','towel')]
+  }
   function command(key){
     const m=currentMeal(s)
     if(key==='heat')root.hidden=!root.hidden
@@ -56,22 +67,13 @@ export function heatPanel(s,w,save,soup){
     chip.textContent=text(air.season)+' · '+degrees(air[where])+'C'
     chip.title=text('title')
     chip.setAttribute('aria-expanded',!root.hidden)
-    for(const [id,span] of propLabels)span.textContent=msg(label(id))+' · '+degrees(surface(s,id,air))+'C'
-    const canHelp=m&&m.ready==null&&!job&&!hero.private&&where==='hall'
-    const assigned=job?.who===hero.id
-    const backing=canHelp&&m.volunteer||assigned&&['rack','pot'].includes(job.phase)
-    const available=!!(canHelp||backing)
-    action.hidden=!available||!root.hidden
-    action.dataset.do=backing?'life-serve-cancel':'life-serve-auto'
-    if(available)action.textContent=(backing?text('cancel'):text('reserve'))+' · '+text(m.dish)
     if(root.hidden)return
     for(const el of root.querySelectorAll('.seasons button'))el.setAttribute('aria-pressed',el.dataset.do==='life-season-'+air.season)
     atmosphere.innerHTML=['hall','yard','humidity'].map(k=>'<span>'+text(k)+'<b>'+
       (k==='humidity'?Math.round(air.humidity*100)+'%':degrees(air[k])+'C')+'</b></span>').join('')
     const free=availableGear(w)
     kit.innerHTML=text('kit')+' <b>'+free.filter(id=>id!=='towel').length+'/2</b>　'+text('cloth')+' <b>'+Number(free.includes('towel'))+'/1</b>'
-    const markup=backing?btn('life-serve-cancel',text('cancel')):canHelp?
-      btn('life-serve-auto',text('reserve'))+btn('life-serve-towel',text('towel')):''
+    const markup=serviceOptions().map(row=>btn('life-'+row.id,icon(row.shape)+row.label)).join('')
     if(markup!==options){choices.innerHTML=options=markup}
     if(m){
       const server=w.people[job?.who]?.person
@@ -100,5 +102,5 @@ export function heatPanel(s,w,save,soup){
       row.classList.toggle('hot',value>=48)
     }
   }
-  return {command,update}
+  return {command,update,serviceOptions}
 }
