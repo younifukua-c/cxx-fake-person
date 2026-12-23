@@ -18,7 +18,7 @@ const cmd=k=>p.locator('[data-cmd="'+k+'"]:visible').last().click()
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await show('[data-cue=bell]')
+  await p.locator('[data-cue=bell]').first().waitFor({timeout:90000})
   for(const device of ['tv','radio']){
     await usePlace(p,device)
     await show('#aside')

@@ -35,7 +35,7 @@ const icons=[
 export function mountOverlay(slots){
   $('#brand b').textContent=msg('brand')
   $('#time').firstChild.textContent=msg('day')+' '
-  for(const button of document.querySelectorAll('#verbs button'))button.lastChild.textContent=msg(button.dataset.do)
+  for(const button of document.querySelectorAll('#verbs [data-do]'))button.lastChild.textContent=msg(button.dataset.do)
   $('[data-do="pause"]').setAttribute('aria-label',msg('pause'))
   for(const el of document.querySelectorAll('i[data-icon]'))el.innerHTML=icon(el.dataset.icon)
   $('#props').innerHTML=icons.map(([name,shape,text])=>`<button data-item="${name}" aria-label="${msg(text)}">${['tv','radio'].includes(name)?'<i></i>':icon(shape)}<span>${msg(text)}</span></button>`).join('')
@@ -82,12 +82,14 @@ export function positions(frame,world,pointed,panel,elapsed){
 }
 
 export function alignToPerson(frame,p,hideStore){
-  const {x,y,scale}=frame
+  const {x,y,scale}=(p.zone==='hall'?frame.hall:frame.yard)??frame
   const verbs=$('#verbs')
-  verbs.style.left=clamp((x+(p.x-(p.id==='gu'&&!p.memory.state.admitted?177:53))*scale)/W*100,16,91)+'%'
-  verbs.style.top=clamp((y+(p.y-(p.id==='gu'?98:142))*scale)/H*100,22,73)+'%'
-  if(!verbs.querySelector('strong'))verbs.insertAdjacentHTML('afterbegin','<strong></strong>')
-  verbs.firstChild.textContent=displayName(p)
+  const u=(x+p.x*scale)/W*100
+  const left=u>48
+  const gap=clamp(80*scale/W*100,5,14)
+  verbs.classList.toggle('atLeft',left)
+  verbs.style.setProperty('--menu-x',(left?clamp(u-gap,36,96):clamp(u+gap,4,64))+'%')
+  verbs.style.setProperty('--menu-y',clamp((y+(p.y-110)*scale)/H*100,32,68)+'%')
   if(frame.hall)return
   const hall=frame
   for(const [id,,,u,v] of icons){
@@ -105,7 +107,7 @@ export function describeView(view,rounds){
   $('#return').innerHTML=icon('back')+msg('returnHall')+' <kbd>Esc</kbd>'
   $('#help').innerHTML=close?msg('inspect.orbitHelp'):msg('roomHelp')
   $('#action').innerHTML=
-    (close?btn('talk',icon('talk')+handoff(msg('talk'),'T')):'')+btn('decide',icon('key')+handoff(rounds?(rounds.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg('finish')):msg('decide'),'Q'))
+    (close?btn('talk',icon('talk')+handoff(msg('talk'),'T'))+btn('actions',icon('hand')+msg('actions')):'')+btn('decide',icon('key')+handoff(rounds?(rounds.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg('finish')):msg('decide'),'Q'))
   $('#hud').textContent=''
 }
 

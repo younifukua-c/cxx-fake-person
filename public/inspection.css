@@ -5,7 +5,7 @@ body[data-view=close] #action{gap:1.45cqw}
 body[data-orbit=true][data-gesture=phone] #choices[data-kit]{left:var(--g);right:auto}
 body[data-orbit=true][data-gesture=phone]:has(#choices[data-kit]:not([hidden])) #line{left:65%}
 body[data-view=close] #help{font-size:clamp(11px,.95cqw,19px)}
-body[data-view=close] #choices {
+body[data-view=close] #choices:not([data-book]) {
   background:linear-gradient(126deg,#1e201ff5 0%,#101619f7 44%,#0c1013f7);
   border:1px solid #cdae7740;border-top:2px solid #c79758;
   box-shadow:0 18px 55px #02070980,inset 0 0 0 4px #09121755;

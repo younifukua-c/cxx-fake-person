@@ -4,8 +4,9 @@ import {currentMeal,kitchenHeat,lightFire,switchOn} from './core/temperature.js'
 import {atGate,samePlace,siteAt,yard} from './core/grounds.js'
 import {groundPoint} from './core/property-space.js'
 import {chat} from './core/recollections.js'
-import {socialBeat,tuneIn} from './core/conversation.js'
+import {pranks,socialBeat,tuneIn} from './core/conversation.js'
 import {socialEffect} from './core/relationships.js'
+import {identityCard,forgetPortrait} from './ui/identity-card.js'
 import {showBook,label,word} from './ui/question-book.js'
 import {endTalk} from './core/small-talk.js'
 import {lifeUI} from './ui/life.js'
@@ -135,6 +136,24 @@ function offer(topics){
   talkMenu('object',topics)
   return true
 }
+const photoFor=p=>mode=>mode==='mini'?draw.portrait(p):orbit.prepare().then(stage=>stage.portrait(p))
+let cardOwner
+function selectedCard(verbs){
+  const p=person()
+  if(verbs.hidden||view!=='room'){
+    if(cardOwner){verbs.querySelector('.identityCard')?.remove();cardOwner=null}
+    return
+  }
+  if(p!==cardOwner){
+    verbs.querySelector('.identityCard')?.remove()
+    verbs.prepend(identityCard(p,photoFor(p)))
+    cardOwner=p
+  }
+  const name=verbs.querySelector('strong'),label=displayName(p)
+  if(name.textContent!==label)name.textContent=label
+  verbs.toggleAttribute('data-picked',selectedFromFloor)
+  verbs.toggleAttribute('data-scare',pranks(run,actor.person).length>0)
+}
 function align(){
   alignToPerson(room.frame(),person(),props?.box.lid>0||actor.person.task==='rummage')
 }
@@ -172,6 +191,7 @@ function hidePanel(){
   choices.hidden=true
   questions=null
   delete choices.dataset.book
+  delete choices.dataset.actions
   delete choices.dataset.kit
   aside.hidden=true
   choices.innerHTML=''
@@ -288,11 +308,13 @@ function talkMenu(tab='talk',follow){
   hidePanel()
   panel=tab
   const frame=room.frame()
-  choices.classList.toggle('atLeft',view==='room'&&frame.x+person().x*frame.scale>W*.55)
-  if(tab==='talk'||follow){
-    const p=person()
-    questions=showBook(choices,run,actor.person,p,{room:view==='room',visit:view==='patrol'?rounds.topics():null,follow},
-      mode=>mode==='mini'?draw.portrait(p):orbit.prepare().then(stage=>stage.portrait(p)))
+  const p=person(),floor=(p.zone==='hall'?frame.hall:frame.yard)??frame
+  const x=(floor.x+p.x*floor.scale)*100/W
+  choices.classList.toggle('atLeft',view==='room'&&x>50)
+  choices.style.setProperty('--actor-x',x+'%')
+  if(tab==='talk'||tab==='actions'||follow){
+    questions=showBook(choices,run,actor.person,p,{room:view==='room',actions:tab==='actions',
+      visit:view==='patrol'?rounds.topics():null,follow},photoFor(p))
     return
   }
   choices.innerHTML=conversation(tab,person(),hasKey)
@@ -596,7 +618,7 @@ function act(id,value){
     if(id.startsWith('life-')){life.command(id.slice(5),person());return}
     if(!life.free()&&!['escape','pause','speed','reset-camera','close'].includes(id))return
     if(life.addressed()&&(['decide','admit','refuse','sign'].includes(id)||subject==='gu'&&
-        (['talk','watch','observe','notes'].includes(id)||id.startsWith('ask-')))){
+        (['talk','watch','observe','notes','actions'].includes(id)||id.startsWith('ask-')))){
       note('铁门登记','到铁门前才能当面交谈和登记。',btn('life-gate','走去铁门'))
       return
     }
@@ -613,7 +635,7 @@ function act(id,value){
     return
   }
   if(run&&id==='decide'&&(world.people.gu.person.absent||rounds&&(!rounds.next||run.day>1))){camp.show('night');return}
-  if(run&&person().absent&&['talk','watch','observe','notes'].includes(id)&&view==='room'){
+  if(run&&person().absent&&['talk','watch','observe','notes','actions'].includes(id)&&view==='room'){
     toast('先点一位在场的住户');return
   }
   if(id==='escape'){
@@ -652,6 +674,8 @@ function act(id,value){
     if(view!=='room')return
     draw.switchStyle().then(style=>{
       if(!style)return
+      for(const p of world.all)forgetPortrait(p)
+      cardOwner=null
       if(style==='woodcut')query.searchParams.set('style',style)
       else query.searchParams.delete('style')
       history.replaceState(null,'',query)
@@ -724,7 +748,7 @@ function act(id,value){
   if(id==='watch'){approach(()=>{awaken();inspect(behind())});return}
   if(id==='admit'&&scene.state.asked.has('sign')){admit();return}
   if(id==='refuse'){end(id);return}
-  if(['talk','notes','decide'].includes(id)){
+  if(['talk','notes','decide','actions'].includes(id)){
     if(panel===id){hidePanel();return}
     if(id==='decide')approach(()=>{awaken();talkMenu(id)})
     else talkMenu(id)
@@ -834,6 +858,7 @@ function tick(now){
   }
   const selected=selectedFromFloor&&!person().absent&&!person().private&&samePlace(actor.person,person())&&!(person().visibility<.42)
   $('#verbs').hidden=!!life?.menu.showing()||!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||!!panel||!aside.hidden||scene.state.over&&!left()
+  selectedCard($('#verbs'))
   if(!left()&&scene.state.over&&pauseAt<=elapsed){end('leave');return}
   if(elapsed>pauseAt&&!aside.querySelector('[data-do^="life-town-"]'))aside.hidden=true
   if(elapsed>until)line.hidden=true

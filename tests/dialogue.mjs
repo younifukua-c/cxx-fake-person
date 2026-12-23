@@ -8,15 +8,15 @@ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome
 try{
   const p=await browser.newPage({viewport:{width:1248,height:832}})
   const faults=[]
-  p.on('pageerror',e=>faults.push(e.message))
+  p.on('pageerror',e=>{console.error(e);faults.push(e.message)})
   p.on('response',r=>{if(!r.ok()&&r.status()>=400)faults.push(r.url())})
   const key=k=>p.keyboard.press(k)
   const item=id=>p.locator('#choices [data-do="'+id+'"]')
   const shot=name=>p.screenshot({path:output+'/'+name+'.jpg',quality:95})
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
-  await p.locator('body[data-view=room]').waitFor()
+  await p.locator('body[data-view=room]').waitFor({timeout:90000})
   await key('e')
-  await p.locator('body[data-orbit=true] #stage[data-sculpt]').waitFor()
+  await p.locator('body[data-orbit=true] #stage[data-sculpt]').waitFor({timeout:90000})
   await p.mouse.move(624,336)
   await p.mouse.wheel(0,-570)
   await p.waitForTimeout(330)

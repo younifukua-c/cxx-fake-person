@@ -18,6 +18,13 @@ export function socialPose(p){
     case 'wave':pose.arm=1.39;pose.reach=.51+.09*shake;break
     case 'feint':pose.lean=.2;pose.reach=.7;pose.arm=.39;break
     case 'boo':pose.lean=.19;pose.nod=-.1;pose.arm=.8;pose.both=true;break
+    case 'bow':pose.lean=.24;pose.nod=.21;break
+    case 'stop':pose.arm=1.08;pose.reach=.38;pose.lean=-.05;break
+    case 'point':pose.yaw=.32;pose.reach=.84;pose.arm=.42;break
+    case 'look':pose.yaw=-.52;pose.nod=-.04;break
+    case 'reassure':pose.lean=.06;pose.both=true;pose.arm=.62;pose.reach=.27+.055*shake;break
+    case 'checkIn':pose.lean=.12;pose.yaw=.13;pose.nod=.08;break
+    case 'cheer':pose.nod=.12*shake;pose.arm=1.13+.15*shake;pose.reach=.18;break
     case 'listen':pose.yaw=.32;pose.lean=.07;break
     case 'thanks':pose.lean=.16;pose.nod=.12;break
     default:pose.nod=.24

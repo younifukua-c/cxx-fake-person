@@ -39,6 +39,33 @@ test('authored flaws persist and generated flaws use the role and independent se
   }
   assert.deepEqual(pool,new Set(flawIds))
 })
+test('action picker follows the listener, reuses unlocked scares and only acts on contact',()=>{
+  const {s,w,a,b}=game()
+  const menu=()=>choicesFor(s,a,b,{room:true,actions:true})
+  const before=snap(s,w)
+  assert.ok(!menu().some(row=>row.tags.includes('scare')))
+  const hello=menu().find(row=>row.key==='wave')
+  assert.deepEqual(hello.tags,['greet'])
+  assert.equal(socialBeat(s,a,b,hello),undefined)
+  assert.deepEqual(snap(s,w),before)
+  tuneIn(s,a,'radio')
+  const scare=()=>menu().filter(row=>row.tags.includes('scare')).map(row=>row.key)
+  assert.deepEqual(scare(),['boo','clap','feint','knock'])
+  tuneIn(s,a,'tv')
+  assert.deepEqual(scare(),pranks(s,a))
+  assert.equal(new Set(menu().map(row=>row.id)).size,menu().length)
+  moveZone(w.player,'hall',[b.x+60,b.y],0)
+  for(const row of menu().filter(row=>row.id.startsWith('social-')&&!row.tags.includes('scare'))){
+    assert.equal(socialBeat(s,a,b,row),row.key)
+    assert.equal(a.beat.kind,row.key)
+    assert.ok(socialPose({...a,elapsed:a.elapsed+.52,walking:false}))
+    assert.ok(socialPose({...b,elapsed:b.elapsed+.9,walking:false}))
+  }
+  assert.equal(b.lastScare,undefined)
+  b.private=true
+  assert.equal(socialBeat(s,a,b,hello),undefined)
+})
+
 test('browsing has no effect, and only contact resolves a tension once',()=>{
   const {s,w,a,b}=game()
   const before=snap(s,w)

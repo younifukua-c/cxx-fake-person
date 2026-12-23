@@ -11,6 +11,14 @@ const groups={
   lodge:['room','rain','barn','dinner','dinnerWait','fireWarm','woodTalk','tapWater','washWhy','hayLight']
 }
 export const orders=['recent','check','origin','clue','things','lodge','daily','act','scare']
+// Keep group membership and the response together. The action picker and
+// conversation journal read the same options, including learned reactions.
+const gestures={
+  wave:['greet','wave'],nod:['greet','nod'],thanks:['greet','nod'],bow:['greet','bow'],
+  listen:['signal','listen'],stop:['signal','nod'],refuse:['signal','nod'],point:['signal','look'],
+  reassure:['care','thanks'],checkIn:['care','nod'],cheer:['care','wave']
+}
+export const actionGroups=['greet','signal','care','agreement','scare']
 export const reports=['radio','tv']
 
 // Knowledge belongs to this listener, never to the cast profile or seed.
@@ -47,7 +55,7 @@ export function seenTask(hero,p){
   if(p.walking)return 'walk'
   if(recentActs.includes(p.task))return p.task
 }
-export function choicesFor(s,hero,p,{visit,follow,room=false}={}){
+export function choicesFor(s,hero,p,{visit,follow,room=false,actions=false}={}){
   const rows=[]
   const known=received(s,hero)
   const home=room&&s?.people[p.id]?.home
@@ -85,9 +93,13 @@ export function choicesFor(s,hero,p,{visit,follow,room=false}={}){
   }
   if(!visit&&!follow){
     for(const key of ['warmth','roadNews','sleep','food','nextDay'])local(key,['daily','lodge'])
-    for(const key of ['nod','wave','thanks','listen'])local(key,['act'])
+    for(const key of Object.keys(gestures))local(key,['act'])
     for(const key of pranks(s,hero))local(key,['scare','act'])
   }
+  if(actions)return rows.filter(row=>row.tags.includes('act')).map(row=>{
+    const group=row.tags.includes('scare')?'scare':gestures[row.key]?.[0]??'agreement'
+    return {...row,tags:[group]}
+  })
   return rows
 }
 
@@ -104,12 +116,13 @@ export function socialBeat(s,a,b,choice){
   if(key==='weather')return 'weather.'+(s?.weather?.id||'rain')
   if(reports.includes(key)&&!received(s,a).includes(key))return
   const prank=pranks(s,a).includes(key)
-  if(!prank&&!['radio','tv','warmth','roadNews','sleep','food','nextDay','nod','wave','thanks','listen'].includes(key))return
-  if(prank||['nod','wave','thanks','listen'].includes(key)){
+  const gesture=Object.hasOwn(gestures,key)
+  if(!prank&&!gesture&&!['radio','tv','warmth','roadNews','sleep','food','nextDay'].includes(key))return
+  if(prank||gesture){
     const recent=prank&&b.lastScare!=null&&b.elapsed-b.lastScare<25
     const alert=(b.nature?.alert??50)>=65
     a.beat={kind:key,start:a.elapsed}
-    b.beat={kind:prank?'startled':key==='wave'?'wave':'nod',start:b.elapsed+.39,
+    b.beat={kind:prank?'startled':gestures[key][1],start:b.elapsed+.39,
       force:recent?.28:alert?.72:1}
     if(prank){
       socialEffect(s,a,b,recent?'again':'scare')
