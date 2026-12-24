@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs portrait-studio/miniature-contact-test.mjs portrait-studio/miniature-phone-test.mjs portrait-studio/kitchen-contact-test.mjs",
     "stories": "node tools/check-stories.mjs",
     "incidents": "node tests/incidents.mjs",
     "variants": "node tests/variants.mjs",

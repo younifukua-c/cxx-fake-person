@@ -5,6 +5,7 @@ import {invalidTrait,supports} from '../src/core/trait-contracts.js'
 import {existsSync,readdirSync,readFileSync} from 'node:fs'
 import {night,profiles} from '../src/core/catalog.js'
 import {tasks,actions} from '../src/core/actions.js'
+import {validateAppearance,validateGait} from '../src/core/actor-spec.js'
 import {level,porch,stops} from '../src/core/room.js'
 import {shots} from '../src/render/lens.js'
 import {icon} from '../src/icons.js'
@@ -43,11 +44,8 @@ check(chats.length>1,'small-talk','至少需要两个可以轮换的话题')
 for(const [i,lines] of chats.entries()){
   check(Array.isArray(lines)&&lines.length===4&&lines.every(t=>typeof t==='string'&&t.trim()),'small-talk.'+i,'需要完整和简短的两组问答')
 }
-const poses=new Set(['clean','watch','warm','cut','stir','serve','carry','idle','wait','inspect','write','radio','phone','listen','look','search','rest','rummage','offer','receive','drink','dishes'])
 for(const [id,action] of Object.entries(actions)){
   check(validSkills(action.requires??{}),id,'技能要求不存在或等级无效')
-  check(action.label&&poses.has(action.pose),id,'动作名称或姿态错误')
-  for(const k of ['pace','duration','stride'])check(positive(action[k]??1),id,'无效动作参数 '+k)
 }
 for(const [id,item] of Object.entries(furniture)){
   check(validSkills(item.requires)&&item.requires.furnishing,id,'家具布置要求无效')
@@ -113,16 +111,15 @@ for(const slot of slots){
     const guest=slot==='gu'
     check(guest===(p.identity.job==='guest'),id,'guest 角色和接待位置不匹配')
     check(p.identity.name&&p.identity.title&&p.identity.background&&p.identity.sex,id,'缺少身份、性别或背景')
-    check(slots.includes(p.appearance.model)&&existsSync('public/art/'+p.appearance.model+'-turn.webp'),id,'缺少可用模型')
+    try{validateAppearance(p.appearance)}catch(error){check(false,id,error.message)}
+    check(existsSync('public/art/'+p.appearance?.model+'-turn.webp'),id,'缺少可用模型')
     if(slot!=='zhou'){
       check(p.routine.length,id,'缺少日程')
-      for(const k of ['portrait','hands'])check(shots.includes(p.appearance[k]),id,'未找到近景 '+k)
+      for(const k of ['portrait','hands'])check(shots.includes(p.appearance?.[k]),id,'未找到近景 '+k)
     }
     if(guest)check(p.documents?.issuer&&p.documents?.date&&p.documents?.occupation,id,'缺少证件资料')
     for(const key of ['tempo','fitness','patience'])check(positive(p.personality[key]),id,key+' 应为正数')
-    for(const key of ['length','sway','arm','stance','offset'])check(Number.isFinite(p.animation[key]),id,'缺少动作参数 '+key)
-    const tread=p.animation.tread
-    if(tread!==undefined)check(Number.isInteger(tread)&&tread>=0&&tread<=100,id,'落脚轻重必须是 0 至 100 的整数')
+    try{validateGait(p.animation)}catch(error){check(false,id,error.message)}
     for(const key of p.personality.likes)check(tasks[key],id,'喜好引用了未知动作 '+key)
     for(const phase of ['routine','afterAdmission']){
       const schedule=p[phase]||[]

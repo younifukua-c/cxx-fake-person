@@ -3,12 +3,15 @@ import {night,profiles} from './catalog.js'
 import {actions} from './actions.js'
 import {draw} from './random.js'
 import {scatter,compose} from './traits.js'
+import {validateAppearance,validateGait} from './actor-spec.js'
 
 export function character(slot,options={}){
   const {seed=0}=options
   const names=night.cast[slot]
   const id=options.profile??names[Math.floor(draw(seed,slot,'casting')*names.length)]
   const profile=profiles[id]
+  validateAppearance(profile.appearance)
+  validateGait(profile.animation)
   const traits=options.traits??scatter(profile,seed,slot,night)
   const effect=compose(profile,traits,night)
   const {identity,appearance,personality,animation}=profile

@@ -19,15 +19,15 @@ let handSource
 export async function portrait(amber=false,studio=false,resident=false){
  const person=await inspectionPerson('gu',amber)
  const face=person.root.getObjectByName('MH_GuWeidong')
- const head=face.parent,neck=head.parent,spine=neck.parent,pelvis=spine.parent
+ const head=face.parent,{head:neck,spine,pelvis}=person.rig
  const eyes=head.children.find(c=>c.geometry?.attributes.optical)
  const hair=attachHair(head,face)
  handSource??=handAssets().catch(error=>{handSource=null;throw error})
  const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handSource])
- const outfit=bodyControls(pelvis,spine,neck,head,assets,studio,person.coat)
+ const outfit=bodyControls(person.rig,head,assets,studio,person.coat)
  const lashes=attachLashes(face)
  const brows=attachBrows(face)
- const dress=dressPreview(spine,pelvis,neck)
+ const dress=dressPreview(spine,pelvis,neck,person.coat)
  const coat=spine.children.find(c=>c.userData.part==='coat')
  coat.userData.deferFitting=true
  coat.userData.fittingRoom=studio

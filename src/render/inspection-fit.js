@@ -29,8 +29,7 @@ export function fitShoulders(limbs,tunic,shirt,pack,amber){
   if(!amber&&pack)pack.position.set(-78,27,-104)
 }
 
-export function sleeveFit(upper,lower,side){
-  const cloth=upper.children[0].children[0]
+export function sleeveFit(upper,lower,side,cloth){
   const p=cloth.geometry.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)

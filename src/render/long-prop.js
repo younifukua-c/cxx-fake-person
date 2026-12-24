@@ -40,8 +40,11 @@ export function wipeStock(prop,limb,lap,t){
   Object.assign(motion,{x,pressure,drag:Math.cos(phase)})
   limb.elbow.updateWorldMatrix(true,true)
   const wrist=origin(limb.hand)
-  const target=prop.localToWorld(wrist.clone().set(x-8,stockTop(x)+25,-34))
-  reach(limb,wrist.lerp(target,pressure),origin)
+  // Clear the timber on the approach, then settle onto the cloth. A linear
+  // wrist path cuts through the stock as the fingers start to close.
+  const target=prop.worldToLocal(wrist).lerp(wrist.clone().set(x-8,stockTop(x)+25,-34),pressure)
+  target.y+=4*pressure*(1-pressure)*55
+  reach(limb,prop.localToWorld(target),origin)
 }
 
 // Top of the bevelled wood, in miniature units.

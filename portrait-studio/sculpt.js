@@ -5,6 +5,7 @@ import {armShape} from './arm-shape.js'
 import {easeFor,tailorSleeve,elbowJoin} from './coat-cut.js'
 import {throatRelief} from '/src/render/inspection-neck.js'
 import {levelAnkle,fitBoot} from '/src/render/footwear.js'
+import {checkRig} from '/src/render/rig-binding.js'
 
 const bell=(x,y=0)=>Math.exp(-(x*x+y*y))
 const ramp=T.MathUtils.smoothstep
@@ -329,9 +330,7 @@ export function sculptFace(face,eyes,v,shape){
 }
 
 // Work from each sleeve's saved cut so changing jackets never stacks offsets.
-function fitSleeve(joint,fit,sign,lower,cut,chest){
- const jacket=joint.children.find(o=>o.userData.part==='coat')
- const sleeve=(lower?jacket:jacket.children[0]).children.find(o=>o.geometry?.attributes.tailoring)
+function fitSleeve(joint,sleeve,fit,sign,lower,cut,chest){
  const lining=joint.children.find(o=>o.userData.ringSize)
  if(!snapshots.has(sleeve.geometry))tailorSleeve(sleeve,sign,lower)
  for(const piece of [sleeve,lining])deform(piece,(p,i,x,y,z)=>{
@@ -348,16 +347,15 @@ function fitSleeve(joint,fit,sign,lower,cut,chest){
  return sleeve
 }
 
-export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
- const arms=spine.children.filter(c=>c.children.some(elbow=>elbow.children.some(hand=>hand.userData.part==='hand')))
- const legs=pelvis.children.filter(c=>c.children.some(shin=>shin.children.some(boot=>boot.userData.part==='shoe')))
- if(arms.length!==2||legs.length!==2)throw Error('基础模型四肢绑定不匹配')
- const armOrigin=arms.map(arm=>arm.position.clone())
+export function bodyControls(rig,head,assets,studio,coat){
+ const {spine,head:neck,limbs}=rig
+ const arms=limbs.map(limb=>limb.arm),legs=limbs.map(limb=>limb.thigh)
+ const armOrigin=limbs.map(({arm})=>arm.position.clone())
  const seams=[]
  let settleHem
- const hands=arms.map((arm,i)=>{
-   const hand=arm.children[0].children[0]
-   const controls=handControls(hand,assets)
+ const hands=limbs.map((limb,i)=>{
+   const {hand}=limb
+   const controls=handControls(limb,assets)
    const grip=hand.userData.holdPhone
    hand.userData.holdPhone=(...args)=>{
      grip(...args)
@@ -367,14 +365,15 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
    return controls
  })
  const shirt=spine.children.find(o=>o.userData.part==='shirt')
- const clearance=arms.map(arm=>armClearance(arm,coat,shirt))
+ checkRig(rig,{phone:true})
+ const clearance=limbs.map(limb=>armClearance(limb,coat,shirt))
  let left,right
- const legOrigin=legs.map(leg=>({x:leg.position.x,foot:leg.children[0].children[0].scale.clone()}))
- if(studio)for(const thigh of legs){
+ const legOrigin=limbs.map(({thigh,shin,boot})=>({
+   x:thigh.position.x,foot:boot.scale.clone(),length:-shin.position.y-boot.position.y
+ }))
+ if(studio)for(const {thigh,shin,boot,sign} of limbs){
    // Let the free foot stand half a boot forward. Counter-rotate the
    // ankle to keep the sole level. The game's contact pose stays intact.
-   const shin=thigh.children[0],boot=shin.children[0]
-   const sign=Math.sign(thigh.position.x)
    thigh.rotation.x=sign<0?-.17:.035
    shin.rotation.x=sign<0?.195:.096
    levelAnkle(thigh,shin,boot,sign*(sign<0?.22:.13))
@@ -400,36 +399,34 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
    spine.position.y=height+v.legs*60
    neck.position.y=neckHeight+v.neckY*13
    head.scale.set(origin*(1+.125*v.head)/wide,origin*(1+.125*v.head)/rise,origin*(1+.125*v.head)/chest)
-   for(const [i,arm] of arms.entries()){
+   for(const [i,{arm,elbow,hand,sign,sleeve}] of limbs.entries()){
      const rest=armOrigin[i]
-     const sign=Math.sign(rest.x),fit=sign>0?left:right
+     const fit=sign>0?left:right
      const reach=22*v.shoulders+17*mass+fit.shoulderX+fit.rootX
      arm.position.set(rest.x+sign*(reach-7),rest.y-9-v.slope*21+fit.shoulderY+fit.rootY,rest.z+6+fit.shoulderZ+fit.rootZ)
      const upper=.935+.141*v.armWidth+.042*mass
      arm.scale.set(upper,(1+.114*v.arm)*(1+fit.upper),upper)
-     const elbow=arm.children[0]
      const lower=(.955+v.forearm*.13)/upper
      elbow.scale.set(lower,(1+fit.lower)/(1+fit.upper),lower)
-     const top=fitSleeve(arm,fit,sign,false,cut,chest)
-     const cuff=fitSleeve(elbow,fit,sign,true,cut,chest)
+     const top=fitSleeve(arm,sleeve.top,fit,sign,false,cut,chest)
+     const cuff=fitSleeve(elbow,sleeve.lower,fit,sign,true,cut,chest)
      seams[i]=elbowJoin(top,cuff,elbow,fit.elbowScale)
      hands[i].set(v,parts)
-     elbow.children[0].scale.y/=1+fit.lower
+     hand.scale.y/=1+fit.lower
    }
-   for(const [i,leg] of legs.entries()){
+   for(const [i,{thigh:leg,shin,boot}] of limbs.entries()){
      const rest=legOrigin[i]
      leg.position.x=rest.x+Math.sign(rest.x)*(v.stance*15+v.hip*6)
      leg.position.y=v.legs*60
-     leg.scale.set(1+.155*v.legWidth,1+v.legs*60/555,1+.155*v.legWidth)
-     const boot=leg.children[0].children[0]
+     leg.scale.set(1+.155*v.legWidth,1+v.legs*60/rest.length,1+.155*v.legWidth)
      boot.scale.copy(rest.foot).multiplyScalar(1+.15*v.foot)
      boot.scale.x*=1+.14*v.footWidth
      boot.scale.y=(1+.045*v.foot)/leg.scale.y
-     fitBoot(leg,leg.children[0],boot,1+.12*v.ankle)
-     for(const node of [leg,leg.children[0]])for(const cloth of node.children){
+     fitBoot(leg,shin,boot,1+.12*v.ankle)
+     for(const node of [leg,shin])for(const cloth of node.children){
        if(!cloth.isMesh||cloth.geometry.attributes.position.count<180)continue
        deform(cloth,(p,j,x,y,z)=>{
-         const h=node===leg?y:y-279
+         const h=node===leg?y:y+shin.position.y
          const girth=1+.165*v.thigh*bell((h+118)/115)+.16*v.calf*bell((h+382)/75)+.16*v.ankle*bell((h+501)/49)
          // Tuck the trouser rise inside the shirt. Keep the outer seams
          // and the exposed thigh below the hem on the same profile.
@@ -437,7 +434,7 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
          const outer=ramp(x*Math.sign(rest.x),0,58)
          // 同一片裤管随膝盖弯曲，裤脚始终围绕踝关节收口。
          const cuff=leg.userData.cuff?1-ramp(h,-535,-300):0
-         const shift=cuff*(32-276*Math.sin(leg.children[0].rotation.x))
+         const shift=cuff*(32+boot.position.y*Math.sin(shin.rotation.x))
          p.setXYZ(j,x*girth*(1-.24*tuck*outer),y,z*girth*(1-.21*tuck)+shift+32*cuff*(girth-1)-v.seat*14*(1-ramp(z,-73,0))*bell((h+15)/71))
        })
      }
@@ -492,15 +489,15 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
  function pose(release){
    settleHem?.()
    // inspectionPerson resets the rotation before every pose.
-   for(const [i,arm] of arms.entries()){
-     const sign=Math.sign(arm.position.x),fit=sign>0?left:right
-     const elbow=arm.children[0]
+   for(const [i,{arm,elbow,hand,sign}] of limbs.entries()){
+     const fit=sign>0?left:right
+     const upper=-elbow.position.y*arm.scale.y,lower=-hand.position.y*arm.scale.y*elbow.scale.y
      // Counterrotate below the elbow to keep its placement independent of
      // the wrist target. The clearance pass still limits inward travel.
-     arm.rotation.z+=sign*fit.elbowX/184
-     arm.rotation.x-=fit.elbowZ/184
-     elbow.rotation.z+=sign*((fit.wristX-fit.elbowX)/186-fit.elbowX/184)
-     elbow.rotation.x-=(fit.wristZ-fit.elbowZ)/186-fit.elbowZ/184
+     arm.rotation.z+=sign*fit.elbowX/upper
+     arm.rotation.x-=fit.elbowZ/upper
+     elbow.rotation.z+=sign*((fit.wristX-fit.elbowX)/lower-fit.elbowX/upper)
+     elbow.rotation.x-=(fit.wristZ-fit.elbowZ)/lower-fit.elbowZ/upper
      if(studio){
        arm.rotation.x+=sign*.078
        elbow.rotation.x-=sign*.055
@@ -510,5 +507,5 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
      seams[i]()
    }
  }
- return {apply,pose,hand:arms[0].children[0].children[0]}
+ return {apply,pose,hand:limbs[0].hand}
 }

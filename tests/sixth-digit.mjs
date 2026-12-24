@@ -2,6 +2,7 @@ import {registerHooks} from 'node:module'
 import {readFile} from 'node:fs/promises'
 import {strict as assert} from 'node:assert'
 import * as T from 'three'
+import {defaultParts} from '../portrait-studio/schema.js'
 
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {handsetGrip}=await import('../portrait-studio/phone-grip.js')
@@ -119,8 +120,8 @@ for(const sign of [-1,1]){
    j.position.y=-42;hand.add(j)
    return j
  })
- const controls=handControls(hand,{mesh:source,map:null,normalMap:null,roughnessMap:null})
- controls.set(neutral,{pigment:'base',texture:'original'})
+ const controls=handControls({hand,sign,fingers:joints},{mesh:source,map:null,normalMap:null,roughnessMap:null})
+ controls.set(neutral,defaultParts)
  const device=mountPhone(new T.Group(),sign)
  for(const count of [5,6,5,6]){
    hand.scale.z=-1

@@ -61,7 +61,7 @@ export function inspectionStage(canvas){
       current.gesture.reset()
       scene.remove(current.person.root,current.back.group)
     }
-    const side=observer.hand==='right'?'right':'left'
+    const side=observer.hand??'left'
     if(!person.gestures.has(side))person.gestures.set(side,inspectionGesture(person,side))
     const eyes=sightLine(observer,person.eyeOffset)
     current={id,person,gesture:person.gestures.get(side),back,eyes,porch:id==='gu'&&!place,first:true}

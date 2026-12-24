@@ -52,9 +52,7 @@ export function shapeFingers(v,x,y,z,weights,i){
   return [a,b,c,bend]
 }
 
-export function handControls(hand,{mesh,map,normalMap,roughnessMap}){
- const sign=Math.sign(hand.position.x)
- const joints=hand.children.filter(o=>o.isGroup&&o.position.y===-42)
+export function handControls({hand,sign,fingers:joints},{mesh,map,normalMap,roughnessMap}){
  if(joints.length!==5)throw Error('手指关节数与基础模型不符')
  for(const old of hand.children)old.visible=false
  // Keep the five-finger asset untouched. A cached actor can appear again

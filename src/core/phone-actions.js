@@ -8,6 +8,10 @@ const ease=(t,a,b)=>{
 }
 export function phoneAction(){
   const state={pose:0,phase:'rest',reach:0,press:0,swipe:0,wake:0,page:0}
+  // The clock alone writes progress. Both renderers retain one live reader.
+  const frame={}
+  for(const key of Object.keys(state))Object.defineProperty(frame,key,{enumerable:true,get:()=>state[key]})
+  Object.freeze(frame)
   let reading=0
   function reset(){
     reading=state.pose=state.reach=state.press=state.swipe=0
@@ -24,7 +28,7 @@ export function phoneAction(){
       else state.pose=Math.max(0,state.pose-dt*speed*1.21)
       state.phase='stow'
       if(!state.pose)reset()
-      return state
+      return frame
     }
     // Reaching for the phone again after it went dark starts a fresh use.
     if(state.phase==='stow'&&state.pose<1.62)reading=state.page=state.swipe=state.wake=0
@@ -45,7 +49,7 @@ export function phoneAction(){
       if(action==='phone')state.pose=Math.min(offerPose,state.pose+dt)
       state.phase=state.pose===readPose?'check':state.pose<offerPose?'turn':'present'
     }
-    return state
+    return frame
   }
   return {advance,reset}
 }

@@ -96,11 +96,10 @@ function bindSlot(items,slot){
  }
 }
 
-export function dressPreview(spine,pelvis,neck){
+export function dressPreview(spine,pelvis,neck,tunic){
  const outer=spine.children.find(o=>o.userData.part==='coat')
  const jacket=[],lining=[],trousers=[],boots=[]
  const shirt=spine.children.find(o=>o.userData.part==='shirt')
- const tunic=outer.children[0].children[0]
  const role=o=>o.userData.part
  const ancestors=o=>{
    const path=[]

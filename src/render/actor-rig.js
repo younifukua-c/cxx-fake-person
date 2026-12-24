@@ -1,12 +1,14 @@
 import * as T from '/three/three.module.js'
 import {joint as group} from './sculpt.js'
-import {angle,depth,height,solveLeg,smooth} from '../core/gait.js'
+import {angle,depth,actorScale,solveLeg,smooth} from '../core/gait.js'
 import {palm,seatOffset,shoulderOffset,vertical} from './actor-contacts.js'
 import {alignLongProp,carryingArm,longPropPose,wipeStock} from './long-prop.js'
 import {actions} from '../core/actions.js'
 import {clamp} from './lens.js'
 import {mountPhone,phoneMotion} from './phone-motion.js'
 import {socialPose} from './social-pose.js'
+import {handIndex,phoneSide as carryingHand,skeleton} from '../core/actor-spec.js'
+import {checkRig} from './rig-binding.js'
 
 // Hand-local Z runs from the little finger towards the thumb. Mirror this
 // axis at the wrist; the elbow, used arm, gaze and hand count stay intact.
@@ -23,15 +25,16 @@ export function actorRig(scene,id){
   const limbs=[]
   const width=shoulderOffset(id)
   for(const sign of [-1,1]){
-    const thigh=group(pelvis,64*sign),shin=group(thigh,0,-279),boot=group(shin,0,-276)
-    const arm=group(spine,width*sign,326),elbow=group(arm,21*sign,-184)
-    const hand=group(elbow,7*sign,-186,8)
+    const thigh=group(pelvis,skeleton.hipHalfWidth*sign),shin=group(thigh,0,-skeleton.thigh),boot=group(shin,0,-skeleton.shin)
+    const arm=group(spine,width*sign,skeleton.shoulderY),elbow=group(arm,21*sign,-skeleton.upperArm)
+    const hand=group(elbow,7*sign,-skeleton.forearm,8)
     const limb={sign,thigh,shin,boot,arm,elbow,hand,fingers:[]}
     limbs.push(limb)
   }
   const carried=group(spine),rifle=group(carried),bowl=group(carried)
   const ladle=group(limbs[0].hand),knife=group(limbs[0].hand),handset=group(limbs[1].hand)
-  const rig={root,pelvis,spine,head,limbs,rifle,bowl,ladle,knife,handset,update}
+  const rig={model:id,version:skeleton.version,root,pelvis,spine,head,limbs,rifle,bowl,ladle,knife,handset,update}
+  checkRig(rig)
   let lean=0,swing=0,turn=0,nod=0,crouch=0,followGaze=0,initialized=false
   let floorReach=0
   const wrist=new T.Vector3(),origin=new T.Vector3()
@@ -127,7 +130,7 @@ export function actorRig(scene,id){
     const propPose=rifle.visible?longPropPose(sitting):null
     ladle.visible=!cup&&motion==='stir'
     knife.visible=!cup&&motion==='cut'
-    const phoneSide=p.phoneHand==='right'?0:1
+    const side=carryingHand(p),phoneSide=handIndex(side)
     const device=p.phonePose
     if(!device&&showHandset){
       showHandset.reset()
@@ -143,7 +146,8 @@ export function actorRig(scene,id){
       const leg=g.legs[index]
       // Keep both soles on their planted marks while the hips move back.
       const foot=setback>.001?{...leg,forward:leg.forward+setback}:leg
-      const solved=solveLeg(foot,64*sign+shift,hip,hipYaw)
+      const solved=solveLeg(foot,thigh.position.x+shift,hip+thigh.position.y,hipYaw,
+        -shin.position.y*thigh.scale.y,-boot.position.y*thigh.scale.y*shin.scale.y)
       thigh.rotation.order='ZXY'
       thigh.rotation.x=solved.thigh
       thigh.rotation.z=clamp(solved.side,-.41,.41)
@@ -224,7 +228,7 @@ export function actorRig(scene,id){
         j.flex=mix(j.flex,flex);j.inward=mix(j.inward,inward)
       }
       const open=carry?.open??(.116+.073*swing+.05*step+.029*sin(t*1.8+sign))
-      arm.position.y=326+sign*(6*g.weight+4*drift)+4*breath
+      arm.position.y=skeleton.shoulderY+sign*(6*g.weight+4*drift)+4*breath
       arm.rotation.set(j.shoulder,sign*.045,sign*open)
       hand.rotation.y=motion==='radio'?.4*sin(18*stage):sign*(.26+.11*idle)*(1-swing)*(p.holding||p.transfer?0:1)
       hand.rotation.z=-sign*(.1+.064*breath)
@@ -243,7 +247,7 @@ export function actorRig(scene,id){
     if(device){
       if(!showHandset||carryingSide!==phoneSide){
         carryingSide=phoneSide
-        showHandset=phoneMotion({limbs,neck:head},phoneSide?'left':'right',fitPhone)
+        showHandset=phoneMotion({limbs,neck:head},side,fitPhone)
       }
       showHandset(device,t,!p.memory.state.admitted)
     }
@@ -253,9 +257,9 @@ export function actorRig(scene,id){
     if(p.holding||p.transfer||rummaging){
       root.updateWorldMatrix(true,true)
       scene.getWorldPosition(origin)
+      const scale=actorScale(p)
       p.palms=limbs.map(({hand})=>{
         wrist.set(...palm).applyMatrix4(hand.matrixWorld)
-        const scale=height(p)/1100
         return [(wrist.x-origin.x)*scale,
           (wrist.z*depth-wrist.y*vertical)*scale]
       })

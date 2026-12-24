@@ -171,14 +171,17 @@ function wipe(limb,model,prop,{x:cx,pressure}){
   const count=limb.fingers[4].visible?5:4
   const wrist=new T.Matrix4().copy(prop.matrixWorld).invert().multiply(limb.hand.matrixWorld)
   const ref=new T.Vector3()
+  // Clear the far edge before curling. The blend below scales this lift
+  // by pressure, so both endpoints stay on their original contact marks.
+  const lift=84*(1-pressure)
   model.palm.write(prop,(p,x,y,z)=>{
     const t=clamp(-y/52,0,1),u=cx+side*z*(count===5?1.08:.9)-7*(1-t)
     ref.set(x,y,z).applyMatrix4(wrist)
-    p.set(u,stockTop(u)+20+.74*x+4*sin(t*Math.PI),-33+48*t).lerp(ref,smoothstep(y,-32,2))
+    p.set(u,stockTop(u)+20+.74*x+4*sin(t*Math.PI)+lift,-33+48*t).lerp(ref,smoothstep(y,-32,2))
   },pressure)
   model.thumb.write(prop,(p,x,y,z)=>{
     const t=clamp(-y/45,0,1),u=cx+side*(19+17*t+z*.82)
-    p.set(u,stockTop(u)+15-19*t+.77*x,-27-6*t)
+    p.set(u,stockTop(u)+15-19*t+.77*x+lift,-27-6*t)
   },pressure)
   const nail=new T.Matrix4(),inv=new T.Matrix4()
   for(const [i,{pad,length,plate}] of model.fingers.entries()){
@@ -188,7 +191,7 @@ function wipe(limb,model,prop,{x:cx,pressure}){
       const t=clamp(-y/length,0,1),a=min(1,t/.63)*Math.PI*.5
       const u=axis+side*z-2*t
       const depth=13+(16+x)*sin(a)+max(0,t-.63)*3
-      p.set(u,stockTop(u)-2+(16+x)*cos(a)-max(0,t-.63)*length,depth)
+      p.set(u,stockTop(u)-2+(16+x)*cos(a)-max(0,t-.63)*length+lift,depth)
     }
     pad.write(prop,(p,x,y,z)=>{
       const t=clamp(-y/length,0,1)

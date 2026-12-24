@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {actorRig,handAnatomy} from './actor-rig.js'
+import {checkRig} from './rig-binding.js'
 import {form,joint,oval,seam} from './sculpt.js'
 import {wardrobe} from './miniature-fabric.js'
 import {legClothes,sleeves,dress} from './miniature-costume.js'
@@ -125,7 +126,8 @@ function innerShirt(id,spine,limbs){
 
 export async function inspectionPerson(id,amber){
   const root=new T.Group()
-  const {spine,pelvis,limbs,head}=actorRig(root,id)
+  const rig=actorRig(root,id)
+  const {spine,pelvis,limbs,head}=rig
   const [face,outfits]=await Promise.all([inspectionHead(head,id),wardrobe([id],amber)])
   const w=outfits[id]
   const outer=joint(spine)
@@ -137,7 +139,8 @@ export async function inspectionPerson(id,amber){
   if(pack&&w.amber)fieldPack(pack)
   const throat=outer.children.find(o=>o.isMesh&&!o.material.map)
   if(throat)outer.remove(throat)
-  const tunic=outer.children[0].children[0]
+  const tunic=outer.getObjectByName('body')
+  if(!tunic)throw Error(id+' · 缺少外套主体')
   if(pack&&!w.amber)satchel(pack,tunic.material.map)
   const pos=tunic.geometry.attributes.position
   // Cut a natural scoop in the collar. Exclude the old collar photograph's
@@ -161,9 +164,11 @@ export async function inspectionPerson(id,amber){
     limb.hand.userData.part='hand'
     const jacketArm=joint(limb.arm),jacketElbow=joint(limb.elbow)
     for(const o of [jacketArm,jacketElbow]){o.userData.part='coat';cuffs.push(o)}
-    sleeves({...limb,arm:jacketArm,elbow:jacketElbow},id,w)
+    const {thumb,top,lower}=sleeves({...limb,arm:jacketArm,elbow:jacketElbow},id,w)
+    limb.thumb=thumb
+    limb.sleeve={top,lower}
     if(id==='gu'){
-      sleeveFit(jacketArm,jacketElbow,limb.sign)
+      sleeveFit(jacketArm,jacketElbow,limb.sign,top)
       detailHand(limb,id)
     }
     for(const o of [...jacketElbow.children])if(o.isMesh&&!o.material.map){
@@ -182,6 +187,7 @@ export async function inspectionPerson(id,amber){
     shirt[0].userData.fitButtons()
     head.position.y+=7
   }
+  checkRig(rig,{hands:true})
   const hairFit=hairClothing(head,outer,shirt[0],w.amber?pack:null)
   const changeClothes=dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hairFit)
   let undress=0,holdingSide=1
@@ -233,5 +239,5 @@ export async function inspectionPerson(id,amber){
     }
     if(!outer.userData.deferFitting)settle()
   }
-  return {root,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit,settle}
+  return {root,rig,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit,settle}
 }

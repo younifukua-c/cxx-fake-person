@@ -54,6 +54,7 @@ export function dress(spine,pelvis,id,{cut,amber}){
     [268,138,104],[312,147,90,-6],[335,144,81,-4],[350,119,74,-2],[364,86,67],
     [375,74,63,-5],[393,65,59,-11],[396,49,51,-10]
   ],0,.029)
+  tunic.name='body'
   // The nape widens into the trapezius, while the front stays inside
   // the collar when the head looks over a shoulder.
   const throat=traveler?0x965737:mother?0xb97957:keeper?0xb5704b:0x9d6044
@@ -173,15 +174,16 @@ export function sleeves(limb,id,{cut}){
   const rolled=id==='zhou'
   const upper=joint(arm)
   upper.scale.x=upper.scale.z=id==='gu'?1.14:id==='mom'?.91:1
-  cut(upper,'arm',[[-192,40,44,0,20*s],[-180,49,54,0,20*s],[-168,50,55,0,19*s,4,4],[-154,47,52,0,18*s,5,-2],
+  const top=cut(upper,'arm',[[-192,40,44,0,20*s],[-180,49,54,0,20*s],[-168,50,55,0,19*s,4,4],[-154,47,52,0,18*s,5,-2],
     [-146,49,54,0,18*s,6,6],[-133,45,53,0,14*s,-4,-6],[-118,44,47,0,13*s],[-74,47,56,0,8*s],
     [-38,51,60,0,4*s],[-15,52,59,0,0],[7,49,53,0,-5*s],[22,40,42,0,-17*s],[30,27,33,0,-24*s],[33,15,18,0,-31*s]],s,.044)
   const skin=paint(id==='gu'?0xb87351:0xd58b60)
+  let lower
   if(rolled){
-    cut(elbow,'sleeve',[[-193,20,25,9,7*s],[-171,22,27,7,6*s],[-105,30,35,3,5*s],[-57,35,42,2],[-17,35,42],
+    lower=cut(elbow,'sleeve',[[-193,20,25,9,7*s],[-171,22,27,7,6*s],[-105,30,35,3,5*s],[-57,35,42,2],[-17,35,42],
       [4,33,39],[19,28,28],[32,14,14]],s,.01)
   }else{
-    cut(elbow,'sleeve',[[-180,33,38,4,5*s],[-166,39,42,4,6*s],[-146,42,43,4,5*s,4,-3],
+    lower=cut(elbow,'sleeve',[[-180,33,38,4,5*s],[-166,39,42,4,6*s],[-146,42,43,4,5*s,4,-3],
       [-111,37,43,0,5*s],[-54,42,47],[-41,45,50,0,0,-3,3],[-22,43,45,0,0,6,-6],
       [0,45,46],[26,36,42],[35,20,22]],s,.049)
     form(elbow,skin,[[-194,18,22,8,7*s],[-185,22,28,7,6*s],[-158,23,29,7,5*s]])
@@ -202,5 +204,5 @@ export function sleeves(limb,id,{cut}){
   const thumb=joint(hand,-s*9,-12,18)
   thumb.rotation.z=-s*.34;thumb.rotation.x=-.47
   const thenar=form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
-  return {palm,digits,thenar,cuff:elbow.children.filter(node=>node.isMesh)}
+  return {palm,digits,thumb,thenar,top,lower,cuff:elbow.children.filter(node=>node.isMesh)}
 }

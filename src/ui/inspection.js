@@ -1,4 +1,5 @@
 import {msg,promptFor} from '../languages.js'
+import {phoneSide} from '../core/actor-spec.js'
 import {belongings,searchPocket} from '../core/search.js'
 import {$,heading,btn} from './controls.js'
 import {displayName} from './dialogue.js'
@@ -45,7 +46,7 @@ export function inspection(canvas,controls){
     controls.refresh()
     try{
       const stage=await prepare()
-      const observer={height:controls.viewerHeight(),subjectHeight:person.height,hand:person.phoneHand??person.profile.appearance.phoneHand}
+      const observer={height:controls.viewerHeight(),subjectHeight:person.height,hand:phoneSide(person)}
       if(revision!==token||!await stage.show(model,rear,place,observer)||revision!==token)return
       renderer=stage
       session.busy=false

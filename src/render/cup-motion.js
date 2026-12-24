@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {smooth,height,depth} from '../core/gait.js'
+import {smooth,actorScale,depth} from '../core/gait.js'
 import {feet} from '../core/room.js'
 import {vertical} from './actor-contacts.js'
 import {reach,origin} from './arm-reach.js'
@@ -34,7 +34,7 @@ export function cupPose(p,cups){
 // depth closest to the normal arm reach rather than stretching a limb.
 function contactPoint(body,p,base,point){
   const offset=origin(body)
-  const scale=height(p)/1100
+  const scale=actorScale(p)
   const dx=(point[0]-p.x)/scale
   const dy=(point[1]-feet(p))/scale
   base.x=offset.x+dx

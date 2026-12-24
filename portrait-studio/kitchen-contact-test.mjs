@@ -9,7 +9,7 @@ const {sleeves}=await import('../src/render/miniature-costume.js')
 const {form,batchParts}=await import('../src/render/sculpt.js')
 const {kitchenTools}=await import('../src/render/miniature-kitchen.js')
 const cloth={cut:(group,key,rows,sign,fold)=>form(group,new T.MeshBasicMaterial(),rows,fold)}
-const v=new T.Vector3(),edge=new T.Vector3(),relative=new T.Matrix4()
+const v=new T.Vector3(),edge=new T.Vector3(),bowlPoint=new T.Vector3(),relative=new T.Matrix4()
 const results={}
 let frames=0
 
@@ -29,11 +29,13 @@ for(const p of world.all){
   const parts=rig.limbs.map(l=>sleeves(l,id,cloth))
   batchParts(rig.root)
   const kitchen=kitchenTools(rig,parts)
+  const spoon=rig.spine.getObjectByName('mealSpoonHandle')
   p.daily=true;p.gait.seat=0;p.seatTask=null;p.seat=null;p.holding=false
   for(const job of ['eat','carry','serve','dishes','cut','stir']){
     const dish=job!=='cut'&&job!=='stir'
     const item=dish?rig.bowl:job==='cut'?rig.knife:rig.ladle
     p.task=job
+    p.gait.seat=job==='eat'?1:0
     for(let n=0;n<120;n++){
       p.elapsed+=1/30;p.heading=p.target=p.gaze=n*Math.PI/60
       kitchen.prepare()
@@ -41,15 +43,19 @@ for(const p of world.all){
       kitchen.fit()
       rig.root.updateWorldMatrix(true,true)
       assert.ok(item.visible)
+      assert.equal(spoon.parent.visible,job==='eat')
       for(const [i,hand] of parts.entries()){
         if(!dish&&i)continue
-        const info=results[job]??={closest:Infinity,farthest:-Infinity}
+        const utensil=job==='eat'&&i===0?spoon:null
+        const intoBowl=utensil&&item.matrixWorld.clone().invert().multiply(utensil.matrixWorld)
+        const info=results[utensil?'spoon':job]??={closest:Infinity,farthest:-Infinity}
         let distance=Infinity
         for(const part of [hand.palm,hand.thenar,...hand.digits.slice(0,4).flatMap(d=>[d.pad,d.plate])]){
           const pos=part.geometry.attributes.position
-          relative.copy(item.matrixWorld).invert().multiply(part.matrixWorld)
+          relative.copy((utensil??item).matrixWorld).invert().multiply(part.matrixWorld)
           function sample(){
-            const d=gap(v,dish)
+            if(utensil)assert.ok(gap(bowlPoint.copy(v).applyMatrix4(intoBowl),true)>=-.1,'Spoon hand in bowl')
+            const d=utensil?Math.max(Math.hypot(v.x,v.z)-(4+2*v.y),(Math.abs(v.y)-.5)*utensil.scale.y):gap(v,dish)
             distance=Math.min(distance,d)
             if(d<info.closest){
               info.closest=d
@@ -85,4 +91,4 @@ for(const [job,{closest,farthest}] of Object.entries(results)){
   assert.ok(closest>=-.1,job+' surface overlap '+closest)
   assert.ok(farthest<=3,job+' contact gap '+farthest)
 }
-console.log('PASS',frames,'frames, both rims and tool handles')
+console.log('PASS',frames,'frames, seated spoon grip, bowl rims and tool handles')

@@ -1,7 +1,7 @@
 import * as T from '/three/three.module.js'
-import {depth,height} from '../core/gait.js'
+import {depth,actorScale} from '../core/gait.js'
 import {feet} from '../core/room.js'
-import {vertical} from './actor-contacts.js'
+import {vertical,graspHandle} from './actor-contacts.js'
 import {origin,socket,reach} from './arm-reach.js'
 import {mealSpoon} from './meal-spoon.js'
 
@@ -17,7 +17,7 @@ function pair({p,rig}){
 }
 
 function cup({p,rig,x,y,angle},other,amount){
-  const scale=height(p)/1100
+  const scale=actorScale(p)
   const radius=16*p.height/221
   const contact=p.transfer?.weight??1
   const rotation=angle+amount*(p.task==='offer'?.69:-.69)
@@ -78,11 +78,10 @@ function utensil(holder,knife){
 }
 
 const rimCurl=[.39,.327,.245,.25,.23]
-const handleCurl=[.315,.405,.36,.245,.22]
 
 export function kitchenTools(rig,hands){
   const {limbs,bowl,ladle,knife,rifle}=rig
-  const thumb=hands[0].thenar.parent,relaxed=thumb.quaternion.clone()
+  const thumb=hands[0].thumb,relaxed=thumb.quaternion.clone()
   const spoon=mealSpoon(rig,thumb)
   utensil(knife,true);utensil(ladle,false)
   function fit(){
@@ -91,10 +90,9 @@ export function kitchenTools(rig,hands){
     if(!meal)spoon(null)
     if(rifle.visible)return
     if(knife.visible||ladle.visible){
-      const {hand,fingers}=limbs[0]
+      const {hand}=limbs[0]
       hand.rotation.x+=knife.visible?.94:-.16
-      thumb.rotation.set(-.67,0,.61)
-      for(const [i,finger] of fingers.entries())finger.rotation.z=handleCurl[i]
+      graspHandle(limbs[0],thumb)
     }
     if(!bowl.visible)return
     bowl.parent.updateWorldMatrix(true,false)
@@ -121,7 +119,8 @@ export function kitchenTools(rig,hands){
       // Fingers run around the outside of the vessel, thumbs above the rim.
       // Fit the wrist rather than twisting the palm after a reach correction.
       const {hand,elbow,sign,fingers}=limb
-      const target=bowl.localToWorld(v(87*sign,-10,-43))
+      // The smaller meal bowl does not shrink the hand around its rim.
+      const target=bowl.localToWorld(v((meal?93:87)*sign,-10,-43))
       reach(limb,target,origin)
       hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert().multiply(orientation)
       hand.rotateZ(-sign*.61)

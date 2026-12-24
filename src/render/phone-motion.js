@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {offerPose,phoneAction} from '../core/phone-actions.js'
+import {handIndex,skeleton} from '../core/actor-spec.js'
 import {lookDown} from './inspection-posture.js'
 import {hipPocket} from './inspection-coat.js'
 
@@ -54,7 +55,7 @@ function samplePose(t,out){
 }
 
 export function phoneMotion({limbs,neck,coat,glanceDown},side,makePhone){
-  const {arm,elbow,hand,sign}=limbs[side==='left'?1:0]
+  const {arm,elbow,hand,sign}=limbs[handIndex(side)]
   const shoulder=new T.Quaternion(),forearm=new T.Quaternion(),wrist=new T.Quaternion()
   const grip=new T.Quaternion(),opposite=new T.Quaternion(),mirror=new T.Quaternion()
   const euler=new T.Euler(),inverse=new T.Quaternion(),a=new Float64Array(10)
@@ -90,7 +91,9 @@ export function phoneMotion({limbs,neck,coat,glanceDown},side,makePhone){
       return
     }
     if(!prop){
-      prop=makePhone(hand,sign)
+      const device=makePhone(hand,sign)
+      if(device?.parent!==hand)throw Error(side+' · 手机没有绑定到持握手')
+      prop=device
       if(coat)openPocket=hipPocket(coat,sign)
       grip.copy(prop.quaternion).invert()
       // Mirror across the bezel in device space and across the thumb in
@@ -112,7 +115,7 @@ export function phoneMotion({limbs,neck,coat,glanceDown},side,makePhone){
     const turn=ease(amount,1.93,2.69),offer=ease(amount,2.23,offerPose)
     const check=ease(amount,0,.55)*(1-ease(amount,1.88,2.7))
     const wave=Math.sin(1.9*t)*lift
-    const height=T.MathUtils.clamp(eyeDelta/1100,-.21,.21)
+    const height=T.MathUtils.clamp(eyeDelta/skeleton.units,-.21,.21)
     // Lead the nod with the eyes. The spine takes part of the bend,
     // carrying the lapels and arm roots with it as the hand descends.
     const focus=ease(amount,0,.21)*(1-ease(amount,1.92,2.43))

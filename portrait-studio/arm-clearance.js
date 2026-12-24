@@ -140,14 +140,12 @@ function inside(mesh,sign){
  return [...samples.values()]
 }
 
-export function armClearance(arm,coat,shirt){
- const elbow=arm.children[0],hand=elbow.children[0],sign=Math.sign(arm.position.x)
- const jacket=elbow.children.find(o=>o.userData.part==='coat')
+export function armClearance({arm,elbow,hand,sign,sleeve:cloth},coat,shirt){
  let sleeve,lining
  const lower=new T.Matrix4(),wrist=new T.Matrix4(),point=new T.Vector3()
  let outer,inner,fingers,padding
  function fit(cut){
-   sleeve=inside(jacket.children.find(o=>o.geometry?.attributes.tailoring),sign)
+   sleeve=inside(cloth.lower,sign)
    lining=inside(elbow.children.find(o=>o.userData.ringSize),sign)
    outer=sideProfile(coat,arm.parent,sign)
    inner=sideProfile(shirt,arm.parent,sign)

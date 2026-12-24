@@ -1,4 +1,5 @@
 import {advanceSeat} from './seat-actions.js'
+import {skeleton} from './actor-spec.js'
 import {door,yardOrigin,outdoors} from './property-space.js'
 
 // The drawing plane and the walking plane share X. Depth projects down the
@@ -12,6 +13,7 @@ export const height=p=>{
   const near=outdoors(p.zone)?Math.max(0,1-Math.hypot(p.x-x,p.y-y)/490):0
   return p.height+(p.y+yardOrigin[1]*near-627)*.104
 }
+export const actorScale=p=>height(p)/skeleton.units
 export const angle=a=>atan2(sin(a),cos(a))
 const limit=x=>Math.max(0,Math.min(1,x))
 const ease=x=>x*x*(3-2*x)
@@ -30,7 +32,7 @@ function spot(g,sign,ahead,spread){
 const rest=(g,sign)=>spot(g,sign,sign*32,g.style.stance)
 function gap(a,b){return hypot(a.x-b.x,(a.y-b.y)/depth)}
 function pose(p,ground){
-  return {x:p.x,y:ground,yaw:p.heading,scale:height(p)/1100}
+  return {x:p.x,y:ground,yaw:p.heading,scale:actorScale(p)}
 }
 export function makeGait(p,ground){
   const style=p.style
@@ -119,11 +121,16 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
 
 // The heel rolls onto the toe and the knee flexes to keep the support leg
 // within reach. Solve in the character's local frame, including lateral sway.
-export function solveLeg(leg,hipX,hipHeight,hipYaw){
+export function solveLeg(leg,hipX,hipHeight,hipYaw,upper=skeleton.thigh,lower=skeleton.shin){
+  if(!Number.isFinite(upper+lower)||Math.min(upper,lower)<=0)throw Error('腿部骨段长度无效')
   const x=leg.side*cos(hipYaw)-leg.forward*sin(hipYaw)-hipX
   const z=leg.forward*cos(hipYaw)+leg.side*sin(hipYaw)
-  const drop=hipHeight-108-leg.lift
+  const drop=hipHeight-skeleton.ankleHeight-leg.lift
   const down=hypot(drop,x)
-  const knee=2*Math.acos(Math.max(0,Math.min(.99998,hypot(z,down)/555)))
-  return {thigh:-atan2(z,down)-knee/2,knee,side:atan2(x,drop)}
+  // Two unequal bones. Keep a little flex at full extension to avoid a knee flip.
+  const d=Math.max(abs(upper-lower),Math.min((upper+lower)*.99998,hypot(z,down)))
+  const cosine=(d*d-upper*upper-lower*lower)/(2*upper*lower)
+  const knee=Math.acos(Math.max(-1,Math.min(1,cosine)))
+  const bend=atan2(lower*sin(knee),upper+lower*cos(knee))
+  return {thigh:-atan2(z,down)-bend,knee,side:atan2(x,drop)}
 }

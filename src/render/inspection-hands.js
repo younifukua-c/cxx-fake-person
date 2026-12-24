@@ -26,10 +26,9 @@ function handSkin(id){
   return skin
 }
 
-export function detailHand({sign:s,hand,fingers},id){
+export function detailHand({sign:s,hand,fingers,thumb},id){
   const skin=handSkin(id)
   const nail=new T.MeshStandardMaterial({color:id==='gu'?0xb58371:0xd9a18b,roughness:.37})
-  const thumb=hand.children.find(c=>c.isGroup&&!fingers.includes(c))
   for(const o of [...hand.children])if(o.isMesh)hand.remove(o)
   form(hand,skin,[[-55,6,23],[-52,10,27],[-45,13,29],[-38,14,29],
     [-29,14,28],[-19,15,25],[-12,16,22],[-7,16,21],[-4,17,21],

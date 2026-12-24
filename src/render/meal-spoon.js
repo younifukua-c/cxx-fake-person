@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {origin,reach} from './arm-reach.js'
+import {graspHandle} from './actor-contacts.js'
 
 const v=(...xyz)=>new T.Vector3(...xyz)
 const {smoothstep}=T.MathUtils
@@ -15,9 +16,12 @@ export function mealSpoon({spine,head,bowl,limbs},thumb){
   cup.scale.set(16,8,21)
   const soup=new T.Mesh(new T.SphereGeometry(1,16,8),new T.MeshStandardMaterial({color:0xbd652a}))
   const handle=new T.Mesh(new T.CylinderGeometry(5,3,1,12),metal)
+  handle.name='mealSpoonHandle'
   spoon.add(cup,soup,handle)
   const limb=limbs[0]
-  const {hand,elbow,fingers}=limb
+  const {hand,elbow}=limb
+  const towardTip=v(),alongWrist=v(),normal=v(),basis=new T.Matrix4()
+  const orientation=new T.Quaternion(),contact=v(18.5,-54,0)
   return meal=>{
     spoon.visible=!!meal
     if(!meal)return
@@ -36,14 +40,16 @@ export function mealSpoon({spine,head,bowl,limbs},thumb){
     handle.position.y-=3
     handle.scale.y=grip.length()*1.25
     handle.quaternion.setFromUnitVectors(up,grip.clone().normalize())
-    const wrist=tip.clone().add(grip).add(v(-40,-22,-8))
+    // Keep the shaft along the palm's thumb axis from scoop to mouth.
+    towardTip.copy(grip).normalize().negate()
+    alongWrist.crossVectors(up,towardTip).normalize()
+    normal.crossVectors(alongWrist,towardTip)
+    orientation.setFromRotationMatrix(basis.makeBasis(normal,alongWrist,towardTip))
+    const wrist=tip.clone().add(handle.position).addScaledVector(grip,.26)
+      .sub(contact.clone().applyQuaternion(orientation))
     reach(limb,spine.localToWorld(wrist),origin)
     hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert()
-      .multiply(spine.getWorldQuaternion(new T.Quaternion()))
-    hand.rotateZ(1.48)
-    hand.rotateX(-.16)
-    hand.rotateY(.85)
-    for(const [i,f] of fingers.entries())f.rotation.z=1.78+i*.072
-    thumb.rotation.set(.55,0,.73)
+      .multiply(spine.getWorldQuaternion(new T.Quaternion())).multiply(orientation)
+    graspHandle(limb,thumb)
   }
 }

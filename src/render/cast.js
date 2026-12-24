@@ -5,6 +5,8 @@ import {headSculpt,faceData} from './miniature-head.js'
 import {joint as group,batchParts} from './sculpt.js'
 import * as T from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {modelIds,skeleton} from '../core/actor-spec.js'
+import {checkRig} from './rig-binding.js'
 import {miniatureGrip} from './miniature-grip.js'
 import {miniaturePhone} from './miniature-phone.js'
 import {portraitPass} from './identity-photo.js'
@@ -38,7 +40,11 @@ function model(scene,id,maps,w,makeHead=headSculpt){
   rig.expression=makeHead(head,id,maps)
   rig.drape=dress(spine,pelvis,id,w)
   const shoes=limbs.map(limb=>miniatureLeg(limb,w))
-  const hands=limbs.map(limb=>sleeves(limb,id,w))
+  const hands=limbs.map(limb=>{
+    const parts=sleeves(limb,id,w)
+    limb.thumb=parts.thumb
+    return parts
+  })
   batchParts(root)
   function prop(holder,size,position,color){
     const o=new T.Mesh(new T.BoxGeometry(...size),new T.MeshStandardMaterial({color}))
@@ -47,12 +53,13 @@ function model(scene,id,maps,w,makeHead=headSculpt){
   }
   huntingProp(rifle)
   const kitchen=kitchenTools(rig,hands)
-  const holdCup=drinkingHand(rig,hands[0].thenar.parent)
+  const holdCup=drinkingHand(rig,limbs[0].thumb)
   const protective=kitchenTextiles(rig,hands)
   handset.position.set(0,-47,8)
   prop(handset,[55,110,7.8],[0,0,0],0x0c1113)
   const fit=miniatureGrip(rig,hands)
   const phone=miniaturePhone(rig,hands)
+  checkRig(rig,{phone:true})
   const update=(person,dt,cups)=>{
     kitchen.prepare()
     phone.prepare(person.effect)
@@ -82,9 +89,9 @@ export async function cast(){
   const board=document.createElement('canvas')
   const gl=board.getContext('webgl2',{alpha:true,antialias:true})
   const ids=['zhou','dad','mom','gu']
-  if(!gl)return fallback(ids)
+  if(!gl)return fallback(modelIds)
   const [maps,clothing,makeHead]=await Promise.all([
-    faceData(),wardrobe(ids,amber),import('./miniature-portrait.js').then(m=>m.dailyPortraits())
+    faceData(),wardrobe(modelIds,amber),import('./miniature-portrait.js').then(m=>m.dailyPortraits())
   ])
   const renderer=new T.WebGLRenderer({canvas:board,context:gl,alpha:true,antialias:true})
   const scene=new T.Scene()
@@ -162,7 +169,7 @@ export async function cast(){
       renderer.render(scene,camera)
     },
     paint(c,p,h){
-      const s=h/1100
+      const s=h/skeleton.units
       c.drawImage(board,ids.indexOf(p.id)*cell+cell/170,0,cell*168/170,tall,p.x-630*s,p.y-1370*s,1260*s,1670*s)
     }
   }
