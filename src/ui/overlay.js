@@ -75,7 +75,8 @@ export function positions(frame,world,pointed,panel,elapsed){
   if(p.active){
     if(!work.firstChild)work.innerHTML='<span></span>'
     const el=work.firstChild
-    el.textContent=p.active.chore?msg('yard.'+p.active.chore):msg('action.'+p.active.task,tasks[p.active.task])
+    el.textContent=p.active.cupAction==='fill'?msg('cup.filling'):p.active.cupAction?msg('cup.'+p.active.cupAction):
+      p.active.chore?msg('yard.'+p.active.chore):msg('action.'+p.active.task,tasks[p.active.task])
     el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-226)*scale)/H*100+'%'
     el.style.setProperty('--done',100*p.phase/p.active.duration+'%')
   }else if(work.firstChild)work.innerHTML=''

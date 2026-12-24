@@ -18,8 +18,10 @@ export const lipFields=[
 export const eyeSizes={
  '细眯':{eyeSpan:-6,eyeOpen:-51,lidTop:-14,lidBase:-13},
  '自然':{},
- '大眼':{eyeSpan:57,eyeOpen:66,lidTop:22,lidBase:11},
- '圆大眼':{eyeSpan:44,eyeOpen:87,lidTop:34,lidBase:26,innerAperture:22,outerAperture:32}
+ '大眼':{eyeSpan:70,eyeOpen:68,lidGap:14,lidTop:38,lidBase:7,innerAperture:16,outerAperture:28},
+ '圆大眼':{eyeSpan:67,eyeOpen:78,lidGap:34,lidTop:49,lidBase:24,innerAperture:31,outerAperture:43},
+ '宽杏眼':{eyeSpan:94,eyeOpen:61,lidTop:47,lidBase:10,innerAperture:34,outerAperture:18},
+ '明眸':{eyeSpan:84,eyeOpen:97,lidTop:62,lidBase:22,innerAperture:28,outerAperture:48}
 }
 export const eyelids={
  '单眼皮':{lidFold:-100,creaseHeight:-44,medialVeil:54,lidVolume:35,upperPad:26,outerPad:18,hood:23},
@@ -31,11 +33,25 @@ export const eyelids={
 }
 export const lashLooks={
  '自然绒毛':{},
+ '细疏短绒':{lashLength:-41,lashCurl:-42,lashDensity:-58,lashGauge:-39,lashShade:-25,lashFan:-32,lowerLash:-46,lowerDensity:-61},
  '短直':{lashLength:-37,lashCurl:-36,lashDensity:-17,lashGauge:-6,lowerLash:-27,lowerDensity:-14},
+ '短密平直':{lashLength:-31,lashCurl:-39,lashDensity:61,lashGauge:4,lashFan:-18,lashShade:14,lowerLash:-33,lowerDensity:12},
+ '细密平直':{lashLength:-9,lashCurl:-34,lashDensity:68,lashGauge:-36,lashFan:-23,lowerLash:-22,lowerDensity:16},
+ '浓黑短硬':{lashLength:-23,lashCurl:-25,lashDensity:42,lashGauge:46,lashShade:57,lashFan:-8,lowerLash:-21,lowerDensity:-15},
+ '疏长微垂':{lashLength:21,lashCurl:-59,lashDensity:-42,lashGauge:-11,lashFan:17,lowerDensity:-46},
+ '粗疏下垂':{lashLength:-5,lashCurl:-68,lashDensity:-47,lashGauge:52,lashShade:12,lashFan:-19,lowerDensity:-28,lowerLash:-17},
+ '浅棕轻薄':{lashLength:5,lashCurl:-8,lashDensity:-16,lashGauge:-27,lashShade:-59,lowerDensity:-35,lowerLash:-19},
+ '微翘细疏':{lashLength:8,lashCurl:22,lashDensity:-39,lashGauge:-29,lashFan:12,lowerDensity:-57,lowerLash:-23},
+ '眼尾舒展':{lashLength:22,lashCurl:4,lashDensity:8,lashGauge:-7,lashFan:82,lowerDensity:-27},
  '纤长':{lashLength:46,lashCurl:15,lashGauge:-22,lashFan:18,lowerLash:36},
  '根根分明':{lashCurl:36,lashDensity:-28,lashLength:24,lashFan:39,lashShade:40,lowerDensity:-29},
  '浓密卷翘':{lashLength:38,lashCurl:46,lashDensity:53,lashGauge:19,lashShade:56,lowerLash:25,lowerDensity:25},
  '无睫毛':{lashDensity:-100,lowerDensity:-100}
+}
+// A second pass only touches the lower row. Thickness and tint are shared.
+export const lowerLashLooks={
+ '短疏':{lowerLash:-45,lowerDensity:-54},'短密':{lowerLash:-34,lowerDensity:57},'自然':{},
+ '长疏':{lowerLash:32,lowerDensity:-35},'长密':{lowerLash:37,lowerDensity:49},'无下睫毛':{lowerDensity:-100}
 }
 export const eyeLooks={
  '雨夜':{eyeOpen:-29,outerReach:40,outerTip:26,innerHook:-24,outerHook:12,tilt:23,lidTop:-27,lidFold:35,lowerRoll:24},

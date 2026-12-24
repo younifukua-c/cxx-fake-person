@@ -108,7 +108,8 @@ export function handling(world,signal=()=>{},estate=()=>null){
     player.go(stance,()=>{if(!other.walking)orient()},!pickup)
   }
   function deliver(){
-    if(soup.delivered||pass||hero.serving||people.gu.person.serving||people.mom.person.serving)return
+    if(soup.delivered||pass||hero.serving||people.gu.person.serving||people.mom.person.serving||
+       hero.cupId||hero.cupMotion||people.mom.person.cupId||people.mom.person.cupMotion)return
     if(soup.began==null){
       const state=estate()?.life
       soup.began=state?.broth??minutes()

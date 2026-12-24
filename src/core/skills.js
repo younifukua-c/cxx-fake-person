@@ -16,6 +16,9 @@ export function qualified(profile,requires={}){
   })
 }
 
+// Only the controlled character can grant access to the stat sheet.
+export const canReadStats=person=>!!person?.nature&&qualified(person.nature,{insight:1})
+
 export function canPerform(profile,task){
   return Object.hasOwn(actions,task)&&qualified(profile,actions[task].requires)
 }

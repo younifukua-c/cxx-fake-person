@@ -99,15 +99,16 @@ export function detailPanel(view,apply,commit,message){
  canvas.addEventListener('pointerleave',()=>{ring.hidden=true})
  canvas.addEventListener('dblclick',e=>{if(allowed(e))e.stopImmediatePropagation()},true)
  window.addEventListener('keydown',e=>{if(kind&&e.key==='Escape'){finish();kind='';sync()}})
- return (root,data,next)=>{
-   if(next!==mode||!next){kind='';ring.hidden=true;hint.textContent=original;canvas.classList.remove('painting')}
+ return (root,data,next,basis)=>{
+   const cleared=next==='hair'&&data.parts.beard==='clean'&&!data.details?.strokes.some(s=>isHair(s.kind))
+   if(next!==mode||!next||cleared){kind='';ring.hidden=true;hint.textContent=original;canvas.classList.remove('painting')}
    mode=next;current=data
    if(!mode)return
    const hair=mode==='hair'
    box=document.createElement('section');box.className='paint-panel'
    box.innerHTML=`<div class="label"><h3>${hair?'手绘胡须':'局部点绘'}</h3><small data-count></small>
      ${hair?'':'<button id="scatter" title="变更雀斑、痘坑和麻子预设的位置，保留手绘笔触">重排散斑</button>'}
-     <button data-clear>清空本层</button></div><div class="brushes"></div>
+     <button data-revert>还原本层</button><button data-clear>清空本层</button></div><div class="brushes"></div>
      <div class="brush-settings">
        <label>半径<input type="range" min=".5" max="22" step=".1" id="dab-radius"><output data-size></output></label>
        <label>力度<input type="range" min="1" max="100" id="dab-power"><output data-intensity></output></label>
@@ -125,7 +126,12 @@ export function detailPanel(view,apply,commit,message){
    box.querySelector('#dab-radius').oninput=e=>{presets[kind][1]=+e.target.value;sync()}
    box.querySelector('#dab-power').oninput=e=>{presets[kind][2]=+e.target.value;sync()}
    box.querySelector('#dab-mirror').onchange=e=>{mirror=e.target.checked}
-   box.querySelector('[data-clear]').onclick=()=>{restoreLayer(data,undefined,hair);commit();apply();sync()}
+   function layerFrom(source){
+     try{restoreLayer(data,source,hair)}catch(e){message(e.message);return}
+     kind='';commit();apply();sync()
+   }
+   box.querySelector('[data-clear]').onclick=()=>layerFrom()
+   box.querySelector('[data-revert]').onclick=()=>layerFrom(basis)
    if(!hair)box.querySelector('#scatter').onclick=()=>{
      const layer=data.details??=emptyLayer()
      layer.pattern=layer.pattern%65535+1

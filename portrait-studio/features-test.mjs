@@ -3,7 +3,7 @@ import {readFile,unlink,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {initial,validate} from './schema.js'
 import {zones,beardFields,followCut} from './beards.js'
-import {eyeLooks,lipLooks,eyeFields,lipFields,patrolFeatures,eyeSizes,eyelids,lashLooks,lookValues} from './features.js'
+import {eyeLooks,lipLooks,eyeFields,lipFields,patrolFeatures,eyeSizes,eyelids,lashLooks,lowerLashLooks,lookValues} from './features.js'
 import {lashFields} from './face-fields.js'
 
 const legacy={...initial(),format:'pineveil.gu.studio/6',story:{ops:[{insert:'林场手记\n'}]}}
@@ -91,14 +91,27 @@ try{
      }
      assert.equal(pairs.size,Object.keys(eyeSizes).length*Object.keys(eyelids).length)
      console.log('PASS independent eye size and lid combinations',pairs.size)
-     const eyes=(await draft()).data.values,styles=new Set()
+     const eyes=(await draft()).data.values,styles=new Set(),pairsOfRows=new Set()
+     await p.getByRole('button',{name:'调睫毛',exact:true}).click()
+     await p.waitForTimeout(420)
      for(const [name,lash] of Object.entries(lashLooks)){
        await click('[data-lashes="'+name+'"]')
        styles.add(await checksum())
-       assert.deepEqual((await draft()).data.values,{...eyes,...lookValues(lashLooks,lash)})
+       const full={...eyes,...lookValues(lashLooks,lash)}
+       assert.deepEqual((await draft()).data.values,full)
+       for(const [lowerName,lower] of Object.entries(lowerLashLooks)){
+         await click('[data-lower-lashes="'+lowerName+'"]')
+         pairsOfRows.add(await checksum())
+         assert.deepEqual((await draft()).data.values,{...full,...lookValues(lowerLashLooks,lower)})
+       }
      }
      assert.equal(styles.size,Object.keys(lashLooks).length)
+     assert.equal(pairsOfRows.size,styles.size*Object.keys(lowerLashLooks).length)
+     console.log('PASS distinct upper/lower lash combinations',pairsOfRows.size)
      await click('[data-lashes="纤长"]')
+     await click('[data-lower-lashes="短疏"]')
+     await p.getByRole('button',{name:'局部特写',exact:true}).click()
+     await p.waitForTimeout(420)
      console.log('PASS distinct lash styles',styles.size)
    }
    const hashes=new Set()

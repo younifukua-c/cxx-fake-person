@@ -37,7 +37,7 @@ export function campaignPage(s,view,muted){
   const {page,id,plan,current,report}=view
   const pages={
     map:()=>expedition(s,plan),work:()=>workPage(plan,view.work),field:()=>field(s,plan),return:()=>returning(s,report),
-    jobs:()=>roster(s,id),warehouse:()=>inventory(s,id),plots:()=>expansion(s),trade:()=>trading(s),
+    jobs:()=>roster(s,id),warehouse:()=>inventory(s,id,view.playerId),plots:()=>expansion(s),trade:()=>trading(s),
     night:()=>nightPlan(s),morning:()=>morning(s,current),log:()=>logbook(s),case:()=>evidence(s,current),
     end:()=>ending(s),pause:()=>pausePage(s,muted,false),confirm:()=>pausePage(s,muted,true)
   }

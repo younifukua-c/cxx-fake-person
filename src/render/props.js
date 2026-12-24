@@ -25,14 +25,14 @@ function oval(c,x,y,w,h,color){
 // Reuse the wood, floor and brass edging of the room for the small service
 // passage and the two faces of its hinged crate. The moving lid shares its
 // rear edge with the original floor painting.
-export function furnishings(c,art,print=false){
+export function furnishings(c,art,print=false,models=null){
   const hatch=new Path2D('M434 770 L480 624 L560 738 L604 804 L573 829 L472 866 L433 846 Z')
   const gate=new Path2D('M444 770 L446 592 L477 616 L568 744 L573 820 L482 850 L438 840 Z')
   const floor=document.createElement('canvas')
   floor.width=1672;floor.height=941
   const layer=floor.getContext('2d')
   layer.drawImage(art,0,0,1672,941)
-  if(!print)stoveBack(layer)
+  if(!print&&!models)stoveBack(layer)
   const crop=(x,y,w,h,u,v,a,b)=>layer.drawImage(art,x*art.width/1672,y*art.height/941,w*art.width/1672,h*art.height/941,u,v,a,b)
   layer.save()
   layer.clip(gate)
@@ -73,6 +73,7 @@ export function furnishings(c,art,print=false){
     oval(layer,x-1,y-1,1.4,1.3,'#936a36')
   }
   const can=(x,y,s)=>{
+    if(models)return models.provisions(c,x,y,s)
     c.save();c.translate(x,y);c.scale(s,s)
     const metal=c.createLinearGradient(-13,0,13,0)
     ;['#27170f','#835b3e','#ead89b','#805535','#332219'].forEach((v,i)=>metal.addColorStop(i/4,v))
@@ -106,17 +107,19 @@ export function furnishings(c,art,print=false){
     for(const x of [8,82])beam(c,[302+x,723-x*.19],[302+x+u*.23,723-x*.19+v*.23],'#201508',5)
     if(!box.taken&&box.phase<.56)can(376,728,.86)
   }
-  function room(box){
+  function room(box,heat,people,time){
     c.drawImage(floor,0,0)
-    chest(box)
+    if(models)models.room(c,box,heat,people,time)
+    else chest(box)
   }
   function objects(props,all,time){
     const {box,soup,pass}=props
     const player=all.find(p=>p.id==='zhou')
     if(box.phase>=.56&&box.phase<.8){
-      const pos=between([376,728],point(player,0),smooth(.56,.69,box.phase))
+      const lift=smooth(.56,.69,box.phase)
+      const pos=between(models?.pickup??[376,728],point(player,0),lift)
       pos[1]+=smooth(.68,.8,box.phase)*21
-      can(...pos,1-smooth(.735,.8,box.phase)*.94)
+      can(...pos,(models?mix(.86,1,lift):1)-smooth(.735,.8,box.phase)*.94)
     }
     if(!soup.owner)return
     let owner=all.find(p=>p.id===soup.owner)
@@ -129,6 +132,12 @@ export function furnishings(c,art,print=false){
     const scale=owner.height/221
     c.save()
     c.translate(x,y-2);c.scale(scale,scale)
+    if(models){
+      models.exchange(c,owner.heatGear==='towel')
+      vapor(c,0,-8,time,soup.steam,.85)
+      c.restore()
+      return
+    }
     if(owner.heatGear==='towel'){
       polygon(c,[[-21,5],[17,5],[20,16],[-21,14]],'#ddc89c')
       polygon(c,[[-21,10],[20,12],[20,13],[-21,11]],'#913422')

@@ -2,7 +2,7 @@ import {canPerform,validSkills} from '../src/core/skills.js'
 import {station,furniture,seats} from '../src/core/furniture.js'
 import {routeFor} from '../src/core/rounds.js'
 import {invalidTrait,supports} from '../src/core/trait-contracts.js'
-import {existsSync} from 'node:fs'
+import {existsSync,readdirSync,readFileSync} from 'node:fs'
 import {night,profiles} from '../src/core/catalog.js'
 import {tasks,actions} from '../src/core/actions.js'
 import {level,porch,stops} from '../src/core/room.js'
@@ -16,6 +16,19 @@ import {flawIds} from '../src/core/temperament.js'
 let count=0
 const faults=[]
 const check=(pass,where,message)=>{if(!pass)faults.push(where+' · '+message)}
+// The startup language must be readable even when a translation falls back.
+const stories=new URL('../src/stories/',import.meta.url)
+const locales=readdirSync(stories).filter(file=>/^locale-.*\.json$/.test(file))
+check(locales.includes('locale-zh-CN.json'),'locale-zh-CN.json','缺少默认语言包')
+for(const file of locales){
+  try{
+    const pack=JSON.parse(readFileSync(new URL(file,stories),'utf8'))
+    check(pack&&typeof pack==='object'&&!Array.isArray(pack),file,'语言包格式错误')
+    for(const [id,value] of Object.entries(pack?.messages??{})){
+      check(typeof value==='string',file,'消息必须是文本 '+id)
+    }
+  }catch(error){check(false,file,error.message)}
+}
 const positive=n=>Number.isFinite(n)&&n>0
 const chance=n=>Number.isFinite(n)&&n>=0&&n<=1
 const validPoint=(at,area=level)=>Array.isArray(at)&&at.length===2&&at.every(Number.isFinite)&&area.walkable(at)

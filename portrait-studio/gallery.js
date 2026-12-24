@@ -36,10 +36,12 @@ export function gallery(choose){
        const name=hairs[id]
        const b=button(tiles,'<img alt="" src="/thumb/'+id+(rear?'-back':'')+'.webp"><span>'+name+'</span>',name,()=>{
          page=Math.floor(items.indexOf(id)/size)
-         choose('hair',id)
+         choose('hair',id===selected?'none':id)
        },id===selected)
        b.dataset.id=id
+       b.setAttribute('aria-pressed',String(id===selected))
        b.title=id.startsWith('Hair_')?'MetaHuman Groom · '+id+' · 本机曲线采样':name
+       if(id===selected&&id!=='none')b.title+=' · 再点取消发型'
      }
      parent.replaceChildren(area)
    }

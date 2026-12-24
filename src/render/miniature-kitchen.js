@@ -1,43 +1,12 @@
 import * as T from '/three/three.module.js'
 import {depth,height} from '../core/gait.js'
 import {feet} from '../core/room.js'
-import {palm,vertical} from './actor-contacts.js'
+import {vertical} from './actor-contacts.js'
+import {origin,socket,reach} from './arm-reach.js'
+import {mealSpoon} from './meal-spoon.js'
 
 const {smoothstep,lerp,clamp}=T.MathUtils
 const v=(...xyz)=>new T.Vector3(...xyz)
-const origin=node=>v().setFromMatrixPosition(node.matrixWorld)
-const socket=hand=>v(...palm).applyMatrix4(hand.matrixWorld)
-const view=v(0,depth,vertical)
-
-// Rotate the two existing bones in their parents' frames. The old elbow
-// chooses the bend plane, so a transfer cannot flip the arm at full reach.
-function aim(bone,from,to){
-  const inv=bone.parent.getWorldQuaternion(new T.Quaternion()).invert()
-  const turn=new T.Quaternion().setFromUnitVectors(
-    from.normalize().applyQuaternion(inv),to.normalize().applyQuaternion(inv))
-  bone.quaternion.premultiply(turn)
-  bone.updateWorldMatrix(false,true)
-}
-
-function reach({arm,elbow,hand},target,end=socket){
-  const shoulder=origin(arm),joint=origin(elbow),tip=end(hand)
-  const a=joint.distanceTo(shoulder),b=tip.distanceTo(joint)
-  const axis=target.clone().sub(shoulder)
-  const limit=a+b-3
-  // Keep the projected contact while there is still room along the view
-  // ray. An unreachable point must never lengthen the forearm.
-  const z=axis.dot(view)
-  const available=Math.sqrt(Math.max(0,limit*limit-axis.lengthSq()+z*z))
-  axis.addScaledVector(view,clamp(z,-available,available)-z)
-  const d=clamp(axis.length(),Math.abs(a-b)+2,limit)
-  axis.normalize()
-  const along=(d*d+a*a-b*b)/(2*d)
-  const bend=joint.clone().sub(shoulder).projectOnPlane(axis).normalize()
-  const next=bend.multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along)
-  aim(arm,joint.sub(shoulder),next.clone())
-  aim(elbow,end(hand).sub(origin(elbow)),axis.multiplyScalar(d).sub(next))
-  return end(hand)
-}
 
 // The compositor draws the exchanged bowl at the midpoint of each pair of
 // actual palm sockets. Keep those sockets on opposite parts of the rim.
@@ -111,16 +80,15 @@ function utensil(holder,knife){
 const rimCurl=[.39,.327,.245,.25,.23]
 const handleCurl=[.315,.405,.36,.245,.22]
 
-export function kitchenTools({limbs,bowl,ladle,knife,rifle},hands){
+export function kitchenTools(rig,hands){
+  const {limbs,bowl,ladle,knife,rifle}=rig
   const thumb=hands[0].thenar.parent,relaxed=thumb.quaternion.clone()
+  const spoon=mealSpoon(rig,thumb)
   utensil(knife,true);utensil(ladle,false)
-  const shape=[[0,-28],[43,-28],[54,-21],[68,-5],[79,24],[78,28],[73,28],[64,0],[44,-20],[0,-20]]
-  const dish=new T.Mesh(new T.LatheGeometry(shape.map(([x,y])=>new T.Vector2(x,y)),36),
-    new T.MeshStandardMaterial({color:0xe6d6b9,side:T.DoubleSide,roughness:.39}))
-  const rim=new T.Mesh(new T.TorusGeometry(76,3.4,8,36),new T.MeshStandardMaterial({color:0x263b40}))
-  rim.rotation.x=Math.PI/2;rim.position.y=27
-  bowl.add(dish,rim)
   function fit(){
+    const meal=bowl.visible&&bowl.userData.meal
+    bowl.scale.setScalar(meal?.8:1)
+    if(!meal)spoon(null)
     if(rifle.visible)return
     if(knife.visible||ladle.visible){
       const {hand,fingers}=limbs[0]
@@ -131,20 +99,29 @@ export function kitchenTools({limbs,bowl,ladle,knife,rifle},hands){
     if(!bowl.visible)return
     bowl.parent.updateWorldMatrix(true,false)
     const chest=bowl.parent.parent
-    const points=limbs.map(({hand})=>{
-      hand.updateWorldMatrix(true,false)
-      return chest.worldToLocal(socket(hand))
-    })
-    const center=v().lerpVectors(...points,.5)
-    center.z=clamp(center.z,165,308)
-    center.y=Math.min(381,center.y+8)
+    const center=v()
+    if(meal){
+      center.set(50,212+meal.lift*17,163)
+    }else{
+      const points=limbs.map(({hand})=>{
+        hand.updateWorldMatrix(true,false)
+        return chest.worldToLocal(socket(hand))
+      })
+      center.lerpVectors(...points,.5)
+      center.z=clamp(center.z,165,308)
+      center.y=Math.min(381,center.y+8)
+    }
     bowl.position.copy(bowl.parent.worldToLocal(chest.localToWorld(center)))
+    if(meal){
+      chest.updateWorldMatrix(true,true)
+      spoon(meal)
+    }
     const orientation=bowl.getWorldQuaternion(new T.Quaternion())
-    for(const limb of limbs){
+    for(const limb of meal?[limbs[1]]:limbs){
       // Fingers run around the outside of the vessel, thumbs above the rim.
       // Fit the wrist rather than twisting the palm after a reach correction.
       const {hand,elbow,sign,fingers}=limb
-      const target=bowl.parent.localToWorld(bowl.position.clone().add(v(87*sign,-10,-43)))
+      const target=bowl.localToWorld(v(87*sign,-10,-43))
       reach(limb,target,origin)
       hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert().multiply(orientation)
       hand.rotateZ(-sign*.61)

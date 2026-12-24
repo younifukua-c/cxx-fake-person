@@ -25,7 +25,7 @@ const el=id=>document.getElementById(id)
 export function campaign(s,world,saveData,hooks,muted){
   const folio=el('folio')
   const plan={region:'pine',task:'chop',mode:'assist',crew:['zhou']}
-  const ui={page:'',id:'zhou',plan,current:null,report:null}
+  const ui={page:'',id:world.player.person.id,playerId:world.player.person.id,plan,current:null,report:null}
   const attempts=new Map()
   let saving=0,refresh=0,busy=false
   document.body.dataset.run='true'
@@ -166,7 +166,7 @@ export function campaign(s,world,saveData,hooks,muted){
     await hooks.finishCapture?.()
     const next=new URL('/',location.origin)
     const current=new URLSearchParams(location.search)
-    for(const name of ['style','figures','lang']){
+    for(const name of ['style','figures','lang','stats']){
       if(current.has(name))next.searchParams.set(name,current.get(name))
     }
     if(restart)next.searchParams.set('new','1')
@@ -201,7 +201,8 @@ export function campaign(s,world,saveData,hooks,muted){
     if(key==='interview'){close();hooks.interview(k);return}
     if(key==='install'&&s.stock.clock&&!s.clock){s.stock.clock--;s.clock=true;changed('座钟已经上弦');return}
     if((key==='feed'||key==='sell')&&k==='food')hooks.pack()
-    if(key==='feed'&&feed(s,ui.id,k)){changed('已为'+who(s,ui.id)+'补给');return}
+    if(key==='cup'){close();hooks.drink(k==='quick');return}
+    if(key==='feed'&&!(k==='water'&&ui.id===world.player.person.id)&&feed(s,ui.id,k)){changed('已为'+who(s,ui.id)+'补给');return}
     if(key==='ration'){
       const p=s.people[ui.id];p.rations=!p.rations;changed();return
     }

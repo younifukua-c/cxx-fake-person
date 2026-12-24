@@ -80,7 +80,7 @@ export function stepTalk(s,w,dt){
     bond.count++
     if(a===w.player.person||b===w.player.person){
       const partner=a===w.player.person?b:a
-      message='和'+partner.name+'聊了一会儿　·　亲近 '+bond.value+(inc?'（+'+inc+'）':'')
+      message='和'+partner.name+'聊了一会儿。'
     }
     endTalk(w,a)
   }

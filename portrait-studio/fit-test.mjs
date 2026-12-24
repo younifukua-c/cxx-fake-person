@@ -32,7 +32,7 @@ try{
  await page.keyboard.down('Control');await page.mouse.wheel(0,-240);await page.keyboard.up('Control')
  await page.waitForTimeout(380);await snap('toes-detail')
  await click('#tabs [data-id="7"]');await snap('fit-hand')
- await page.getByText('掌心 · 训练服',{exact:true}).click()
+ await page.getByText('掌心 · 素模',{exact:true}).click()
  await page.waitForTimeout(400);await snap('palm')
  await camera('hand')
  await param('spread',75);await param('index',80);await snap('fit-fingers')

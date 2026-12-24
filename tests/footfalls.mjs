@@ -40,7 +40,7 @@ await p.addInitScript(()=>{
 const url='http://127.0.0.1:'+(process.env.PORT||2050)
 const snap=n=>p.screenshot({path:out+'/tread-'+n+'.jpg',quality:97})
 try{
-  await p.goto(url+'/?campaign=0&new=1')
+  await p.goto(url+'/?campaign=0&new=1&stats=edit')
   await p.locator('[data-cue=bell]').waitFor()
   await p.keyboard.down('Shift')
   await p.mouse.move(273,230)

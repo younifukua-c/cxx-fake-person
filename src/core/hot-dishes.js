@@ -1,13 +1,13 @@
 import {settled} from './gait.js'
 import {currentMeal,foodTemperature,surface} from './temperature.js'
-import {sceneFact,sound,witness} from './recollections.js'
+import {sceneFact,witness} from './recollections.js'
 
 // A unit is a pair. Towels are folded dry, never single wet tea towels.
 // Availability comes from what people have actually taken off the rail.
 export const protection=['amber','blue','towel']
 export const rack=[761,210]
 export const pot=[694,217]
-const place=[902,373]
+const place=[972,312]
 export const needsProtection=temp=>temp>=48
 export function availableGear(w){
   return protection.filter(item=>!w.all.some(p=>p.heatGear===item))
@@ -23,7 +23,7 @@ export function takeGear(w,p,temp,preferTowel=false){
 export function volunteer(s,w,how){
   const m=currentMeal(s),hero=w.player.person
   if(!m||m.ready!=null||m.service||hero.zone!=='hall'||hero.private||hero.absent||
-    hero.holding||hero.reserved||hero.transfer||!['auto','towel','cancel'].includes(how))return false
+    hero.holding||hero.cupId||hero.cupMotion||hero.reserved||hero.transfer||!['auto','towel','cancel'].includes(how))return false
   m.volunteer=how==='cancel'?null:how
   return true
 }
@@ -53,7 +53,7 @@ export function stopService(w,m){
 const stages={
   rack:{at:rack,face:-1.65,task:'inspect',wait:1.4,label:'去拿防烫用品'},
   pot:{at:pot,face:-1.94,task:'inspect',wait:1.1,label:'从灶台端菜'},
-  table:{at:place,face:-2.74,task:'carry',wait:1,label:'端菜上桌'},
+  table:{at:place,face:2.3,task:'carry',wait:1,label:'端菜上桌'},
   return:{at:rack,face:-1.65,task:'inspect',wait:1.1,label:'归还防烫用品'}
 }
 function next(s,job,phase){
@@ -64,10 +64,10 @@ function next(s,job,phase){
 function begin(s,w,m,cook){
   const hero=w.player.person
   if(!m.volunteer&&hero.walking&&hero.zone==='hall'&&hero.x<876&&hero.y<246)return
-  const helping=m.volunteer&&hero.zone==='hall'&&!hero.absent&&!hero.private&&!hero.holding&&!hero.reserved&&
+  const helping=m.volunteer&&hero.zone==='hall'&&!hero.absent&&!hero.private&&!hero.holding&&!hero.cupId&&!hero.cupMotion&&!hero.reserved&&
     !hero.focus&&!hero.rising&&!hero.exchange&&!hero.active
   const p=helping?hero:cook
-  if(p.focus||p.reserved||p.active||p.rising||p.signal||p.zone!=='hall'||p.holding)return
+  if(p.focus||p.reserved||p.active||p.rising||p.signal||p.zone!=='hall'||p.holding||p.cupId||p.cupMotion)return
   const job=m.service={who:p.id}
   next(s,job,needsProtection(surface(s,'pot'))?'rack':'pot')
 }
@@ -138,7 +138,6 @@ export function serveMeal(s,w,m,cook){
     m.ready=s.minute
     p.task='idle'
     sceneFact(s,w,p,'把'+m.dish+'端上了桌。')
-    sound(s,w,'meal',p,m.dish+'做好了，来吃'+m.name+'！',p.id)
     if(p.heatGear)next(s,job,'return')
     else stopService(w,m)
   }else stopService(w,m)

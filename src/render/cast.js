@@ -11,6 +11,7 @@ import {portraitPass} from './identity-photo.js'
 import {kitchenTools,placeSoup} from './miniature-kitchen.js'
 import {projectBowl} from './actor-contacts.js'
 import {kitchenTextiles} from './kitchen-textiles.js'
+import {cupPose,drinkingHand,turnCrank} from './cup-motion.js'
 import {depth} from '../core/gait.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
@@ -31,10 +32,10 @@ function posedFigure(person){
   return {...person,gait:{...g,legs}}
 }
 
-function model(scene,id,maps,w){
+function model(scene,id,maps,w,makeHead=headSculpt){
   const rig=actorRig(scene,id)
   const {root,pelvis,spine,head,limbs,rifle,handset}=rig
-  rig.expression=headSculpt(head,id,maps)
+  rig.expression=makeHead(head,id,maps)
   rig.drape=dress(spine,pelvis,id,w)
   const shoes=limbs.map(limb=>miniatureLeg(limb,w))
   const hands=limbs.map(limb=>sleeves(limb,id,w))
@@ -46,15 +47,17 @@ function model(scene,id,maps,w){
   }
   huntingProp(rifle)
   const kitchen=kitchenTools(rig,hands)
+  const holdCup=drinkingHand(rig,hands[0].thenar.parent)
   const protective=kitchenTextiles(rig,hands)
   handset.position.set(0,-47,8)
   prop(handset,[55,110,7.8],[0,0,0],0x0c1113)
   const fit=miniatureGrip(rig,hands)
   const phone=miniaturePhone(rig,hands)
-  const update=(person,dt)=>{
+  const update=(person,dt,cups)=>{
     kitchen.prepare()
     phone.prepare(person.effect)
     const figure=posedFigure(person)
+    rig.cupPose=cupPose(person,cups)
     rig.update(figure,dt)
     if(figure!==person&&figure.palms)person.palms=figure.palms
     if(person.gait){
@@ -64,6 +67,8 @@ function model(scene,id,maps,w){
     fit()
     phone.finish()
     kitchen.fit()
+    holdCup(rig.cupPose,dt,person)
+    turnCrank(rig,person)
     protective(person)
     projectBowl(person,rig)
     if(!rifle.visible&&(person.holding||person.transfer))return {p:person,rig}
@@ -78,7 +83,9 @@ export async function cast(){
   const gl=board.getContext('webgl2',{alpha:true,antialias:true})
   const ids=['zhou','dad','mom','gu']
   if(!gl)return fallback(ids)
-  const [maps,clothing]=await Promise.all([faceData(),wardrobe(ids,amber)])
+  const [maps,clothing,makeHead]=await Promise.all([
+    faceData(),wardrobe(ids,amber),import('./miniature-portrait.js').then(m=>m.dailyPortraits())
+  ])
   const renderer=new T.WebGLRenderer({canvas:board,context:gl,alpha:true,antialias:true})
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-2550,2550,1370,-300,1,10000)
@@ -110,7 +117,7 @@ export async function cast(){
     const cache=variants[slot]
     if(!cache.has(key)){
       const node=group(cells[slot])
-      cache.set(key,{node,...model(node,key,maps,clothing[key])})
+      cache.set(key,{node,...model(node,key,maps,clothing[key],makeHead)})
     }
     for(const [name,item] of cache)item.node.visible=name===key
     return cache.get(key)
@@ -134,7 +141,7 @@ export async function cast(){
         node.updateWorldMatrix(true,true)
       }
     },
-    frame(people,magnification=1){
+    frame(people,magnification=1,cups){
       // Increase actor resolution only at close zoom. Keep the same world
       // extent and never change a foot position as resolution changes.
       const scale=magnification>2.35?1.65:1
@@ -148,7 +155,7 @@ export async function cast(){
       last=t
       const carriers=[]
       for(const p of people){
-        const meal=variant(p).update(p,dt)
+        const meal=variant(p).update(p,dt,cups)
         if(meal)carriers.push(meal)
       }
       placeSoup(carriers)

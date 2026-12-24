@@ -4,11 +4,13 @@ import {shapeValues} from './jewel-fit.js'
 import {hairs} from './hairstyles.js'
 import {validateStory} from './story.js'
 import {beardOptions,beardNames,beardFields,followCut} from './beards.js'
+import {beardGrowth,browGrowth} from './follicles.js'
 import {eyeFields,lipFields} from './features.js'
 import {allRegions,anatomyKeys,anatomyFields} from './anatomy.js'
-import {malarFields,vermilionFields,optionalShape,noseFields,lidFields,lashFields,massFields,throatFields} from './face-fields.js'
+import {malarFields,vermilionFields,optionalShape,noseFields,lidFields,lashFields,massFields,throatFields,skinFields} from './face-fields.js'
 import {readLayer,readMaps} from './detail-data.js'
 import {palmSeed} from './palm-pattern.js'
+import {shoulderFields,armFields} from './arm-shape.js'
 const previous = [
  ['轮廓','头形与骨相',[
  ['head','头部大小','小','大'],['skull','颅顶高度','低','高'],['width','脸宽','窄','宽'],['length','脸长','短','长'],
@@ -16,7 +18,7 @@ const previous = [
  ['jaw','下颌宽度','收窄','方阔'],['chin','下巴长度','短','长'],['chinOut','下巴前突','内收','前突']]],
  ['眉眼','眉骨与眼神',[
  ['brow','眉骨高度','低','高'],['browDepth','眉骨前突','平缓','突出'],['spacing','眼间距','近','远'],
- ['eyeHeight','眼睛高度','低','高'],['eyeOpen','眼睑开合','收敛','睁开'],['tilt','外眼角','下垂','上扬'],
+ ['eyeHeight','双眼位置','低','高'],['eyeOpen','睁眼幅度','眯起','睁开'],['tilt','眼轴倾角','下垂','上扬'],
  ['bags','眼下起伏','平滑','明显'],['iris','虹膜亮度','深','浅'],['glint','眼神光','柔和','明亮']]],
  ['鼻唇','鼻子与嘴唇',[
  ['bridge','山根高度','低','高'],['nose','鼻尖前突','平','挺'],['noseLength','鼻长','短','长'],['wing','鼻翼宽度','窄','宽'],
@@ -39,7 +41,7 @@ const extra=[
  [['forehead','额头前倾','后倾','饱满'],['occiput','后脑深度','扁平','圆润'],['cheekY','颧骨高度','低','高'],['mid','面中饱满','凹','凸'],
  ['jawY','下颌角高度','低','高'],['chinWidth','下巴宽度','尖','方'],['chinCleft','下巴沟','平滑','明显'],['asym','下巴偏向','左','右']],
  [['browArc','眉峰弧度','平','弯'],['browTail','眉尾倾斜','低','高'],['browGap','眉头间距','近','远'],['browSize','眉形粗细','细','粗'],
- ['eyeSpan','眼裂宽度','窄','宽'],['depth','眼窝深度','浅','深'],['innerEye','内眼角','向下','上提'],['eyeBias','双眼高低差','左高','右高'],
+ ['eyeSpan','眼裂宽度','窄','宽'],['depth','眼窝深度','浅','深'],['innerEye','眼头高度','向下','上提'],['eyeBias','双眼高低差','左高','右高'],
  ['innerTip','内眼角尖度','圆钝','尖长'],['outerTip','外眼角尖度','圆钝','尖长'],['eyeArc','眼角弧度','平直','弯曲'],
  ['lidTop','上眼睑弧度','平直','高拱'],['lidBase','下眼睑弧度','平直','圆弧'],['lidPeak','眼睑弧顶','靠内','靠外'],
  ['irisSize','虹膜大小','小','大'],['pupil','瞳孔大小','小','大'],['white','眼白亮度','暗','亮'],['redEye','眼角血色','清透','红润']],
@@ -57,7 +59,7 @@ const extra=[
  ['belly','腹部前突','收紧','突出'],['back','背厚','薄','厚'],['seat','臀部厚度','薄','厚'],['forearm','前臂围度','细','粗'],
  ['thigh','大腿围度','细','粗'],['calf','小腿围度','细','粗'],['ankle','脚踝宽度','细','粗'],['footWidth','鞋楦宽度','窄','宽']]
 ]
-const additions=[malarFields,[...eyeFields,...lidFields,...lashFields],[...lipFields,...vermilionFields,...noseFields],beardFields,[],[...massFields,...throatFields]]
+const additions=[malarFields,[...eyeFields,...lidFields,...lashFields,...browGrowth],[...lipFields,...vermilionFields,...noseFields],[...beardFields,...beardGrowth],skinFields,[...massFields,...throatFields,...shoulderFields,...armFields]]
 const addedIds=new Set(additions.flat().map(([key])=>key))
 export const sections=previous.map(([name,label,fields],i)=>[name,label,[...fields,...extra[i],...additions[i],...anatomyFields[i]??[]]])
 sections.push(['耳朵','耳廓与耳垂',[
@@ -70,6 +72,8 @@ sections.push(['耳朵','耳廓与耳垂',[
  ['spread','指缝张开','并拢','张开'],['curlHand','指尖弯曲','放松','弯曲'],['nails','指甲长度','短','长'],['nailWidth','甲面宽度','窄','宽'],
  ['handAge','手纹与青筋','细腻','粗粝'],['handTone','手部肤色','深','浅']]])
 export const ids=[...common.map(a=>a[0]),...sections.flatMap(s=>s[2].map(a=>a[0]))]
+const fineFields=new Set([0,1,2,4,5,6].flatMap(i=>sections[i][2].map(([id])=>id)))
+export const stepSize=k=>fineFields.has(k)?.1:1
 const draftName='顾卫东 · 习作'
 export const zero={...Object.fromEntries(ids.map(id=>[id,range(id)[2]])),palmSeed:palmSeed(draftName)}
 export const format='pineveil.gu.studio/8'
@@ -129,7 +133,7 @@ export function normalize(raw,legacy=false,beforeV7=false,beforeV8=false){
   if(early&&curves.includes(k))continue
   const n=raw[k]
   const [min,max]=range(k)
-  if(!Number.isInteger(n)||n<min||n>max)throw Error('参数不完整或超出范围 · '+k)
+  if(!Number.isFinite(n)||!Number.isInteger(stepSize(k)===1?n:n*10)||n<min||n>max)throw Error('参数不完整或超出范围 · '+k)
   out[k]=n
  }
  return out

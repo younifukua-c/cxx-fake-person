@@ -10,6 +10,7 @@ import {manorCamera} from '../src/render/manor-camera.js'
 import {groundPoint,onEstate,door} from '../src/core/property-space.js'
 import {moveZone,enterZone,atGate,siteAt,sites,yard,gateDesk} from '../src/core/grounds.js'
 import {requestWash,leaveQueue,deodorize} from '../src/core/washroom.js'
+import {visitGarden} from '../src/core/garden.js'
 import {obstacle,finishChore} from '../src/core/yard-work.js'
 import {village,dailyCaller,contacts,answerCall,deliver,parcelAction,statusOf} from '../src/core/neighbours.js'
 import {goods} from '../src/core/provisions.js'
@@ -122,13 +123,15 @@ test('farm proximity, daily costs, supplies, dry beds and gate do not overlap',(
   const {s,w,p}=game()
   const before={...s.stock}
   const doWork=k=>finishChore(s,w,p,k,s.day)
-  assert.ok(!doWork('pick'))
+  assert.equal(visitGarden(s,p),null)
   moveZone(w.player,'yard',sites.garden.at,0)
-  assert.ok(doWork('pick'))
-  assert.ok(!doWork('pick'))
-  assert.ok(s.life.gardenDry)
-  assert.ok(doWork('water'))
-  assert.ok(!s.life.gardenDry)
+  const visit=visitGarden(s,p)
+  assert.equal(visit.finish('harvest',7,130),'')
+  assert.ok(visit.finish('harvest',7,130))
+  visit.grip('can')
+  assert.equal(visit.finish('water',4,80),'')
+  assert.equal(s.life.garden.beds[4].moisture,100)
+  visit.close()
   moveZone(w.player,'yard',sites.pen.at,0)
   assert.ok(!atGate(p))
   assert.equal(obstacle(s,p,'feed'),'needstraw')

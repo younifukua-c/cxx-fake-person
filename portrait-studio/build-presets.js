@@ -13,6 +13,10 @@ export const buildValues=key=>({...reset,...builds[key]})
 export function buildPanel(parent,choose,values){
  const area=document.createElement('section')
  area.innerHTML='<div class="label"><h3>体型起点</h3><small>联动脸颊、下巴和躯干四肢</small></div><div class="face-studies"></div>'
+ const restore=document.createElement('button')
+ restore.textContent='还原体型起点'
+ restore.onclick=()=>choose('restore',{values:Object.keys(reset)})
+ area.firstChild.append(restore)
  for(const name of Object.keys(builds)){
    const b=document.createElement('button'),target=buildValues(name)
    b.dataset.build=name;b.textContent=name

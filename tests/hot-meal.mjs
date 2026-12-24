@@ -5,6 +5,7 @@ import {openPlace,group,choose,joinTable} from './place-input.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/life'
 const towel=process.argv.includes('--towel')
+const calls=process.argv.includes('--calls')
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||'chrome'})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
@@ -15,12 +16,17 @@ const snap=name=>p.screenshot({path:out+(towel?'/towel-':'/heat-')+name+'.jpg',q
 const act=id=>p.locator('[data-do="'+id+'"]:visible').first().click()
 const show=sel=>p.locator(sel).first().waitFor()
 const key=k=>p.keyboard.press(k)
+async function checkOccupiedHands(){
+  await p.waitForSelector('#fieldCamera[data-busy] [data-cam=open][aria-disabled=true]')
+  await key('g')
+  assert.equal(await p.locator('#fieldCamera.open').count(),0)
+}
 const speed=n=>p.locator('[data-speed="'+n+'"]').click()
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 p.setDefaultTimeout(25000)
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await show('[data-cue=bell]')
+  await p.locator('[data-cue=bell]').first().waitFor({timeout:90000})
   await act('life-heat')
   await act('life-season-winter')
   const cold=await p.locator('.weatherLine').innerText()
@@ -59,19 +65,27 @@ try{
   await p.waitForTimeout(600)
   await snap('cooking')
   await speed(4)
+  if(calls){
+    await p.locator('#sounds [data-cue=call]').filter({hasText:/快好了|别跑远|快出锅/}).first().waitFor()
+    assert.equal(await p.locator('[data-cue=meal]').count(),0)
+    await snap('nearly-ready')
+  }
   await p.locator('.mealReading').getByText(/取防烫用品/).waitFor()
   await speed(1)
   await p.locator('.mealReading').getByText(/从灶台端起/).waitFor()
   await snap('mitts')
   assert.match(await p.locator('.kitReading').innerText(),towel?/0\/1/:/1\/2/)
   await p.locator('.mealReading').getByText(/端往餐桌/).waitFor()
+  await checkOccupiedHands()
   await p.waitForTimeout(1450)
   await snap('carry')
   await p.waitForTimeout(1850)
   await snap('walk')
   await p.locator('.mealReading').getByText(/归还防烫用品/).waitFor()
+  if(calls)await p.locator('#sounds button[data-cue=meal]').filter({hasText:/开饭|早饭/}).waitFor()
   await snap('table')
   await p.waitForFunction(()=>!document.querySelector('#lifeTools span')&&document.querySelector('.mealReady'))
+  await p.waitForSelector('#fieldCamera:not([data-busy]) [data-cam=open][aria-disabled=false]')
   assert.match(await p.locator('.kitReading').innerText(),/2\/2.*1\/1/)
   await key('Escape')
   await joinTable(p)
@@ -79,7 +93,15 @@ try{
   await show('#work span')
   await p.waitForTimeout(1200)
   await snap('dinner')
-  const m=(await state()).life.plan.meals[0]
+  await checkOccupiedHands()
+  const {life}=await state()
+  const m=life.plan.meals[0]
+  if(calls){
+    const [call]=life.cues.filter(c=>c.type==='meal')
+    assert.equal(call.source,m.cook)
+    assert.notEqual(call.source,m.lift.who)
+    assert.ok(call.heard.includes('zhou')&&m.calls.soon.at<m.finished)
+  }
   assert.equal(m.lift.who,'zhou')
   assert.equal(m.lift.gear,towel?'towel':'amber')
   assert.ok(m.ate.includes('zhou'))
@@ -91,6 +113,6 @@ try{
   console.log('PASS real winter breakfast,'+(towel?' folded towel':' mitts')+', carrying, return, individual bowl, cooling')
 }catch(e){
   await snap('failure')
-  console.log(errors,(await state())?.life.plan.meals[0],(await p.locator('body').innerText()).slice(0,300))
+  console.log(errors,(await state().catch(()=>null))?.life.plan.meals[0],(await p.locator('body').innerText()).slice(0,300))
   throw e
 }finally{await browser.close()}

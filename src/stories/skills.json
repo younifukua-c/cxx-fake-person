@@ -1,5 +1,6 @@
 {
   "tracking":  {"label":"追踪"},
+  "insight":  {"label":"洞察"},
   "verify":    {"label":"约定核验"},
   "firearms":   {"label":"枪械使用"},
   "cooking":    {"label":"烹饪"},

@@ -3,6 +3,7 @@ import {actorRig,handAnatomy} from './actor-rig.js'
 import {form,joint,oval,seam} from './sculpt.js'
 import {wardrobe} from './miniature-fabric.js'
 import {legClothes,sleeves,dress} from './miniature-costume.js'
+import {levelAnkle,fitBoot,standingHip} from './footwear.js'
 import {inspectionHead} from './inspection-head.js'
 import {shearling,rainShell} from './inspection-coat.js'
 import {detailHand} from './inspection-hands.js'
@@ -154,7 +155,7 @@ export async function inspectionPerson(id,amber){
   if(face.throat)neckline(tunic,face,id)
   const cuffs=[]
   for(const limb of limbs){
-    legClothes(limb,w)
+    legClothes(limb,w,true,id==='gu'&&!w.amber)
     if(id==='gu')hikingTrousers(limb,w.amber)
     limb.boot.userData.part='shoe'
     limb.hand.userData.part='hand'
@@ -171,7 +172,8 @@ export async function inspectionPerson(id,amber){
     }
     limb.thigh.rotation.x=-.065;limb.shin.rotation.x=.134
     limb.thigh.rotation.z=.048*limb.sign
-    limb.boot.rotation.y=.12*limb.sign
+    levelAnkle(limb.thigh,limb.shin,limb.boot,.12*limb.sign)
+    fitBoot(limb.thigh,limb.shin,limb.boot)
   }
   if(id==='gu')rainShell(root,tunic,w.amber)
   const shirt=id==='mom'?[]:innerShirt(id,spine,limbs)
@@ -201,8 +203,10 @@ export async function inspectionPerson(id,amber){
     const fit=id==='gu'
     head.userData.poseTime=t
     speech=talking
-    pelvis.position.set(shift*5,648+breath*1.4,0)
-    spine.rotation.x=.024+.008*breath+gesture*.105
+    // 呼吸与重心摆动从腰以上传递，脚底固定在原地。
+    pelvis.position.set(0,standingHip,0)
+    spine.position.x=shift*4
+    spine.rotation.x=.024+.011*breath+gesture*.105
     spine.rotation.z=.016*shift+.016*gesture
     spine.rotation.y=.025*Math.sin(t*.92)
     const glance=Math.sin(t*.94+1)+.44*Math.sin(t*.44)

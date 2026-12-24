@@ -1,4 +1,4 @@
-import {station} from './furniture.js'
+import {station,seats} from './furniture.js'
 import {sit,stand,seatPath} from './seat-actions.js'
 import {keeper,stops,feet} from './room.js'
 import {newEncounter} from './encounter.js'
@@ -30,7 +30,17 @@ export function human(id,options={},routine){
     return p.actionStyle
   }
   let duty=0,jobTime=0,unfinished=false,previous=''
+  let request=null
+  function available(id){
+    return !!seats[id]&&!options.occupants?.some(other=>other!==p&&!other.absent&&!other.private&&
+      (other.seatContact===seats[id]||other.seatGoal===id||other.active?.seat===id))
+  }
+  function release(){
+    request=null
+    p.seatGoal=null
+  }
   function interrupt(){
+    release()
     motor.stop();p.active=null;p.goal=null;p.task=p.holding?'carry':'idle';p.phase=0
   }
   function face(other){
@@ -39,19 +49,50 @@ export function human(id,options={},routine){
     else p.target=target
   }
   function perform(task,seconds,then,seat){
-    if(!p.can(task))return false
+    if(!p.can(task)||seat&&!available(seat))return false
     p.phase=0
-    p.active={task,duration:seconds*taskStyle(task).duration,then,seat}
+    p.active={task,duration:seconds*taskStyle(task).duration,then,seat,stay:!!seat&&p.seat===seat}
   }
   function to(point,then,travel=false,destination){
     if(typeof travel==='string'&&!p.can(travel))return false
+    // Leave the narrow way out open for a seated player. A scheduled
+    // resident resumes the same job once the previous diner has stood up.
+    if(destination?.seat&&!available(destination.seat)){
+      interrupt()
+      return false
+    }
     if(!p.walking)interrupt()
+    else release()
+    p.seatGoal=destination?.seat
     const via=seatPath(p,destination)
     stand(p)
     p.task=p.holding||travel===true?'carry':travel||'idle'
     taskStyle(p.task)
     p.goal=motor.go(...point,()=>{p.goal=null;p.task=p.holding?'carry':'idle';then?.()},via)
     return p.goal
+  }
+  // Reserve on the approach. A new floor click cancels this request and
+  // its optional meal callback before a dish or ration can be taken.
+  function takeSeat(id,then){
+    if(!available(id)||p.holding||p.transfer||p.private||p.serving||!p.can('rest'))return false
+    const seat=seats[id]
+    if(p.seat!==id)to(seat.at,()=>{p.target=seat.face},false,{seat:id})
+    request={id,then}
+    return true
+  }
+  function settleSeat(){
+    const {id,then}=request
+    const seat=seats[id]
+    if(!available(id)||Math.hypot(p.x-seat.at[0],p.y-seat.at[1])>1){release();return}
+    p.target=seat.face
+    if(!settled(p))return
+    if(!p.seat){
+      sit(p,{seat:id,action:'rest'})
+      p.task='rest'
+    }
+    if(p.gait.seat<1)return
+    release()
+    then?.()
   }
   function attend(other,duration=4){
     // Calling someone away cancels any uncompleted response at the scene.
@@ -86,6 +127,7 @@ export function human(id,options={},routine){
   // A clock-driven occupation borrows the usual motor, including seat exits.
   function guide(key,point,action,face,seat){
     if(!p.daily||p.reserved||p.active||p.focus||p.rising)return false
+    if(seat&&!available(seat))return false
     if(p.dailyTarget!==key){
       p.dailyTarget=key
       const job=seat?station({seat,action}):null
@@ -97,8 +139,8 @@ export function human(id,options={},routine){
     if(p.walking)return false
     p.target=face
     p.task=p.can(action)?action:'idle'
-    if(seat&&!p.seat&&settled(p))sit(p,{seat,action:p.task})
-    return !seat||p.seat===seat
+    if(seat&&!p.seat&&settled(p)&&Math.hypot(p.x-point[0],p.y-point[1])<=1)sit(p,{seat,action:p.task})
+    return !seat||p.seat===seat&&p.gait.seat===1
   }
   function changeRoutine(schedule,area){
     p.reaction?.cancel('schedule')
@@ -157,8 +199,10 @@ export function human(id,options={},routine){
       const job=routine[duty]
       if(job.seat&&!p.seat){
         // Finish turning and plant both feet before lowering onto the cushion.
-        if(settled(p)&&Math.hypot(p.x-job.at[0],p.y-job.at[1])<.1){
-          sit(p,job)
+        if(available(job.seat)){
+          if(Math.hypot(p.x-job.at[0],p.y-job.at[1])<.1){
+            if(settled(p))sit(p,job)
+          }else if(!p.seatGoal)resume()
         }
       }else jobTime+=dt
       if(jobTime>=jobDuration){
@@ -174,6 +218,7 @@ export function human(id,options={},routine){
       }
     }
     motor.tick(dt,footstep)
+    if(request&&!p.walking&&!p.focus)settleSeat()
     if(p.active){
       if(!p.active.started){
         if(!settled(p))return
@@ -183,16 +228,17 @@ export function human(id,options={},routine){
       }
       p.phase+=dt
       if(p.phase>=p.active.duration){
-        const {then,seat}=p.active
-        if(seat)stand(p)
-        p.active=null;p.task='idle';p.phase=0;then?.()
+        const {then,seat,stay}=p.active
+        if(seat&&!stay)stand(p)
+        if(stay)p.seatTask='rest'
+        p.active=null;p.task=stay?'rest':'idle';p.phase=0;then?.()
       }
     }
   }
   function activity(){
     const {x,y,heading,seat}=p
     const current=routine[duty]
-    return {x,y,heading,seat,zone:p.zone,daily:p.daily,arriving:p.arriving,sequence,cycle,duty,jobDuration,jobTime,job:current?.key||current?.location||current?.action}
+    return {x,y,heading,seat,zone:p.zone,daily:p.daily,tidying:p.tidying||undefined,arriving:p.arriving,sequence,cycle,duty,jobDuration,jobTime,job:current?.key||current?.location||current?.action}
   }
   // Restore a resident at their saved spot and resume the scheduled activity.
   // Never replay a completed hand-off, conversation or event callback.
@@ -213,5 +259,5 @@ export function human(id,options={},routine){
     previous=job.travel||''
     resume()
   }
-  return {person:p,activity,restoreActivity,changeRoutine,relocate,guide,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
+  return {person:p,activity,restoreActivity,changeRoutine,relocate,guide,takeSeat,available,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
 }

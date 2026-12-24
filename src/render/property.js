@@ -44,7 +44,7 @@ export function property(c,courtyard,woods){
     c.translate(east,south)
     const plan=life.plan
     if(plan.using)pool(124,459,100,'#ffac42ae')
-    if(plan.chores?.water)pool(196,800,206,'#11232888')
+    if(life.garden?.beds.some(b=>b.moisture>=90)??plan.chores?.water)pool(196,800,206,'#11232888')
     if(plan.chores?.feed){
       c.lineWidth=1.4
       for(let i=0;i<95;i++){

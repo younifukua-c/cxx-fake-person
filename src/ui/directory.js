@@ -8,7 +8,6 @@ const t=k=>msg('town.'+k)
 const button=(k,text)=>btn('life-town-'+k,text,'yardChoice')
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const gift=n=>t(n.offer)+' +'+(n.offer==='cash'?12:1)
-const bond=row=>t('trust')+' '+row.trust+'　'+t('resent')+' '+row.resentment
 const title=n=>safe(n.name)+' · '+safe(n.job)
 export function directory(s,w,hooks){
   const hero=w.player.person
@@ -32,8 +31,7 @@ export function directory(s,w,hooks){
     const row=s.life.calls?.[id],n=row?.person||contacts(s).find(p=>p.id===id)
     if(!n)return
     const state=statusOf(s,id)
-    const lines=[n.age+' · '+msg('book.flaw.'+n.flaw)]
-    if(row)lines.push('<small>'+bond(row)+'</small>')
+    const lines=[]
     const back=button('book',t('back'))
     let more=''
     if(state==='received')lines.push(safe(n.reply))
@@ -71,7 +69,7 @@ export function directory(s,w,hooks){
         if(day!==s.day||!deliver(s,hero,id,action))return toast(t('busy'))
         const row=s.life.calls[id]
         hooks.save()
-        hooks.note(title(row.person),action==='pack'?t('transit'):safe(row.person.reply)+'<br>'+gift(row.person)+'<br>'+bond(row))
+        hooks.note(title(row.person),action==='pack'?t('transit'):safe(row.person.reply)+'<br>'+gift(row.person))
       })
       return
     }

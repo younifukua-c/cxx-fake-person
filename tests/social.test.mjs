@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {estate,decision} from '../src/core/estate.js'
-import {initLife,takeMeal,tablePlace} from '../src/core/daily-life.js'
+import {initLife,takeMeal,tablePlace,advanceLife} from '../src/core/daily-life.js'
 import {newHousehold} from '../src/core/household.js'
 import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {travel} from '../src/core/expeditions.js'
-import {choicesFor,pranks,tuneIn,socialBeat} from '../src/core/conversation.js'
+import {choicesFor,pranks,tuneIn,socialBeat,dailyAnswer,briefRemark} from '../src/core/conversation.js'
 import {socialPose} from '../src/render/social-pose.js'
 import {flawOf,flawIds} from '../src/core/temperament.js'
 import {affinity,opinion,disposition,adjust} from '../src/core/relationships.js'
 import {moveZone,gate} from '../src/core/grounds.js'
-import {chat} from '../src/core/recollections.js'
+import {chat,voiceMode,quickExchange} from '../src/core/recollections.js'
 import {loadLanguage,msg} from '../src/languages.js'
 
 function game(seed=7){
@@ -22,6 +22,126 @@ function game(seed=7){
 const book=(s,a,b)=>choicesFor(s,a,b,{room:true})
 const row=(s,a,b,key)=>book(s,a,b).find(x=>x.key===key)
 const snap=(s,w)=>JSON.parse(JSON.stringify(checkpoint(s,w,{box:{},soup:{}},{})))
+
+test('a nearby question needs no trip to the armchair, and does not change the actual seat or testimony',()=>{
+  const {s,w,a,b}=game()
+  Object.assign(a,{x:b.x+101,y:b.y+38})
+  const before=[a.x,a.y,b.seat,b.x,b.y,b.memory.snapshot()]
+  let answer
+  w.approach(b.id,()=>{answer=dailyAnswer(s,a,b)},assert.fail,true)
+  assert.equal(answer.activity,'clean')
+  assert.equal(a.walking,false)
+  assert.deepEqual([a.x,a.y,b.seat,b.x,b.y,b.memory.snapshot()],before)
+  w.tick(.7)
+  assert.equal(dailyAnswer(s,a,b).activity,'clean')
+  b.serving='table'
+  let cancelled
+  w.approach(b.id,assert.fail,reason=>{cancelled=reason},true)
+  assert.equal(cancelled,'busy')
+  assert.equal(dailyAnswer(s,a,b),undefined)
+})
+
+test('a day answer uses only current personal events, never a rumour, a scheduled errand or a private resident',()=>{
+  const {s,a,c}=game()
+  Object.assign(c,{x:a.x+68,y:a.y,task:'idle',dailyLabel:'明天的任务'})
+  const event={day:s.day,minute:Math.floor(s.minute),about:c.id,kind:'self',text:'我吃了早饭。'}
+  s.life.memories[c.id]=[{...event,text:'明天',minute:s.minute+2},
+    {...event,kind:'heard',text:'别人的话'},{...event,day:s.day-1,text:'昨天'},event]
+  assert.equal(dailyAnswer(s,a,c).recall,event.text)
+  s.life.memories[c.id].pop()
+  assert.equal(dailyAnswer(s,a,c).recall,undefined)
+  c.private=true
+  assert.equal(dailyAnswer(s,a,c),undefined)
+  c.private=false;c.x=a.x+950
+  assert.equal(dailyAnswer(s,a,c),undefined)
+})
+
+test('a short call reaches the armchair but cannot turn private, scripted or physical topics into shouts',()=>{
+  const {s,w,a,b}=game()
+  const before=[a.x,a.y,b.x,b.y,b.seat,b.task,b.memory.snapshot()]
+  assert.equal(voiceMode(s,a,b),'call')
+  assert.equal(dailyAnswer(s,a,b).activity,'clean')
+  for(const key of ['news','weather','food','warmth','shutDoor'])assert.ok(briefRemark(row(s,a,b,key)),key)
+  for(const key of ['pledge','idle','people','roadNews','wave','checkIn','raise.protect']){
+    const choice=row(s,a,b,key)
+    assert.equal(briefRemark(choice),false,key)
+    assert.equal(socialBeat(s,a,b,choice),undefined)
+  }
+  assert.equal(briefRemark({id:'ask-food',topic:'food'}),false)
+  assert.equal(socialBeat(s,a,b,row(s,a,b,'shutDoor')),'shutDoor')
+  assert.equal(chat(s,a,b,'悄悄话'),false)
+  assert.equal(quickExchange(s,a,b,'带上门','记着呢'),'call')
+  const received=s.life.memories[a.id].filter(m=>m.dialogue)
+  assert.deepEqual(received.map(m=>m.dialogue),[{question:'带上门',answer:'记着呢'}])
+  assert.deepEqual([a.x,a.y,b.x,b.y,b.seat,b.task,b.memory.snapshot()],before)
+  assert.equal(w.player.person.walking,false)
+})
+
+test('both people have to hear a call, and quiet hours, private rooms and a noisy kitchen affect the choice',()=>{
+  const {s,a,b}=game()
+  Object.assign(a,{x:b.x+555,y:b.y})
+  assert.equal(voiceMode(s,a,b),'call')
+  const original=s.life.memories
+  const before=structuredClone(original)
+  for(const p of [a,b]){
+    const hearing=p.nature.hearing
+    p.nature.hearing=5
+    assert.equal(quickExchange(s,a,b,'问','答'),undefined)
+    p.nature.hearing=hearing
+  }
+  assert.deepEqual(original,before)
+  a.task='dishes'
+  assert.equal(voiceMode(s,a,b),undefined)
+  a.task='idle'
+  b.private=true
+  assert.equal(voiceMode(s,a,b),undefined)
+  b.private=false
+  b.zone='yard'
+  assert.equal(voiceMode(s,a,b),undefined)
+  b.zone='hall'
+  s.minute=23*60
+  assert.equal(voiceMode(s,a,b),undefined)
+  a.x=b.x+160
+  assert.equal(voiceMode(s,a,b),'near')
+  s.minute=9*60
+  a.x=b.x+555
+  b.walking=true
+  assert.equal(dailyAnswer(s,a,b).activity,'walk')
+  b.walking=false;b.task='idle'
+  s.life.memories[b.id]=[{kind:'self',day:s.day,minute:s.minute,about:b.id,text:'悄悄话'}]
+  assert.equal(dailyAnswer(s,a,b).recall,undefined)
+  a.x=b.x+120
+  assert.equal(dailyAnswer(s,a,b).recall,'悄悄话')
+})
+
+test('a single warning can carry to the kitchen without a detour or a fabricated reply',()=>{
+  const {s,w,b,c}=game()
+  c.nature.hearing=90
+  b.nature.hearing=5
+  assert.equal(voiceMode(s,b,c),undefined)
+  const initial=[b.x,b.y,b.seat,b.task]
+  advanceLife(s,w,.05)
+  assert.equal(s.life.warned,true)
+  assert.deepEqual([b.x,b.y,b.seat,b.task],initial)
+  advanceLife(s,w,.05)
+  assert.equal(b.dailyTarget,'check')
+  assert.equal(s.life.cues.filter(e=>e.type==='call').length,1)
+  assert.equal(s.life.memories[c.id].filter(m=>m.kind==='received').length,1)
+  assert.equal(s.life.memories[b.id].some(m=>m.kind==='received'),false)
+})
+
+test('a quiet question that needs a walk leaves an occupied listener on task',()=>{
+  const {s,w,a,b}=game()
+  s.minute=23*60
+  w.people.dad.person.daily=true
+  let answer
+  w.approach(b.id,()=>{answer=dailyAnswer(s,a,b)},assert.fail,true)
+  assert.ok(a.walking)
+  for(let t=0;!answer&&t<360;t++)w.tick(.05)
+  assert.equal(answer.activity,'clean')
+  assert.equal(b.focus,null)
+  assert.equal(b.seat,'fireside')
+})
 
 test('authored flaws persist and generated flaws use the role and independent seed',()=>{
   const pool=new Set()

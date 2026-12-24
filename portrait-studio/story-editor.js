@@ -20,7 +20,7 @@ export function savePanel(save){
  editor.root.setAttribute('role','textbox')
  editor.root.setAttribute('aria-multiline','true')
  editor.root.setAttribute('aria-labelledby','storyLabel')
- let originalName,originalText,saving=false,countTimer
+ let originalName,originalText,saving=false,countTimer,write,afterSave
  const count=()=>{
    clearTimeout(countTimer)
    let total=0
@@ -66,8 +66,9 @@ export function savePanel(save){
    buttons.forEach(b=>b.disabled=true)
    editor.disable()
    try{
-     await save(copy,next)
+     const record=await write(copy,next)
      dialog.close()
+     afterSave?.(record)
    }catch(error){
      el('saveError').textContent=error.message
      el('saveError').hidden=false
@@ -85,7 +86,12 @@ export function savePanel(save){
      e.preventDefault();submit(false)
    }
  }
- return (title,story,canCopy)=>{
+ return (title,story,canCopy,options={})=>{
+   write=options.write??save
+   afterSave=options.afterSave
+   el('saveTitle').textContent=options.title??'保存角色'
+   el('saveScope').textContent=options.scope??'保存在本机'
+   el('confirm').lastChild.textContent=options.action??'保存'
    originalName=name.value=title
    el('duplicate').hidden=!canCopy
    el('saveError').hidden=true

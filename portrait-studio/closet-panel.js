@@ -41,6 +41,12 @@ export function closetPanel(choose,focus){
    const help=document.createElement('p')
    help.className='wearNote'
    help.textContent=selected==='set'?'整套试穿会一起替换外衣、内搭、裤装和鞋靴。':selected==='lining'?'已暂时脱下外衣，切回外衣时保留内搭。':'单件试穿会保留其他搭配。'
+   if(selected!=='set'){
+     const restore=document.createElement('button')
+     restore.textContent='还原'+groups[selected]
+     restore.onclick=()=>choose('restore',{parts:[selected]})
+     help.prepend(restore)
+   }
    shelf.append(row,help,grid)
    el('paramTitle').textContent='身上穿着'
    const summary=el('parameters')

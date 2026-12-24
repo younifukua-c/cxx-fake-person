@@ -17,13 +17,13 @@ const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto'
 const key=k=>p.keyboard.press(k)
 const bell=p.locator('[data-cue=bell]')
 async function enter(){
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1&stats=edit')
   await show('[data-cue=bell]')
 }
-async function visit(id){
+async function visit(id,u=.39,v=.5){
   const stage=await p.locator('#stage').boundingBox()
   await p.keyboard.down('Shift')
-  await p.mouse.move(stage.x+stage.width*.39,stage.y+stage.height*.5)
+  await p.mouse.move(stage.x+stage.width*u,stage.y+stage.height*v)
   await p.waitForTimeout(850)
   await p.keyboard.up('Shift')
   const label=p.locator('[data-person='+id+']')
@@ -34,7 +34,80 @@ async function visit(id){
   await act('talk')
   await show('[data-do=life-idle]')
 }
-try{
+async function dayQuestion(){
+  await enter()
+  await visit('dad')
+  const initial=await read()
+  const question=await p.locator('[data-do=life-news]').innerText()
+  await act('life-news')
+  await p.locator('#line b',{hasText:'父亲'}).waitFor()
+  const line=p.locator('#line')
+  const text=(await line.innerText()).replace(/\s/g,'').replace(/^父亲(?:（远处）)?/,'')
+  assert.ok(text.length>3&&text!=='今天没什么可说的。')
+  await p.waitForTimeout(950)
+  assert.ok(await line.isVisible())
+  assert.ok((await line.innerText()).replace(/\s/g,'').includes(text))
+  await snap('day-answer')
+  const saved=await read()
+  assert.deepEqual([saved.hero.x,saved.hero.y],[initial.hero.x,initial.hero.y])
+  const heard=saved.estate.life.memories.zhou.filter(m=>m.about==='dad'&&m.dialogue)
+  assert.equal(heard.length,1)
+  assert.equal(heard[0].dialogue.question,question)
+  assert.equal(heard[0].dialogue.answer.replace(/\s/g,''),text)
+  await p.reload()
+  await p.locator('[data-cmd=continue]').click()
+  await show('body[data-view=room]')
+  await visit('dad')
+  await act('notes')
+  const entry=p.locator('#choices p',{hasText:question})
+  await entry.waitFor()
+  assert.ok((await entry.innerText()).replace(/\s/g,'').includes(text))
+  await snap('day-history')
+  assert.deepEqual(errors,[])
+  console.log('PASS dad replies, one exchange saved, visible in history after reload',text)
+}
+async function distanceQuestion(){
+  // Use the normal continue screen with a quiet hall. The opening bell in a
+  // fresh game otherwise brings the guard beside the player during the test.
+  const {newHousehold}=await import('../src/core/household.js')
+  const {estate}=await import('../src/core/estate.js')
+  const {initLife}=await import('../src/core/daily-life.js')
+  const {checkpoint}=await import('../src/core/checkpoint.js')
+  const w=newHousehold(0),s=estate(w)
+  initLife(s,w)
+  s.life.rang=s.minute
+  const start=checkpoint(s,w,{box:{taken:false},soup:{delivered:false}},{radio:false,coals:false,hasKey:false})
+  start.activities.dad.jobDuration=90
+  await p.addInitScript(save=>localStorage.setItem('pineveil.v1.auto',JSON.stringify(save)),JSON.parse(JSON.stringify(start)))
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/')
+  await p.locator('[data-cmd=continue]').click()
+  await show('body[data-view=room]')
+  await visit('dad',.205,.3)
+  await p.locator('#choices input').first().fill('把门带上')
+  await act('social-shutDoor')
+  await p.locator('#line b',{hasText:'父亲（远处）'}).waitFor()
+  const called=await read()
+  assert.equal(called.activities.dad.seat,'fireside')
+  assert.deepEqual([called.hero.x,called.hero.y],[start.hero.x,start.hero.y])
+  assert.match((await p.locator('#line').innerText()),/记着呢/)
+  await p.locator('#verbs').waitFor({state:'hidden'})
+  await snap('remote')
+  await visit('dad',.205,.3)
+  await p.locator('#choices input').first().fill('约定')
+  await act('life-pledge')
+  await show('[data-do=life-by-dad]')
+  assert.ok(await p.locator('#line').isHidden())
+  const gap=()=>p.evaluate(()=>{
+    const at=id=>document.querySelector('[data-person='+id+']').getBoundingClientRect()
+    const a=at('zhou'),b=at('dad')
+    return Math.hypot(a.x-b.x,a.bottom-b.bottom)/b.height
+  })
+  assert.ok(await gap()<1,'the agreement requires a face-to-face meeting')
+  await snap('in-person')
+  assert.deepEqual(errors,[])
+  console.log('PASS dad calls back from his chair, then the player walks up for a private agreement')
+}
+async function routine(){
   await enter()
   await p.waitForTimeout(650)
   await snap('hall')
@@ -121,6 +194,11 @@ try{
   assert.ok((await read()).estate.people.zhou.energy<80)
   assert.deepEqual(errors,[])
   console.log('PASS live editing, gate, walk, observation, small talk, agreement, morning, toilet, breakfast and sprint')
+}
+try{
+  if(process.argv.includes('--news'))await dayQuestion()
+  else if(process.argv.includes('--distance'))await distanceQuestion()
+  else await routine()
 }catch(e){
   await snap('fail')
   const save=await read()

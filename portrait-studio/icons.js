@@ -1,4 +1,6 @@
 const paths={
+ story:'M5 3h10l4 4v14H5z M14 3v5h5 M8.5 12h7m-7 4h5',
+ edit:'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
  expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
  shrink:'M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6',
  gem:'M2 9 7 3h10l5 6-10 12L2 9Zm0 0h20M9 3 7 9l5 12 5-12-2-6',

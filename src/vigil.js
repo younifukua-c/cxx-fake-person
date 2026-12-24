@@ -1,10 +1,13 @@
 import {estate,record} from './core/estate.js'
 import {initLife} from './core/daily-life.js'
+import {handsBusy} from './core/drinking.js'
 import {currentMeal,kitchenHeat,lightFire,switchOn} from './core/temperature.js'
 import {atGate,samePlace,siteAt,yard} from './core/grounds.js'
 import {groundPoint} from './core/property-space.js'
-import {chat} from './core/recollections.js'
-import {pranks,socialBeat,tuneIn} from './core/conversation.js'
+import {seatAt,seats} from './core/furniture.js'
+import {onShelf} from './render/cup-positions.js'
+import {chat,voiceMode} from './core/recollections.js'
+import {briefRemark,pranks,socialBeat,tuneIn} from './core/conversation.js'
 import {socialEffect} from './core/relationships.js'
 import {identityCard,forgetPortrait} from './ui/identity-card.js'
 import {showBook,label,word} from './ui/question-book.js'
@@ -56,7 +59,7 @@ if(query.searchParams.has('new')){query.searchParams.delete('new');history.repla
 if(start.save)seed=start.save.estate.seed
 else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
 const draw=await picture(stage)
-const device=handCamera(stage)
+const device=handCamera(stage,()=>handsBusy(actor?.person))
 const room=manorCamera()
 room.cut('lodge')
 let camp,run,life,hearing
@@ -294,7 +297,7 @@ function ask(t){
   if(run&&data&&run.people[subject].home)chat(run,person(),actor.person,caption(person(),data),true)
   if(data)showLine(data)
 }
-function approach(fn){
+function approach(fn,speaking=false){
   endTalk(world,actor.person)
   selectedFromFloor=false
   hidePanel()
@@ -302,7 +305,8 @@ function approach(fn){
   const done=()=>{if(subject===id){showVerbs=true;align();fn()}}
   if(view!=='room'){done();return}
   props.cancel()
-  world.approach(subject,done,()=>toast(word('left')))
+  world.approach(subject,done,reason=>toast(word(reason||'left')),speaking)
+  if(speaking&&actor.person.walking)toast(word('approaching').replace('{name}',displayName(person())))
 }
 function talkMenu(tab='talk',follow){
   hidePanel()
@@ -317,7 +321,7 @@ function talkMenu(tab='talk',follow){
       visit:view==='patrol'?rounds.topics():null,follow},photoFor(p))
     return
   }
-  choices.innerHTML=conversation(tab,person(),hasKey)
+  choices.innerHTML=conversation(tab,person(),hasKey,run?.life?.memories[actor.person.id])
   choices.hidden=false
   choices.scrollTop=0
 }
@@ -555,6 +559,10 @@ function beginCampaign(saved){
   }
   camp=campaign(run,world,()=>checkpoint(run,world,props,{radio,coals,hasKey,completed:rounds?.completed||0}),{
     finishCapture:device.finish,
+    drink(quick){
+      if(view!=='room')return toast(msg('cup.room'))
+      life.command(quick?'cup-quick':actor.person.cupId?'cup-toggle':'cup-fill')
+    },
     pack:()=>props.putAway(),
     roster(){
       if(person().absent){
@@ -572,9 +580,10 @@ function beginCampaign(saved){
     interview:id=>{returnHome();select(id);act('talk')}
   },muted)
   life=lifeUI(run,world,{
-    soup:props.soup,useItem:walkTo,
+    editStats:['127.0.0.1','localhost','[::1]'].includes(query.hostname)&&query.searchParams.get('stats')==='edit',
+    soup:props.soup,useItem:walkTo,sit:sitHere,stowCamera:device.stow,
     dismiss(){hidePanel();showVerbs=false},
-    note,select,save:()=>camp.save(),open:page=>camp.show(page),
+    note,select,save:()=>camp.save(),waterChanged:()=>camp.changed(),open:page=>camp.show(page),
     clear(){hidePanel();clearLine();props.cancel();showVerbs=false},
     arrivedAtDoor(){hud()},
     arrive(){
@@ -582,18 +591,28 @@ function beginCampaign(saved){
       select('gu');world.people.gu.attend(actor.person,8)
       showVerbs=true;awaken();hud()
     },
-    speak(p,text){hidePanel();subtitle(text,p.name)}
+    speak(p,text,mode){
+      hidePanel()
+      if(mode==='call')showVerbs=false
+      lastSpeech=elapsed
+      speakingUntil=elapsed+clamp(text.length*.14,1.2,5.4)
+      const speaker=mode==='call'?word('calledBack').replace('{name}',displayName(p)):displayName(p)
+      subtitle(text,speaker)
+    }
   })
 }
 function respondTo(row){
   const p=person(),hero=actor.person
-  approach(()=>{
+  if(view==='room')clearLine()
+  const brief=view==='room'&&life&&run?.people[p.id]?.home&&briefRemark(row)
+  function reply(){
     if(row.id==='question'){act(row.id);return}
     if(row.topic){ask(row.topic);return}
     if(row.id.startsWith('life-')){life.command(row.id.slice(5),p);return}
     const answer=socialBeat(run,hero,p,row)
     if(!answer)return toast(word('busy'))
     const text=word(answer.startsWith('weather.')?answer:'answer.'+answer)
+    if(brief)return life.reply(p,label(p,row),text)
     if(run){
       chat(run,hero,p,label(p,row))
       chat(run,p,hero,text,true)
@@ -601,12 +620,24 @@ function respondTo(row){
     }
     subtitle(text,displayName(p),5)
     lastSpeech=elapsed;speakingUntil=elapsed+2.3
-  })
+  }
+  if(brief){
+    if(!life.free()||p.serving||p.exchange&&p.exchange!==hero.exchange)return toast(word('busy'))
+    if(voiceMode(run,hero,p)){
+      // A passing word doesn't cancel a walk, turn a cook away from the
+      // stove or make a seated family member get up.
+      endTalk(world,hero)
+      return reply()
+    }
+  }
+  approach(reply,brief)
 }
 function act(id,value){
+  if(life?.gardening())return
   if(camp?.blocked())return
   if(!paused&&questions?.has(id))return respondTo(questions.get(id))
   if(life&&view==='room'){
+    if(id==='escape'&&life.water.close())return
     if(id==='escape'&&life.menu.showing()){life.menu.back();return}
     if(!id.startsWith('life-')&&id!=='item')life.menu.close()
     if(id==='escape'&&!$('#heatPanel').hidden){life.command('heat');return}
@@ -726,6 +757,7 @@ function act(id,value){
   if(id==='take'){hasKey=true;fx('accept');camp?.save()
     note(msg('keyName'),msg('storedKey'),run&&!run.clock&&!run.foundClock?btn('clock','取出座钟，拧紧发条'):'');return}
   if(id==='soup'){
+    if(actor.person.cupId||actor.person.cupMotion||world.people.mom.person.cupId||world.people.mom.person.cupMotion)return toast(msg('cup.hands'))
     if(run&&(!run.stock.food||world.people.gu.person.absent||world.people.mom.person.absent)){camp.show('warehouse');return}
     hidePanel()
     select('gu')
@@ -769,7 +801,26 @@ function hover(u,v){
   const {local:xy,zone}=groundPoint(room.frame(),u,v)
   pointed=world.pick(...room.point(u,v))?.id||''
   if(life&&actor.person.zone!==zone)return 'pointer'
-  return (pointed||life&&siteAt(actor.person.zone,...xy)||actor.person.zone!=='yard'&&target(...xy))?'pointer':room.frame().scale>1?'grab':'default'
+  return (pointed||life&&siteAt(actor.person.zone,...xy)||zone==='hall'&&(seatAt(...xy)||target(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
+}
+function sitHere(id){
+  const p=actor.person
+  if(p.holding||p.transfer)return toast('先放好手上的东西')
+  if(!actor.available(id))return toast('这里已经有人了')
+  showVerbs=false
+  life?.menu.close()
+  props.cancel()
+  if(p.seat===id){
+    actor.go(seats[id].entry)
+    return
+  }
+  const go=()=>{
+    if(!actor.takeSeat(id))return toast('这里已经有人了')
+    if(run?.life&&id.startsWith('dining-'))run.life.chair=id
+    markDestination(room.frame(),seats[id].at)
+  }
+  if(life)life.cross('hall',go)
+  else go()
 }
 function moveCamera(){
   if(view==='room')align()
@@ -785,8 +836,11 @@ function point(u,v){
   const prop=zone==='hall'&&target(x,y)
   const npc=world.pick(...room.point(u,v))
   const site=life&&siteAt(zone,x,y)
+  if(life&&zone==='hall'&&onShelf(x,y)){life.inspect('cups');return}
   if(life?.menu.showing()&&!site&&!life.menu.known(prop?.[0]))life.menu.close()
   if(npc&&prop?.[0]!=='ledger'){walkTo(npc.id==='gu'?'visitor':npc.id);return}
+  const chair=zone==='hall'&&seatAt(x,y)
+  if(chair){sitHere(chair);return}
   if(site){life.inspect(site);return}
   if(life&&prop&&life.menu.known(prop[0])){
     life.inspect(prop[0]==='exit'&&actor.person.zone==='yard'?'home':prop[0])
@@ -814,13 +868,21 @@ function tick(now){
   const dt=clamp((now-then)/1000,0,.15)
   then=now
   requestAnimationFrame(tick)
+  if(life?.gardening()){
+    device.suspend(true,true,false)
+    mixHousehold(null)
+    if(!document.hidden&&!camp.blocked()){
+      world.tick(dt)
+      camp.step(dt)
+    }
+    return
+  }
   const menu=paused||!!camp?.blocked()
   const blocked=menu||device.review()
   device.suspend(menu,blocked||orbit.pending||pendingVisit,ended||run?.ending)
   if(blocked||view!=='room'||pendingVisit)mixHousehold(null)
   if(blocked)return
   elapsed+=dt
-  life?.showChanges(elapsed)
   if(performanceCue&&elapsed>=performanceCue.until)finishGesture()
   if(!orbit.pending&&!pendingVisit)for(const p of world.all)stepPhone(p,dt)
   updateOffer(dt)
@@ -836,6 +898,7 @@ function tick(now){
   if(view!=='room'&&person().focus)person().attention=Math.max(person().attention,dt*rate+.38)
   const steps=view==='room'?hearing.footfall:null
   world.tick(dt*rate,steps,steps)
+  if(stage.dataset.seat!==(actor.person.seat||''))stage.dataset.seat=actor.person.seat||''
   props.tick(dt*rate)
   const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
     actor.person.zone!=='yard'&&view==='room'&&(!panel||!!questions)&&aside.hidden&&(!scene.state.over||left()))

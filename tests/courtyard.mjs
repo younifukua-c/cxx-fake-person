@@ -1,4 +1,4 @@
-import {openPlace,choose,group,usePlace,waitWash} from './place-input.mjs'
+import {clickArt,openPlace,choose,group,usePlace,waitWash} from './place-input.mjs'
 import {monitorRoom} from './room-audio.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -61,15 +61,24 @@ try{
     await p.waitForFunction(id=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.chores?.[id],id)
     await snap(id)
   }
-  await openPlace(p,'garden')
-  await group(p)
-  await finish('pick')
-  await finish('water')
-  await leave()
+  await clickArt(p,'garden')
+  await p.waitForSelector('#garden canvas')
+  const swipe=async (x,y,dx,dy)=>{
+    await p.mouse.move(x,y);await p.mouse.down()
+    await p.mouse.move(x+dx,y+dy,{steps:5});await p.mouse.up()
+  }
+  await swipe(455,167,75,2)
+  await p.mouse.click(767,755)
+  await swipe(420,346,0,45)
+  assert.equal((await state()).life.garden.harvest,1)
+  assert.equal((await state()).life.garden.water,3)
+  await snap('water')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#garden',{state:'hidden'})
   await openPlace(p,'pen')
   await group(p)
   assert.equal(await p.locator('[data-do="life-choose-work-feed"]').getAttribute('aria-disabled'),'true')
-  assert.equal((await state()).life.plan.chores.feed,undefined)
+  assert.equal((await state()).life.plan.chores?.feed,undefined)
   await leave()
   await openPlace(p,'barn')
   await group(p)

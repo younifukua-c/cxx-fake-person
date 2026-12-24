@@ -31,12 +31,13 @@ export function cutShelf(parent,parts,choose,focus){
    const image=element(b,'img','')
    image.alt='';image.src='/studio/wear/beard'+id+'.webp'
    element(b,'span','',title)
-   b.onclick=()=>choose('beard',id)
+   if(active&&id!=='clean')b.title+=' · 再点取消胡须'
+   b.onclick=()=>choose('beard',active?'clean':id)
  }
  const cut=resolveCut(parts)
  const base=resolveCut({...parts,...followCut})
  const label=heading(parent,'分区混搭','')
- if(custom)element(label,'button','','恢复原款').onclick=()=>choose('beard',parts.beard)
+ if(custom)element(label,'button','','随当前胡型').onclick=()=>choose('followCut')
  const options=element(parent,'div','zone-grid')
  for(const [key,[title,list]] of Object.entries(zones)){
    const row=element(options,'label','',title)
@@ -51,10 +52,10 @@ export function cutShelf(parent,parts,choose,focus){
    select.title=title+' · '+list[cut[key]]
  }
 }
-export function featureShelf(parent,presets,title,values,choose,group='look'){
- const head=heading(parent,group==='look'?title+'起点':title,'')
+export function featureShelf(parent,presets,title,values,choose,group='look',note=''){
+ const head=heading(parent,group==='look'?title+'起点':title,note)
  const blank=lookValues(presets,{})
- element(head,'button','','还原'+title).onclick=()=>choose('features',blank)
+ element(head,'button','','还原'+title).onclick=()=>choose('restore',{values:Object.keys(blank)})
  const grid=element(parent,'div',group==='aperture'?'swatches':'swatches feature-start')
  for(const [name,preset] of Object.entries(presets)){
    const next={...blank,...preset}
@@ -63,6 +64,8 @@ export function featureShelf(parent,presets,title,values,choose,group='look'){
    b.dataset[group]=name
    b.dataset.controls=Object.keys(next).join(' ')
    b.setAttribute('aria-pressed',String(active))
+   b.matchesValues=values=>Object.keys(next).every(key=>values[key]===next[key])
    b.onclick=()=>choose('features',next)
  }
+ return head
 }

@@ -2,6 +2,8 @@ import {icon} from '../icons.js'
 import {msg} from '../languages.js'
 import {visiblePlace,placeZone,roomPoints} from '../core/interaction-range.js'
 import {sites} from '../core/grounds.js'
+import {seats} from '../core/furniture.js'
+import {shelfFoot} from '../render/cup-positions.js'
 import {surface} from '../core/temperature.js'
 import {height} from '../core/gait.js'
 import {feet} from '../core/room.js'
@@ -12,15 +14,18 @@ import {$} from './controls.js'
 // and radio stay in the room even when the player's gaze moves away.
 const fixtures={
   phone:['phone','heat.phone',1263,552],tv:['screen','place.tv',891,412],
-  radio:['radio','place.radio',1337,514],kitchen:['stove','kitchen',649,193],
+  radio:['radio','place.radio',1337,514],kitchen:['pot','kitchen',685,180],
+  cups:['cup','cup.cups',...shelfFoot(1.5)],
+  ledger:['book','ledger',1151,517],rates:['list','heat.rates',1362,432],
   drawer:['drawer','drawer',1005,399],store:['crate','supplyBox',357,712],
   exit:['door','place.front',1370,626],stove:['stove','stove',350,411],
-  map:['map','tableMap',810,326]
+  map:['dining','place.table',810,298],
+  ...Object.fromEntries(Object.entries(seats).map(([id,seat])=>[id,['chair','place.seat',...seat.pad]]))
 }
 const buildings={
-  indoor:['drop','place.indoor'],shed:['drop','heat.shed'],home:['door','yard.home'],
+  indoor:['toilet','place.indoor'],shed:['outhouse','heat.shed'],home:['door','yard.home'],
   garden:['sprout','heat.garden'],pen:['feather','heat.pen'],barn:['barn','heat.barn'],
-  gate:['key','heat.gate']
+  gate:['gate','heat.gate'],well:['well','cup.well']
 }
 const objects={...fixtures,...buildings}
 const t=k=>msg('place.'+k)
@@ -63,8 +68,8 @@ export function placeMenu(s,w,actions,run){
     const table=markers.get('map')
     if(!!table.ready===ready)return
     table.ready=ready
-    table.el.innerHTML=icon(ready?'bowl':'map')
-    table.el.setAttribute('aria-label',msg(ready?'heat.table':'tableMap'))
+    table.el.innerHTML=icon(ready?'bowl':fixtures.map[0])
+    table.el.setAttribute('aria-label',msg(ready?'heat.table':fixtures.map[1]))
     table.el.classList.toggle('mealReady',ready)
   }
   function close(){
@@ -144,6 +149,8 @@ export function placeMenu(s,w,actions,run){
     const px=fHero.x+hero.x*fHero.scale,py=fHero.y+feet(hero)*fHero.scale
     keeperX=px
     const margin=22+42*fHero.scale,top=py-height(hero)*fHero.scale-18
+    const faces=w.all.filter(p=>p!==hero&&!p.absent&&!p.private&&p.zone===hero.zone&&p.visibility>=.42)
+      .map(p=>[fHero.x+p.x*fHero.scale,fHero.y+(feet(p)-height(p)*.86)*fHero.scale])
     const radius=Math.max(19,Math.min(36,27*W/(2*Math.min(window.innerWidth,window.innerHeight*W/H))))
     const used=[]
     for(const [id,mark] of markers){
@@ -156,20 +163,27 @@ export function placeMenu(s,w,actions,run){
         appliance.style.setProperty('--size',f.scale)
       }
       mark.x=x
-      mark.y=y-(appliance?40*f.scale+17:0)
+      const raised=appliance?40*f.scale+17:id==='cups'?12*f.scale+radius:0
+      const minY=x>W*.38&&x<W*.59?128:96
+      mark.y=clamp(y-raised,minY+radius,H-85-radius)
       const available=idle&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
-        visiblePlace(hero,id)&&x>26&&x<W-26&&mark.y>92&&mark.y<H-96
+        (!seats[id]||w.player.available(id))&&
+        visiblePlace(hero,id)&&x>0&&x<W&&y>0&&y<H
       el.hidden=!available
       if(!available)continue
       // Keep the marker off the keeper's face and out of other hit areas.
       // Test sight BEFORE moving the UI, so moving a dot cannot reveal a prop.
       const shift=Math.max(margin,2*radius)
-      const offsets=[0,-shift,shift,-shift*2,shift*2]
-      const safe=offsets.map(dx=>x+dx).find(cx=>
-        cx>radius&&cx<W-radius&&
-        (Math.abs(cx-px)>=margin-1||mark.y<top||mark.y>py+radius)&&
-        used.every(([u,v])=>Math.hypot(cx-u,mark.y-v)>=radius*2))
-      mark.x=safe??x
+      const safe=(cx,cy)=>cx>=radius&&cx<=W-radius&&cy>=minY+radius&&cy<=H-85-radius&&
+        (Math.abs(cx-px)>=margin-1||cy<top||cy>py+radius)&&
+        faces.every(([u,v])=>Math.hypot(cx-u,cy-v)>radius+24*fHero.scale)&&
+        used.every(([u,v])=>Math.hypot(cx-u,cy-v)>=radius*2)
+      const center=clamp(x,radius,W-radius),gap=radius*2+3
+      const offsets=[[0,0],[0,-gap],[0,gap],[-shift,0],[shift,0],[-shift,-gap],[shift,-gap],
+        [-shift,gap],[shift,gap],[-2*shift,0],[2*shift,0]]
+      const [dx,dy]=offsets.find(([u,v])=>safe(center+u,mark.y+v))||[0,0]
+      mark.x=center+dx
+      mark.y+=dy
       used.push([mark.x,mark.y])
       el.style.left=mark.x/W*100+'%'
       el.style.top=mark.y/H*100+'%'

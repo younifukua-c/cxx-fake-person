@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {extname,join} from 'node:path'
 import {format,validate} from './schema.js'
+import {snapshot} from './restore.js'
 import {recentFields} from './face-fields.js'
 import {maxFileBytes,storyExcerpt} from './story.js'
 import {hairs} from './hairstyles.js'
@@ -14,7 +15,7 @@ const port=process.env.PINEVEIL_STUDIO_PORT==='2052'?2052:2051,host='127.0.0.1:'
 const root=fileURLToPath(new URL('..',import.meta.url)),studio=join(root,'portrait-studio')
 const vault=join(studio,'characters'),cache='E:/temp/Pineveil/Studio'
 const types={'.json':'application/json','.js':'text/javascript','.css':'text/css','.html':'text/html',
- '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.strand':'application/octet-stream'}
+ '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.strand':'application/octet-stream','.mp3':'audio/mpeg'}
 const validId=id=>/^[a-f0-9-]{36}$/.test(id)
 const load=async id=>JSON.parse(await readFile(join(vault,id+'.json'),'utf8'))
 await mkdir(vault,{recursive:true})
@@ -36,9 +37,11 @@ async function characters(req,id){
    chunk+=part
  }
  const input=JSON.parse(chunk),data=validate(input)
+ let source=input.basis
  if(id){
    if(!validId(id))throw Error()
    const previous=await load(id)
+   source=previous.basis??source??previous
    // Saving from an older tab must not erase a story written in a newer one.
    if(input.format!==format&&previous.story)data.story=previous.story
    // A tab opened before lash controls existed can still save other edits.
@@ -46,6 +49,8 @@ async function characters(req,id){
      data.values[key]=previous.values[key]
    }
  }
+ // Retain the creation look across edits, without a second story or nested parents.
+ data.basis=snapshot(source??data,id)
  const key=id||randomUUID(),temp=join(vault,randomUUID()+'.tmp'),at=Date.now()
  await writeFile(temp,JSON.stringify({...data,at})+'\n',{flag:'wx'})
  await rename(temp,join(vault,key+'.json'))
@@ -59,6 +64,7 @@ createServer(async(req,res)=>{
   if(req.headers.host!==host)throw Error()
   const path=new URL(req.url,'http://'+host).pathname
   if(req.method==='GET'&&path==='/studio-fields.json'){
+    res.setHeader('X-Studio-Basis','1')
     res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(recentFields.map(([key])=>key)))
     return
   }

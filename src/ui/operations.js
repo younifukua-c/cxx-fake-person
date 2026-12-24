@@ -1,15 +1,23 @@
 import {members,goods,plots,jobs,jobIssue,canPay,condition,traders,price} from '../core/provisions.js'
 import {skills} from '../core/skills.js'
+import {msg} from '../languages.js'
 import {art,title,pick,svg,sum,who,vitals,t} from './paper.js'
 
 export const reasons={absent:'成员不在庄园',cell:'只有一个留置位，不能留置自己',plot:'须先开辟对应地块',skill:'未掌握这项技能',tired:'精力不足，先休息',crew:'选择一至三人同行',guard:'监督需要至少两人',late:'天太晚了，明早再出发',ammo:'仓库里没有子弹',exhausted:'这片区域今天已搜过',invalid:'无法出发'}
 const peopleList=(s,id)=>'<div class="crew">'+members(s).map(k=>pick('person '+k,who(s,k),'',k===id?'chosen':'')).join('')+'</div>'
 const conditionLine=p=>'<div class="gauges">'+vitals(p)+'</div><p class="muted">行动效率 '+Math.round(condition(p)*100)+'%　·　'+(condition(p)<1?'身体虚弱，行走和采集变慢':'状态良好')+'</p>'
 const item=(k,n)=>'<span class="item">'+svg(goods[k].icon)+t(k,goods[k].name)+'<b>× '+n+'</b></span>'
-export function inventory(s,id){
+export function inventory(s,id,playerId){
   const p=s.people[id]
   const supply=Object.entries(s.stock).filter(([k])=>k!=='cash').map(([k,n])=>'<div class="goodsRow">'+item(k,n)+'<small>'+goods[k].use+'</small></div>').join('')
-  const actions=[['food','进食','full'],['water','喝水','water'],['med','包扎','health']].map(([k,label,v])=>pick('feed '+k,label+'　−1',goods[k].icon,'action',!s.stock[k]?'已用完':p[v]===100?'已经满了':'')).join('')
+  const actions=[['food','进食','full'],['water','喝水','water'],['med','包扎','health']].map(([k,label,v])=>{
+    if(k==='water'&&id===playerId){
+      const held=s.life.drinking.cups.find(c=>c.holder===id)
+      return pick('cup quick',msg(held?.dirty&&held.user!==id?'cup.wash':held?.ml?'cup.drink':'cup.quench'),'cup','action')+
+        pick('cup',msg(held?'cup.held':'cup.supply'),'drop','action')
+    }
+    return pick('feed '+k,label+'　−1',goods[k].icon,'action',!s.stock[k]?'已用完':p[v]===100?'已经满了':'')
+  }).join('')
   return '<div class="pageSplit"><div>'+title('01　 /　 SUPPLIES','物资仓库',sum({cash:s.stock.cash}))+supply+
     (s.clock?'<p class="muted">座钟已上弦，屋里能看见时间。</p>':s.stock.clock?pick('install','给座钟上弦','clock','solid'):'<p class="muted">柜台旁的抽屉里也许有一座旧钟。</p>')+'</div><div>'+
     title('02　 /　 RATIONS','分配补给')+peopleList(s,id)+conditionLine(p)+'<div class="flow">'+actions+'</div><hr>'+

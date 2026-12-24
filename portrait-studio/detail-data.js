@@ -37,8 +37,20 @@ export function readLayer(input){
 
 export function restoreLayer(data,source,hair){
  const original=source?.details??emptyLayer(),layer=data.details??emptyLayer()
- const strokes=[...layer.strokes.filter(s=>isHair(s.kind)!==hair),...original.strokes.filter(s=>isHair(s.kind)===hair)]
+ // Preserve the other channel's brush order. With no unrelated edits this
+ // also recovers the exact saved sequence, including alternating brush types.
+ const other=layer.strokes.filter(s=>isHair(s.kind)!==hair)
+ const strokes=[]
+ let cursor=0
+ for(const stroke of original.strokes){
+   if(isHair(stroke.kind)===hair)strokes.push(stroke)
+   else if(cursor<other.length)strokes.push(other[cursor++])
+ }
+ strokes.push(...other.slice(cursor))
+ if(strokes.length>strokeLimit||strokes.reduce((n,s)=>n+s.points.length,0)>pointLimit){
+   throw Error('还原后笔触会超出上限，请先减少另一层的笔触')
+ }
  const pattern=hair?layer.pattern:original.pattern
- if(!pattern&&!strokes.length)delete data.details
+ if(!pattern&&!strokes.length&&!source?.details)delete data.details
  else data.details={pattern,strokes}
 }

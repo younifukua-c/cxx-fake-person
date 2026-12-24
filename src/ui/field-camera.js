@@ -1,6 +1,7 @@
 import {snapshot,film,canFilm} from './camera-media.js'
 import {camText as t,dayText,lengthText,cameraRoll} from './camera-roll.js'
 import {time,toast} from './paper.js'
+import {msg} from '../languages.js'
 
 const glyph={
   photo:'M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
@@ -16,7 +17,7 @@ const button=id=>`<button data-cam="${id}" aria-label="${t(id)}" title="${hint(i
 
 // The live screen is a view of the final game canvas. Its overlays, device
 // controls and clock are never drawn back into the source being recorded.
-export function handCamera(stage){
+export function handCamera(stage,occupied=()=>false){
   const root=document.createElement('section')
   root.id='fieldCamera'
   root.setAttribute('aria-label',t('open'))
@@ -124,7 +125,20 @@ export function handCamera(stage){
     updateButtons()
     notice(t(ok?'recorded':'error'))
   }
+  function fold(){
+    if(open)reveal(false)
+    if(lit){lit=false;updateButtons()}
+  }
+  function stow(){
+    if(shooting||saving||recording)return false
+    fold()
+    return true
+  }
   async function press(action){
+    if(occupied()&&action!=='stop'&&action!=='close'&&!(action==='video'&&recording)){
+      toast(msg('cup.hands'))
+      return
+    }
     if(action==='open'||action==='close'){reveal(!open);return}
     if(action==='stop'||action==='video'&&recording){stop();return}
     if(action==='light'){lit=!lit;updateButtons();return}
@@ -160,7 +174,14 @@ export function handCamera(stage){
     press(action)
   },true)
   function suspend(blocked,loading,ended){
-    if(ended&&recording)stop()
+    const busy=occupied()
+    if(root.hasAttribute('data-busy')!==busy){
+      root.toggleAttribute('data-busy',busy)
+      control('open').title=busy?msg('cup.hands'):hint('open')
+      control('open').setAttribute('aria-disabled',String(busy))
+    }
+    if((busy||ended)&&recording)stop()
+    if(busy)fold()
     if(root.hidden!==blocked)root.hidden=blocked
     if(blocked||loading)ready=false
     recording?.pause(blocked||loading)
@@ -191,5 +212,5 @@ export function handCamera(stage){
   })
   window.addEventListener('pagehide',stop)
   updateButtons()
-  return {frame,suspend,finish,review:roll.visible,get lit(){return lit}}
+  return {frame,suspend,finish,stow,review:roll.visible,get lit(){return lit}}
 }

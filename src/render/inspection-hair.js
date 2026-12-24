@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {oval} from './sculpt.js'
 import {rangerLocks} from './inspection-locks.js'
 import {drapeShader,strandFrames} from './inspection-hair-motion.js'
+import {earSteps,earClearance,earShader} from './inspection-ear-clearance.js'
 
 // Trace horizontal sections of this person's scalp. Sample once on load,
 // interpolate between slices at the roots and tips of the individual locks.
@@ -97,13 +98,20 @@ export function groom(parent,id,surface){
     if(path.length<2)return
     const spill=T.MathUtils.smoothstep(-path[path.length-1][1],63,132)
     for(let i=1;i<path.length;i++){
-      points.push(...path[i-1],...path[i])
-      if(id==='gu'){
-        along.push((i-1)/(path.length-1),i/(path.length-1))
-        trailing.push(spill,spill)
-        const fade=j=>1-.95*T.MathUtils.smoothstep(j/(path.length-1),.62,1)
-        colors.push(...color,fade(i-1),...color,fade(i))
-      }else colors.push(...color,...color)
+      let a=path[i-1]
+      const end=path[i],steps=earSteps(...a,...end)
+      for(let k=1;k<=steps;k++){
+        const b=k===steps?end:a.map((v,j)=>T.MathUtils.lerp(v,end[j],1/(steps+1-k)))
+        points.push(...a,...b)
+        if(id==='gu'){
+          const from=(i-1+(k-1)/steps)/(path.length-1),to=(i-1+k/steps)/(path.length-1)
+          along.push(from,to)
+          trailing.push(spill,spill)
+          const fade=t=>1-.95*T.MathUtils.smoothstep(t,.62,1)
+          colors.push(...color,fade(from),...color,fade(to))
+        }else colors.push(...color,...color)
+        a=b
+      }
     }
   }
   const at=scalp(surface)
@@ -149,11 +157,19 @@ export function groom(parent,id,surface){
   const material=new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.34,depthWrite:false})
   const hair=new T.LineSegments(geometry,material)
   if(id==='gu'){
-    const drape=strandFrames(parent)
+    const drape=strandFrames(parent,surface)
     geometry.setAttribute('along',new T.Float32BufferAttribute(along,1))
     geometry.setAttribute('trailing',new T.Float32BufferAttribute(trailing,1))
     wetHair(material,geometry,drape)
     hair.onBeforeRender=drape.update
+  }else{
+    const ears=earClearance(surface)
+    hair.onBeforeRender=ears.update
+    material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,ears.uniforms)
+      shader.vertexShader=earShader+shader.vertexShader.replace('#include <begin_vertex>',
+        'vec3 transformed=aroundEar(position,0.);')
+    }
   }
   hair.raycast=()=>{}
   parent.add(hair)

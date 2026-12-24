@@ -10,7 +10,7 @@ import {initial,validate} from './schema.js'
 const out=(process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio')+'/'
 assert.match(out,/^E:[/\\]/i)
 const record=process.argv.includes('--record')
-const angle=process.argv.includes('--back')?'back':process.argv.includes('--side')?'side':process.argv.includes('--front')?'front':'left'
+const angle=process.argv.includes('--ear')?'leftJewel':process.argv.includes('--back')?'back':process.argv.includes('--side')?'side':process.argv.includes('--front')?'front':'left'
 const long=process.argv.includes('--long')
 const file=out+'neck-motion'+(long?'-long':'')+(angle==='left'?'':'-'+angle)
 const port=process.env.PINEVEIL_STUDIO_PORT==='2051'?2051:2052
@@ -18,6 +18,10 @@ const original=initial()
 if(long){
   original.parts.hair='Hair_L_Straight'
   original.values.nape=74
+}
+if(angle==='leftJewel'){
+  Object.assign(original.parts,{gender:'female',beard:'clean',ear_left:'bead',ear_right:'bead'})
+  Object.assign(original.values,{earSize:82,earFlare:91,earTip:96,earY:70,earBias:90,earZ:72,earRim:85,lobe:60,side:-62,curl:70,nape:0})
 }
 const previous=structuredClone(original)
 for(const key of ['larynx','larynxWidth','larynxY'])delete previous.values[key]
@@ -47,7 +51,8 @@ try{
     const view=await createView(canvas)
     view.resize()
     await view.apply(original)
-    if(angle!=='back')view.coat()
+    const shirt=angle!=='back'&&angle!=='leftJewel'
+    if(shirt)view.coat()
     view.frame('study',true);view.frame(angle,true)
     const {actor}=view,gesture=inspectionGesture(actor),pose=actor.pose
     const {neck,head,face}=actor
@@ -79,7 +84,7 @@ try{
     backdrop.addColorStop(0,'#536674');backdrop.addColorStop(1,'#10181e')
     for(index=0;index<138;index++){
       const tile=stills.indexOf(index)
-      if(!record&&tile<0)actor.pose({memory:{state:{seconds:0,patience:0}},effect:{fingers:5}},0,0,angle!=='back',0,0)
+      if(!record&&tile<0)actor.pose({memory:{state:{seconds:0,patience:0}},effect:{fingers:5}},0,0,shirt,0,0)
       else view.draw()
       const e=neck.rotation
       sample('pitch',e.x*180/Math.PI)

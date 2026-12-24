@@ -5,14 +5,16 @@ import {mesh,topology} from './sculpt.js'
 // is free, while the sides and bottom remain stitched to the same rings.
 export function hipPocket(coat,sign){
   const source=coat.geometry
-  const ring=32,columns=11,rows=5
+  const ring=32,columns=7,rows=5
   const copy=[],faces=[],offsets=[]
   for(let row=0;row<rows;row++){
     for(let col=0;col<columns;col++){
       const k=copy.length
       copy.push(row*ring+(ring+sign*(1+col))%ring)
-      const welt=T.MathUtils.smoothstep(col,0,2)*(1-T.MathUtils.smoothstep(col,8,10))
-      offsets.push(welt*[0,.12,.49,.97,1][row])
+      // The pocket opens on the front quarter. Stop short of the side
+      // seam, even on a long coat where the bottom row reaches the thigh.
+      const welt=T.MathUtils.smoothstep(col,0,2)*(1-T.MathUtils.smoothstep(col,3,6))
+      offsets.push(welt*[0,.03,.11,.79,1][row])
       if(!row||!col)continue
       const a=k-columns-1,b=k-columns
       faces.push(a,b,k-1,b,k,k-1)
@@ -40,7 +42,7 @@ export function hipPocket(coat,sign){
       const x=rest.getX(j),y=rest.getY(j),z=rest.getZ(j)
       const a=(1+i%columns)*Math.PI*2/ring
       const d=offsets[i]*amount
-      p.setXYZ(i,x+sign*56*Math.sin(a)*d,y-3*d,z+59*Math.cos(a)*d)
+      p.setXYZ(i,x+sign*15*Math.sin(a)*d,y-3*d,z+19*Math.cos(a)*d)
     })
     p.needsUpdate=true
     geo.computeVertexNormals()

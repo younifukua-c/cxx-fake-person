@@ -9,7 +9,7 @@ import {icon} from '../icons.js'
 
 const text=id=>msg('heat.'+id)
 const degrees=v=>v.toFixed(1)+'°'
-const label=id=>({tv:'book.device.tv',radio:'book.device.radio',store:'supplyBox',exit:'latch',ledger:'ledger',drawer:'drawer',stove:'stove',kitchen:'kitchen'}[id]||'heat.'+id)
+const label=id=>({well:'cup.well',tv:'book.device.tv',radio:'book.device.radio',store:'supplyBox',exit:'latch',ledger:'ledger',drawer:'drawer',stove:'stove',kitchen:'kitchen'}[id]||'heat.'+id)
 const objects=[...new Set([...fixtures.map(row=>row[0]),'desk','fire','sofa','tea','table','clock',...Object.keys(sites)])]
 const stageName={rack:'rack',pot:'lift',table:'carry',return:'return'}
 

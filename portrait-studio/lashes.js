@@ -1,57 +1,91 @@
 import * as T from '/three/three.module.js'
 
-// Trace the lash-bearing strip on the neutral scan, before facial edits.
-// The most forward vertex in each slice lies on the outer lip of the lid.
-function line(rest,side,upper){
- const roots=new Map()
- for(let i=0;i<rest.count;i++){
-   const x=side*rest.getX(i),h=rest.getY(i),z=rest.getZ(i)
-   if(x<21||x>48||z<65)continue
-   const dx=x-35.6
-   const edge=upper?85.03-.016*dx*dx+.072*dx:77.08+.014*dx*dx+.037*dx
-   const dist=h-edge
-   if(Math.abs(dist)>1.12)continue
-   const score=z-2.7*dist*dist
-   const bin=Math.round(x)
-   if(!roots.has(bin)||score>roots.get(bin).score)roots.set(bin,{score,x,i})
- }
- return [...roots.values()].sort((a,b)=>a.x-b.x)
-}
-
-// Fixed sampling on the lid. Changing density reveals a subset of the
-// same follicles without re-seeding the face or shifting adjacent hairs.
-function follicles(rest){
+// Project each root onto the outer surface. A vertex chosen by proximity
+// alone may instead be on the inside of the folded eyelid.
+function follicles({attributes:{rest},index}){
  const fibres=[]
  for(const side of [-1,1])for(const upper of [true,false]){
-   const curve=line(rest,side,upper)
-   for(let k=0;k<curve.length-1;k++){
-     const lo=curve[k],hi=curve[k+1]
-     const count=Math.max(1,Math.round((hi.x-lo.x)*(upper?8.2:4.3)))
-     for(let j=0;j<count;j++){
-       const t=(j+.44+.22*Math.sin(j*15.33+k*5.479))/count
-       const a=(T.MathUtils.lerp(lo.x,hi.x,t)-21)/27
-       const noise=Math.sin(a*1483.74+side)
-       const tuft=Math.cos(56*a+side)
-       const length=(2.8+4.45*Math.sin(Math.PI*a*.84))*(.93+.13*noise+.09*tuft)
-       const rank=(fibres.length*.618034)%1
-       fibres.push({lo:lo.i,hi:hi.i,t,side,upper,rank,a,noise,tuft,length})
+   // A fixed sample set keeps individual hairs in place as density varies.
+   const count=upper?222:116
+   const row=Array.from({length:count},(_,n)=>{
+     const a=(n+.5+.25*Math.sin(73.7*n+side))/count
+     const x=21+27*a,dx=x-35.6
+     const noise=Math.sin(a*1483.74+side),tuft=Math.cos(56*a+side)
+     const edge=upper?85.42-.016*dx*dx+.072*dx:77.36+.014*dx*dx+.037*dx
+     const length=(2+4.84*Math.sin(Math.PI*a*.89))*(.94+.15*noise+.10*tuft)
+     return {x:x*side,y:edge+.16*noise,z:64,side,upper,a,noise,tuft,length,rank:(n*.618034+.3*side+1)%1}
+   })
+   for(let t=0;t<index.count;t+=3){
+     const i=index.getX(t),ax=rest.getX(i),ay=rest.getY(i)
+     if(ax*side<15||ax*side>55||ay<70||ay>94||rest.getZ(i)<55)continue
+     const j=index.getX(t+1),k=index.getX(t+2)
+     const bx=rest.getX(j)-ax,by=rest.getY(j)-ay,cx=rest.getX(k)-ax,cy=rest.getY(k)-ay
+     const det=bx*cy-cx*by
+     if(Math.abs(det)<1e-7)continue
+     for(const root of row){
+       const x=root.x-ax,y=root.y-ay
+       const u=(x*cy-y*cx)/det,v=(y*bx-x*by)/det,w=1-u-v
+       if(u<0||v<0||w<0)continue
+       const z=rest.getZ(i)*w+rest.getZ(j)*u+rest.getZ(k)*v
+       if(z>root.z)Object.assign(root,{i,j,k,w,u,v,z})
      }
    }
+   fibres.push(...row.filter(root=>root.i!==undefined))
  }
  return fibres
 }
+const sample=(attribute,{i,j,k,w,u,v},axis)=>{
+ const a=attribute.array,d=attribute.itemSize
+ return w*a[i*d+axis]+u*a[j*d+axis]+v*a[k*d+axis]
+}
+
+// Give each fibre a camera-facing edge. Below a pixel in width, reduce
+// coverage instead of letting hardware rasterization turn it into dots.
+function lashMaterial(){
+ const material=new T.MeshBasicMaterial({color:0x211712,side:T.DoubleSide,transparent:true,depthWrite:false})
+ const viewport=new T.Vector4()
+ const height={value:1}
+ material.onBeforeRender=renderer=>{height.value=renderer.getCurrentViewport(viewport).w}
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.lashHeight=height
+   const varying='varying vec2 edgeFade;\n'
+   shader.vertexShader=varying+'uniform float lashHeight; attribute vec3 along; attribute vec2 fibre;\n'+shader.vertexShader
+     .replace('#include <project_vertex>',`
+       #include <project_vertex>
+       vec3 direction=mat3(modelViewMatrix)*along;
+       vec2 lineDir=direction.xy*(-mvPosition.z)+mvPosition.xy*direction.z;
+       vec2 normal2d=vec2(-lineDir.y,lineDir.x)/max(.00001,length(lineDir));
+       float pixel=2.*gl_Position.w/(lashHeight*projectionMatrix[1][1]);
+       float radius=fibre.y*length(modelViewMatrix[0].xyz)/pixel;
+       float extent=max(.83,radius+.35);
+       gl_Position.xy+=normal2d*vec2(projectionMatrix[0][0],projectionMatrix[1][1])*pixel*extent*fibre.x;
+       edgeFade=vec2(fibre.x,min(1.,1.55*radius/extent));
+     `)
+   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     diffuseColor.a*=edgeFade.y*(1.-smoothstep(.18,1.,abs(edgeFade.x)));
+   `)
+ }
+ return material
+}
 
 export function attachLashes(face){
- const {rest,position,lidCorrection}=face.geometry.attributes
+ const {position,lidCorrection}=face.geometry.attributes
  const blink=face.geometry.morphAttributes.position[0]
- const geometry=new T.BufferGeometry(),index=[],fibres=follicles(rest)
+ const geometry=new T.BufferGeometry(),index=[],fibres=follicles(face.geometry)
  for(let start=0;start<fibres.length*10;start+=10){
    for(let n=start;n<start+8;n+=2)index.push(n,n+2,n+1,n+2,n+3,n+1)
  }
  const points=new T.BufferAttribute(new Float32Array(fibres.length*30),3).setUsage(T.DynamicDrawUsage)
+ const along=new T.BufferAttribute(new Float32Array(fibres.length*30),3).setUsage(T.DynamicDrawUsage)
+ const width=new T.BufferAttribute(new Float32Array(fibres.length*20),2)
  geometry.setAttribute('position',points)
+ geometry.setAttribute('along',along)
+ geometry.setAttribute('fibre',width)
  geometry.setIndex(index)
- const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x211712,side:T.DoubleSide,transparent:true,opacity:.77,depthWrite:false}))
+ const mesh=new T.Mesh(geometry,lashMaterial())
+ mesh.name='studio-lashes'
+ mesh.raycast=()=>{}
  mesh.frustumCulled=false
  face.add(mesh)
  let closed=-1,version=-1,active=[]
@@ -60,13 +94,19 @@ export function attachLashes(face){
    active=fibres.filter(f=>f.rank<(f.upper?upper:lower)).map(f=>{
      const {a,noise,tuft,upper}=f
      return {...f,
-       length:f.length*(upper?1+.63*v.lashLength:.5+.36*v.lowerLash),
-       width:(upper?.127:.069)*(1+.72*v.lashGauge)*(.95+noise*.13),
-       sweep:f.side*((a-.21)*(.72+.61*v.lashFan)+.13*noise+.095*tuft),
-       bend:(upper?.68+.63*v.lashCurl:-.33)+.12*tuft+.063*noise}
+       length:f.length*(upper?1+.63*v.lashLength:(.43+.32*v.lowerLash)*(1+.15*noise)),
+       radius:(upper?.069:.043)*(1+.8*v.lashGauge)*(.93+noise*.14),
+       sweep:f.side*((a-.21)*(upper?.65+.65*v.lashFan:.52)+.13*noise+.095*tuft),
+       bend:(upper?.51+.62*v.lashCurl:-.25)+.105*tuft+.078*noise}
    })
+   let j=0
+   for(const {radius} of active)for(let k=0;k<=4;k++){
+     const w=radius*(1-(k/4)**1.5)
+     width.setXY(j++,-1,w);width.setXY(j++,1,w)
+   }
+   width.needsUpdate=true
    mesh.material.color.setHex(0x291911).multiplyScalar(2**(-v.lashShade*3.4))
-   mesh.material.opacity=.81+.16*v.lashShade
+   mesh.material.opacity=.78+.19*v.lashShade
    geometry.setDrawRange(0,24*active.length)
    version=-1
  }
@@ -75,21 +115,24 @@ export function attachLashes(face){
    if(amount===closed&&version===position.version)return
    closed=amount;version=position.version
    let i=0
-   for(const {lo,hi,t,side,length,sweep,bend,width,upper} of active){
-     const x=T.MathUtils.lerp(position.getX(lo),position.getX(hi),t)
-     const y=T.MathUtils.lerp(position.getY(lo),position.getY(hi),t)+(upper?-.12:.14)+amount*
-       T.MathUtils.lerp(blink.getY(lo)+lidCorrection.getX(lo),blink.getY(hi)+lidCorrection.getX(hi),t)
-     const z=T.MathUtils.lerp(position.getZ(lo),position.getZ(hi),t)-.28+
-       amount*T.MathUtils.lerp(blink.getZ(lo),blink.getZ(hi),t)
+   for(const f of active){
+     const {length,sweep,bend,upper,noise,tuft}=f
+     const x=sample(position,f,0)+amount*sample(blink,f,0)
+     const y=sample(position,f,1)+amount*(sample(blink,f,1)+sample(lidCorrection,f,0))
+     const z=sample(position,f,2)-.07+amount*sample(blink,f,2)
      for(let k=0;k<=4;k++){
-       const r=k/4,d=length*r,w=width*(1-r*r)
-       const angle=bend*r-(upper?.27+amount*.97:.38)
-       const px=x+sweep*d,py=y+Math.sin(angle)*d,pz=z+Math.cos(angle)*d
-       points.setXYZ(i++,px-w,py-w*side*.36,pz)
-       points.setXYZ(i++,px+w,py+w*side*.36,pz)
+       const r=k/4,d=length*r
+       const turn=bend*r*(upper?1-.60*amount:1)
+       const angle=turn-(upper?.26+amount*.86:.40)+.09*noise+.07*tuft
+       const sin=Math.sin(angle),cos=Math.cos(angle)
+       const px=x+sweep*d,py=y+sin*d,pz=z+cos*d
+       for(let edge=0;edge<2;edge++){
+         points.setXYZ(i,px,py,pz)
+         along.setXYZ(i++,sweep,sin+turn*cos,cos-turn*sin)
+       }
      }
    }
-   points.needsUpdate=true
+   points.needsUpdate=along.needsUpdate=true
  }
  return {apply,pose}
 }

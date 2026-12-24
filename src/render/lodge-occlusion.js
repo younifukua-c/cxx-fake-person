@@ -38,6 +38,15 @@ const layers=[
     'M1220 702L1250 697L1250 783L1220 783Z')
 ]
 
-export function clipToRoom(c,p){
-  for(const {inFront,visible} of layers)if(inFront(p.x,p.y,p))c.clip(visible,'evenodd')
+// Only fixed walls, the built-in preparation counter and the porch remain
+// in the empty room. Printed furniture keeps its original silhouette.
+const structure=[layers[1],layers[2],layers[8],layers[9],layers[10]]
+export function clipStructure(c,x,y){
+  for(const {inFront,visible} of structure)if(inFront(x,y))c.clip(visible,'evenodd')
+}
+export function clipToRoom(c,p,models){
+  if(models){
+    clipStructure(c,p.x,p.y)
+    models.clip(c,p)
+  }else for(const {inFront,visible} of layers)if(inFront(p.x,p.y,p))c.clip(visible,'evenodd')
 }

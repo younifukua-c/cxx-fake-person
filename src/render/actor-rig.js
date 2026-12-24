@@ -2,7 +2,7 @@ import * as T from '/three/three.module.js'
 import {joint as group} from './sculpt.js'
 import {angle,depth,height,solveLeg,smooth} from '../core/gait.js'
 import {palm,seatOffset,shoulderOffset,vertical} from './actor-contacts.js'
-import {alignLongProp,carryingArm,longPropPose} from './long-prop.js'
+import {alignLongProp,carryingArm,longPropPose,wipeStock} from './long-prop.js'
 import {actions} from '../core/actions.js'
 import {clamp} from './lens.js'
 import {mountPhone,phoneMotion} from './phone-motion.js'
@@ -33,6 +33,7 @@ export function actorRig(scene,id){
   const ladle=group(limbs[0].hand),knife=group(limbs[0].hand),handset=group(limbs[1].hand)
   const rig={root,pelvis,spine,head,limbs,rifle,bowl,ladle,knife,handset,update}
   let lean=0,swing=0,turn=0,nod=0,crouch=0,followGaze=0,initialized=false
+  let floorReach=0
   const wrist=new T.Vector3(),origin=new T.Vector3()
   const relaxed=()=>({shoulder:0,flex:0,inward:0})
   const joints=[relaxed(),relaxed()]
@@ -45,12 +46,18 @@ export function actorRig(scene,id){
     const g=p.gait
     if(!g)return
     const t=p.elapsed+g.style.offset,motion=p.gesture||actions[p.task].pose
-    rig.expression?.(t)
+    const cup=rig.cupPose
+    const crank=p.cupMotion==='pump'?(p.cupProgress??0):0
+    const pump=smooth(0,.16,crank)*(1-smooth(.82,1,crank))
+    rig.expression?.(t,p)
     const damping=initialized?1-Math.exp(-dt*11):1
     const mix=(old,next)=>old+(next-old)*damping
     const working=['clean','stir','cut','serve','search','radio','write','inspect','warm','rummage'].includes(motion)
-    const dining=p.task==='eat'||motion==='dishes'
-    const lift=p.task==='eat'?smooth(.3,.96,sin(t*1.7)):0
+    const cleaning=motion==='clean'&&!p.phonePose&&!p.transfer&&!p.holding&&!cup
+    const eating=p.task==='eat'&&g.seat>.88&&!p.phonePose
+    const dining=eating||motion==='dishes'
+    const cycle=t%4.2
+    const lift=eating?smooth(.58,1.7,cycle)*(1-smooth(2.05,3.36,cycle)):0
     const holds=p.holding||motion==='carry'||motion==='serve'||dining
     const stage=p.serving?p.serveProgress:p.active?.started?p.phase/p.active.duration:0
     const rummaging=motion==='rummage'
@@ -72,22 +79,27 @@ export function actorRig(scene,id){
     // Transfer weight onto the support foot. Keep the head level relative
     // to the shoulders while the pelvis drops into each heel strike.
     const {back,drop}=seatOffset(p)
-    const hip=650-(39-39*g.roll)*step-4*relaxed+2*breath-drop-188*crouch
-    lean=mix(lean,rummaging?.48*crouch:working?(isSeated?.32:.29):motion==='wait'?.095:.036)
+    // After the cup stops moving, come back up on the planted feet.
+    floorReach=cup?.bend?cup.bend:Math.max(0,floorReach-dt/.44)
+    const bend=cup?.bend||smooth(0,1,floorReach)
+    const hip=650-(39-39*g.roll)*step-4*relaxed+2*breath-drop-188*crouch-362*bend
+    lean=mix(lean,cup ? .08+.17*cup.extend-.08*cup.tip : rummaging?.48*crouch:eating?.14+.06*lift:working?(isSeated?.32:.29):motion==='wait'?.095:.036)
     root.rotation.y=Math.PI/2-p.heading
-    const setback=112*crouch+back
+    const setback=112*crouch+back+165*bend
     pelvis.position.set(shift,hip,-setback)
     pelvis.rotation.y=hipYaw
-    spine.rotation.x=lean+.097*step+.16*g.accel+.016*breath+.43*rising+(working?.052*sin(t*3):0)
+    spine.rotation.x=lean+.94*bend+.097*step+.16*g.accel+.016*breath+.43*rising+(working?(cleaning?.016:.052)*sin(t*3):0)
     spine.rotation.y=shoulderYaw-hipYaw
     spine.rotation.z=-.043*g.weight-.023*drift+.064*g.turn
+    spine.rotation.z+=.31*(cup?.sink||0)-.09*pump
+    if(pump)spine.rotation.x+=pump*(.15+.046*sin(4*Math.PI*crank))
     turn=mix(turn,ahead*.58)
     const holding=p.holding||p.transfer?.weight||p.serving==='table'
     const lookingDown=motion==='wait' ? .105 : holding ? .145 : .036
-    nod=mix(nod,working?.24:study?-.085:lookingDown)
+    nod=mix(nod,eating?.36-.12*lift:working?.24:study?-.085:lookingDown)
     const glance=sin(t*.85)*.67+.33*sin(t*1.87)
     head.rotation.set(nod-.145+.031*sin(t*2.1)-.091*step-.27*rising,
-      turn+(study?.69:motion==='listen'?.09:.32)*glance*relaxed-shoulderYaw*.52,
+      turn+(eating?.12*(1-lift):cleaning?-.13+.056*sin(3.8*t):(study?.69:motion==='listen'?.09:.32)*glance*relaxed)-shoulderYaw*.52,
       .039*sin(t*1.38)+.041*g.weight+.016*relaxed)
     if(p.signal){
       const u=p.signal.elapsed/1.65
@@ -102,14 +114,19 @@ export function actorRig(scene,id){
       head.rotation.y+=beat.yaw
       spine.rotation.x+=beat.lean
     }
+    if(cup){
+      head.rotation.x+=.12*cup.extend-.21*cup.tip
+      head.rotation.y*=1-.9*cup.sip
+    }
     const equipped=p.profile.equipment?.includes('rifle')&&(!p.daily||['clean','watch','patrol'].includes(motion))
-    rifle.visible=!!p.profile.skills?.firearms&&(equipped||p.seatTask==='clean')
-    bowl.visible=holds&&!p.holding&&!p.transfer
-    carried.position.set(0,158-35*sitting+7*breath+lift*145,232-21*sitting-lift*101)
-    carried.rotation.x=-spine.rotation.x+lift*.44
+    rifle.visible=!cup&&!!p.profile.skills?.firearms&&(equipped||p.seatTask==='clean')
+    bowl.visible=!cup&&holds&&!p.holding&&!p.transfer&&!rifle.visible
+    bowl.userData.meal=eating?{cycle,lift}:null
+    carried.position.set(0,158-35*sitting+7*breath,232-21*sitting)
+    carried.rotation.x=-spine.rotation.x
     const propPose=rifle.visible?longPropPose(sitting):null
-    ladle.visible=motion==='stir'
-    knife.visible=motion==='cut'
+    ladle.visible=!cup&&motion==='stir'
+    knife.visible=!cup&&motion==='cut'
     const phoneSide=p.phoneHand==='right'?0:1
     const device=p.phonePose
     if(!device&&showHandset){
@@ -138,7 +155,11 @@ export function actorRig(scene,id){
       const carry=propPose&&sign>0?carryingArm(propPose,step,follow):null
       let shoulder=.087+.41*follow*g.style.arm+.055*breath+.05*sign*drift
       let flex=.33+.20*step-.14*follow+.049*sin(t*2+sign),inward=.085
-      if(p.transfer||p.holding){
+      if(cup&&index===0){
+        shoulder=-.2-.42*cup.extend
+        flex=1.4+.76*cup.sip-.36*cup.extend
+        inward=.16+.17*cup.sip
+      }else if(p.transfer||p.holding){
         const extension=p.transfer?.extend||0,amount=p.transfer?.weight??1
         const sip=p.sip||0
         shoulder+=amount*(-.23-.49*extension-.33*sip-shoulder)
@@ -156,7 +177,7 @@ export function actorRig(scene,id){
         shoulder=carry.shoulder;flex=carry.flex;inward=carry.inward
       }else if(propPose&&sitting>0){
         const amount=smooth(.39,.92,sitting)
-        const stroke=motion==='clean'?sin(t*4):0
+        const stroke=cleaning?.55*sin(t*3.8):0
         shoulder+=amount*(-.21+.06*stroke-shoulder)
         flex+=amount*(1.56+.085*stroke-flex)
         inward+=amount*(.55+.34*stroke-inward)
@@ -164,7 +185,7 @@ export function actorRig(scene,id){
         const reach=smooth(0,.8,stage)
         shoulder-=.68*reach;flex+=.69*reach;inward=.12+.23*reach
       }else if(holds){
-        shoulder=-.26-.33*lift;flex=1.31+.93*lift;inward=.36+.15*lift
+        shoulder=-.26;flex=1.31+(index===0?.93*lift:0);inward=.36+.15*lift
         if(p.serving==='table'){
           const place=smooth(.05,1,stage)
           shoulder-=.38*place;flex-=.66*place
@@ -228,6 +249,7 @@ export function actorRig(scene,id){
     }
     rig.drape?.(limbs,spine.rotation.x)
     if(propPose)alignLongProp(rifle,limbs[1].hand,wrist,propPose,t)
+    wipeStock(rifle,limbs[0],cleaning&&propPose?propPose.lap:0,t)
     if(p.holding||p.transfer||rummaging){
       root.updateWorldMatrix(true,true)
       scene.getWorldPosition(origin)

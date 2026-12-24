@@ -1,5 +1,6 @@
 import {smooth} from '../core/gait.js'
 import {grip} from './actor-contacts.js'
+import {origin,reach} from './arm-reach.js'
 
 // Lift clear of the thighs, move the carrying elbow out, then turn the
 // prop alongside the body. Reverse the same path to settle into the seat.
@@ -21,9 +22,32 @@ export function carryingArm({lap,clear},step,follow){
 
 export function alignLongProp(prop,hand,wrist,pose,time){
   const {lap,across}=pose
-  prop.rotation.set(0,-1.47*(1-across),-.61+(.78+.046*Math.sin(time*2.9))*across,'YXZ')
+  prop.rotation.set(0,-1.47*(1-across),-.61+(.78+.014*Math.sin(time*2.9))*across,'YXZ')
   hand.localToWorld(wrist.set(...grip))
   prop.parent.worldToLocal(wrist)
   // Keep one point on the wood in the palm throughout the handoff.
   prop.position.set(-65*lap,0,0).applyQuaternion(prop.quaternion).add(wrist)
+}
+
+// The hand, cloth and stock share one moving point in prop space. The
+// carrying hand establishes that frame first, including during a turn.
+export function wipeStock(prop,limb,lap,t){
+  const pressure=smooth(.57,1,lap)
+  if(!pressure){prop.userData.wipe=null;return}
+  const phase=t*3.8+.23*Math.sin(t*1.7)
+  const x=-140+46*Math.sin(phase)
+  const motion=prop.userData.wipe??={}
+  Object.assign(motion,{x,pressure,drag:Math.cos(phase)})
+  limb.elbow.updateWorldMatrix(true,true)
+  const wrist=origin(limb.hand)
+  const target=prop.localToWorld(wrist.clone().set(x-8,stockTop(x)+25,-34))
+  reach(limb,wrist.lerp(target,pressure),origin)
+}
+
+// Top of the bevelled wood, in miniature units.
+export function stockTop(x){
+  if(x< -178)return 22+.10*(x+178)
+  if(x< -118)return 22
+  if(x< -89)return 22-.31*(x+118)
+  return 13+.055*(x+89)+10*smooth(-67,-58,x)
 }

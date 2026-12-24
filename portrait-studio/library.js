@@ -1,7 +1,9 @@
 import {initial,validate} from './schema.js'
 import {study,castKeys,castTitles,fork} from './portraits.js'
+import {profileKeys,profileTitles,profileShots,referenceStudy} from './profile-studies.js'
 import {storyExcerpt,maxFileBytes,sizeMessage} from './story.js'
 import {createView} from './view.js'
+import {icon} from './icons.js'
 
 const el=id=>document.getElementById(id)
 
@@ -53,34 +55,46 @@ function thumbnails(list){
  }
 }
 
-export function characterLibrary(view,request,current,use){
+export function characterLibrary(view,request,current,use,editDetails,beforeSwitch){
  const dialog=el('files'),canvas=el('portrait'),host=el('sitter')
  const cards=thumbnails(el('collectionList'))
  let serial=0,restore,chosen,opening=0
- const note=el('forkNote'),edit=el('editRecord'),copy=el('fork'),busy=el('catalogBusy')
+ const note=el('forkNote'),edit=el('editRecord'),copy=el('fork'),busy=el('catalogBusy'),details=el('editDetails')
  function loading(text){
    busy.textContent=text;busy.hidden=!text
-   edit.disabled=copy.disabled=!!text
+   details.disabled=edit.disabled=copy.disabled=!!text
+ }
+ function actions(id){
+   const active=current()
+   edit.hidden=!id
+   copy.classList.toggle('primary',!id)
+   copy.innerHTML=id?icon('plus')+'副本':icon('edit')+'编辑形象'
+   copy.title=id?'以当前角色为基准，另开一份草稿':'编辑这份底稿，保存为自己的角色'
+   note.textContent=!id?'内置底稿，首次保存会加入「我的角色」。':
+     active.id===id&&active.dirty?'此角色有未保存的造型，编辑形象可继续调整。':'修改后保存到原角色，选择「副本」可保留原件。'
  }
  async function select(record,button){
    const version=++serial
    chosen=null
-   edit.hidden=!record.id
+   actions(record.id)
    for(const b of dialog.querySelectorAll('.studies button'))b.setAttribute('aria-pressed',String(button===b))
    loading('正在准备人物…')
    el('sitterName').textContent=record.name
    el('role').textContent=el('sitterStory').textContent=''
    try{
-     const doc=validate(await record.read(),record.id)
+     const raw=await record.read()
+     const doc=validate(raw,record.id)
      if(serial!==version)return
      const {story,...appearance}=doc
      await view.apply(appearance)
      if(serial!==version)return
-     view.frame('study',true);view.draw()
+     const shot=profileShots[record.key]
+     view.light(shot?.light??el('stage').dataset.light)
+     view.frame(shot?.camera??'study',true);view.draw()
      el('role').textContent=(record.role||'本地角色')+'   /   '+doc.values.years+' 岁'
      el('sitterStory').textContent=storyExcerpt(story)
-     note.textContent='继承整套造型、配饰和故事，另开一份草稿。'
-     chosen={doc,id:record.id}
+     el('sitterName').textContent=doc.name
+     chosen={doc,id:record.id,at:raw.at,basis:raw.basis}
      loading('')
    }catch(error){if(version===serial)loading(error.message)}
  }
@@ -98,13 +112,43 @@ export function characterLibrary(view,request,current,use){
    cards.add(image,record)
    return b
  }
- function accept(doc,id='',inherit=true){
-   dialog.close()
-   finish({doc,id,inherit})
+ function savedCard({id,at,name}){
+   const description=new Date(at).toLocaleDateString('zh-CN')
+   return card({id,name,key:id+'-'+at,description,read:()=>request(id)})
+ }
+ function accept(doc,id='',basis){
+   const active=current()
+   if(id&&active.id===id&&active.dirty){
+     dialog.close()
+     return
+   }
+   beforeSwitch(()=>{
+     dialog.close()
+     finish({doc,id,basis})
+   })
  }
  for(const b of el('catalogViews').children)b.onclick=()=>{if(chosen)view.frame(b.dataset.choice)}
- copy.onclick=()=>{if(chosen)accept(chosen.id?fork(chosen.doc):chosen.doc)}
- edit.onclick=()=>{if(chosen?.id)accept(chosen.doc,chosen.id)}
+ copy.onclick=()=>{if(chosen)accept(chosen.id?fork(chosen.doc):chosen.doc,'',chosen.doc)}
+ edit.onclick=()=>{if(chosen?.id)accept(chosen.doc,chosen.id,chosen.basis)}
+ // Editing a record's text never replaces the model on the workbench.
+ details.onclick=()=>{
+   if(!chosen)return
+   editDetails(chosen,record=>{
+     const saved=el('saved'),b=savedCard({...record,name:record.doc.name})
+     if(!saved.children.length)saved.replaceChildren()
+     saved.querySelector('[data-record="'+record.id+'"]')?.remove()
+     saved.prepend(b)
+     el('savedCount').textContent=saved.children.length
+     for(const item of dialog.querySelectorAll('.studies button'))item.setAttribute('aria-pressed',String(item===b))
+     chosen=record
+     actions(record.id)
+     el('role').textContent='本地角色   /   '+record.doc.values.years+' 岁'
+     el('sitterName').textContent=record.doc.name
+     el('sitterStory').textContent=storyExcerpt(record.doc.story)
+     note.textContent='资料已保存。可继续编辑形象或修改故事。'
+     b.scrollIntoView({block:'nearest'})
+   })
+ }
  el('new').onclick=()=>accept(initial(crypto.randomUUID()))
  el('import').onclick=()=>el('file').click()
  el('file').onchange=async e=>{
@@ -122,17 +166,18 @@ export function characterLibrary(view,request,current,use){
    cards.stop()
    el('stage').prepend(canvas)
    view.resize()
-   if(!accepted)view.apply(current()).catch(e=>note.textContent=e.message)
+   if(!accepted)view.apply(current().data).catch(e=>note.textContent=e.message)
    restore(!!accepted)
-   if(accepted)use(accepted.doc,accepted.id,accepted.inherit)
+   if(accepted)use(accepted.doc,accepted.id,accepted.basis)
    chosen=restore=null
  }
  dialog.onclose=()=>{if(restore&&!dialog.open)finish()}
- return async function open(){
+ return async function open(preview){
    if(restore)return
    const session=++opening
    restore=view.browse()
    el('builtin').replaceChildren()
+   el('profiles').replaceChildren()
    el('saved').textContent='正在读取本地角色…'
    el('savedCount').textContent=''
    host.prepend(canvas)
@@ -144,17 +189,29 @@ export function characterLibrary(view,request,current,use){
      const doc=study(key),role=castTitles[key]
      el('builtin').append(card({key,name:doc.name,role,description:role+' · '+doc.values.years+' 岁',read:()=>doc}))
    }
-   el('builtin').firstChild.click()
+   for(const key of profileKeys){
+     const doc=referenceStudy(key),role=profileTitles[key]
+     el('profiles').append(card({key,name:doc.name,role,description:role,read:()=>doc}))
+   }
+   const first=profileKeys.includes(preview)?el('profiles').children[profileKeys.indexOf(preview)]:el('builtin').firstChild
+   // Never offer the first preset's edit buttons while we are looking
+   // up the active file. A manual choice supersedes the lookup.
+   const activeId=!preview&&current().id
+   const initialSelection=serial
+   if(activeId)loading('正在读取当前角色…')
+   else first.click()
+   if(preview)first.scrollIntoView({block:'nearest'})
    try{
      const list=await request()
      if(opening!==session)return
      el('savedCount').textContent=list.length
      el('saved').replaceChildren()
      if(!list.length)el('saved').textContent='保存后的角色会出现在这里。'
-     for(const {id,at,name} of list){
-       const description=new Date(at).toLocaleDateString('zh-CN')
-       el('saved').append(card({id,name,key:id+'-'+at,description,read:()=>request(id)}))
-     }
+     for(const record of list)el('saved').append(savedCard(record))
    }catch{if(opening===session)el('saved').textContent='未能读取本地角色，请重新打开角色库。'}
+   if(opening===session&&activeId&&serial===initialSelection){
+     const active=Array.from(el('saved').children).find(b=>b.dataset.record===activeId)??first
+     active.click();active.scrollIntoView({block:'nearest'})
+   }
  }
 }

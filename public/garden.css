@@ -1,0 +1,39 @@
+.garden{position:absolute;inset:0;z-index:128;background:#171511;color:#fff1cd;font:1.15cqw/1.5 var(--type);isolation:isolate}
+.gardenCanvas{position:absolute;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.garden::before{content:"";position:absolute;z-index:1;inset:0;background:radial-gradient(ellipse at 49% 43%,transparent 50%,#0c080530 74%,#090706b3 108%),linear-gradient(#08080681,transparent 13% 87%,#09070638);pointer-events:none}
+.garden :is(.gardenBack,.gardenStatus,.gardenCount,.gardenHint,.gardenTip,.gardenMeasures,.gardenPoint,.fallingSeed){position:absolute;z-index:2}
+.garden :is(.gardenStatus,.gardenCount,.gardenHint,.gardenTip,.gardenPoint,.fallingSeed){pointer-events:none}
+.gardenStatus,.gardenCount,.gardenBack,.gardenHint{text-shadow:0 2px 4px black;letter-spacing:.09em;padding:.35em 1em;background:linear-gradient(90deg,transparent,#120f0bd9 10% 90%,transparent);color:#f1d294}
+.gardenStatus{left:1.45%;top:2.9%;font-size:1.48cqw;border-left:2px solid #ddb06a}
+.gardenCount{right:2%;top:3%}
+.gardenHint{left:50%;transform:translateX(-50%);bottom:13.6%;border-block:1px solid #eed6a551;font-size:1.16cqw;width:max-content;max-width:80%;padding-inline:2em}
+.gardenBack{bottom:3%;left:1.6%;border:1px solid #b9935c88;border-radius:3px;background:#120f0bd9}
+.gardenTip{top:3.5%;left:50%;transform:translateX(-50%);font-size:1cqw;color:#f5e4c5;text-shadow:0 1px 3px #000,0 2px 5px #000}
+.gardenPoint,.fallingSeed{width:.91cqw;height:.91cqw;transform:translate(-50%,-50%);border:1px solid #fbeab6;border-radius:50%;box-shadow:0 0 3px #251105,inset 0 0 3px #251105}
+.gardenPoint::before{content:"";position:absolute;inset:-.72cqw;border-radius:50%;background:conic-gradient(#ffe7a4 var(--done,0deg),transparent 0);mask:radial-gradient(circle,transparent 53%,#000 56% 67%,transparent 70%)}
+.gardenPoint:after{position:absolute;left:35%;top:35%;width:30%;height:30%;background:#fff5d2;border-radius:50%;content:""}
+.fallingSeed{background:#c6994b;width:.42cqw;height:.58cqw;animation:fallSeed .34s ease-in forwards}
+@keyframes fallSeed{from{translate:1.2cqw -3.5cqw;rotate:30deg}to{translate:0 0;rotate:180deg}}
+.gardenMeasures{right:1.5%;top:10%;width:13.5cqw;background:linear-gradient(125deg,#1a1812df,#0d1110e6);border-block:1px solid #c6a46788;padding:.3em .8em;font:1.01cqw/1.52 "Microsoft YaHei UI",sans-serif;color:#e3d9c6}
+.gardenTitle{width:100%;text-align:left;font:1.13cqw/1.85 var(--type);color:#edc585}
+.gardenFields{max-height:63cqh;overflow:auto;scrollbar-width:thin;scrollbar-color:#946e39 transparent}
+.gardenFields b{font-weight:400;display:block;border-top:1px solid #e4cda43d;color:#ddbc7e;padding:.32em 0}
+.gardenFields label{display:flex;justify-content:space-between;align-items:center;margin-bottom:.14em}
+.gardenFields input{color:#f7e4ba;width:43%;font:inherit;font-variant-numeric:tabular-nums;border:1px solid #dfca9230;background:#06070577;text-align:right}
+.gardenFields input:hover{border-color:#d6b58385}
+.gardenGuide{color:#e4c48e;padding:.32em 0;font-size:.91em;border-top:1px solid #eed6a534}
+.gardenDelta{color:#bdd7af;padding:.25em 0;font-size:.93em}
+.gardenBelt{position:absolute;display:flex;align-items:center;justify-content:space-evenly;bottom:.58cqw;height:5.72cqw;left:30.69%;width:38.62%;pointer-events:none;filter:drop-shadow(0 .24cqw .2cqw #05040388)}
+.gardenSlot{position:relative;width:5.58cqw;height:5.58cqw;display:grid;place-items:center;border:1px solid #967953;border-radius:.33cqw;box-shadow:inset 0 0 0 2px #1a140e,inset 0 0 0 3px #dbc59455;background:radial-gradient(#614126ea,#1c1813f5 75%)}
+.gardenSlot i{display:block;background:url(/art/garden/kit.webp) 0 0 / 300% 200% no-repeat;width:82%;height:82%;border-radius:.38cqw;filter:drop-shadow(0 2px 3px #0008)}
+.gardenSlot.held{border-color:#ffdc8d;box-shadow:0 0 .9cqw #e7b65b83,inset 0 0 .72cqw #d6a44e,inset 0 0 0 2px #b08234;transform:translateY(-.36cqw)}
+.gardenSlot.missing{opacity:.34;filter:grayscale(1)}
+.garden.examining .gardenSlot:nth-child(-n+4){display:none}
+.garden.examining .gardenBelt{left:56.44%;width:12.87%}
+.garden.examining::before{background:radial-gradient(ellipse at center,transparent 31%,#04090522 55%,#040905c4 97%)}
+.garden.examining .gardenFields{max-height:46cqh}
+.gardenPoint{pointer-events:none;z-index:4}
+.gardenDetail{position:absolute;left:1.55em;top:50%;transform:translateY(-50%);padding:.18em .7em;white-space:nowrap;font:1.02cqw/1.5 var(--type);color:#ffe7b2;background:#11170ee6;border-left:1px solid #ddb06a;box-shadow:0 .12em .5em #0004}
+.gardenDetail.left{left:auto;right:1.55em;border-left:0;border-right:1px solid #ddb06a}
+.gardenPoint:has(.gardenDetail:not([hidden])){border-color:#fff3ae;box-shadow:0 0 .55em #ffd264cc}
+.garden[hidden]{display:none}

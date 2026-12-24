@@ -8,8 +8,8 @@
 body[data-view=room] #fieldCamera.open{bottom:4.6cqw}
 #fieldCamera.open{pointer-events:none}
 #fieldCamera.open :is(.camScreen,button){pointer-events:auto}
-#game:has(#fieldCamera.open) .soundMark[data-cue=bell] span{top:auto;bottom:100%}
-#game:has(#fieldCamera.open) .soundMark[data-cue=bell] small{top:auto;bottom:calc(100% + 2.32em)}
+#game:has(#fieldCamera.open,#cupTray:not([hidden])) .soundMark[data-cue=bell] span{top:auto;bottom:100%}
+#game:has(#fieldCamera.open,#cupTray:not([hidden])) .soundMark[data-cue=bell] small{top:auto;bottom:calc(100% + 2.32em)}
 #fieldCamera .casework,#fieldCamera .camBack,#fieldCamera [data-cam=open]{position:absolute;inset:0;width:100%;height:100%}
 #fieldCamera:not(.modeled)::before{
   content:"";position:absolute;inset:12% 6%;border-radius:6%/10%;background:linear-gradient(#746755,#333537 24%,#181c1e 25%,#131618);

@@ -1,4 +1,20 @@
 #refTabs{flex-wrap:wrap}
+#studyParts{margin:12px 0;border:1px solid #e5bd813b;background:linear-gradient(110deg,#242323,#191d22);border-radius:10px;padding:0 12px}
+#studyParts summary{cursor:pointer;color:var(--accent);line-height:40px;font-weight:600;letter-spacing:.05em}
+#studyParts summary small{float:right;color:#c4b7a5;font-weight:400;letter-spacing:0}
+#studyParts .donors,#studyParts .pickPart,#studyParts .channels>div,#studyParts .mixPart{display:grid;gap:8px;align-items:center;grid-template-columns:1fr 1fr;margin-bottom:8px}
+#studyParts button,#studyParts select{font:inherit;color:#d1d4da;background:#13171bcc;border:1px solid var(--line);border-radius:6px;padding:7px 9px;cursor:pointer}
+#studyParts select{width:100%}
+#studyParts button:hover,#studyParts [aria-pressed=true]{color:var(--accent);background:#edc38a16;border-color:#e5bd8166}
+#studyParts .pickPart{grid-template-columns:minmax(0,1fr) auto}
+#studyParts .mixPart{--lo:0%;grid-template-columns:auto 1fr 40px;color:var(--accent);font-size:13px;margin:12px 0}
+#studyParts output{text-align:right}
+#studyParts .legend{border-top:1px solid var(--line);padding-top:10px;color:#a8adb3;font-size:12px}
+#studyParts .legend span{float:right;color:#d0b299}
+#studyParts .channels>div{grid-template-columns:minmax(0,1fr) 45px;margin:0}
+#studyParts .channels button{padding:5px 2px;color:var(--accent);font:13px Consolas,monospace}
+#studyParts .row{grid-template-columns:87px minmax(0,1fr) 47px;gap:7px;min-height:37px}
+#studyParts p{font-size:12px;color:var(--muted);margin:8px 0 12px}
 .bone-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 0}
 .bone-picks button{background:#ffffff06;border-color:var(--line);padding:7px 0}
 .bone-picks button:is(:hover,.on){border-color:#edc38a88;background:#edc38a14;color:var(--accent)}
@@ -6,6 +22,9 @@
 .library-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(378px,36vw,474px);height:100%}
 #sitter{position:relative;min-height:0;background:radial-gradient(ellipse at 47% 34%,#58615f,#24313a 54%,#121920);overflow:hidden}
 #sitter[data-light=rain]{background:radial-gradient(ellipse at 47% 34%,#3a505c,#142432 67%,#0b1117)}
+#sitter[data-light=window],#stage[data-light=window]{background:radial-gradient(ellipse at 66% 58%,#16474b,#09262b 65%,#04161c)}
+#sitter[data-light=twilight],#stage[data-light=twilight]{background:radial-gradient(ellipse at 66% 58%,#083037,#041c1e 65%,#011315)}
+#sitter[data-light=softbox],#stage[data-light=softbox]{background:radial-gradient(ellipse at 30% 42%,#64616a,#38343d 68%,#25232a)}
 #sitter[data-light=fire]{background:radial-gradient(ellipse at 47% 34%,#6e4b38,#362620 67%,#171416)}
 #sitter[data-light=sun]{background:radial-gradient(ellipse at 47% 34%,#938e80,#494843 67%,#262625)}
 #sitter .caption{position:absolute;bottom:0;left:0;right:0;padding:80px 6% 5%;background:linear-gradient(transparent,#060b0fda);pointer-events:none;white-space:pre-line}
@@ -34,9 +53,24 @@
 .studies strong,.studies small{display:block;margin:0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 .studies small{margin-top:3px;font-size:11px;color:#afb6be}
 .choose-record{background:#15191e;padding:16px 22px 20px;border-top:1px solid var(--line)}
-.choose-record span{display:block;font-size:12px;color:#acb4bd;margin-bottom:12px}
+.choose-record span{display:block;font-size:12px;color:#acb4bd;margin-bottom:12px;min-height:1.5em}
 .choose-record div{display:flex;gap:10px}
-.choose-record button{padding:11px;border-color:var(--line);flex:1}
+.choose-record button{padding:11px 5px;border-color:var(--line);flex:1;gap:6px}
+.choose-record #fork:not(.primary){order:-1;flex:.72;color:#c7ccd2}
+#switchDraft h2{font-size:18px;margin:0}
+#switchDraft p{color:#c7ccd2;line-height:1.7;overflow-wrap:anywhere;margin:14px 0 22px}
+#switchDraft div{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+#discardDraft{margin-right:auto;color:#ffba91}
+@media(max-width:930px){
+ .choose-record div{gap:6px}
+ .choose-record button{font-size:13px;gap:4px}
+ .choose-record #fork:not(.primary) svg{display:none}
+}
+@media(max-width:770px){
+ .choose-record:has(#fork:not(.primary)) svg{display:none}
+ #switchDraft{padding:16px}
+ #switchDraft button{padding:8px 6px}
+}
 .portrait-booth{position:fixed;top:0;left:-500px;visibility:hidden;pointer-events:none}
 .portrait-booth canvas{width:244px;height:274px}
 @media(max-width:800px){

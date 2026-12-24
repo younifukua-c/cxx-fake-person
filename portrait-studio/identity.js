@@ -1,7 +1,20 @@
 import {faceMesh} from '/src/render/inspection-mesh.js'
 import {MathUtils} from '/three/three.module.js'
 import {regions} from './anatomy.js'
+import {profileFields} from './face-fields.js'
 import {palmSeed} from './palm-pattern.js'
+
+let studyData
+async function loadContours(){
+ const response=await fetch('/art/study-contours.json')
+ if(!response.ok)throw Error('分区轮廓未加载')
+ const {rounded,angular,count}=await response.json()
+ return [rounded,angular].map(text=>{
+   const channels=new Int16Array(Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer)
+   if(count!==24049||channels.length!==count*3)throw Error('分区轮廓版本不匹配')
+   return channels
+ })
+}
 
 function regionWeights(x,y,z){
  const u=Math.abs(x),smooth=MathUtils.smoothstep
@@ -35,13 +48,24 @@ export async function identityShape(face){
  // the neutral surface by matching the original vertex, including UV splits.
  // Preserve the closed-lid target, hairline and the neck inside the coat.
  const neutral=new Float32Array(shift.length)
+ const blendMask=new Float32Array(pos.count)
  const lids=face.geometry.morphAttributes.position[0]
- const cell=(x,y,z)=>Math.round(x/4)+100*Math.round(y/4)+10000*Math.round(z/4)
- const cells=new Map()
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
    const k=indices[i]*3
+   // The inspection mesh clips the back at z=-79 for the collar. Recover
+   // each original point above the nape, including duplicated UV vertices.
+   // Blend only on the neck, never across the occipital silhouette.
+   const back=man.points[k+2]
+   if(back< -33){
+     const coverage=MathUtils.smoothstep(y,-67,26)*(1-MathUtils.smoothstep(back,-70,-33))
+     const depth=back+(back+10)*.036*MathUtils.smoothstep(man.points[k+1],122,181)
+     pos.setZ(i,MathUtils.lerp(z,depth,coverage))
+     face.geometry.attributes.rest?.setZ(i,pos.getZ(i))
+   }
    const w=MathUtils.smoothstep(y,-75,-29)*(1-MathUtils.smoothstep(y,110,178))
+   blendMask[i]=MathUtils.smoothstep(y,-83,-43)*(1-MathUtils.smoothstep(y,106,163))*
+     MathUtils.smoothstep(z,-95,-48)
    const faceMask=w*MathUtils.smoothstep(z,1,47)
    const rest=.33+.024*Math.sign(x)
    const lidY=lids.getY(i)*rest/((1-rest)*1.12)
@@ -53,45 +77,41 @@ export async function identityShape(face){
      mom[i*3+j]=w*(woman.points[k+j]-man.points[k+j])
      dad[i*3+j]=w*(father.points[k+j]-man.points[k+j])
    }
-   if(z<30)continue
-   const key=cell(x,y,z)
-   if(!cells.has(key))cells.set(key,[])
-   cells.get(key).push(i)
  }
- // Each eyebrow or whisker has four segment endpoints sharing a root.
- const hairs=face.children.find(c=>c.isLineSegments).geometry.attributes.position
- const stubble=new Float32Array(hairs.count*3)
- const anchors=[]
- for(let i=0;i<hairs.count;i+=4){
-   const x=hairs.getX(i),y=hairs.getY(i),z=hairs.getZ(i),key=cell(x,y,z)
-   let nearest=0,dist=Infinity
-   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){
-     const group=cells.get(key+a+b*100+c*10000)
-     if(!group)continue
-     for(const j of group){
-       const d=(pos.getX(j)-x)**2+(pos.getY(j)-y)**2+(pos.getZ(j)-z)**2
-       if(d<dist){dist=d;nearest=j}
-     }
-   }
-   if(dist<64)anchors.push([i*3,nearest*3])
+ let last=[],profiles
+ function prepare(v){
+   if(profiles||!profileFields.some(([key])=>v[key]))return
+   studyData??=loadContours().catch(error=>{studyData=undefined;throw error})
+   return studyData.then(data=>{profiles=data})
  }
- let last=[]
  function blend(v){
    const relaxed=Math.max(MathUtils.smoothstep(-v.years,0,.76),.82*MathUtils.smoothstep(v.adiposity,.04,.95))
-   const values=[...regions.map(([key])=>v[key]),relaxed]
+   const values=[...regions.map(([key])=>v[key]),...profileFields.map(([key])=>v[key]),relaxed]
    if(values.every((n,i)=>n===last[i]))return relaxed
    last=values
    const left=values.map(n=>Math.max(0,-n)),right=values.map(n=>Math.max(0,n))
    for(let i=0,k=0;i<shift.length;i+=3){
-     let a=0,b=0
-     for(let j=0;j<regions.length;j++,k++){a+=weights[k]*left[j];b+=weights[k]*right[j]}
-     for(let j=i;j<i+3;j++)shift[j]=neutral[j]*relaxed+mom[j]*a+dad[j]*b
+     let a=0,b=0,round=0,angle=0
+     for(let j=0;j<regions.length;j++,k++){
+       a+=weights[k]*left[j];b+=weights[k]*right[j]
+       round+=weights[k]*left[j+regions.length];angle+=weights[k]*right[j+regions.length]
+     }
+     const index=indices[i/3]*3,mask=blendMask[i/3]
+     for(let j=i;j<i+3;j++){
+       let delta=neutral[j]*relaxed+mom[j]*a+dad[j]*b
+       if(round||angle){
+         const src=index+j-i
+         delta+=neutral[j]*(1-relaxed)*(round+angle)+
+           .01*mask*(profiles[0][src]*round+profiles[1][src]*angle)
+       }
+       shift[j]=delta
+     }
    }
-   for(const [start,k] of anchors)for(let j=0;j<12;j++)stubble[start+j]=shift[k+j%3]
    return relaxed
  }
  const eyeSpacing=[woman,father].map(other=>other.centers[0][0]-man.centers[0][0])
- return {shift,stubble,blend,eyeSpacing,origins:{gu:man.origin,dad:father.origin,mom:woman.origin}}
+ return {shift,blend,prepare,eyeSpacing,source:{points:man.points,index:man.index.shell,indices},
+   origins:{gu:man.origin,dad:father.origin,mom:woman.origin}}
 }
 
 export function appearance({parts,values,name}){
@@ -105,7 +125,9 @@ export function appearance({parts,values,name}){
  add('brow',.35*female)
  add('jaw',-.42*female)
  add('chinWidth',-.29*female)
- add('eyeOpen',.28*female-age*.14)
+ // Fade the automatic bias towards the two manual endpoints. A flat clamp
+ // here used to absorb the last 42 slider units on a young female face.
+ v.eyeOpen+=(.28*female-age*.14)*(1-v.eyeOpen*v.eyeOpen)
  add('lip',.32*female-.19*age)
  add('browHair',-.5*female)
  add('neck',-.62*female)

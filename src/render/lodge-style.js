@@ -1,6 +1,13 @@
 import {furnishings} from './props.js'
 import {writingStand} from './porch.js'
 
+async function modeledRoom(){
+  const shell=new Image()
+  shell.src='/art/interior-shell.png'
+  const [{interiorPass}]=await Promise.all([import('./interior-pass.js'),shell.decode()])
+  return {shell,models:interiorPass()}
+}
+
 async function printActors(load){
   const [{woodcutCast},[,faces]]=await Promise.all([import('./woodcut-cast.js'),load('portrait-turns')])
   return woodcutCast(faces)
@@ -12,9 +19,13 @@ export async function prepareLodge(c,load,style){
   const cache=new Map()
   async function prepare(print){
     if(!cache.has(print)){
-      const [,art]=await load(print?'lodge-print':'interior')
-      const actors=print?await printActors(load):await (await import('./cast.js')).cast()
-      cache.set(print,{print,actors,stand:writingStand(c,art),furnishingsLayer:furnishings(c,art,print)})
+      const [[,art],actors,{shell,models}]=await Promise.all([
+        load(print?'lodge-print':'interior'),
+        print?printActors(load):import('./cast.js').then(mod=>mod.cast()),
+        print?{}:modeledRoom()
+      ])
+      const furnishingsLayer=furnishings(c,models?shell:art,print,models)
+      cache.set(print,{print,actors,models,stand:writingStand(c,art),furnishingsLayer})
     }
     return cache.get(print)
   }

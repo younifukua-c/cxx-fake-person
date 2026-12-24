@@ -1,5 +1,5 @@
 import {applyNature,attributes,motives,careers,nameOf,runCost} from '../core/nature.js'
-import {skills} from '../core/skills.js'
+import {canReadStats,skills} from '../core/skills.js'
 import {affinity} from '../core/small-talk.js'
 import {tasks} from '../core/actions.js'
 import {msg} from '../languages.js'
@@ -15,7 +15,11 @@ const range=(id,title,n,min=0,max=100,explain='')=>`<label class="attribute">
   ${explain?'<small>'+explain+'</small>':''}</label>`
 const vital={health:'生命',energy:'精力',full:'饱食',water:'水分'}
 
-export function naturePanel(root,s,w,save){
+export function naturePanel(root,s,w,save,canEdit=false){
+  const available=()=>canEdit||canReadStats(w.player.person)
+  root.hidden=true
+  root.replaceChildren()
+  root.toggleAttribute('data-readonly',!canEdit)
   let tab=0,id=w.player.person.id,drag,anchored=false,syncRelations,morality
   const subject=()=>w.people[id].person
   function header(){
@@ -61,12 +65,14 @@ export function naturePanel(root,s,w,save){
       <div class="natureSummary"></div><div class="natureWho">${w.all.filter(a=>!a.absent).map(a=>'<button data-actor="'+a.id+'" aria-pressed="'+(a.id===id)+'">'+a.name+'</button>').join('')}</div>
       <div class="natureTabs">${groups.map((g,i)=>'<button data-tab="'+i+'" aria-pressed="'+(tab===i)+'">'+(i===3?msg('book.feelings'):g)+'</button>').join('')}</div>
       <div class="natureFields">${field}</div><div class="natureReadout"></div>
-      <div class="natureFoot"><small>仅本局 · 生存值另计</small><button data-sheet="reset">还原人物设定</button></div>`
+      <div class="natureFoot">${canEdit?'<small>仅本局 · 生存值另计</small><button data-sheet="reset">还原人物设定</button>':'<small>'+msg('stats.readOnly')+'</small>'}</div>`
     morality=n.morality
-    syncRelations=tab===3?relationshipPanel(root.querySelector('.natureFields'),s,w,p,range,save):null
+    if(!canEdit)for(const el of root.querySelectorAll('input,select'))el.disabled=true
+    syncRelations=tab===3?relationshipPanel(root.querySelector('.natureFields'),s,w,p,range,canEdit?save:null):null
     values()
   }
   root.addEventListener('input',e=>{
+    if(!canEdit||root.hidden)return
     const p=subject(),stats=s.people[id],key=e.target.dataset.field,n=Number(e.target.value)
     const edit=stats.tuning??={}
     if(e.target.tagName==='SELECT'){
@@ -80,6 +86,7 @@ export function naturePanel(root,s,w,save){
     values()
   })
   root.addEventListener('change',()=>{
+    if(!canEdit||root.hidden)return
     const p=subject(),next=p.nature.morality
     if(morality!==next)recordChange(s,p,'tuned',[{key:'morality',from:morality,to:next}])
     morality=next
@@ -91,7 +98,7 @@ export function naturePanel(root,s,w,save){
     if(b.dataset.sheet==='close'){root.hidden=true;return}
     if(b.dataset.actor){id=b.dataset.actor;drag=null;anchored=false}
     if(b.dataset.tab)tab=Number(b.dataset.tab)
-    if(b.dataset.sheet==='reset'){
+    if(canEdit&&b.dataset.sheet==='reset'){
       delete s.people[id].tuning
       applyNature(subject(),s.people[id])
       save()
@@ -112,6 +119,7 @@ export function naturePanel(root,s,w,save){
   let next=0
   function update(frame,t){
     if(root.hidden)return
+    if(!available()){root.hidden=true;root.replaceChildren();return}
     const p=subject(),width=root.parentElement.clientWidth,height=root.parentElement.clientHeight
     if(t>next){values();next=t+.4}
     if(anchored&&!drag)return
@@ -123,11 +131,12 @@ export function naturePanel(root,s,w,save){
     anchored=true
   }
   function toggle(target){
+    if(!available())return
     if(!root.hidden&&!target){root.hidden=true;return}
     if(target&&w.people[target])id=target
     if(subject().absent)id=w.player.person.id
     root.hidden=false;drag=null;anchored=false;paint()
   }
   new ResizeObserver(()=>{anchored=false}).observe(root)
-  return {toggle,update}
+  return {toggle,update,available}
 }

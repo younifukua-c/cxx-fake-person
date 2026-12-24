@@ -1,5 +1,7 @@
 import * as T from '/three/three.module.js'
 import {grip} from './actor-contacts.js'
+import {stockTop} from './long-prop.js'
+import {stockCloth} from './stock-cloth.js'
 
 const {cos,sin,abs,max,min,hypot}=Math
 const {smoothstep,clamp}=T.MathUtils
@@ -10,17 +12,19 @@ function skin(node){
   const geo=node.geometry
   const pos=geo.attributes.position,rest=pos.array.slice()
   const toPart=new T.Matrix4(),toLocal=new T.Matrix4(),v=new T.Vector3()
-  function write(part,warp){
+  function write(part,warp,blend=1){
     toPart.copy(part.matrixWorld).invert().multiply(node.matrixWorld)
     toLocal.copy(toPart).invert()
     for(let i=0;i<pos.count;i++){
       v.fromArray(rest,3*i).applyMatrix4(toPart)
       warp(v,rest[i*3],rest[i*3+1],rest[i*3+2])
       v.applyMatrix4(toLocal)
+      if(blend<1)v.lerp(previous.fromBufferAttribute(pos,i),1-blend)
       pos.setXYZ(i,v.x,v.y,v.z)
     }
     finish()
   }
+  const previous=new T.Vector3()
   function finish(){
     pos.needsUpdate=true
     geo.computeVertexNormals()
@@ -160,9 +164,53 @@ function support(limb,model,prop){
   }
 }
 
+// The heel meets the cuff at the solved wrist. Four fingers follow the
+// outside fold, with the thumb opposed on the far side of the wood.
+function wipe(limb,model,prop,{x:cx,pressure}){
+  const side=Math.sign(limb.hand.scale.z)
+  const count=limb.fingers[4].visible?5:4
+  const wrist=new T.Matrix4().copy(prop.matrixWorld).invert().multiply(limb.hand.matrixWorld)
+  const ref=new T.Vector3()
+  model.palm.write(prop,(p,x,y,z)=>{
+    const t=clamp(-y/52,0,1),u=cx+side*z*(count===5?1.08:.9)-7*(1-t)
+    ref.set(x,y,z).applyMatrix4(wrist)
+    p.set(u,stockTop(u)+20+.74*x+4*sin(t*Math.PI),-33+48*t).lerp(ref,smoothstep(y,-32,2))
+  },pressure)
+  model.thumb.write(prop,(p,x,y,z)=>{
+    const t=clamp(-y/45,0,1),u=cx+side*(19+17*t+z*.82)
+    p.set(u,stockTop(u)+15-19*t+.77*x,-27-6*t)
+  },pressure)
+  const nail=new T.Matrix4(),inv=new T.Matrix4()
+  for(const [i,{pad,length,plate}] of model.fingers.entries()){
+    if(i>=count)break
+    const axis=cx+side*((count-1)/2-i)*13.6
+    function curve(p,x,y,z){
+      const t=clamp(-y/length,0,1),a=min(1,t/.63)*Math.PI*.5
+      const u=axis+side*z-2*t
+      const depth=13+(16+x)*sin(a)+max(0,t-.63)*3
+      p.set(u,stockTop(u)-2+(16+x)*cos(a)-max(0,t-.63)*length,depth)
+    }
+    pad.write(prop,(p,x,y,z)=>{
+      const t=clamp(-y/length,0,1)
+      const offset=t>.60?3+(t-.6)*25:t*5
+      curve(p,(x-offset)*.81,y,z)
+    },pressure)
+    curve(ref,6,10-length,0)
+    nail.makeRotationY(-Math.PI/2).scale(plate.scale).setPosition(ref)
+    inv.copy(plate.parent.matrixWorld).invert().multiply(prop.matrixWorld).multiply(nail)
+    if(pressure===1)plate.matrix.copy(inv)
+    else for(let j=0;j<16;j++)plate.matrix.elements[j]+=pressure*(inv.elements[j]-plate.matrix.elements[j])
+    plate.matrixAutoUpdate=false
+    plate.matrixWorldNeedsUpdate=true
+  }
+}
+
 export function miniatureGrip({limbs,rifle},hands){
   let models
+  const cloth=stockCloth(rifle)
   return ()=>{
+    const motion=rifle.visible&&rifle.userData.wipe
+    cloth(motion)
     if(!rifle.visible){
       if(models)for(const model of models)model.restore()
       models=null
@@ -172,6 +220,8 @@ export function miniatureGrip({limbs,rifle},hands){
     rifle.updateWorldMatrix(true,false)
     for(const limb of limbs)limb.elbow.updateWorldMatrix(true,true)
     carrying(limbs[1],models[1],rifle)
-    support(limbs[0],models[0],rifle)
+    if(!motion||motion.pressure<1)support(limbs[0],models[0],rifle)
+    else for(const sleeve of models[0].cuff)sleeve.restore()
+    if(motion)wipe(limbs[0],models[0],rifle,motion)
   }
 }

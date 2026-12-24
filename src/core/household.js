@@ -75,7 +75,7 @@ export function household(seed=0,roles={}){
     if(guest.profile.afterAdmission?.length)people.gu.changeRoutine(guest.profile.afterAdmission,level)
     return true
   }
-  function approach(id,done,cancel=()=>{},retries=4){
+  function approach(id,done,cancel=()=>{},speaking=false,retries=4){
     const other=people[id],who=other.person
     if(who.absent||who.private||player.person.private)return cancel()
     if(who.zone==='outside'){
@@ -87,13 +87,21 @@ export function household(seed=0,roles={}){
       return
     }
     if(!samePlace(player.person,who))return cancel()
+    if(speaking&&(who.serving||player.person.serving))return cancel('busy')
     const arrive=()=>{
       if(!canMeet(player.person,who)){
-        if(retries)return approach(id,done,cancel,retries-1)
+        if(retries)return approach(id,done,cancel,speaking,retries-1)
         return cancel()
       }
-      endTalk({people,player},who)
       player.face(who)
+      // Even if the speaker needed to move into range, a short remark
+      // doesn't take the listener off a route or an activity.
+      if(speaking){
+        if(who.exchange)return cancel('busy')
+        done()
+        return
+      }
+      endTalk({people,player},who)
       // A resident may have just resumed walking after a chat. Stop at
       // speaking distance even if the normal attention delay hasn't elapsed.
       other.attend(player.person,6)
@@ -105,7 +113,9 @@ export function household(seed=0,roles={}){
     const distance=seat?Math.hypot(seat.approach[0]-player.person.x,seat.approach[1]-player.person.y):
       outside?Math.hypot(stops.visitor[0]-player.person.x,stops.visitor[1]-player.person.y):
       Math.hypot(who.x-player.person.x,who.y-player.person.y)
-    if(distance<(outside||seat?26:165)&&canMeet(player.person,who)){
+    // A question already within earshot needs no second walk to a chair.
+    // Observation and hand-offs still use their original contact points.
+    if((speaking||distance<(outside||seat?26:165))&&canMeet(player.person,who)){
       player.stop();arrive();return
     }
     const point=who.zone==='yard'?yard.nearest([who.x-76,who.y+18]):seat?seat.approach:outside?stops.visitor:

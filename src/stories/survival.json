@@ -23,7 +23,7 @@
   "plots":{
     "garden":{"name":"南坡菜地","image":3,"build":"开垦菜地","cost":{"wood":3,"seed":1,"cash":30},"post":"grow","desc":"翻土、播种。每位种植者消耗 1 份水，收获 4 份口粮。"},
     "coop":{"name":"旧棚鸡舍","image":4,"build":"修建鸡舍","cost":{"wood":5,"hen":1,"cash":45},"post":"raise","desc":"安置母鸡。每位饲养员带回 3 份口粮和 1 只母鸡。"},
-    "well":{"name":"石岸水井","image":"well","build":"打井取水","cost":{"wood":4,"cash":40},"post":"pump","desc":"清通地下水道。每位取水员收获 6 份净水。"}
+    "well":{"name":"石岸水井","image":"well","build":"升级井泵","cost":{"wood":4,"cash":40},"post":"pump","desc":"院内已有石井，可手摇取水。升级后可安排取水员，每人每夜生产 6 份净水。"}
   },
   "jobs":{
     "rest":{"name":"休息","icon":"moon","place":"bed","desc":"恢复 68 精力"},

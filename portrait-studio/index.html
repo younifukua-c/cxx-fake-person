@@ -16,6 +16,7 @@
  <div class="brand"><img src="/mark.svg" alt="">雾松庄园<span>造型室</span></div>
  <div class="doc"><input id="name" maxlength="42" aria-label="人物名称" value="顾卫东 · 习作"><span id="state">草稿</span></div>
  <nav>
+  <button id="editInfo" data-icon="story" title="编辑当前角色的名字与背景故事">名字与故事</button>
   <button id="library" data-icon="folder" title="预览完整人物，选用庄园底稿或自己的角色">角色库</button>
   <button id="export" data-icon="down">导出</button>
   <button id="save" class="primary" data-icon="save">保存角色</button>
@@ -26,22 +27,27 @@
   <canvas id="portrait" aria-label="实时三维预览"></canvas>
   <div id="busy">正在准备皮肤与发丝…</div>
   <div class="tools">
-    <div class="group"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做" data-icon="redo"></button><button id="reset" title="还原全部" data-icon="reset">还原</button></div>
+    <div class="group"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做 Ctrl+Y" aria-label="重做" data-icon="redo"></button><button id="reset" title="还原全部" data-icon="reset">全部还原</button></div>
     <div class="group"><button id="reference" data-icon="picture">原画</button><button id="compare" data-icon="split" title="按住看基础模型">按住对比</button></div>
   </div>
-  <div id="lights" class="group"><button data-icon="sun" title="切换灯光" id="lightBtn">棚拍柔光</button><button id="nod" aria-pressed="false" title="低头检查发梢和衣领">低头</button><button id="freeze" data-icon="pause" aria-label="暂停呼吸" title="暂停呼吸"></button><button id="fit" aria-pressed="false" title="查看 MetaHuman 身体、手脚和体型" data-icon="body">训练服</button><button id="coat" data-icon="coat" title="查看内搭" aria-label="脱外套"></button></div>
+  <div id="lights" class="group"><button data-icon="sun" title="切换灯光" id="lightBtn">棚拍柔光</button><button id="nod" aria-pressed="false" title="低头检查发梢和衣领">低头</button><button id="freeze" data-icon="pause" aria-label="暂停呼吸" title="暂停呼吸"></button><button id="fit" aria-pressed="false" title="在展臂素模与日常着装间切换，保留当前机位" data-icon="body">看体型</button><button id="coat" data-icon="coat" title="查看内搭" aria-label="脱外套"></button></div>
   <div id="lightMenu" hidden></div>
   <div class="foot"><div class="group" id="views"></div><div class="hint">滚轮上下看　 /　 Ctrl + 滚轮缩放　 /　 左键环绕　 /　 右键平移</div></div>
-  <div class="spec"><i></i> WEBGL　·　2K SKIN</div>
+  <div class="spec"><i></i> WEBGL　·　<span id="poseLabel">日常着装</span></div>
   <aside id="plate" hidden><div id="refTabs"></div><img alt="顾卫东造型原画" src="/art/gu.webp"></aside>
  </section>
  <aside class="panel">
   <div id="identity"></div>
   <div id="tabs"></div>
   <div id="find"><input id="paramSearch" placeholder="搜索参数" type="search" autocomplete="off" aria-label="搜索参数"><div id="suggest" hidden></div></div>
+  <div id="basisBar">
+   <span>底稿 <strong id="basisName"></strong></span>
+   <button id="removePart" hidden></button>
+   <button id="clear" data-icon="reset">还原本组</button>
+  </div>
   <div id="scroll">
    <div id="assets"></div>
-   <div class="label"><h3 id="paramTitle"></h3><button id="clear" data-icon="reset">重置本组</button></div>
+   <div class="label"><h3 id="paramTitle"></h3></div>
    <div id="parameters"></div>
   </div>
   <div class="sample">
@@ -56,7 +62,7 @@
  <div class="library-layout">
   <div id="sitter">
    <div id="catalogViews" class="group">
-    <button data-choice="study">肖像</button><button data-choice="side">侧面</button>
+    <button data-choice="study">肖像</button><button data-choice="likeness">斜侧</button><button data-choice="browPortrait">侧眸</button><button data-choice="side">侧面</button>
     <button data-choice="back">背面</button><button data-choice="full">全身</button>
    </div>
    <div id="catalogBusy" role="status"></div>
@@ -67,14 +73,29 @@
    <div id="collectionList">
     <h3>庄园人物</h3>
     <div class="studies" id="builtin"></div>
+    <h3>造型习作</h3>
+    <div class="studies" id="profiles"></div>
     <h3>我的角色 <small id="savedCount"></small></h3>
     <div class="studies" id="saved"></div>
    </div>
    <div class="choose-record">
-    <span id="forkNote">继承整套造型、配饰和故事，另开一份草稿。</span>
-    <div><button id="editRecord">继续编辑原件</button><button id="fork" class="primary" data-icon="plus">以此为基准</button></div>
+    <span id="forkNote" role="status"></span>
+    <div>
+     <button id="editDetails" data-icon="story">名字与故事</button>
+     <button id="fork" class="primary" data-icon="edit">编辑形象</button>
+     <button id="editRecord" class="primary" data-icon="edit" hidden>编辑形象</button>
+    </div>
    </div>
   </div>
+ </div>
+</dialog>
+<dialog id="switchDraft" aria-labelledby="switchTitle">
+ <h2 id="switchTitle">切换角色前保存修改？</h2>
+ <p id="switchNote"></p>
+ <div>
+  <button id="discardDraft">放弃修改</button>
+  <button class="dismiss">返回</button>
+  <button id="keepDraft" class="primary">保存后切换</button>
  </div>
 </dialog>
 <dialog id="savePanel" aria-labelledby="saveTitle">
@@ -102,7 +123,7 @@
  </div>
  <div id="saveError" role="alert" hidden></div>
  <footer>
-  <span>保存在本机</span>
+  <span id="saveScope">保存在本机</span>
   <button id="duplicate">另存为新角色</button><button id="confirm" class="primary" data-icon="save">保存</button>
  </footer>
  <div id="discardStory" hidden>

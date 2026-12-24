@@ -1,11 +1,12 @@
 import {perception,volume} from './senses.js'
 import {samePlace,atGate,onEstate} from './grounds.js'
 import {nameOf} from './nature.js'
-import {socialEffect} from './relationships.js'
+import {affinity,socialEffect} from './relationships.js'
 
 const limit=64
 export const present=p=>p&&!p.absent&&!p.private
 export const distance=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.65)
+export const conversationRange=250
 export function witness(p,other){
   if(!present(p)||!present(other)||!samePlace(p,other))return false
   // Awareness at arm's length doesn't identify a speaker behind our back.
@@ -17,6 +18,7 @@ export function remember(s,id,about,text,kind='seen',task){
   const book=s.life.memories[id]??=[]
   book.unshift({day:s.day,minute:Math.floor(s.minute),about,text,kind,...(task?{task}:{})})
   if(book.length>limit)book.length=limit
+  return book[0]
 }
 export function sceneFact(s,world,p,description){
   remember(s,p.id,p.id,'我'+description,'self')
@@ -24,13 +26,17 @@ export function sceneFact(s,world,p,description){
     if(other!==p&&witness(other,p))remember(s,other.id,p.id,nameOf(p)+description,'seen',p.task)
   }
 }
-export function chat(s,a,b,text,reply=false){
+export function chat(s,a,b,text,reply=false,question){
   if(!present(a)||!present(b))return false
   const acrossGate=a.zone==='outside'&&atGate(b)||b.zone==='outside'&&atGate(a)
-  if(!acrossGate&&(!samePlace(a,b)||distance(a,b)>250))return false
-  remember(s,b.id,a.id,nameOf(a)+(reply?'回答我':'主动找我说过')+'「'+text+'」','received')
-  remember(s,a.id,b.id,(reply?'我回答了':'我找过')+nameOf(b)+'，说的是「'+text+'」',reply?'answered':'initiated')
+  if(!acrossGate&&(!samePlace(a,b)||distance(a,b)>conversationRange))return false
+  recordLine(s,a,b,text,reply,question)
   return true
+}
+function recordLine(s,a,b,text,reply,question){
+  const heard=remember(s,b.id,a.id,nameOf(a)+(reply?'回答我':'主动找我说过')+'「'+text+'」','received')
+  if(reply&&question)heard.dialogue={question,answer:text}
+  remember(s,a.id,b.id,(reply?'我回答了':'我找过')+nameOf(b)+'，说的是「'+text+'」',reply?'answered':'initiated')
 }
 export const hearingThreshold=.025
 export function audible(p,event,rangeScale=1){
@@ -39,6 +45,31 @@ export function audible(p,event,rangeScale=1){
   const [a,b]=onEstate(p.zone,p.x,p.y),[x,y]=onEstate(event.zone,event.x,event.y)
   const d=Math.hypot(a-x,(b-y)*1.65)/1250+wall
   return volume(d/rangeScale,event.type,p.nature?.hearing)
+}
+// Recognising words over kitchen noise takes more than hearing a sound.
+// Check the quieter speaker and the poorer ear too, before recording either line.
+function clearCall(from,to){
+  const noise=['cut','dishes','run'].includes(to.task)||to.running
+  const projection=.88+(from.nature?.talk??50)*.003
+  return audible(to,{type:'call',x:from.x,y:from.y,zone:from.zone},projection)>=(noise?.59:.49)
+}
+export function voiceMode(s,a,b,needsReply=true){
+  if(!s?.life||!present(a)||!present(b)||a===b||!samePlace(a,b)||a.zone==='outside'||
+     a.serving||b.serving||!s.people[a.id]?.home||!s.people[b.id]?.home)return
+  const gap=distance(a,b)
+  if(gap<=conversationRange)return 'near'
+  // Familiar people are more comfortable calling across the room. Keep
+  // voices down during sleeping hours, or when someone else has the floor.
+  if(s.minute<7*60||s.minute>=22*60||b.exchange||b.focus&&b.focus!==a)return
+  if(gap>340+5*affinity(s,a,b))return
+  if(clearCall(a,b)&&(!needsReply||clearCall(b,a)))return 'call'
+}
+export function quickExchange(s,a,b,question,answer){
+  const mode=voiceMode(s,a,b,answer!==undefined)
+  if(!mode)return
+  recordLine(s,a,b,question,false)
+  if(answer!==undefined)recordLine(s,b,a,answer,true,question)
+  return mode
 }
 export function sound(s,world,type,point,text,source){
   const event={type,text,x:point.x,y:point.y,zone:point.zone,source,at:s.minute,heard:[]}
@@ -51,6 +82,7 @@ export function sound(s,world,type,point,text,source){
   }
   s.life.cues.push(event)
   if(s.life.cues.length>10)s.life.cues.shift()
+  return event
 }
 
 export const signs={nod:'点两下头',turn:'先向左看，再回头',bow:'欠身行礼'}

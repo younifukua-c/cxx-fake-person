@@ -1,4 +1,4 @@
-import {usePlace,openPlace,group} from './place-input.mjs'
+import {usePlace,clickArt} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -60,11 +60,11 @@ try{
   const atBox=await position()
   assert.ok(atBox[0]<30)
 
-  await openPlace(p,'garden')
-  await group(p)
-  await p.locator('[data-do=life-choose-work-pick]').waitFor()
+  // Reaching the beds now opens the garden directly, after the walk.
+  await clickArt(p,'garden')
+  await p.locator('#garden canvas').waitFor({timeout:45000})
   await key('Escape')
-  await key('Escape')
+  await p.locator('#garden').waitFor({state:'detached'})
   assert.ok((await position())[0]>51)
   const after=await position()
   assert.ok(atBox[0]+17<after[0])

@@ -6,7 +6,7 @@ import {inReach} from '../core/interaction-range.js'
 const t=k=>msg('yard.'+k)
 export function yardWork(s,w,hooks,parcel){
   const hero=w.player.person
-  const shapes={pick:'leaf',water:'drop',straw:'leaf',wood:'axe',feed:'rice',eggs:'egg',latch:'lock'}
+  const shapes={straw:'leaf',wood:'axe',feed:'rice',eggs:'egg',latch:'lock'}
   function options(site){
     const jobs=duties(site).map(key=>{
       const reason=obstacle(s,hero,key)
@@ -18,7 +18,7 @@ export function yardWork(s,w,hooks,parcel){
     const manage=(id,shape)=>({id:'open-'+id,label:t(id),shape})
     if(site==='gate')return [...jobs,manage('map','map')]
     const result=[
-      {id:'chores',shape:site==='garden'?'sprout':site==='pen'?'feather':'hand',label:msg('place.'+site),children:jobs},
+      {id:'chores',shape:site==='pen'?'feather':'hand',label:msg('place.'+site),children:jobs},
       {id:'manage',shape:'book',label:msg(site==='barn'?'place.supplies':'place.manage'),
         children:[site==='barn'?manage('warehouse','crate'):manage('plots','expand'),manage('jobs','group')]}
     ]
@@ -42,7 +42,7 @@ export function yardWork(s,w,hooks,parcel){
     }
     if(w.player.perform(job.task,job.seconds,onDone)===false)return toast(t('away'))
     hero.active.chore=id
-    hero.target={garden:2.25,barn:-1.62,pen:-.74,gate:.39}[job.site]
+    hero.target={barn:-1.62,pen:-.74,gate:.39}[job.site]
   }
   return {options,start}
 }

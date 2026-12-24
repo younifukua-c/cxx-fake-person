@@ -1,3 +1,4 @@
+import {beardGrowth} from './follicles.js'
 // Each row is one starting cut. Individual overrides never change the other zones.
 export const zones={
  whiskers:['上唇',{none:'无',shadow:'青茬',brush:'自然八字',dense:'浓密',pencil:'细线',chevron:'人字',split:'分叉',curl:'上翘',trail:'下垂',walrus:'海象'}],
@@ -56,4 +57,4 @@ export const beardFields=[
  ['beardWarm','胡须色温','冷黑','栗棕'],['beardWave','胡须卷度','直顺','卷曲'],
  ...Object.values(localFields).flat()
 ]
-export const beardKeys=['beard','beardGrey','beardLength',...beardFields.map(([key])=>key)]
+export const beardKeys=['beard','beardGrey','beardLength',...[...beardFields,...beardGrowth].map(([key])=>key)]

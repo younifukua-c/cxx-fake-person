@@ -1,4 +1,4 @@
-import {witness,present} from './recollections.js'
+import {witness,present,distance,conversationRange,voiceMode} from './recollections.js'
 import {samePlace,atGate} from './grounds.js'
 import {resolveTension,tensions} from './temperament.js'
 import {socialEffect,recentActivities,disposition} from './relationships.js'
@@ -46,10 +46,32 @@ export function pranks(s,p){
 export function canMeet(hero,other){
   if(!present(hero)||!present(other)||hero===other||hero.serving||other.serving)return false
   if(other.zone==='outside')return atGate(hero)
-  return samePlace(hero,other)&&Math.hypot(hero.x-other.x,(hero.y-other.y)*1.65)<=250
+  return samePlace(hero,other)&&distance(hero,other)<=conversationRange
+}
+
+// Only short, public subjects. Personal matters, testimony, demonstrations
+// and physical contact keep their existing face-to-face checks.
+const briefTopics=new Set(['weather','food','warmth','shutDoor'])
+const publicTasks=new Set(['cut','stir','serve','carry','eat','dishes','tend','warm'])
+export function briefRemark(row){
+  return row.id==='life-news'||row.id==='social-'+row.key&&
+    (briefTopics.has(row.key)||row.key==='seen'&&publicTasks.has(row.task))
 }
 
 const recentActs=['clean','watch','warm','cut','stir','serve','carry','eat','dishes','tend','rest','look']
+// Resolve at speaking distance. A trip scheduled for later or a neighbour's
+// report cannot stand in for something the resident did today.
+export function dailyAnswer(s,hero,p){
+  const mode=voiceMode(s,hero,p)
+  if(!mode)return
+  const task=p.task==='listen'?p.seatTask:p.task
+  const activity=p.walking?'walk':recentActs.includes(task)?task:null
+  // Don't shout a personal memory across the room.
+  if(mode==='call')return {activity}
+  const last=s.life.memories[p.id]?.find(m=>m.kind==='self'&&m.about===p.id&&
+    m.day===s.day&&m.minute<=s.minute&&!m.text.startsWith('我说「'))
+  return {activity,recall:last?.text}
+}
 export function seenTask(hero,p){
   if(!witness(hero,p)||p.exchange||p.focus)return
   if(p.walking)return 'walk'
@@ -68,6 +90,7 @@ export function choicesFor(s,hero,p,{visit,follow,room=false,actions=false}={}){
       for(const action of recentActivities(s,hero,p))local('shared.'+action,['recent','daily'])
       add('life-chat',['recent'],{key:'chat'})
       add('life-news',['recent','daily'],{key:'news'})
+      local('shutDoor',['daily','lodge'])
       add('life-people',['daily'],{key:'people'})
       if(hero.nature.skills.verify||p.nature.skills.verify)add('life-pledge',['check','act','daily'],{key:'pledge'})
       const pair=[hero.id,p.id].sort().join('/')
@@ -103,9 +126,9 @@ export function choicesFor(s,hero,p,{visit,follow,room=false,actions=false}={}){
   return rows
 }
 
-// Resolve only on contact. A flinch is a human reaction, never a verdict.
+// A flinch is a human reaction, never a verdict.
 export function socialBeat(s,a,b,choice){
-  if(!canMeet(a,b))return
+  if(!canMeet(a,b)&&!(briefRemark(choice)&&voiceMode(s,a,b)))return
   const {key,task}=choice
   if(choice.step)return resolveTension(s,a,b,choice)
   if(key.startsWith('shared.')){
@@ -117,7 +140,7 @@ export function socialBeat(s,a,b,choice){
   if(reports.includes(key)&&!received(s,a).includes(key))return
   const prank=pranks(s,a).includes(key)
   const gesture=Object.hasOwn(gestures,key)
-  if(!prank&&!gesture&&!['radio','tv','warmth','roadNews','sleep','food','nextDay'].includes(key))return
+  if(!prank&&!gesture&&!briefTopics.has(key)&&!['radio','tv','roadNews','sleep','nextDay'].includes(key))return
   if(prank||gesture){
     const recent=prank&&b.lastScare!=null&&b.elapsed-b.lastScare<25
     const alert=(b.nature?.alert??50)>=65

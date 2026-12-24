@@ -1,9 +1,7 @@
-import {initial,sections,defaultParts,validate} from './schema.js'
+import {initial,validate} from './schema.js'
 import {createView} from './view.js'
 import {controls,clothesTab,jewelTab} from './controls.js'
-import {noAccessories} from './ornaments.js'
 import {shapeValues} from './jewel-fit.js'
-import {originals} from './clothes.js'
 import {icon} from './icons.js'
 import {sizeMessage} from './story.js'
 import {savePanel} from './story-editor.js'
@@ -14,7 +12,7 @@ import {allRegions,regions} from './anatomy.js'
 import {characterLibrary} from './library.js'
 import {castKeys} from './portraits.js'
 import {detailPanel} from './detail-panel.js'
-import {restoreLayer} from './detail-data.js'
+import {snapshot,restoreFields,restoreSection,shave} from './restore.js'
 import {optionalShape,recentFields} from './face-fields.js'
 
 const el=id=>document.getElementById(id)
@@ -28,12 +26,13 @@ function message(text){
 }
 let compatible,fieldSupport
 async function request(id='',data){
- if(data&&recentFields.some(([k])=>data.values[k])){
+ const fractional=data&&Object.values(data.values).some(n=>!Number.isInteger(n))
+ if(data&&(fractional||recentFields.some(([k])=>data.values[k]))){
    fieldSupport??=fetch('/studio-fields.json').then(r=>r.ok?r.json():[]).catch(()=>[])
    const fields=await fieldSupport
-   if(recentFields.some(([k])=>data.values[k]&&!fields.includes(k))){
+   if((fractional&&!fields.includes('skinGrain'))||recentFields.some(([k])=>data.values[k]&&!fields.includes(k))){
      fieldSupport=null
-     throw Error('此服务无法保存新造型参数，请导出草稿并在 127.0.0.1:2052 导入')
+     throw Error('此服务无法保存新造型参数，请导出草稿并在 127.0.0.1:2051 导入')
    }
  }
  // A pre-update service can still serve new JS from disk while validating
@@ -45,7 +44,7 @@ async function request(id='',data){
    }).catch(()=>false)
    if(!await compatible){
      compatible=null
-     throw Error('此服务版本过旧，请导出草稿并在 127.0.0.1:2052 导入')
+     throw Error('此服务版本过旧，请导出草稿并在 127.0.0.1:2051 导入')
    }
  }
  const response=await fetch('/characters'+(id?'/'+id:''),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
@@ -58,7 +57,7 @@ async function start(){
  for(const button of document.querySelectorAll('button[data-icon]'))button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon))
  const view=await createView(el('portrait'))
  // The saved story belongs to the record, never to a shape undo step.
- let data=initial(),id='',saved='',story,comparing=false,basis,restoredRole
+ let data=initial(),id='',saved='',story,comparing=false,basis,restoredRole,draftName
  try{
    const old=JSON.parse(localStorage.getItem(cache))
    if(old){
@@ -66,35 +65,44 @@ async function start(){
      ;({story,...data}=draft)
      id=old.id||''
      if(castKeys.includes(old.previewRole))restoredRole=old.previewRole
-     if(old.basis)basis=validate(old.basis,old.id)
+     if(old.basis)basis=snapshot(old.basis,old.id)
+     if(typeof old.draftName==='string')draftName=old.draftName
      if(old.saved)saved=JSON.stringify(validate(JSON.parse(old.saved),old.id))
    }
  }catch{message('载入初始造型')}
  if(id){
-   try{story=validate(await request(id)).story}
+   try{
+     const file=await request(id)
+     story=validate(file,id).story
+     basis=file.basis?snapshot(file.basis,id):basis??snapshot(file,id)
+   }
    catch{
      id='';saved=''
      message('未能读取角色原档，当前造型已作为独立草稿打开')
    }
  }
+ basis??=initial()
+ draftName??=basis.name
  const history=[],later=[]
  let checkpoint='',raf
  const apply=()=>{
    cancelAnimationFrame(raf)
-   raf=requestAnimationFrame(()=>view.apply(comparing?basis??{...initial(),parts:{...defaultParts,hair:'game'}}:data).catch(e=>message(e.message)))
+   raf=requestAnimationFrame(()=>view.apply(comparing?basis:data).catch(e=>message(e.message)))
  }
  const panel=controls((key,value)=>{
    if(key==='gender'&&value!==data.parts.gender){
      const female=value==='female'
      if(regions.every(([k])=>data.values[k]===(female?0:-100)))Object.assign(data.values,allRegions(female?-100:0))
-     if(value==='female'&&data.parts.beard==='ranger')data.parts.beard='clean'
-     if(value==='male'&&data.parts.beard==='clean')data.parts.beard='ranger'
+     if(female)shave(data)
    }
    if(key==='patrolLook'){
      Object.assign(data.parts,followCut,{beard:'patrol'})
      for(const field of beardKeys)data.values[field]=0
      Object.assign(data.values,patrolFeatures)
    }
+   else if(key==='restore')restoreFields(data,basis,value)
+   else if(key==='followCut')Object.assign(data.parts,followCut)
+   else if(key==='beard'&&value==='clean')shave(data)
    else if(key==='beard')Object.assign(data.parts,followCut,{beard:value})
    else if(key==='features')Object.assign(data.values,value)
    else if(key==='outfit'){
@@ -105,10 +113,6 @@ async function start(){
    else if(key==='jewels'||key==='jewelSet'){
      Object.assign(data.parts,value)
      if(key==='jewelSet')data.fitting=shapeValues()
-   }
-   else if(key==='restoreFit'){
-     const defaults=shapeValues(basis?.fitting)
-     for(const slot of value)data.fitting[slot]=defaults[slot]
    }
    else data.parts[key]=value
    commit();panel.render(data,true);apply()
@@ -126,14 +130,14 @@ async function start(){
    }
    if(['palm','palmDetail','finger'].includes(name)&&el('fit').getAttribute('aria-pressed')!=='true')await switchFit()
    view.frame(name)
- },view.clearHair,()=>basis?.values,detailPanel(view,apply,commit,message))
+ },view.clearHair,()=>basis,detailPanel(view,apply,commit,message))
  function status(){
    el('state').textContent=saved===JSON.stringify(data)?'已保存':'本地草稿'
-   el('compare').title=basis?'按住查看底稿「'+basis.name+'」':'按住看基础模型'
-   el('reset').title=basis?'还原到底稿「'+basis.name+'」':'还原初始造型'
+   el('compare').title='按住查看底稿「'+basis.name+'」'
+   el('reset').title='全部还原到「'+basis.name+'」，保留当前名字和故事'
    el('undo').disabled=!history.length
    el('redo').disabled=!later.length
-   try{localStorage.setItem(cache,JSON.stringify({data,id,saved,basis,previewRole:el('previewRole').value,story:id?undefined:story}))}
+   try{localStorage.setItem(cache,JSON.stringify({data,id,saved,basis,draftName:id?undefined:draftName,previewRole:el('previewRole').value,story:id?undefined:story}))}
    catch{message('浏览器未能保存草稿，请使用保存角色')}
  }
  function commit(){
@@ -144,21 +148,24 @@ async function start(){
    }
    checkpoint=after;status()
  }
- function load(next,record='',inherit=true){
+ function load(next,record='',source=next){
    ;({story,...data}=validate(next))
-   basis=inherit?validate(data):undefined
+   basis=snapshot(source,record)
+   draftName=data.name
    id=record;saved=id?JSON.stringify(data):''
    checkpoint='';history.length=later.length=0
    el('name').value=data.name
    setCoat(false)
    el('fit').classList.remove('on')
    el('fit').setAttribute('aria-pressed','false')
-   el('fit').lastChild.textContent='训练服'
+   el('fit').lastChild.textContent='看体型'
+   el('poseLabel').textContent='日常着装'
    el('coat').hidden=false
    setBow(false)
    nod.hidden=false
    panel.render(data);panel.open(0);showReference(data);commit();apply()
-   if(inherit&&!record)message('已另开草稿，可按住对比查看底稿')
+   switchFit().catch(e=>message(e.message))
+   if(!record)message('已另开草稿，可按住对比查看底稿')
  }
  function swap(from,to){
    if(!from.length)return
@@ -168,24 +175,11 @@ async function start(){
  }
  bind('undo',()=>swap(history,later));bind('redo',()=>swap(later,history))
  bind('clear',()=>{
-   const i=panel.section(),source=basis??initial()
-   if(i===7)data.values.palmSeed=source.values.palmSeed
-   if(i===4||i===3&&panel.beardMode())restoreLayer(data,source,i===3)
-   if(i===4){if(source.maps)data.maps={...source.maps};else delete data.maps}
-   function restoreParts(keys){
-     for(const key of keys)data.parts[key]=source.parts[key]
-   }
-   if(i===clothesTab)restoreParts(Object.keys(originals))
-   else if(i===jewelTab){restoreParts(Object.keys(noAccessories));data.fitting=shapeValues(source.fitting)}
-   else if(i===3){
-     for(const [key] of sections[3][2])if(beardKeys.includes(key)===panel.beardMode())data.values[key]=source.values[key]
-     restoreParts(panel.beardMode()?['beard',...Object.keys(followCut)]:['hair'])
-   }
-   else for(const [k] of sections[i][2])data.values[k]=source.values[k]
-   restoreParts(({1:['iris'],4:['skin','pigment','texture']}[i]||[]))
-   commit();panel.render(data);apply()
+   try{restoreSection(data,basis,panel.section(),panel.beardMode())}
+   catch(e){message(e.message);return}
+   commit();panel.render(data,true,true);apply()
  })
- bind('reset',()=>{data={...validate(basis??initial()),name:data.name};commit();panel.render(data);apply();view.frame(panel.section()===clothesTab?'full':'face')})
+ bind('reset',()=>{data={...snapshot(basis),name:data.name};commit();panel.render(data);apply();view.frame([5,clothesTab].includes(panel.section())?'full':'face')})
  el('name').onchange=e=>{data.name=e.target.value.trim()||data.name;e.target.value=data.name;commit()}
  const compare=el('compare')
  const toggle=on=>{
@@ -227,7 +221,7 @@ async function start(){
  if(restoredRole)el('previewRole').value=restoredRole
  el('previewRole').onchange=status
  options('views',{front:'正面',left:'斜侧',side:'侧面',back:'背面',face:'面部',torso:'半身',hand:'手部',feet:'脚部',full:'全身'},view.frame)
- options('lightMenu',{studio:'棚拍柔光',sun:'自然日光',rain:'雨夜门廊',fire:'壁炉暖光'},(k,n)=>{
+ options('lightMenu',{studio:'棚拍柔光',window:'窗边侧光',twilight:'左侧暗调',softbox:'右侧柔光',sun:'自然日光',rain:'雨夜门廊',fire:'壁炉暖光'},(k,n)=>{
    view.light(k);el('lightBtn').lastChild.textContent=n;el('lightMenu').hidden=true
  })
  bind('lightBtn',()=>el('lightMenu').hidden=!el('lightMenu').hidden)
@@ -257,7 +251,8 @@ async function start(){
      const active=await view.toggleFit()
      btn.classList.toggle('on',active)
      btn.setAttribute('aria-pressed',String(active))
-     btn.lastChild.textContent=active?'返回原服':'训练服'
+     btn.lastChild.textContent=active?'穿回衣服':'看体型'
+     el('poseLabel').textContent=active?'展臂素模':'日常着装'
      el('coat').hidden=active
      setBow(false)
      nod.hidden=active
@@ -270,15 +265,24 @@ async function start(){
    link.download=data.name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
  })
  document.querySelectorAll('.dismiss').forEach(b=>b.onclick=()=>b.closest('dialog').close())
- const browse=characterLibrary(view,request,()=>data,load)
+ function current(){
+   const dirty=(saved||JSON.stringify({...basis,name:draftName}))!==JSON.stringify(data)
+   return {id,data,dirty}
+ }
+ const browse=characterLibrary(view,request,current,load,editDetails,beforeSwitch)
+ let study=new URLSearchParams(location.search).get('study')
  bind('library',()=>{
    if(el('fit').disabled)return
    toggle(false);cancelAnimationFrame(raf)
-   return browse()
+   const target=study
+   study=null
+   return browse(target)
  })
  async function save(copy,details={story}){
    const next=validate({...data,...details})
-   const record=await request(copy?'':id,next)
+   const source=copy&&saved?JSON.parse(saved):basis
+   const record=await request(copy?'':id,{...next,basis:source})
+   basis=source
    ;({story,...data}=next)
    id=record.id;el('name').value=data.name
    panel.render(data,true)
@@ -286,10 +290,57 @@ async function start(){
    message('角色已保存在本机')
  }
  let showSave
- bind('save',()=>{
+ function editor(title,text,canCopy,options){
    showSave??=savePanel(save)
-   showSave(data.name,story,Boolean(id))
+   showSave(title,text,canCopy,options)
+ }
+ bind('save',()=>editor(data.name,story,Boolean(id)))
+ // A text edit applies to the selected file, independently of the live
+ // studio draft. Never submit unsaved shape changes with a library rename.
+ function editDetails(record,afterSave){
+   const active=!!record.id&&record.id===id
+   editor(active?data.name:record.doc.name,record.doc.story,false,{
+     title:'名字与背景故事',
+     scope:record.id?'仅更新名字和背景故事':'保留内置底稿，加入「我的角色」',
+     action:record.id?'保存资料':'保存为我的角色',
+     async write(copy,details){
+       if(record.id){
+         const file=await request(record.id)
+         if((record.at&&file.at!==record.at)||JSON.stringify(validate(file,record.id))!==JSON.stringify(record.doc)){
+           throw Error('此角色已在别处修改。请先复制本次文字，再重新打开角色。')
+         }
+       }
+       const doc=validate({...record.doc,...details},record.id)
+       const source=record.basis??snapshot(record.doc,record.id)
+       const savedRecord=await request(record.id,{...doc,basis:source})
+       if(active){
+         const {story:updated,...stored}=doc
+         story=updated
+         data.name=el('name').value=doc.name
+         saved=JSON.stringify(stored)
+         commit()
+       }
+       return {...savedRecord,doc,basis:source}
+     },
+     afterSave
+   })
+ }
+ bind('editInfo',()=>{
+   if(id)editDetails({id,basis,doc:{...JSON.parse(saved),story}},()=>message('名字和背景故事已更新'))
+   else editor(data.name,story,false,{title:'名字与背景故事',scope:'当前形象和资料将加入「我的角色」',action:'保存角色'})
  })
+ function beforeSwitch(next){
+   if(!current().dirty){next();return}
+   const dialog=el('switchDraft')
+   el('switchNote').textContent='「'+data.name+'」还有未保存的修改。放弃后无法恢复这些修改。'
+   bind('discardDraft',()=>{dialog.close();next()})
+   bind('keepDraft',()=>{
+     dialog.close()
+     editor(data.name,story,Boolean(id),{afterSave:next})
+   })
+   dialog.showModal()
+   el('keepDraft').focus()
+ }
  bind('preview',async()=>{
    const tab=window.open('about:blank','_blank')
    try{
@@ -312,7 +363,19 @@ async function start(){
  commit();panel.render(data)
  await view.apply(data)
  const target=new URLSearchParams(location.search).get('view')
+ if(!['wardrobe','boots','shirt','library'].includes(target)){
+   try{await switchFit()}catch(err){message(err.message)}
+ }
+ if(!target||['shoulders','shoulderHigh','shoulderRear','axilla'].includes(target)){
+   panel.open(5)
+   view.frame(target==='shoulders'?'shoulderFront':target||'arms',true)
+   if(target&&target!=='shoulders')el('s-clavicleY').closest('.row').previousElementSibling.scrollIntoView({block:'start'})
+ }
  if(target==='wardrobe')panel.open(clothesTab)
+ if(target==='boots'){
+   panel.open(clothesTab)
+   el('assets').querySelector('[data-slot="boots"]').click()
+ }
  if(target==='accessories')panel.open(jewelTab)
  if(target==='library'){
    const url=new URL(location.href)
@@ -323,15 +386,30 @@ async function start(){
  if(target==='story')el('save').click()
  if(target==='beard')panel.open(3,true)
  if(target==='eyes')panel.open(1)
+ if(target==='brows'||target==='whiskers'){
+   const brow=target==='brows'
+   panel.open(brow?1:3,!brow)
+   view.frame(brow?'eyes':'beard',true)
+   el('growthShelf').scrollIntoView({block:'start'})
+ }
+ if(target==='lashes'){
+   panel.open(1)
+   view.frame('lashDetail',true)
+   el('lashShelf').scrollIntoView({block:'start'})
+ }
  if(target==='mouth')panel.open(2)
  if(target==='skin')panel.open(4)
  if(target==='shape'){panel.open(0);view.frame('portraitDetail',true)}
+ if(target==='samples'){panel.open(0);el('studyParts').open=true;view.frame('likeness',true)}
  if(target==='mass')panel.open(5)
- if(target==='neck'){panel.open(5);view.frame('neck',true)}
+ if(target==='neck'||target==='neckSide'){
+   panel.open(5)
+   view.frame(target,true)
+   el('s-neck').closest('.row').previousElementSibling?.scrollIntoView({block:'start'})
+ }
  if(target==='shirt'){panel.open(5);setCoat(true);view.frame('chest',true);view.frame('left',true)}
  if(['hand','palm','palmDetail','finger','feet','body'].includes(target)){
    try{
-     await switchFit()
      panel.open(['hand','palm','palmDetail','finger'].includes(target)?7:5)
      view.frame(target==='body'?'full':target,true)
    }catch(err){message(err.message)}

@@ -13,7 +13,7 @@ const guides={
     sleeve:[[-187,278,82,6,315,7],[-84,244,75,11,309,12],[-29,222,76,11,303,12],[17,214,74,11,303,12]],
     thigh:[[-318,397,38,22,299,24],[-188,343,34,29,306,30],[-81,291,35,29,305,33],[62,255,25,22,305,29]],
     calf:[[-214,537,42,18,281,22],[-172,524,42,22,284,25],[-111,474,41,22,289,25],[25,377,35,23,304,25]],
-    boot:[[-90,608,47,20,306,49],[-35,586,43,18,300,39],[10,561,43,17,287,23],[103,533,42,19,287,20]]
+    bootColor:0x723e2d
   },
   amber:{
     art:'trail-clothes',centres:[114,511],direction:1,
@@ -23,7 +23,7 @@ const guides={
     sleeve:[[-186,294,82,13,315,16],[-66,241,82,13,305,18],[36,202,76,15,303,21]],
     thigh:[[-325,413,37,29,305,33],[-125,351,35,29,312,36],[68,346,35,29,312,36]],
     calf:[[-215,527,40,23,286,27],[-122,471,39,26,295,28],[24,386,37,25,311,31]],
-    boot:[[-89,598,43,21,308,47],[-30,578,41,18,299,34],[90,521,40,19,289,22]]
+    bootColor:0x734831
   }
 }
 function houseGuide(id){
@@ -36,7 +36,7 @@ function houseGuide(id){
     sleeve:[[-187,308,79,10,295,11],[-71,256,79,11,303,14],[35,215,75,11,308,14]],
     thigh:[[-330,438,34,21,299,28],[-162,hem+28,34,21,302,26],[65,hem+24,34,20,301,27]],
     calf:[[-208,560,45,16,317,19],[-136,514,44,19,311,24],[21,412,35,20,299,21]],
-    boot:[[-89,611,46,18,300,40],[-36,596,45,16,310,28],[95,ranger?559:568,44,16,316,18]]
+    bootColor:mother?0x593532:0x58372c
   }
 }
 function weave(map){
@@ -60,7 +60,7 @@ function weave(map){
         float clean=1.-smoothstep(.059,.147,min(interior.r,interior.b)-interior.g);
         vec3 cleanCloth=mix(vec3(.068,.033,.03),interior,clean);
         clothSample.rgb=mix(clothSample.rgb,cleanCloth,edgeFade);
-        // The lower part of the sheet contains dark trousers and boots.
+        // The lower part of the sheet contains dark trousers.
         // Filter residual pink in their side views without muting plum tops.
         float trouserSpill=min(clothSample.r,clothSample.b)-clothSample.g;
         float lower=1.-smoothstep(.48,.54,vMapUv.y);
@@ -85,7 +85,7 @@ export async function wardrobe(ids,amber){
     if(!texture.image)throw Error('衣料图集未完成 '+guide.art)
     texture.anisotropy=4
     const fabric=weave(texture)
-    outfits[id]={amber:id==='gu'&&amber,cut:(parent,key,rings,sign=0,fold=.036)=>{
+    outfits[id]={amber:id==='gu'&&amber,bootColor:guide.bootColor,cut:(parent,key,rings,sign=0,fold=.036)=>{
       const garment=form(parent,fabric,rings,fold)
       const uv=[],projection=[]
       const [front,back]=guide.centres

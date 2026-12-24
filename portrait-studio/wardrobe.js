@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {closet,originals} from './clothes.js'
 import {fabricShader} from './textiles.js'
 import {shirtCollar} from './shirt-collar.js'
+import {tailorShell} from './coat-cut.js'
 import {form,joint,mesh,topology,seam} from '/src/render/sculpt.js'
 
 // Raised folds and collar rolls share the jacket's transform so removing the
@@ -27,10 +28,9 @@ function neckwear(outer){
  }
  // A ribbed collar settles lower over the breastbone and folds back into
  // the garment. Leave the back high enough to surround the nape.
- const roll=form(group,base,[[283,56,61,15,0,-14],[307,70,79,11,0,-12],
-   [328,71,76,9,0,-9],[338,67,72,8,0,-11],[343,69,72,8,0,-10],
-   [357,67,69,7,0,-11],[368,64,65,7,0,-12],[372,61,62,7,0,-12],
-   [373,57,57,8,0,-12],[368,51,53,9,0,-12],[353,46,46,9,0,-9]],.03,96)
+ const roll=form(group,base,[[303,51,55,7,0,-14],[328,63,66,8,0,-11],
+   [343,63,64,7,0,-10],[360,60,61,6,0,-11],[366,58,59,6,0,-12],
+   [368,55,56,6,0,-12],[364,50,51,6,0,-13],[344,47,49,6,0,-13]],.012,96)
  const hood=form(group,base,[[279,62,82,4,0,4],[300,83,95,6,0,7],
    [321,94,93,2,0,6],[337,94,92,0,0,5],[350,96,92,-1,0,4],[366,87,88,-3,0,-3],
    [382,83,79,-1,0,-13],[388,72,69,0,0,-16],[373,56,49,7,0,-12]],.025,96)
@@ -51,7 +51,7 @@ function neckwear(outer){
    zip.value=+(hood.visible||id==='forest'||id==='track')
    lapels.visible=id==='mariner'||id==='city'
    roll.visible=!hood.visible&&!['hearth','plum'].includes(id)
-   roll.scale.y=['racer','forest','campus','track'].includes(id)?.975:1
+   roll.scale.y=['racer','forest','campus','track'].includes(id)?.976:1
    base.color.copy(dye).multiplyScalar(id==='nordic'?.91:.72)
    base.roughness=['racer','storm'].includes(id)?.48:.86
  }
@@ -87,8 +87,8 @@ function bindSlot(items,slot){
    for(const {o,stock,mat} of swaps){
      if(mat.isMeshPhongMaterial){
        const shiny=['racer','black','oxblood','alpine','storm','sienna','polar'].includes(id)
-       mat.shininess=shiny?36:12
-       mat.specular.setHex(shiny?0x484141:0x141414)
+       mat.shininess=shiny?slot==='jacket'?24:36:12
+       mat.specular.setHex(shiny?slot==='jacket'?0x302927:0x484141:0x141414)
      }
      o.material=id===originals[slot]?stock:mat
    }
@@ -108,23 +108,25 @@ export function dressPreview(spine,pelvis,neck){
    return path
  }
  pelvis.traverse(o=>{
+   if(o.userData.styleBoot)boots.push(o.userData.styleBoot)
    if(!o.isMesh||!o.material.map)return
    const path=ancestors(o)
    if(path.includes(neck)||path.some(p=>['hand','pack'].includes(role(p))))return
    if(o.geometry.attributes.tailoring){
-     if(path.some(p=>role(p)==='shoe'))boots.push([o,5,false])
-     else if(path.some(p=>role(p)==='leg'))trousers.push([o,4,false])
+     if(path.some(p=>role(p)==='leg'))trousers.push([o,4,false])
      else if(path.some(p=>role(p)==='coat'))jacket.push([o,o===tunic?1:2,o===tunic])
    }else if(o.material===shirt.material)lining.push([o,3,o===shirt])
  })
  const cut=neckwear(outer)
  const collar=shirtCollar(outer)
- const options={jacket,lining,trousers,boots}
- const set={}
+ const options={jacket,lining,trousers}
+ if(boots.length!==2)throw Error('缺少左右靴绑定')
+ const set={boots:id=>boots.forEach(apply=>apply(id,closet.boots[id][2]))}
  for(const [id,items] of Object.entries(options)){
    if(!items.length)throw Error('缺少服装绑定 · '+id)
    set[id]=bindSlot(items,id)
  }
+ tailorShell(tunic.geometry)
  let previous={}
  return parts=>{
    for(const [slot,apply] of Object.entries(set)){

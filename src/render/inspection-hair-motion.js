@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {earShader,earClearance} from './inspection-ear-clearance.js'
 
 // Measure the worn surface in spine space. Each row holds the depth at
 // four distances from the centreline. Take the outer of the two sides so
@@ -49,8 +50,9 @@ function profile(root,space,out,skip){
 // A fixed root and a progressively freer span let wet tips fall behind
 // the neck. The soft envelope follows the upper back under the collar.
 export const drapeShader=`
+  ${earShader}
   uniform mat4 strandToChest,chestToStrand;
-  uniform vec3 strandLag;
+  uniform vec3 midLag,tipLag;
   uniform vec4 clothDepth[${rows}];
   uniform float clothTop,bedroll;
   float clearanceAt(vec3 q){
@@ -61,23 +63,37 @@ export const drapeShader=`
     int j=min(int(u),2);
     return mix(row[j],row[j+1],u-float(j));
   }
-  vec3 hangingStrand(vec3 p,float along,float trailing){
+  vec3 garmentDrape(vec3 p,float along,float trailing,float bundle){
     float back=1.-smoothstep(-64.,12.,p.z);
     float side=smoothstep(48.,86.,abs(p.x))*(1.-smoothstep(-6.,41.,p.z));
     float loose=max(back,side)*smoothstep(.02,.31,along);
-    float drop=max(0.,52.-p.y);
+    float spill=smoothstep(.06,.76,trailing);
+    float start=52.+spill*(34.+bundle*12.);
+    float drop=max(0.,start-p.y);
     if(drop*loose<.001)return p;
+    // Gravity and the two damped rotations act before either contact.
+    // A lock leaves the scalp tangentially. Its lighter end settles last.
+    float flex=smoothstep(0.,103.,drop)*smoothstep(.06,.78,along);
+    float endWeight=smoothstep(.42,1.,along+.07*bundle)*(.4+.6*trailing);
+    vec3 lag=mix(midLag,tipLag,endWeight);
+    p+=cross(lag,p-vec3(0.,96.,-24.))*flex*loose*(.91+.17*bundle);
+    float curl=sin(drop*.034+2.2*bundle);
+    p.xz+=vec2(3.6*curl,2.4*bundle)*spill*loose*smoothstep(0.,85.,drop);
     vec3 onBody=(strandToChest*vec4(p,1.)).xyz;
     vec3 axis=strandToChest[1].xyz;
     vec3 up=normalize(vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y));
-    vec3 hanging=mat3(strandToChest)*normalize(up+strandLag);
+    vec3 hanging=mat3(strandToChest)*up;
     // Ease the tangent out of the scalp instead of pivoting the entire lock.
-    float arc=drop-24.*(1.-exp(-drop/24.));
+    float radius=24.+spill*(23.+8.*bundle);
+    float arc=drop-radius*(1.-exp(-drop/radius));
     vec3 bent=onBody+(axis-hanging)*arc*.97;
     vec3 q=mix(onBody,bent,loose);
     // Apply contact *after* the loose/root blend. Scaling a correction by
     // strand length lets shorter layers emerge through the top of the roll.
-    float reach=1.-smoothstep(clothTop+5.,clothTop+69.,q.y);
+    // A high collar can reach ear level. Ease into its contact field
+    // instead of pulling one end of a temple segment across the ear.
+    float reach=smoothstep(0.,46.+spill*(33.+6.*bundle),drop)*
+      (1.-smoothstep(clothTop+5.,clothTop+69.+spill*20.,q.y));
     float rear=1.-smoothstep(-29.,14.,p.z);
     float sideFall=side*trailing*(1.-rear);
     float freeEnd=smoothstep(.0,.135,along);
@@ -85,7 +101,6 @@ export const drapeShader=`
     // them all to its back edge used to stretch the nape into a shelf.
     // Let the short ends curl up and only drape long lengths over the roll.
     float backWeight=1.-smoothstep(-47.,17.,p.z);
-    float spill=smoothstep(.06,.76,trailing);
     float rest=reach*freeEnd*backWeight*(1.-spill);
     float rim=clothTop+4.-.11*abs(q.x)+2.6*sin(.14*p.x+.018*p.y);
     float rise=rim-q.y;
@@ -98,13 +113,16 @@ export const drapeShader=`
       // Side locks first travel around the ear, outside the raised roll,
       // then down over the shoulder. Do not drag the temples straight back.
       float flank=smoothstep(39.,70.,abs(q.x))*(1.-smoothstep(30.,98.,-p.z));
-      q.x+=sign(p.x)*contact*flank*26.;
+      // Let the back locks narrow again past the shoulder, with a few
+      // separate tips rather than a squared-off curtain.
+      float tail=smoothstep(.66,1.,along);
+      q.x+=sign(p.x)*contact*flank*(16.+4.*bundle-7.*tail);
       float depth=clearanceAt(q)-flank*max(0.,q.y-clothTop+54.)*.57;
       float gap=q.z+depth+6.;
       // Leave air in the curls rather than flattening every point onto
       // the same plane. A soft maximum keeps the tangent continuous.
       q.z-=contact*(.5*(gap+sqrt(gap*gap+64.))+
-        7.*smoothstep(0.,64.,gap)+2.*sin(p.x*.31+p.y*.052));
+        (7.+3.*bundle)*smoothstep(0.,64.,gap)+2.*sin(p.x*.12+p.y*.038+bundle));
       // Long tips rest on the bedroll before spilling over its far side.
       float fold=max(0.,371.-q.y)*bedroll*contact;
       float over=min(fold,clamp(211.+q.z,0.,122.));
@@ -113,16 +131,40 @@ export const drapeShader=`
     }
     return (chestToStrand*vec4(q,1.)).xyz;
   }
+  vec3 hangingStrand(vec3 p,float along,float trailing,float bundle){
+    return aroundEar(garmentDrape(p,along,trailing,bundle),along);
+  }
+  vec3 hangingStrand(vec3 p,float along,float trailing){
+    return hangingStrand(p,along,trailing,0.);
+  }
 `
 
-export function strandFrames(head){
+// Small-angle response to a change in head orientation. Solve the damped
+// oscillator analytically so the decay does not depend on the frame rate.
+function swing(decay,frequency,limit){
+  const angle=new T.Vector3(),speed=new T.Vector3(),start=new T.Vector3()
+  function advance(delta,dt){
+    start.copy(angle).add(delta).clampLength(0,limit)
+    const e=Math.exp(-decay*dt),c=e*Math.cos(frequency*dt),s=e*Math.sin(frequency*dt)/frequency
+    angle.copy(start).multiplyScalar(c+decay*s).addScaledVector(speed,s)
+    speed.multiplyScalar(c-decay*s).addScaledVector(start,-(decay*decay+frequency*frequency)*s)
+  }
+  function reset(){angle.setScalar(0);speed.setScalar(0)}
+  return {angle,advance,reset}
+}
+
+export function strandFrames(head,surface){
+  const ears=earClearance(surface)
   const forward=new T.Matrix4(),inverse=new T.Matrix4()
-  const up=new T.Vector3(),lastUp=new T.Vector3(),lag=new T.Vector3()
-  const uniforms={strandToChest:{value:forward},chestToStrand:{value:inverse},
-    strandLag:{value:lag},clothDepth:{value:new Float32Array(rows*4)},clothTop:{value:0},bedroll:{value:0}}
+  const orientation=new T.Quaternion(),prior=new T.Quaternion(),delta=new T.Quaternion()
+  const turn=new T.Vector3(),mid=swing(14,11,.055),tip=swing(8,9,.105)
+  const uniforms={...ears.uniforms,strandToChest:{value:forward},chestToStrand:{value:inverse},
+    midLag:{value:mid.angle},tipLag:{value:tip.angle},
+    clothDepth:{value:new Float32Array(rows*4)},clothTop:{value:0},bedroll:{value:0}}
   const jacket=new Float32Array(rows*4),shirt=new Float32Array(rows*4)
   let lastTime,lastGarment,revision,cut,jacketTop,shirtTop
   function update(){
+    ears.update()
     forward.multiplyMatrices(head.parent.matrix,head.matrix)
     inverse.copy(forward).invert()
     const {poseTime,posePaused}=head.parent.userData
@@ -142,16 +184,18 @@ export function strandFrames(head){
       uniforms.clothTop.value=T.MathUtils.lerp(jacketTop,shirtTop,release)
       uniforms.bedroll.value=pack?.visible?1-release:0
     }
-    const m=head.matrixWorld.elements
-    up.set(m[1],m[5],m[9]).normalize()
+    head.getWorldQuaternion(orientation)
     const dt=poseTime-lastTime
     // Integrate once per simulation tick, including when the renderer
     // submits a second pass. Pausing or seeking must not produce a kick.
-    if(posePaused)lag.setScalar(0)
-    else if(dt>0&&dt<.18){
-      lag.add(lastUp).sub(up).multiplyScalar(Math.exp(-dt/.094)).clampLength(0,.105)
-    }else if(dt!==0||!up.equals(lastUp))lag.setScalar(0)
-    lastUp.copy(up)
+    if(!posePaused&&dt>0&&dt<.18){
+      delta.copy(orientation).invert().multiply(prior)
+      turn.set(delta.x,delta.y,delta.z).multiplyScalar(delta.w<0?-2:2)
+      mid.advance(turn,dt);tip.advance(turn,dt)
+    }else if(dt!==0||!orientation.equals(prior)){
+      mid.reset();tip.reset()
+    }
+    prior.copy(orientation)
     lastTime=poseTime
   }
   return {uniforms,update}

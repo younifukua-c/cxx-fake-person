@@ -12,6 +12,7 @@
 body[data-view=room] #line {bottom:4.55cqw;font-size:clamp(12px,1.3cqw,26px)}
 body:has(#choices:not([hidden])) #line {max-width:57%;left:36%}
 #line b {
+  white-space:nowrap;
   display:flex;align-items:center;justify-content:center;gap:.42em;
   color:#e2c799;font:600 1.07em/1.3 var(--type);letter-spacing:.07em;
   margin:0 auto .16em;text-shadow:0 1px 5px #000,0 0 12px #261601;

@@ -36,6 +36,7 @@ export const sites={
   indoor:{label:'卫生间',at:[1214,526],iconAt:[1390,315]},
   home:{label:'回大厅',at:door.yard,iconAt:[503,403]},
   shed:{label:'外厕',at:[213,559]},
+  well:{label:'石岸水井',at:[753,277],face:-2.04,iconAt:[681,153]},
   garden:{label:'菜畦',at:[432,652]},
   barn:{label:'谷棚',at:[940,284],iconAt:[935,136]},
   pen:{label:'鸡鸭与牛',at:[1188,370],iconAt:[1318,253]},
@@ -43,6 +44,7 @@ export const sites={
 }
 // Hit the painted object itself, including when its caption is off screen.
 const buildings=[
+  ['well',624,113,735,247],
   ['shed',34,362,201,555],
   ['barn',750,75,1081,235],['pen',1210,110,1615,292],
   ['gate',1241,398,1498,680],['gate',1058,477,1169,576]

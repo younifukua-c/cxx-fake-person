@@ -7,7 +7,7 @@
 .face-studies button:hover,.brushes button:hover{background:#ffffff0b}
 .face-studies small,.brush-settings small{font-size:11px;color:#a9b1bc}
 .paint-panel{padding-bottom:14px;border-bottom:1px solid var(--line)}
-.paint-panel .label{margin:14px 0 10px}
+.paint-panel .label{margin:14px 0 10px;flex-wrap:wrap}
 .brushes button{font-size:13px;padding:7px 3px;border-color:var(--line);flex:1}
 .brushes button[aria-pressed=true],.face-studies button.on{background:#e3bd8014;color:var(--accent);border-color:#e3bd8066}
 .brush-settings label{gap:9px;margin-top:10px}

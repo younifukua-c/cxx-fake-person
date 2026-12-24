@@ -5,6 +5,7 @@ import {seats} from './furniture.js'
 // geometrically until both feet support the body again.
 const sitSeconds=.74,standSeconds=.54,settleSeconds=.15
 export function sit(p,job){
+  p.seatGoal=null
   p.seat=job.seat
   p.seatTask=job.seat?job.action:null
   p.seatContact=seats[job.seat]

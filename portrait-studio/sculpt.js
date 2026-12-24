@@ -1,6 +1,10 @@
 import * as T from '/three/three.module.js'
 import {handControls} from './hands.js'
+import {fitHem,armClearance} from './arm-clearance.js'
+import {armShape} from './arm-shape.js'
+import {easeFor,tailorSleeve,elbowJoin} from './coat-cut.js'
 import {throatRelief} from '/src/render/inspection-neck.js'
+import {levelAnkle,fitBoot} from '/src/render/footwear.js'
 
 const bell=(x,y=0)=>Math.exp(-(x*x+y*y))
 const ramp=T.MathUtils.smoothstep
@@ -39,7 +43,7 @@ function relaxWaist(geometry,mass){
  geometry.computeBoundingSphere()
 }
 
-// The same warp binds lids, eyebrow roots and stubble to the portrait.
+// Eyebrows, lashes and whiskers sample this surface after each edit.
 // Move both orbital globes together with their sockets.
 export function sculptFace(face,eyes,v,shape){
  const relaxed=shape.blend(v)
@@ -47,7 +51,7 @@ export function sculptFace(face,eyes,v,shape){
  const track=Math.abs(v.boneOrbit)*shape.eyeSpacing[+(v.boneOrbit>0)]
  function socket(x,y,z,s){
    const dx=Math.abs(x)-33
-   return [x+s*(v.spacing*5+dx*v.eyeSpan*.155),
+   return [x+s*(v.spacing*5+dx*(v.eyeSpan*.155+.103*Math.max(0,v.eyeSpan)**2)),
     y+v.eyeHeight*6+v.tilt*dx*.18+s*v.eyeBias*2.8,z-v.depth*4]
  }
  deform(eyes,(p,i,x,y,z)=>{
@@ -136,7 +140,47 @@ export function sculptFace(face,eyes,v,shape){
    // anchored. Remove its displacement on closure to keep the lids touching.
    const aperture=eyelid*(v.eyeOpen*(dy-1)*.57+(upper*v.lidTop-(1-upper)*v.lidBase)*2.4+
      v.lidPeak*dx*dy*.043)+edge*(dy-1)*(.48*opening-.36*tipShape)
-   const lift=3.85*Math.tanh(aperture/3.85)
+   // +X is the sitter's left. Use rest coordinates for the side even
+   // when the bridge or mouth is moved across the centre line.
+   const upperSide=s>0?v.lidLiftLeft:v.lidLiftRight
+   const lowerSide=s>0?v.lowerLidLeft:v.lowerLidRight
+   const localLid=2.45*eyelid*(upper*upperSide+(1-upper)*lowerSide)*bell(dx/14)
+   // The inspection pose already squints. Use the unblended lid row for
+   // additional travel: a hooded eye can have a low opening even when its
+   // upper rim is below the globe centre. Keep the canthi stationary.
+   const row=y-offset[i*3+1]*relaxed
+   const top=ramp(row,79.6,83.5)
+   const gain=ramp(v.eyeOpen,.15,1)
+   const fan=bell(dx/15.7,(row-82)/11.4)*mask
+   const extra=fan*gain*(top*(2.15+1.6*Math.max(0,-v.orbitStudy))-.83*(1-top))
+   const limit=3.85+(1.6+1.4*top)*gain
+   const baseLift=limit*Math.tanh((aperture+localLid+extra)/limit)
+   // Work on the lid rim in bind space. The relaxed scan can displace the
+   // top row below the optical centre. A split based on the live Y value
+   // would move both rims in the same direction on hooded eyes.
+   const t=(u-34)/16
+   const lidArch=Math.max(0,1-t*t)
+   const margin=mask*lidArch*lidArch*bell((row-81)/12)
+   const marginPeak=4.7*t*(top*v.upperPeakX-(1-top)*v.lowerPeakX)
+   const spread=top*.62-(1-top)*.38
+   const lidEdit=margin*(spread*(5.35*v.lidGap+1.7*Math.max(0,v.eyeOpen)**3)+
+     top*3.65*v.upperMargin+(1-top)*2.95*v.lowerMargin+marginPeak)
+   // Keep some travel in reserve beyond a preset. Bound simultaneous
+   // opposing edits before one rim can go past the other.
+   const closing=(top<.5?1:-1)*lidEdit>0
+   const travel=closing?Math.max(.32,2.2+baseLift*(top<.5?-1:1)):4.2
+   const lift=baseLift+travel*Math.tanh(lidEdit/travel)
+   const socketRim=bell((Math.hypot(dx*.68,dy)-14.8)/5.8)*mask
+   c-=socketRim*(v.socketHeight*2.6*bell(dx/13)+v.socketWidth*2.1*bell(dy/9))
+   a+=s*v.socketWidth*dx*.13*socketRim
+   b+=v.socketHeight*dy*.19*socketRim
+   // Bind the inner corners to their original side and end the falloff
+   // before the bridge, including on a blended or asymmetrical head.
+   const innerY=s>0?v.innerEyeYLeft:v.innerEyeYRight
+   b+=wing*ramp(Math.abs(dx),1,8)*(outer?3.75*v.outerEyeY:2.65*innerY*ramp(u,5,14))
+   b+=3.15*outerHood*(s>0?v.cornerTiltLeft:v.cornerTiltRight)
+   b+=4.8*eyebrow*bell((u-37)/12)*(s>0?v.peakLiftLeft:v.peakLiftRight)
+   a+=s*6.1*eyebrow*(1-ramp(u,16,36))*(s>0?v.browStartLeft:v.browStartRight)
    b+=edge*(dx<0?3.4*v.innerEye:0)+eyelid*v.eyeArc*(dx*dx/32-1.5)+lift
    if(p===face.geometry.attributes.position)lids.setX(i,-lift-crease*.68)
    a+=v.chinWidth*x*.22*chin+v.asym*7*chin
@@ -153,9 +197,11 @@ export function sculptFace(face,eyes,v,shape){
    const lipWing=bell((u-19)/8.5,(y-6)/8)*mask
    const sideStretch=bell((u-27)/18,dyLip/17)*mask*ramp(u,0,20)
    const stretch=sideStretch*(v.cornerReach*5.7+s*v.cornerLengthBias*3.5)+v.mouthTaper*3*corner
-   a+=s*7*Math.tanh(stretch/7)
+   const sideMask=ramp(u,2,18)
+   a+=s*7*Math.tanh((stretch+5.1*sideStretch*(s>0?v.lipLengthLeft:v.lipLengthRight))/7)
    const smile=ramp(u,2,30)*(1-ramp(u,30,51))*bell(dyLip/18)*mask
    const turn=(v.corners*5.3+s*v.smirk*3.6-.95+relaxed*2.5)*sideStretch+
+     4.8*sideMask*corner*(s>0?v.lipTurnLeft:v.lipTurnRight)+
      v.cornerHook*2.6*bell((u-26)/9,dyLip/12)*mask-v.smileWidth*1.8*lipWing+
      v.smileArc*(4.95*smile-.36*mouth)+mouth*(v.lipSlope*x*.12+v.lipArc*2.65*bell(x/15))
    const full=v.lip*.42*mouth+.37*mouth*T.MathUtils.lerp(v.lower,v.upper,topLip)+
@@ -236,7 +282,43 @@ export function sculptFace(face,eyes,v,shape){
    a+=s*(buccal*6.4*v.cheekFat+flank*6.8*fullness)+x*.17*v.subchin*under
    b-=buccal*1.3*v.cheekFat+6*under*v.subchin+flank*3.8*fullness
    c+=4.5*buccal*v.cheekFat+14*under*v.subchin+4.6*v.neck*neck*ramp(z,10,42)
+   // Treat lower-cheek volume, mandibular outline and the throat as
+   // separate continuous fields. Avoid a ridge along the underside of the chin.
+   const apron=bell((y-9)/34,(u-46)/28)*ramp(z,-13,41)*ramp(u,8,36)
+   const jawArc=bell((y+19)/31)*ramp(z,-24,42)
+   const submental=bell((y+41)/29,x/54)*ramp(z,4,51)
+   const belowJaw=bell((y+48)/32)*ramp(z,-24,41)
+   a+=x*(.135*apron*v.cheekApron+.16*belowJaw*v.jawThroat+
+     .135*v.neckFlare*bell((y+82)/29)*ramp(z,-57,-3))
+   b+=apron*v.cheekRise*10+v.jawCurve*jawArc*(8*ramp(u,31,68)-3*bell((u-25)/15))-
+      submental*10*v.chinApron
+   c+=apron*4.1*v.cheekApron+submental*4*v.chinApron+
+     15*v.jawThroat*belowJaw*(1-ramp(z,49,88))+4.7*v.chinSlope*mask*bell((y+10)/11,x/29)
+   // Keep the actual lash line free of the upper orbital recess.
+   const upperOrbit=mask*bell((u-35)/20,(dy-13.5)/5.8)*ramp(dy,6,12)
+   c+=v.ridgeTail*5.3*mask*bell((u-47)/19,(y-102)/11)-4.4*v.socketRoof*upperOrbit+
+     2.25*v.innerCushion*mask*bell((dx+12)/7,(dy-5)/5.5)+
+     3.1*v.rimPad*mask*bell((dy+14)/8)*(bell((dx-10)/11)-.64*bell((dx+9)/10))
+   c+=4.4*v.bridgeSlope*mask*bell((u-10)/7.2,(y-59)/18)+
+     4.5*v.lipSupport*mask*bell((u-29)/13,(y-5)/15)
+   b-=5.4*v.tipDrop*mask*bell(x/12,(y-40)/12)*ramp(z,86,105)
+   a+=s*sideMask*(6.1*muscle*(s>0?v.mandibleWidthLeft:v.mandibleWidthRight)+
+      3.9*ala*(s>0?v.wingSpreadLeft:v.wingSpreadRight))
+   c+=6.4*sideMask*cheekSide*(s>0?v.padDepthLeft:v.padDepthRight)
    if(y<-42&&y>-117)c+=throatRelief(x,y,z,v.larynx,v.larynxY,v.larynxWidth,v.female)-throatRelief(x,y,z)
+   // In the 45° section below the chin, volume added both forwards and
+   // downwards can form a ledge. Ease the surface along its normal, keeping
+   // the tangent coordinate b+c and both endpoints of the profile intact.
+   if(fullness>0&&v.jawThroat>0&&b< -20&&c>19){
+     const slope=ramp(fullness,0,.68)*ramp(v.jawThroat,0,.52)
+     const tangent=b+c
+     const band=ramp(c,19,52)*ramp(tangent,-37,3)*(1-ramp(tangent,23,76))*(1-ramp(b,-44,-20))
+     const support=117+4*v.neck+5*v.chinApron+4*v.subchin+3*v.chinOut-.006*a*a
+     const excess=c-b-support
+     const correction=.21*slope*band*(excess+Math.sqrt(excess*excess+12))
+     b+=correction
+     c-=correction
+   }
    // The inspection mesh contains the tops of the shoulders. Ease that
    // back edge inside the garment without narrowing the visible throat.
    const tuck=(1-ramp(y,-110,-49))*(1-ramp(z,-20,21))
@@ -244,7 +326,26 @@ export function sculptFace(face,eyes,v,shape){
  }
  deform(face,warp(shape.shift))
  lids.needsUpdate=true
- deform(face.children.find(c=>c.isLineSegments),warp(shape.stubble))
+}
+
+// Work from each sleeve's saved cut so changing jackets never stacks offsets.
+function fitSleeve(joint,fit,sign,lower,cut,chest){
+ const jacket=joint.children.find(o=>o.userData.part==='coat')
+ const sleeve=(lower?jacket:jacket.children[0]).children.find(o=>o.geometry?.attributes.tailoring)
+ const lining=joint.children.find(o=>o.userData.ringSize)
+ if(!snapshots.has(sleeve.geometry))tailorSleeve(sleeve,sign,lower)
+ for(const piece of [sleeve,lining])deform(piece,(p,i,x,y,z)=>{
+   const along=ramp(-y,0,184)
+   const center=sign*(lower?7:21)*along
+   const cap=lower?0:fit.cap*bell(y/66)
+   const elbow=fit.elbowScale*bell((lower?y:y+184)/51)
+   const wrist=lower?fit.wristScale*bell((y+186)/42):0
+   const ease=piece===sleeve?cut.loft-.058*cut.snug:0
+   const radius=1+cap+elbow+wrist+ease
+   const depth=piece===sleeve?1/T.MathUtils.lerp(1,chest,.72):1
+   p.setXYZ(i,center+(x-center)*radius,y+cap*24,z*radius*depth)
+ })
+ return sleeve
 }
 
 export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
@@ -252,7 +353,22 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
  const legs=pelvis.children.filter(c=>c.children.some(shin=>shin.children.some(boot=>boot.userData.part==='shoe')))
  if(arms.length!==2||legs.length!==2)throw Error('基础模型四肢绑定不匹配')
  const armOrigin=arms.map(arm=>arm.position.clone())
- const hands=arms.map(arm=>handControls(arm.children[0].children[0],assets))
+ const seams=[]
+ let settleHem
+ const hands=arms.map((arm,i)=>{
+   const hand=arm.children[0].children[0]
+   const controls=handControls(hand,assets)
+   const grip=hand.userData.holdPhone
+   hand.userData.holdPhone=(...args)=>{
+     grip(...args)
+     seams[i]?.()
+     settleHem?.()
+   }
+   return controls
+ })
+ const shirt=spine.children.find(o=>o.userData.part==='shirt')
+ const clearance=arms.map(arm=>armClearance(arm,coat,shirt))
+ let left,right
  const legOrigin=legs.map(leg=>({x:leg.position.x,foot:leg.children[0].children[0].scale.clone()}))
  if(studio)for(const thigh of legs){
    // Let the free foot stand half a boot forward. Counter-rotate the
@@ -261,8 +377,7 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
    const sign=Math.sign(thigh.position.x)
    thigh.rotation.x=sign<0?-.17:.035
    shin.rotation.x=sign<0?.195:.096
-   boot.rotation.x=-thigh.rotation.x-shin.rotation.x
-   boot.rotation.y=sign*(sign<0?.22:.13)
+   levelAnkle(thigh,shin,boot,sign*(sign<0?.22:.13))
  }
  const body=[]
  spine.traverse(o=>{
@@ -274,11 +389,11 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
  const height=spine.position.y
  const neckHeight=neck.position.y
  const origin=head.scale.x
- let clearance=0
  const apply=(v,parts)=>{
-   // Clear the sides of a fuller torso from the shoulder joint down.
    const mass=Math.max(0,v.adiposity)
-   clearance=.019+.084*mass+.028*Math.max(0,v.flanks)+.022*Math.max(0,v.waist)
+   const cut=easeFor(parts.jacket)
+   left=armShape(v,1)
+   right=armShape(v,-1)
    const chest=1+v.chest*.165,wide=1+.118*v.body
    const rise=1+.089*v.torso
    spine.scale.set(wide,rise,chest)
@@ -287,13 +402,19 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
    head.scale.set(origin*(1+.125*v.head)/wide,origin*(1+.125*v.head)/rise,origin*(1+.125*v.head)/chest)
    for(const [i,arm] of arms.entries()){
      const rest=armOrigin[i]
-     arm.position.set(rest.x+Math.sign(rest.x)*(v.shoulders*20+19*mass),rest.y-v.slope*21,rest.z)
-     const upper=1+.137*v.armWidth+.046*mass
-     arm.scale.set(upper,1+.114*v.arm,upper)
+     const sign=Math.sign(rest.x),fit=sign>0?left:right
+     const reach=22*v.shoulders+17*mass+fit.shoulderX+fit.rootX
+     arm.position.set(rest.x+sign*(reach-7),rest.y-9-v.slope*21+fit.shoulderY+fit.rootY,rest.z+6+fit.shoulderZ+fit.rootZ)
+     const upper=.935+.141*v.armWidth+.042*mass
+     arm.scale.set(upper,(1+.114*v.arm)*(1+fit.upper),upper)
      const elbow=arm.children[0]
-     const lower=(1+v.forearm*.13)/(1+.046*mass)
-     elbow.scale.set(lower,1,lower)
+     const lower=(.955+v.forearm*.13)/upper
+     elbow.scale.set(lower,(1+fit.lower)/(1+fit.upper),lower)
+     const top=fitSleeve(arm,fit,sign,false,cut,chest)
+     const cuff=fitSleeve(elbow,fit,sign,true,cut,chest)
+     seams[i]=elbowJoin(top,cuff,elbow,fit.elbowScale)
      hands[i].set(v,parts)
+     elbow.children[0].scale.y/=1+fit.lower
    }
    for(const [i,leg] of legs.entries()){
      const rest=legOrigin[i]
@@ -303,6 +424,8 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
      const boot=leg.children[0].children[0]
      boot.scale.copy(rest.foot).multiplyScalar(1+.15*v.foot)
      boot.scale.x*=1+.14*v.footWidth
+     boot.scale.y=(1+.045*v.foot)/leg.scale.y
+     fitBoot(leg,leg.children[0],boot,1+.12*v.ankle)
      for(const node of [leg,leg.children[0]])for(const cloth of node.children){
        if(!cloth.isMesh||cloth.geometry.attributes.position.count<180)continue
        deform(cloth,(p,j,x,y,z)=>{
@@ -312,11 +435,15 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
          // and the exposed thigh below the hem on the same profile.
          const tuck=ramp(h,-94,3)
          const outer=ramp(x*Math.sign(rest.x),0,58)
-         p.setXYZ(j,x*girth*(1-.24*tuck*outer),y,z*girth*(1-.21*tuck)-v.seat*14*(1-ramp(z,-73,0))*bell((h+15)/71))
+         // 同一片裤管随膝盖弯曲，裤脚始终围绕踝关节收口。
+         const cuff=leg.userData.cuff?1-ramp(h,-535,-300):0
+         const shift=cuff*(32-276*Math.sin(leg.children[0].rotation.x))
+         p.setXYZ(j,x*girth*(1-.24*tuck*outer),y,z*girth*(1-.21*tuck)+shift+32*cuff*(girth-1)-v.seat*14*(1-ramp(z,-73,0))*bell((h+15)/71))
        })
      }
    }
    for(const obj of body)deform(obj,(p,i,x,y,z)=>{
+     const shell=obj===coat
      const shoulder=ramp(y,219,327)*ramp(Math.abs(x),40,136)
      const belt=bell((y-84)/95),hip=1-ramp(y,-40,65)
      const flank=bell((y-68)/99)*ramp(Math.abs(x),48,123)
@@ -325,35 +452,63 @@ export function bodyControls(pelvis,spine,neck,head,assets,studio,coat){
      const barrel=mass*bell((y-121)/162)
      const ribs=mass*bell((y-232)/109)*(1-ramp(y,313,374))
      const waist=1+.13*v.waist*belt+.104*v.hip*hip+.108*v.flanks*flank+.08*barrel
-     const width=waist+.214*ribs-.072*mass*hip
+     const width=waist+.21*ribs-.072*mass*hip
      const front=ramp(z,0,68),rear=1-ramp(z,-64,0)
      const dx=Math.abs(x)-53-18*v.bustSpan,dy=y-222-v.bustY*35
-     const swell=(29*v.bust+7*v.pec)*bell(dx/(53+12*v.pec),dy/67)
+     const swell=shell?(24*v.bust+6*v.pec)*bell(dx/(68+10*v.pec),dy/79):
+        (29*v.bust+7*v.pec)*bell(dx/(53+12*v.pec),dy/67)
      const lift=v.bustY*13*bell(dx/52,(y-218)/61)
      const belly=bell(x/145,(y-86+v.bellyDrop*42)/152)
      const flare=front*(swell+v.belly*18*bell(x/118,(y-78+v.bellyDrop*42)/134)+
         v.gut*26*belly-11*v.bellyDrop*bell(x/98,(y-129)/84)+ribs*14)-
         rear*(v.back*19*bell((y-226)/98)+v.seat*11*hip+barrel*10+ribs*8)
      const contour=front*bell((y-222)/64)*ramp(Math.abs(x),8,65)
-     p.setXYZ(i,x*(width+shoulder*.16*v.shoulders)+Math.sign(x)*contour*(6*v.bustSpan+11*v.pec),
-       y-shoulder*21*v.slope+front*(lift-belly*(9*v.gut+13*v.bellyDrop)),z*(waist-.065*mass*hip)+flare)
+     const armhole=ramp(Math.abs(x),70,129)*ramp(y,187,288)
+     const fit=x>0?left:right
+     const ridge=bell((Math.abs(x)-84)/42,(y-331)/36)*ramp(Math.abs(x),35,75)
+     const attachment=shoulder*ramp(Math.abs(x),76,139)
+     const drop=shoulder*(13+v.slope*21-fit.shoulderY)-fit.ridge*ridge-attachment*fit.rootY
+     const span=shoulder*fit.shoulderX+attachment*fit.rootX
+     // Cloth bridges small hollows but follows the wearer's shoulder planes.
+     const lateral=Math.abs(x),clavicle=front*bell((lateral-68)/67,(y-296-.15*lateral)/37)
+     const cap=bell((lateral-134)/45,(y-275)/58)
+     const blade=rear*bell((lateral-73)/47,(y-247)/68)
+     const contourZ=clavicle*4*v.clavicleRidge+cap*(front*9*v.shoulderFront-rear*8*v.shoulderRear)-blade*8*v.scapula
+     const contourY=clavicle*9*v.clavicleY+bell((lateral-114)/40,(y-198)/57)*10*v.axillaY
+     const ribX=bell((lateral-105)/51,(y-174)/86)*ramp(lateral,0,50)*8*v.axillaWidth
+     const ribTaper=shell?.086*Math.min(0,v.shoulders)*bell((y-200)/91)*ramp(lateral,47,116):0
+     const ease=shell?(cut.loft*.41-.039*cut.snug)*(1-ramp(y,220,337)):0
+     const shorten=shell?cut.snug*34*(1-ramp(y,-58,89)):0
+     p.setXYZ(i,x*(width+shoulder*.16*v.shoulders-.062*armhole+ribTaper+ease)+Math.sign(x)*(span+ribX+contour*(6*v.bustSpan+11*v.pec)),
+       y-drop+contourY+front*(lift-belly*(9*v.gut+13*v.bellyDrop))+shorten,z*(waist-.065*mass*hip+ease)+flare+contourZ+shoulder*fit.shoulderZ+attachment*fit.rootZ)
    })
    for(const obj of body){
      if(mass>0&&obj===coat)relaxWaist(obj.geometry,mass)
      obj.userData.fitButtons?.()
    }
+   settleHem=fitHem(coat,parts.jacket,legs,spine)
+   for(const side of clearance)side.fit(parts.jacket)
  }
- function pose(){
+ function pose(release){
+   settleHem?.()
    // inspectionPerson resets the rotation before every pose.
-   for(const arm of arms){
-     const sign=Math.sign(arm.position.x)
-     arm.rotation.z+=sign*clearance
+   for(const [i,arm] of arms.entries()){
+     const sign=Math.sign(arm.position.x),fit=sign>0?left:right
+     const elbow=arm.children[0]
+     // Counterrotate below the elbow to keep its placement independent of
+     // the wrist target. The clearance pass still limits inward travel.
+     arm.rotation.z+=sign*fit.elbowX/184
+     arm.rotation.x-=fit.elbowZ/184
+     elbow.rotation.z+=sign*((fit.wristX-fit.elbowX)/186-fit.elbowX/184)
+     elbow.rotation.x-=(fit.wristZ-fit.elbowZ)/186-fit.elbowZ/184
      if(studio){
        arm.rotation.x+=sign*.078
-       arm.children[0].rotation.x-=sign*.055
+       elbow.rotation.x-=sign*.055
      }
+     hands[i].pose()
+     clearance[i].pose(release)
+     seams[i]()
    }
-   for(const hand of hands)hand.pose()
  }
  return {apply,pose,hand:arms[0].children[0].children[0]}
 }

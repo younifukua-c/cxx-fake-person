@@ -39,6 +39,7 @@ export function restoreWorld(saved){
     }
     if(s.life&&(data.daily||data.zone&&data.zone!=='hall')){
       h.person.daily=true
+      if(data.tidying)h.person.tidying=true
       moveZone(h,areas[data.zone]?data.zone:'hall',[data.x,data.y],data.heading)
     }else h.restoreActivity(data)
   }

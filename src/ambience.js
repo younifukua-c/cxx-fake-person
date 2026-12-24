@@ -135,6 +135,24 @@ document.addEventListener('visibilitychange', () => {
 export function fx(id) {
   if(!ctx || muted) return
   switch(id) {
+    case 'soil-till':
+      noise(402,.61,.29);noise(1380,.33,.21,.02,'bandpass')
+      tone(128,56,.09,.16,0,'triangle')
+      for(let i=0;i<6;i++)noise(640+270*i,.13,.075,.08+.042*i,'bandpass')
+      break
+    case 'soil-water':
+      noise(2850,.11,.65,0,'bandpass',.055)
+      for(let i=0;i<9;i++)tone(540+i%4*186,900+i%5*201,.019,.099,.041*i)
+      break
+    case 'soil-cover':noise(920,.29,.47,0,'bandpass',.082);noise(432,.17,.23,.11);break
+    case 'soil-seed':noise(1980,.055,.06,0,'bandpass');break
+    case 'soil-weed':case 'soil-harvest':
+      noise(2700,.19,.2,0,'bandpass');noise(750,.24,.19,.08);tone(196,122,.044,.13,.05)
+      break
+    case 'soil-pest':case 'soil-leaf':
+      noise(3200,.11,.29,0,'bandpass',.033);noise(2200,.09,.24,.08,'bandpass')
+      break
+    case 'soil-jar':tone(1290,1283,.055,.38);tone(2200,2193,.022,.26,.043);break
     case 'tick': noise(1800,.15,.07); tone(820,310,.034,.09); break
     case 'step': noise(530+Math.random()*180,.37,.34); noise(3000,.07,.2,.04); break
     case 'accept':

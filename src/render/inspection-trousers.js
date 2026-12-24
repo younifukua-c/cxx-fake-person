@@ -17,11 +17,10 @@ const sections=[
 
 // The inspection stance bends at the knee but doesn't step. A continuous
 // trouser leg avoids two intersecting end caps exactly where players zoom.
-export function hikingTrousers({thigh,shin,boot,sign:s},amber){
+export function hikingTrousers({thigh,shin,sign:s},amber){
   thigh.userData.part=shin.userData.part='leg'
   const upper=thigh.children.find(o=>o.geometry?.attributes.tailoring)
   const lower=shin.children.find(o=>o.geometry?.attributes.tailoring)
-  boot.scale.set(.865,1,.934)
   if(amber){
     const {position,uv,tailoring}=upper.geometry.attributes
     for(let i=0;i<position.count;i++){
@@ -32,15 +31,6 @@ export function hikingTrousers({thigh,shin,boot,sign:s},amber){
     }
     return
   }
-  // Tuck the top of the boot inside the overlapping cuff, including the
-  // heel side where the pitched ankle would otherwise clip the fabric.
-  const shaft=boot.children.find(o=>o.geometry?.attributes.tailoring).geometry
-  const b=shaft.attributes.position
-  for(let i=0;i<b.count;i++){
-    const fit=1-.32*T.MathUtils.smoothstep(b.getY(i),2,50)
-    b.setX(i,b.getX(i)*fit);b.setZ(i,b.getZ(i)*fit)
-  }
-  shaft.computeVertexNormals()
   thigh.userData.cuff=true
   thigh.remove(upper);shin.remove(lower)
   const count=64

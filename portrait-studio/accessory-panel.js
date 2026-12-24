@@ -69,6 +69,7 @@ export function accessoryPanel(choose,focus,clearHair,sliderRow,change){
        tuning=on;shelf.replaceChildren();render(data);el('scroll').scrollTop=0
      }
      button(mode,'挑款式',!tuning,()=>toggle(false)).dataset.adjust='browse'
+     button(mode,'还原'+groups[category],false,()=>choose('restore',{parts:targets,slots:targets})).dataset.restoreSlot=category
      const tune=button(mode,'捏形与大小',tuning,()=>toggle(true))
      tune.dataset.adjust='shape';tune.disabled=!fitted.length
      if(tune.disabled)tune.title='先戴上一件'+groups[category]
@@ -78,12 +79,12 @@ export function accessoryPanel(choose,focus,clearHair,sliderRow,change){
      const label=element(section,'div','label')
      const names=[...new Set(fitted.map(slot=>pieces[category][parts[slot]]))]
      element(label,'h3','').textContent=names.join(' × ')
-     button(label,'还原形状',false,()=>choose('restoreFit',fitted)).dataset.resetFit='true'
+     button(label,'还原形状',false,()=>choose('restore',{slots:fitted})).dataset.resetFit='true'
      const fields=fitFields(category,parts[fitted[0]]).filter(([k])=>
        fitted.every(t=>fitFields(category,parts[t]).some(([id])=>k===id)))
      for(const [key,...info] of fields){
        const value=data.fitting[fitted[0]][key]
-       sliderRow(section,['gem-'+key,...info],value,n=>change(key,n,fitted))
+       sliderRow(section,['gem-'+key,...info],value,n=>change(key,n,fitted),'',{slots:fitted,adjustment:key})
      }
      const tips=element(section,'p','wearNote')
      tips.textContent=fitted.length===2?'双侧调整只改动当前滑块。左右数值不同时以左侧显示，可切换单侧精调。':'拖动滑块或输入数值，双击滑块可还原这一项。'
@@ -111,7 +112,11 @@ export function accessoryPanel(choose,focus,clearHair,sliderRow,change){
    if(grid)for(const [id,item] of Object.entries(suite?jewelrySets:pieces[category])){
      const recipe=suite?accessoriesFor(id):Object.fromEntries(targets.map(t=>[t,id]))
      const active=Object.entries(recipe).every(([k,v])=>parts[k]===v)
-     const b=button(grid,'',active,()=>choose(suite?'jewelSet':'jewels',recipe))
+     const b=button(grid,'',active,()=>{
+       if(active)choose('jewels',Object.fromEntries((suite?equipped:targets).map(k=>[k,'none'])))
+       else choose(suite?'jewelSet':'jewels',recipe)
+     })
+     if(active)b.title='再点摘下'
      b.dataset.piece=id
      const name=suite?item[0]:item
      b.innerHTML='<div><img alt="" src="/studio/wear/gem'+category+id+'.webp"></div><strong>'+name+'</strong>'

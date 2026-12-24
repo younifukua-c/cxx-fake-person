@@ -1,4 +1,5 @@
 import {joint,oval,paint,panel,seam} from './sculpt.js'
+import {soupBowl} from './tableware.js'
 
 // Hand-local cloth follows the same wrist and rim sockets as the bare grip.
 function mitten({hand,sign},skin){
@@ -25,17 +26,7 @@ export function kitchenTextiles({limbs,bowl},hands){
   const folded=joint(limbs[0].hand,0,-64,18)
   panel(folded,0xe3ceaa,0,-25,0,17,88,62,4)
   panel(folded,0x882e19,0,-55,0,21,3,68,1)
-  const towel=joint(bowl,0,-31,0)
-  panel(towel,0xe3ceaa,0,0,0,187,10,110,4)
-  for(const side of [-1,1]){
-    const edge=joint(towel,side*88,-14)
-    edge.rotation.z=side*.27
-    panel(edge,0xd6ba89,0,0,0,11,47,110,3)
-    for(const y of [-13,-7])panel(edge,0x882e19,side*9,y,0,1,2,108,.5)
-  }
-  const broth=joint(bowl)
-  oval(broth,0xb26021,0,20,0,71,3.5,71)
-  for(const [x,z] of [[-37,-6],[29,21],[32,-34],[-21,38]])oval(broth,0x788139,x,24,z,9,1.4,5)
+  const {broth,towel}=soupBowl(bowl)
   return p=>{
     for(const show of gloves)show(p.heatGear)
     folded.visible=p.heatGear==='towel'&&!bowl.visible&&!p.holding&&!p.transfer

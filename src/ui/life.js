@@ -5,20 +5,22 @@ import {time,toast} from './paper.js'
 import {naturePanel} from './nature-panel.js'
 import {heatPanel} from './heat-panel.js'
 import {msg} from '../languages.js'
-import {liveChanges} from './relationship-panel.js'
 import {atGate,gate,door,sites,enterZone,samePlace} from '../core/grounds.js'
-import {hurry,requestWash,deodorize,tablePlace,tableSeat,takeMeal} from '../core/daily-life.js'
-import {seats} from '../core/furniture.js'
-import {remember,chat,agree,agreement,demonstrate,signs} from '../core/recollections.js'
+import {hurry,requestWash,deodorize,tableSeat,takeMeal} from '../core/daily-life.js'
+import {remember,quickExchange,agree,agreement,demonstrate,signs} from '../core/recollections.js'
+import {dailyAnswer} from '../core/conversation.js'
 import {runCost} from '../core/nature.js'
 import {smallTalk,endTalk,overhear,invitation} from '../core/small-talk.js'
 import {feet} from '../core/room.js'
+import {seats} from '../core/furniture.js'
 import {height} from '../core/gait.js'
 import {washing,queued,leaveQueue} from '../core/washroom.js'
 import {yardWork} from './yard-work.js'
 import {directory} from './directory.js'
 
 import {placeMenu} from './place-menu.js'
+import {waterUI} from './drinking.js'
+import {canGarden} from '../core/garden.js'
 import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/interaction-range.js'
 const position=(el,frame,x,y)=>{
   el.style.left=clamp(100*(x*frame.scale+frame.x)/W,9,91)+'%'
@@ -30,7 +32,7 @@ const escapeText=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&l
 export function lifeUI(s,w,hooks){
   const hero=w.player.person,player=w.player,visitor=w.people.gu.person
   const root=$('#lifeHud'),tools=$('#lifeTools'),sounds=$('#sounds')
-  const sheet=$('#naturePanel'),panel=naturePanel(sheet,s,w,hooks.save)
+  const sheet=$('#naturePanel'),panel=naturePanel(sheet,s,w,hooks.save,hooks.editStats)
   const heat=heatPanel(s,w,hooks.save,hooks.soup)
   const l=s.life
   const town=directory(s,w,hooks)
@@ -53,6 +55,25 @@ export function lifeUI(s,w,hooks){
   const button=(key,text,shape)=>btn('life-'+key,icon(shape)+text)
   let previous='',delay
   const menu=placeMenu(s,w,options,choose)
+  const water=waterUI(s,w,hooks,reach,move)
+  let gardening=false
+  async function enterGarden(){
+    if(gardening||!free()||!canGarden(s,hero))return toast(msg('garden.away'))
+    if(!hooks.stowCamera())return toast(msg('cup.recording'))
+    hooks.clear()
+    menu.close()
+    hero.target=2.25
+    gardening=true
+    try{
+      const {openGarden}=await import('./garden.js')
+      const leave=()=>{gardening=false;hooks.arrivedAtDoor()}
+      if(!openGarden(s,hero,hooks,leave))leave()
+    }catch(error){
+      gardening=false
+      toast(msg('garden.fallback'))
+      console.error(error)
+    }
+  }
   root.hidden=false
 
   function move(point,done,running=false){
@@ -101,17 +122,21 @@ export function lifeUI(s,w,hooks){
     else if(event==='flush'&&l.plan.queue[0]===hero.id)deodorize(s,hero.id)
   })
   function joinMeal(){
+    if(hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
     const m=meal()
-    if(!m||!free())return
-    cross('hall',()=>move(tablePlace(s,hero),()=>{
+    if(!m||!free()||hero.active||hero.holding)return
+    endTalk(w,hero)
+    hooks.clear()
+    cross('hall',()=>{
       const chair=tableSeat(s,hero)
-      hero.target=seats[chair].face
-      if(takeMeal(s,w,hero,m)){
-        player.perform('eat',14,null,chair)
-        toast(m.dish+'　·　饱食 +14')
-        hooks.save()
-      }else toast('已用过这一餐，或没有可分配的口粮')
-    }))
+      if(!player.takeSeat(chair,()=>{
+        if(takeMeal(s,w,hero,m)){
+          player.perform('eat',14,null,chair)
+          toast(m.dish+'　·　饱食 +14')
+          hooks.save()
+        }else toast('已用过这一餐，或没有可分配的口粮')
+      }))toast('这把椅子有人了，选一把空椅子')
+    })
   }
   function interactSite(key,mode='toilet'){
     if(key==='gate'&&gatePending()){approachGate();return}
@@ -135,15 +160,19 @@ export function lifeUI(s,w,hooks){
   function options(id){
     const action=(key,shape,label)=>({id:key,shape,label:msg(label)})
     const use=(shape,label)=>action('use',shape,label)
+    if(seats[id])return [action('seat','chair',hero.seat===id?'place.stand':'place.sit')]
     switch(id){
+      case 'ledger':return [use('book','ledger')]
+      case 'rates':return [use('list','heat.rates')]
       case 'shed':case 'indoor':{
         const busy=id==='shed'?l.plan.using:l.plan.indoor
-        return [{...use('drop','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
+        return [{...use('toilet','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
       }
       case 'gate':
         if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint')]
         return work.options(id)
-      case 'garden':case 'pen':case 'barn':return work.options(id)
+      case 'pen':case 'barn':return work.options(id)
+      case 'cups':case 'well':return water.options(id)
       case 'home':return [use('door','yard.home')]
       case 'exit':return [action('yard','walk','place.yard')]
       case 'drawer':return [use('drawer','place.search')]
@@ -153,12 +182,12 @@ export function lifeUI(s,w,hooks){
       case 'stove':return [use('stove',l.fire?'place.cool':'place.warm')]
       case 'phone':return [use('call','place.phone'),action('directory','book','town.name')]
       case 'map':{
-        const table=[use('map','yard.map')],ready=meal()
+        const table=[use('map','yard.map'),...water.options(id)],ready=meal()
         if(ready)table.unshift({...action('eat','bowl','heat.eat'),hint:msg('heat.'+ready.dish)})
         return table
       }
       case 'kitchen':{
-        const kitchen=[action('kitchen','stove','place.meals'),action('open-warehouse','crate','yard.warehouse')]
+        const kitchen=[action('kitchen','pot','place.meals'),...water.options(id),action('open-warehouse','crate','yard.warehouse')]
         const service=heat.serviceOptions()
         if(service.length>1)kitchen.unshift({...action('serve','bowl','place.serve'),children:service})
         else if(service.length)kitchen.unshift(service[0])
@@ -177,16 +206,34 @@ export function lifeUI(s,w,hooks){
   // actions never uses an item or commits the player to a queue.
   function inspect(id){
     if(!menu.known(id)||!free()||hero.active||hero.holding)return
+    if(id==='garden'){
+      if(hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
+      hooks.dismiss();menu.close()
+      reach(id,enterGarden)
+      return
+    }
     if(id==='gate'&&gatePending()&&(atGate(hero)||!menu.shown(id))){approachGate();return}
     const marked=menu.shown(id)
     const toggle=menu.selected(id)
     hooks.dismiss()
     if(toggle)return
-    if(marked&&visiblePlace(hero,id))menu.open(id)
-    else reach(id,()=>menu.open(id))
+    if(marked&&visiblePlace(hero,id)){
+      // Stop the previous approach before browsing. Its arrival callback
+      // must not replace the new menu or turn the keeper away from it.
+      if(hero.walking){
+        hooks.clear()
+        player.stop()
+        const [x,y]=placePoint(id)
+        if(Math.hypot(x-hero.x,y-hero.y)>1)player.face({x,y})
+      }
+      menu.open(id)
+    }else reach(id,()=>menu.open(id))
   }
   function choose(id,key){
     if(!free()||!visiblePlace(hero,id))return
+    if(key.startsWith('cup-'))return water.command(key.slice(4))
+    if(key==='seat'&&seats[id])return hooks.sit(id)
+    if(hero.cupId&&(['indoor','shed','drawer','store'].includes(id)||/^(serve-|work-)/.test(key)))return toast(msg('cup.hands'))
     if(key==='eat'){joinMeal();return}
     if(id==='indoor'||id==='shed'){
       command(key==='wash'?id==='indoor'?'wash':'wash-yard':id)
@@ -206,8 +253,14 @@ export function lifeUI(s,w,hooks){
       else command(key)
     })
   }
+  function reply(target,question,text){
+    const mode=quickExchange(s,hero,target,question,text)
+    if(!mode)return toast(msg('book.left'))
+    hooks.speak(target,escapeText(text),mode)
+    hooks.save()
+  }
   function social(key,target){
-    if(!target||target.absent||target.private||!samePlace(hero,target))return
+    if(!target||target.absent||target.private||!samePlace(hero,target))return toast(msg('book.left'))
     const record=agreement(s,hero,target)
     if(key==='idle'){
       if(!smallTalk(s,w,hero,target))return toast('等两个人都停下来，靠近一些再聊。')
@@ -215,12 +268,11 @@ export function lifeUI(s,w,hooks){
       return
     }
     if(key==='news'){
-      const rows=(l.memories[target.id]||[]).filter(a=>a.kind==='self'&&a.day===s.day)
-      const text=rows[0]?.text||'今天没什么可说的。'
-      chat(s,hero,target,'今天在忙什么？')
-      chat(s,target,hero,text,true)
-      hooks.speak(target,text)
-      return
+      const answer=dailyAnswer(s,hero,target)
+      if(!answer)return toast(msg('book.busy'))
+      const question=msg('book.news')
+      const text=answer.activity?msg('book.today.'+answer.activity):answer.recall||msg('book.today.free')
+      return reply(target,question,text)
     }
     if(key==='people'){
       const ids=w.all.filter(p=>p!==target&&!p.absent&&s.people[p.id].home)
@@ -270,6 +322,12 @@ export function lifeUI(s,w,hooks){
     if(key.startsWith('place-')){inspect(key.slice(6));return}
     if(/^(group-|choose-|up$|dismiss$)/.test(key)){menu.command(key);return}
     menu.close()
+    if(key.startsWith('cup-')){
+      if(queued(l.plan,hero.id))return toast(msg('cup.queue'))
+      water.command(key.slice(4))
+      return
+    }
+    if(hero.cupId&&/^(serve-|work-|wash$|wash-yard$|indoor$|shed$)/.test(key))return toast(msg('cup.hands'))
     if(heat.command(key))return
     if(key==='nature'){panel.toggle();return}
     if(key==='cancel'){
@@ -282,7 +340,7 @@ export function lifeUI(s,w,hooks){
       hooks.save()
       return
     }
-    if(!free())return
+    if(!free())return key==='news'?toast(msg('book.busy')):undefined
     if(key==='wash'||key==='wash-yard'){
       const inside=key==='wash'
       cross(inside?'hall':'yard',()=>interactSite(inside?'indoor':'shed','wash'))
@@ -335,11 +393,12 @@ export function lifeUI(s,w,hooks){
     const [dx,dy]=facility.iconAt||facility.at
     const tx=dx*frame.scale+frame.x,ty=dy*frame.scale+frame.y
     status.hidden=!active||tx<0||tx>W||ty<0||ty>H
-    const key=[hero.zone,free(),hero.serving,hero.private,air,hands,ahead,l.plan.indoor?.id,l.plan.using?.id,atGate(hero),gatePending(),l.answered].join()
+    const available=panel.available()
+    const key=[available,hero.zone,free(),hero.serving,hero.private,air,hands,ahead,l.plan.indoor?.id,l.plan.using?.id,atGate(hero),gatePending(),l.answered].join()
     if(!active&&tools.querySelector('.washProgress')){toast(msg('yard.done'));hooks.save()}
     if(key!==previous){
       previous=key
-      tools.innerHTML=button('nature',msg('place.people')+' <kbd>P</kbd>','adjust')+
+      tools.innerHTML=(available?button('nature',msg(hooks.editStats?'place.people':'stats.insight')+' <kbd>P</kbd>','adjust'):'')+
         (free()?'':
           hero.serving?'<span>'+msg('heat.'+({pot:'lift',table:'carry'}[hero.serving]||hero.serving))+'</span>':
           active?'<span class="washProgress" role="status"></span>':
@@ -362,6 +421,7 @@ export function lifeUI(s,w,hooks){
     menu.setMeal(!!m)
     const occupiedMarks=menu.update(frame,free(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
       atGate(hero)&&gatePending()||visitor.arriving==='gate')
+    water.update(frame,blocked||!free()||menu.showing()||!sheet.hidden||!$('#heatPanel').hidden,occupiedMarks)
     const npc=invitation(s,w)
     invite.hidden=!npc||npc.visibility<.42||blocked||menu.showing()
     if(invite.hidden)offered=null
@@ -400,5 +460,5 @@ export function lifeUI(s,w,hooks){
     panel.update(frame,t)
     return occupiedMarks
   }
-  return {update,command,menu,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,showChanges:liveChanges($('#changeFeed'),s,w)}
+  return {update,command,menu,water,inspect,panel,free,cross,gatePending,addressed,joinMeal,respond,reply,gardening:()=>gardening}
 }

@@ -122,8 +122,8 @@ function cranium(root,id,pixel){
   }
 }
 
-function readingGlasses(head){
-  const metal=new T.MeshStandardMaterial({color:0x241f19,metalness:.27,roughness:.34})
+export function readingGlasses(head,color=0x241f19,gauge=1){
+  const metal=new T.MeshStandardMaterial({color,metalness:.27,roughness:.34})
   for(const s of [-1,1]){
     const rim=[]
     for(let j=0;j<=36;j++){
@@ -132,10 +132,10 @@ function readingGlasses(head){
       const y=80+21*Math.sign(Math.sin(t))*Math.abs(Math.sin(t))**.79
       rim.push([s*x,y,105-.006*x*x])
     }
-    seam(head,metal,1.64,rim)
-    seam(head,metal,1.52,[[s*63,86,81],[s*73,89,71],[s*81,90,30],[s*86,84,0],[s*87,76,-12]])
+    seam(head,metal,1.64*gauge,rim)
+    seam(head,metal,1.52*gauge,[[s*63,86,81],[s*73,89,71],[s*81,90,30],[s*86,84,0],[s*87,76,-12]])
   }
-  seam(head,metal,1.84,[[-11,87,104],[0,90,105],[11,87,104]])
+  seam(head,metal,1.84*gauge,[[-11,87,104],[0,90,105],[11,87,104]])
 }
 
 // Place short whiskers directly on the fitted cheek, upper lip and chin.

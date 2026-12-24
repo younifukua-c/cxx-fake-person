@@ -1,8 +1,9 @@
 import * as T from '/three/three.module.js'
 import {form,oval,panel,paint,seam,joint} from './sculpt.js'
+import {fieldBoot,soleHeight} from './footwear.js'
 
 const leather=paint(0x45271a,1),strap=paint(0x322118,1),brass=paint(0xc89048,2)
-const lining=0x392820,welt=0x251a16
+const lining=0x392820
 
 function fastener(root,x,y,z){
   oval(root,strap,x,y,z,7,7,3.4)
@@ -138,17 +139,13 @@ export function dress(spine,pelvis,id,{cut,amber}){
   }
 }
 
-export function legClothes(limb,{cut}){
+export function legClothes(limb,{cut,bootColor},close=false,tucked=false){
   const {thigh,shin,boot,sign:s}=limb
   cut(thigh,'thigh',[[-317,34,44],[-299,51,59],[-278,55,65],[-263,60,61,0,0,-5,6],
     [-243,56,60,1,0,9,-6],[-215,55,57],[-154,60,71],[-112,64,74],[-67,66,80],[-21,67,82],[39,58,70],[61,42,53]],s,.051)
   cut(shin,'calf',[[-219,39,45],[-187,48,52],[-172,57,52,2,0,3,3],[-156,51,49,-4,0,5,-7],
     [-126,53,53,-6],[-87,50,58,-6],[-57,52,53,-2,0,-5,9],[-46,58,57,0,0,4,3],[-25,53,51],[7,53,57],[25,44,47]],s,.062)
-  const sole=form(boot,welt,[[-108,50,88,39],[-104,56,98,41],[-87,56,98,41],[-84,51,97,42]],.016)
-  form(boot,leather,[[-88,56,99,41],[-81,55,98,42],[-79,52,94,42]])
-  cut(boot,'boot',[[-84,54,97,42],[-62,55,94,40],[-49,53,89,34],[-38,52,82,32],[-22,48,68,22],
-    [6,46,53],[61,48,55],[85,53,58],[96,50,55],[101,47,51]],s,.017)
-  return sole
+  return fieldBoot(boot,s,close,tucked,bootColor)
 }
 
 // The gait solver plants the ankle. Account for the actual heel, toe and
@@ -157,17 +154,14 @@ export function miniatureLeg(limb,outfit){
   const {thigh,shin,boot}=limb
   const shoe=joint(boot)
   const outsole=legClothes({...limb,boot:shoe},outfit)
-  outsole.name='outsole'
   const sole=outsole.geometry.attributes.position
   const matrix=new T.Matrix4()
   return lift=>{
+    shoe.userData.fitShaft(boot)
     thigh.updateMatrix();shin.updateMatrix();boot.updateMatrix()
     matrix.copy(thigh.parent.matrix).multiply(thigh.matrix).multiply(shin.matrix).multiply(boot.matrix)
     const m=matrix.elements
-    let bottom=Infinity
-    for(let i=0;i<sole.count;i++){
-      bottom=Math.min(bottom,m[1]*sole.getX(i)+m[5]*sole.getY(i)+m[9]*sole.getZ(i)+m[13])
-    }
+    const bottom=soleHeight(sole,matrix)
     const compression=1-T.MathUtils.smoothstep(lift,0,18)
     const correction=T.MathUtils.clamp(Math.max(-bottom,-bottom*compression),-12,12)
     shoe.position.set(m[1],m[5],m[9]).multiplyScalar(correction)

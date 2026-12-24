@@ -3,7 +3,7 @@
 const art={
   kitchen:[715,216],map:[812,324],tv:[891,414],radio:[1342,513],drawer:[1000,402],phone:[1262,544],store:[356,734],
   indoor:[1390,313],exit:[1515,724],home:[1515,724],shed:[1139,884],
-  garden:[1160,1198],barn:[1958,581],pen:[2388,658],gate:[2290,902]
+  garden:[1160,1198],well:[1705,619],barn:[1958,581],pen:[2388,658],gate:[2290,902]
 }
 export async function clickArt(p,id){
   const box=await p.locator('#stage').boundingBox()

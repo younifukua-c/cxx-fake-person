@@ -72,7 +72,12 @@ export function studyPanel(parent,choose,values,selected){
  const group=document.createElement('div')
  group.innerHTML='<div class="label"><h3>脸型起点</h3><small>勾选要替换的部位</small></div><div class="mix-fields"></div><div class="face-studies"></div>'
  const box=group.children[1],cards=group.lastChild
+ const restore=document.createElement('button')
+ restore.textContent='还原勾选部位'
+ restore.onclick=()=>choose('restore',{values:Object.keys(studyValues(selected,studies.length-1))})
+ group.firstChild.append(restore)
  function update(){
+   restore.disabled=!selected.size
    vary.disabled=!selected.size
    for(const button of cards.querySelectorAll('[data-study]')){
      const changed=studyValues(selected,+button.dataset.study)

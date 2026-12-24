@@ -42,6 +42,7 @@ try{
    return hash
  })
  await p.goto(origin+'?view=shape');await ready()
+ if(await p.getAttribute('#fit','aria-pressed')==='true')await p.click('#fit')
  const samples=new Set()
  for(const i of studies.keys()){
    await p.click('[data-study="'+i+'"]')

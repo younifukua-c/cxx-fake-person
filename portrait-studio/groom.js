@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {drapeShader,strandFrames} from '/src/render/inspection-hair-motion.js'
+import {earSteps} from '/src/render/inspection-ear-clearance.js'
 
 // Only the strand guides and points come from the local UE assets. The
 // preview uses WebGL lines, its own shading and a scalp-space fit.
@@ -16,28 +17,55 @@ async function readStyle(id){
 }
 function curves(bytes){
  const strands=new Uint32Array(bytes,0,1)[0],data=new Int16Array(bytes,4)
- const size=(data.length-strands)/3,points=new Float32Array(size*3)
- const tipY=new Float32Array(size)
+ let size=(data.length-strands)/3
+ const splits=new Uint8Array(size)
+ for(let i=0,p=0,j=0;i<strands;i++){
+   const count=data[p++]
+   for(let k=0;k<count;k++,p+=3,j++){
+     const n=k?earSteps(data[p-3]/32,data[p-2]/32,data[p-1]/32,data[p]/32,data[p+1]/32,data[p+2]/32):1
+     splits[j]=n;size+=n-1
+   }
+ }
+ const points=new Float32Array(size*3)
+ const guide=new Float32Array(size*2)
  const flow=new Float32Array(size*3),local=new Float32Array(size*3),index=new Uint32Array((size-strands)*2)
- let p=0,j=0,l=0
+ let p=0,j=0,l=0,source=0
  for(let i=0;i<strands;i++){
    const count=data[p++]
-   tipY.fill(data[p+3*(count-1)+1]/32,j,j+count)
+   const tip=data[p+3*(count-1)+1]/32
+   // Sample the lock once. Nearby fibres bend together, without
+   // imposing a single fold across the entire width of the hairstyle.
+   const mid=p+3*Math.round((count-1)*.63)
+   const phase=(data[mid]*.095+data[mid+2]*.073)/32
    const seed=(Math.imul(i+7,2654435761)>>>0)/4294967296
    const grey=(Math.imul(i+177,1709994337)>>>0)/4294967296
-   for(let k=0;k<count;k++,j++){
+   for(let k=0;k<count;k++,source++){
      const next=Math.min(1,count-1-k)*3,prev=Math.min(1,k)*3
-     for(let a=0;a<3;a++){
-       points[j*3+a]=data[p+a]/32
-       flow[j*3+a]=(data[p+next+a]-data[p-prev+a])/32
+     const n=splits[source]
+     for(let part=1;part<=n;part++,j++){
+       const mix=part/n
+       guide[j*2]=tip
+       guide[j*2+1]=phase
+       for(let a=0;a<3;a++){
+         const start=data[p-prev+a],end=data[p+a],delta=end-start
+         const first=k>1?(end-data[p-6+a])*.5:delta
+         const last=next&&prev?(data[p+next+a]-start)*.5:k?delta:data[p+next+a]-end
+         // Hermite interpolation keeps the tangent continuous at guide
+         // points. Bound both slopes so a short interval cannot loop.
+         const limit=Math.abs(delta)*1.8
+         const m0=T.MathUtils.clamp(first,-limit,limit),m1=T.MathUtils.clamp(last,-limit,limit)
+         const t=mix
+         points[j*3+a]=(start+delta*t+t*(1-t)*((m0-delta)*(1-t)+(delta-m1)*t))/32
+         flow[j*3+a]=T.MathUtils.lerp(first,last,t)/32
+       }
+       local[j*3]=(k-1+mix)/(count-1);local[j*3+1]=seed;local[j*3+2]=grey
+       if(k){index[l++]=j-1;index[l++]=j}
      }
-     local[j*3]=k/(count-1);local[j*3+1]=seed;local[j*3+2]=grey
-     if(k){index[l++]=j-1;index[l++]=j}
      p+=3
    }
  }
  const geo=new T.BufferGeometry()
- geo.setAttribute('tipY',new T.BufferAttribute(tipY,1))
+ geo.setAttribute('guide',new T.BufferAttribute(guide,2))
  for(const [name,array] of Object.entries({position:points,flow,local}))geo.setAttribute(name,new T.BufferAttribute(array,3))
  geo.setIndex(new T.BufferAttribute(index,1))
  return geo
@@ -49,7 +77,7 @@ function hairMaterial(){
    vertexShader:`
      ${drapeShader}
      attribute vec3 local,flow;
-     attribute float tipY;
+     attribute vec2 guide;
      uniform vec4 lift,lengths,tone,shape,hairline,curve,dye;
      varying vec4 strand;
      void main(){
@@ -75,13 +103,16 @@ function hairMaterial(){
        p.x+=lift.z*front*(1.-.42*band)*42.+lengths.y*outer*sign(p.x)*17.*t;
        p.y-=lift.w*t*front*59.+lengths.x*occiput*t*85.;
        p.x*=1.038+.147*volume+shape.x*.086+shape.y*.06;
-       p.z+=sign(p.z+21.)*(volume*14.+2.);
+       p.z+=tanh((p.z+21.)*.076)*(volume*14.+2.);
+       p.z-=lengths.z*13.*exp(-pow(abs(p.y-93.)/80.,2.))*(1.-smoothstep(-102.,-34.,p.z));
        p.y+=smoothstep(94.,186.,p.y)*(12.+volume*22.+shape.z*16.);
        p.y+=shape.w*(p.y-78.)*.076;
        vec3 tangent=normalize(flow+vec3(.001));
-       float trailing=smoothstep(63.,132.,-tipY+lengths.x*85.);
-       vec3 end=hangingStrand(p+tangent,t,trailing);
-       p=hangingStrand(p,t,trailing);
+       float trailing=smoothstep(63.,132.,-guide.x+lengths.x*85.);
+       float bundle=sin(guide.y+.16*(seed-.5));
+       p.y+=trailing*smoothstep(.59,1.,t)*(6.*sin(1.63*guide.y)+4.*(seed-.5));
+       vec3 end=hangingStrand(p+tangent,t,trailing,bundle);
+       p=hangingStrand(p,t,trailing,bundle);
        vec3 f=normalize(normalMatrix*normalize(end-p+vec3(.00001)));
        vec3 m=(modelViewMatrix*vec4(p,1.)).xyz;
        vec3 view=normalize(-m);
@@ -105,16 +136,16 @@ function hairMaterial(){
    }`
  })
 }
-export function attachHair(head){
+export function attachHair(head,surface){
  const old=head.children.find(o=>o.isLineSegments)
  const material=hairMaterial()
- const drape=strandFrames(head)
+ const drape=strandFrames(head,surface)
  Object.assign(material.uniforms,drape.uniforms)
  let current,revision=0,pending=null
  return async function update(style,v){
    const u=material.uniforms
    u.lift.value.set(v.volume,v.curl,v.sweep,v.fringe)
-   u.lengths.value.set(v.nape,v.side,0,0)
+   u.lengths.value.set(v.nape,v.side,v.occiput,0)
    u.tone.value.set(v.grey,v.density,v.strand,v.shine)
    u.shape.value.set(v.width,v.temple,v.skull,v.length)
    u.hairline.value.set(v.line,v.widow,v.templeHair,v.sideburn)

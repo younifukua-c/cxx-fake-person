@@ -20,8 +20,9 @@ export function drain(p,effort,food,water){
   p.health=clamp(p.health-(p.full?0:food*1.15)-(p.water?0:water*1.3)-(p.energy?0:Math.max(0,effort*.6)))
   if(!p.health)p.alive=false
 }
+export const waterPerPortion=46
 export function feed(s,id,key){
-  const p=s.people[id],item={food:['full',42],water:['water',46],med:['health',38]}[key]
+  const p=s.people[id],item={food:['full',42],water:['water',waterPerPortion],med:['health',38]}[key]
   if(s.ending||!item||!members(s).includes(id)||s.stock[key]<1||p[item[0]]>=100)return false
   s.stock[key]--
   p[item[0]]=clamp(p[item[0]]+item[1])

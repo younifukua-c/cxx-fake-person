@@ -9,6 +9,7 @@ import {agree,agreement,demonstrate,updateSigns,witness,sceneFact,audible} from 
 import {affinity,smallTalk,stepTalk,endTalk,overhear,invitation,inviteNeighbor} from '../src/core/small-talk.js'
 import {moveZone,door} from '../src/core/grounds.js'
 import {perception} from '../src/core/senses.js'
+import {canReadStats} from '../src/core/skills.js'
 import {profiles} from '../src/core/catalog.js'
 
 function game(seed=0){
@@ -43,6 +44,19 @@ test('training offsets age, tuning is private to this save and does not reroll a
   assert.deepEqual(restored.people.dad.person.nature,dad.nature)
   assert.equal(restored.people.gu.person.zone,gu.zone)
   assert.ok(original.every(([,traits])=>!traits.length))
+})
+test('洞察只检查主角的实际能力，调试开关不随人物存档传播',()=>{
+  const {w,s,me,dad}=game()
+  assert.equal(canReadStats(me),false)
+  s.people.dad.tuning={skills:{insight:1}}
+  applyNature(dad,s.people.dad)
+  assert.equal(canReadStats(w.player.person),false)
+  s.people[me.id].tuning={skills:{insight:1}}
+  applyNature(me,s.people[me.id])
+  assert.equal(canReadStats(restoreWorld(save(s,w)).player.person),true)
+  s.people[me.id].tuning.skills.insight=0
+  applyNature(me,s.people[me.id])
+  assert.equal(canReadStats(me),false)
 })
 test('sight, hearing and stamina have real limits',()=>{
   const {w,s,me}=game()

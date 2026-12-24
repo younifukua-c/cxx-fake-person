@@ -75,7 +75,7 @@ try{
  await click('#library')
  await p.setInputFiles('#file',{name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(sample))})
  await closed()
- assert.equal(await p.getAttribute('#fit','aria-pressed'),'false')
+ await p.waitForSelector('#fit[aria-pressed=true]')
  const original=await save(label)
  assert.deepEqual(validate(original),sample)
  assert.equal(await p.inputValue('#previewRole'),'mom')

@@ -1,4 +1,5 @@
 import {drawClock} from './clock.js'
+import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
 import {lamp} from './sight.js'
 import {property,mapWidth,mapHeight} from './property.js'
@@ -26,7 +27,8 @@ async function load(id){
 const windows={
   lodge:[[0,2,310,84],[1370,0,1670,158],[1568,181,1671,427],[1412,821,1672,936],[794,60,875,130]],
 }
-const lamps={lodge:[[434,442,106],[680,177,76],[779,109,67],[1499,632,112],[1128,504,54],[175,738,82],[1286,410,74]]}
+const lamps={lodge:[[434,442,106],[680,177,76],[779,109,67],[1499,632,112],[175,738,82],[1286,410,74]]}
+const paintedLamps=[...lamps.lodge,[1128,504,54]]
 
 export async function picture(canvas){
   const c=canvas.getContext('2d',{alpha:false})
@@ -62,7 +64,7 @@ export async function picture(canvas){
       c.stroke()
     }
     c.globalCompositeOperation='lighter'
-    for(const [x,y,r] of lamps[id]||[]){
+    for(const [x,y,r] of lodge.current.models?lamps[id]:paintedLamps){
       const strength=.1+.037*Math.sin(8*t+x)+.015*Math.sin(18*t-y)+.014*Math.sin(4*t)
       c.globalAlpha=strength
       const pool=c.createRadialGradient(x,y,5,x,y,r)
@@ -71,20 +73,26 @@ export async function picture(canvas){
     }
     c.globalCompositeOperation='source-over';c.globalAlpha=1
   }
-  function drawPeople(people,outdoors=false,heat,t){
-    const {actors}=lodge.current
-    if(!outdoors)actors.frame(people,c.getTransform().a)
-    for(const p of [...people].sort((a,b)=>a.y-b.y)){
+  function drawPeople(people,outdoors=false,heat,t,cups){
+    const {actors,models}=lodge.current
+    if(!outdoors)actors.frame(people,c.getTransform().a,cups)
+    // A cup set down in front of a boot must also be in front of its shadow.
+    const floor=cups?.filter(item=>item.place==='floor'&&item.zone===(outdoors?'yard':'hall'))||[]
+    for(const p of [...people,...floor].sort((a,b)=>a.y-b.y)){
+      if(p.place==='floor'){
+        models.water.paintCup(c,p,cups)
+        continue
+      }
       if(p.absent||p.private||p.visibility===0&&!p.arriving||outdoors!==['outside','yard'].includes(p.zone))continue
       c.save()
       // Keep the arrival readable without granting sight or knowledge to the player.
       c.globalAlpha=p.arriving?Math.max(.72,p.visibility??1):p.visibility??1
       const {x}=p
       const h=height(p)
-      if(!outdoors)clipToRoom(c,p)
+      if(!outdoors)clipToRoom(c,p,lodge.current.models)
       else if(p.y<430&&p.x<620){
         c.translate(-yardOrigin[0],-yardOrigin[1])
-        clipToRoom(c,{...p,x:p.x+yardOrigin[0],y:p.y+yardOrigin[1]})
+        clipToRoom(c,{...p,x:p.x+yardOrigin[0],y:p.y+yardOrigin[1]},lodge.current.models)
         c.translate(...yardOrigin)
       }
       c.save()
@@ -135,11 +143,19 @@ export async function picture(canvas){
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     c.translate(x,y);c.scale(scale,scale)
     const observer=person.find(p=>p.id==='zhou')
+    const water=lodge.current.models?.water
+    const cups=water?.movingCups(props.life?.drinking?.cups,person)
+    props.waterModels=!!water
     if(frame.hall){
       grounds.landscape(t,props.life)
+      c.save();c.translate(...yardOrigin)
+      drawWell(c,props.life,water)
+      water?.paint(c,cups,'yard',person)
+      c.restore()
       c.save();c.clip(grounds.hall)
     }
-    lodge.current.furnishingsLayer.room(props.box)
+    lodge.current.furnishingsLayer.room(props.box,props.heat,person,t)
+    water?.paint(c,cups,'hall')
     if(frame.hall)c.restore()
     if(facts.has('printsInside')){
       c.save()
@@ -151,17 +167,17 @@ export async function picture(canvas){
       }
       c.restore()
     }
-    kitchenLayer(c,props.heat,t,person,lodge.current.print)
+    if(!lodge.current.models)kitchenLayer(c,props.heat,t,person,lodge.current.print)
     atmosphere('lodge',t)
     if(props.clock!=null)drawClock(c,props.clock)
-    drawPeople(person,false,props.heat,t)
+    drawPeople(person,false,props.heat,t,cups)
     if(!frame.hall)lodge.current.stand()
     lodge.current.furnishingsLayer.objects(props,person,t)
     if(frame.hall){
       c.save()
       c.translate(...yardOrigin)
       grounds.gate.open(person.find(p=>p.arriving==='gate'),t)
-      drawPeople(person,true)
+      drawPeople(person,true,null,t,cups)
       grounds.gate.foreground()
       c.save()
       c.translate(gateDesk.x,gateDesk.y);c.scale(gateDesk.scale,gateDesk.scale);c.translate(-1470,-832)

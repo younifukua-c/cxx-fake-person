@@ -4,6 +4,20 @@ export const skinTint={
  base:[1,1,1],ivory:[1.76,2.18,2.32],rose:[1.6,1.75,2.05],sand:[1.38,1.64,1.33],
  honey:[1.14,1.14,.78],tan:[.78,.72,.56],umberSkin:[.41,.38,.33],ebony:[.18,.17,.175]
 }
+const finishes={
+ natural:[0,1,1,1,0],dew:[-.106,1.41,.78,1,-.14],
+ field:[.09,.84,.45,1.49,.38],silk:[.011,.86,1.48,.46,.08]
+}
+// Apply the same grade in linear space before the different material
+// responses. A separate hand tone is always relative to this complexion.
+export function skinGrade(parts,v){
+ const [rough,light,soft,age,cast]=finishes[parts.skin]
+ const stress=.75*v.years+.55*v.wear-.38*v.female
+ const exposure=2**(.84*v.tone-.15*stress),warm=v.warm+cast
+ const [r,g,b]=skinTint[parts.pigment]
+ const rgb=[r*exposure*(1+.25*warm),g*exposure,b*exposure*(1-.31*warm)]
+ return {rough,light,soft,age,stress,rgb}
+}
 // normal strength, smoothing, raised blemishes, depressed scars, spots
 export const surfaces={
  original:[1,0,0,0,0],porcelain:[.14,.82,0,0,0],velvet:[.52,.46,0,0,0],

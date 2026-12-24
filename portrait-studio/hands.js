@@ -2,7 +2,8 @@ import * as T from '/three/three.module.js'
 import {sixDigitMesh} from './sixth.js'
 import {handsetGrip} from './phone-grip.js'
 import {palmSurface} from './palm-surface.js'
-import {skinTint,surfaces} from './dermis.js'
+import {fingerPads} from './finger-pads.js'
+import {skinGrade,surfaces} from './dermis.js'
 
 export async function handAssets(){
  const loader=new T.TextureLoader()
@@ -105,7 +106,7 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
  geo.setAttribute('thumb',new T.BufferAttribute(Float32Array.from(dorsum,(_,i)=>mesh.weights[i*5]||0),1))
  const seams=[...welds.values()].filter(g=>g.length>1)
  const n=new T.Vector3(),sample=new T.Vector3()
- function surface(){
+ function surface(grip=0){
    geo.computeVertexNormals()
    const normal=geo.attributes.normal
    for(const group of seams){
@@ -114,7 +115,7 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
      n.normalize()
      for(const i of group)normal.setXYZ(i,n.x,n.y,n.z)
    }
-   geo.computeBoundingSphere()
+   pads.update(grip)
  }
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap})
  const detail={value:0},flex={value:0},fabricGrip={value:0}
@@ -151,11 +152,12 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
  }
  const print=palmSurface(geo,mat,mesh.xyz,rays,sign)
  const flexWeights=new Float32Array(pos.count)
- const skin=new T.Mesh(geo,mat)
+ geo.setAttribute('tendon',new T.BufferAttribute(flexWeights,1))
+ const pads=fingerPads(geo)
+ const skin=new T.Mesh(pads.geometry,mat)
  skin.castShadow=skin.receiveShadow=true
  skin.userData.part='hand'
  hand.add(skin)
- geo.setAttribute('tendon',new T.BufferAttribute(flexWeights,1))
  const wrist=new T.Quaternion()
  let grip,last=0,hook,touching=false
  function hold(device,amount,touch){
@@ -171,16 +173,16 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
    wrist.copy(hand.quaternion)
    if(hand.scale.z<0){wrist.x*=-1;wrist.y*=-1}
    grip(amount,wrist,touch)
-   surface()
+   surface(amount)
    last=amount
  }
  function set(v,parts){
-   print.update(v.palmSeed)
+   print.update(v.palmSeed,v.handAge)
    grip=null;last=0
    const size=1+.14*v.hands
    hand.scale.set(size,size,hand.scale.z<0?-size:size)
    skin.userData.gripping=false
-   mat.color.setRGB(...skinTint[parts.pigment]).multiplyScalar(2**(.9*v.handTone+.75*v.tone-.11*v.wear))
+   mat.color.setRGB(...skinGrade(parts,v).rgb).multiplyScalar(2**(.9*v.handTone))
    const strength=surfaces[parts.texture][0]*(1+.7*v.handAge)*(1+.53*v.normal)
    mat.normalScale.set(strength,-strength)
    mat.roughness=1+.41*v.rough
@@ -189,7 +191,8 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
    for(let i=0;i<(mesh.base??pos.count);i++){
      const x=xyz[i*3],y=xyz[i*3+1],z=xyz[i*3+2]
      const [a,b,c,bend]=shapeFingers(v,x,y,z,mesh.weights,i)
-     pos.setXYZ(i,a*sign,b,c)
+     const wrist=.145*(v.wristWidth??0)*Math.exp(-(y*y)/(33*33))
+     pos.setXYZ(i,(a+wrist*x)*sign,b,c+wrist*z)
      flexWeights[i]=bend*sign
    }
    mesh.extend?.(pos,sign,flexWeights)

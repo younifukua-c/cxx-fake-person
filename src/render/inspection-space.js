@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {W,H,clamp} from './lens.js'
 import {surroundings} from './inspection-room.js'
+import {standingFloor} from './footwear.js'
 
 const maps=new Map()
 function texture(name){
@@ -83,11 +84,11 @@ export async function inspectionSpace(id,place){
   floor.repeat.set(3,4)
   const deck=new T.Mesh(new T.PlaneGeometry(5760,6400),new T.MeshStandardMaterial({
     map:floor,color:porch?0x937e75:0x997b62,roughness:porch?.64:.77}))
-  deck.position.set(0,-13,-420);deck.rotation.x=-Math.PI/2;group.add(deck)
+  deck.position.set(0,standingFloor,-420);deck.rotation.x=-Math.PI/2;group.add(deck)
   for(const [x,z,w,d,opacity] of [[0,0,796,526,.55],[-86,20,197,332,.93],[86,20,197,332,.93]]){
     const shade=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({
       map:soft,color:0x090703,transparent:true,opacity,depthWrite:false}))
-    shade.position.set(x,-11,z);shade.rotation.x=-Math.PI/2;group.add(shade)
+    shade.position.set(x,standingFloor+2,z);shade.rotation.x=-Math.PI/2;group.add(shade)
   }
   // The desk, jambs and the distant interior sit at different depths.
   const room=crop(interior.image,.525,.385,.258,.273,'blur(3px) brightness(.88)')

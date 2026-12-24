@@ -13,11 +13,21 @@ export function papers(p){
     msg('booking')+date}
 }
 
-export function conversation(tab,p,hasKey){
+export function conversation(tab,p,hasKey,memories=[]){
   const {memory}=p
   const labels=t=>promptFor(p,t)
   const {state}=memory
   let contents=heading(displayName(p))
+  if(tab==='notes'){
+    // Keep everyday exchanges in the player's own memories. They must
+    // never unlock scripted questions or change the visitor's patience.
+    for(const entry of memories){
+      if(entry.kind!=='received'||entry.about!==p.id||!entry.dialogue)continue
+      const {question,answer}=entry.dialogue
+      const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+      contents+='<p><small>'+escape(question)+'</small><br>'+escape(answer)+'</p>'
+    }
+  }
   if(tab==='notes')contents+=memory.history.slice().reverse().map(line=>
     '<p>'+(labels(line.topic)&&line.topic!=='hello'?'<small>'+labels(line.topic)+'</small><br>':'')+caption(p,line)+'</p>').join('')+btn('talk',msg('keepTalking'),'next')
   if(tab==='decide'){

@@ -30,9 +30,7 @@ export function field(s,plan){
     '<p>'+area.desc+'</p>'+manual+pick('gather steady',light+'<small>常规收获</small>',focus.icon,'row')+pick('gather risk',heavy+'<small>收获增加　·　额外消耗 7 精力，领队可能受伤</small>','bolt','row')+pick('page map','调整路线','back','link')+'</div></div>'
 }
 export function returning(s,r){
-  const bonds=(r.bonds||[]).map(({first,second,from,to})=>
-    '<div class="tripBond">'+who(s,first)+'、'+who(s,second)+'　亲近 '+from+' → '+to+' <b>+'+(to-from)+'</b></div>').join('')
   const note=[r.wound?who(s,r.crew[0])+'擦伤了，生命 −18。':'',r.lost?'背篓轻了不少。有人趁你没注意时动过东西。':'',r.caught?'同伴在回程前发现私藏的东西，物资全数追回。':'',r.task==='hunt'?'消耗了 1 发子弹。':''].join('')
   return '<div class="feature">'+art(places[r.region].image)+'<div>'+title('RETURN　 /　 '+places[r.region].name,'带回庄园',r.crew.map(k=>who(s,k)).join('、'))+
-    '<div class="haul">'+sum(r.amount)+'</div>'+bonds+'<p>'+note+'</p>'+pick('page warehouse','查看仓库','crate','solid')+pick('close','回到屋内','back','link')+'</div></div>'
+    '<div class="haul">'+sum(r.amount)+'</div><p>'+note+'</p>'+pick('page warehouse','查看仓库','crate','solid')+pick('close','回到屋内','back','link')+'</div></div>'
 }

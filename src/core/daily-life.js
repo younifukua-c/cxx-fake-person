@@ -1,5 +1,8 @@
 import {draw} from './random.js'
+import {initDrinking,stepCups,tidyCups} from './drinking.js'
+import {stepGarden} from './garden.js'
 import {serveMeal,stopService,pot} from './hot-dishes.js'
+import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
 import {foodTemperature,climate} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
 import {adjust,socialEffect,restOvernight,disposition,shareActivity,recordChange} from './relationships.js'
@@ -8,7 +11,7 @@ import {members,clamp} from './provisions.js'
 import {applyNature,nameOf,runCost} from './nature.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
 import {door,gate,visitor,sites,moveZone,enterZone,atGate,samePlace} from './grounds.js'
-import {sound,chat,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
+import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
 import {washroom,requestWash} from './washroom.js'
 export {requestWash,deodorize} from './washroom.js'
 
@@ -61,6 +64,7 @@ export function initLife(s,world,restored=false){
     guest.person.daily=true
   }
   if(!life.plan)life.plan=dayPlan(s,world)
+  initDrinking(s,world)
   if(life.gate&&s.guest==='waiting')world.people.gu.person.daily=true
   return life
 }
@@ -82,7 +86,7 @@ export function newMorning(s,world){
     p.signal=null;p.reaction?.cancel('morning');p.reaction=null
     p.reactionLabel='';p.reserved=false
     const slot=world.all.indexOf(p)
-    moveZone(h,'hall',[[988,548],[561,552],[766,235],[773,411]][slot]||[827,415],1.6)
+    moveZone(h,'hall',[[988,548],[561,552],[766,235],[744,460]][slot]||[794,465],1.6)
   }
 }
 export function hurry(s,p){
@@ -117,6 +121,13 @@ function go(w,h,zone,key,point,action,face,label,seatId){
   if(p.zone!==zone){
     const origin=p.zone
     if(!door[origin])return false
+    // At the single-width threshold the exiting resident has priority.
+    // Wait off the approach rather than blocking both directions forever.
+    if(zone==='hall'&&w.all.some(q=>q!==p&&!q.absent&&!q.private&&q.zone==='hall'&&
+      q.dailyTarget==='door-yard'&&within(q,door.hall,60))){
+      h.guide('yield-hall',[489,451],'idle',-2)
+      return false
+    }
     if(within(p,door[origin],2))enterZone(w,h,zone)
     else h.guide('door-'+zone,door[origin],'idle',0)
     return false
@@ -124,13 +135,12 @@ function go(w,h,zone,key,point,action,face,label,seatId){
   return h.guide(key,point,action,face,seatId)
 }
 
-function noticeFamily(s,w,p){
-  const spouse=residents(s,w).find(q=>p.nature.ties[q.id]==='spouse')
-  if(!spouse||!samePlace(p,spouse)||distance(p,spouse)>245)return
+function noticeFamily(s,w,p,spouse){
   const text=p.nature.talk<40?'你别动，我去看。':'你留在屋里，先别开门。我去看看是谁。'
-  if(!chat(s,p,spouse,text))return
+  if(!quickExchange(s,p,spouse,text))return false
   s.life.warned=true
   sound(s,w,'call',p,text,p.id)
+  return true
 }
 function checkBell(s,w){
   const l=s.life,h=w.people[l.guard]
@@ -141,8 +151,16 @@ function checkBell(s,w){
     return
   }
   const spouse=residents(s,w).find(q=>p.nature.ties[q.id]==='spouse')
-  if(!l.warned&&spouse&&s.minute<l.rang+.85){
-    if(go(w,h,'hall','warn',[722,347],'chat',-1.38,'去叮嘱家人'))noticeFamily(s,w,p)
+  // A warning only needs to reach its listener. Try from here first and
+  // keep checking on the way, so a clear call can end the detour early.
+  if(!l.warned&&spouse&&!spouse.private&&!spouse.serving&&samePlace(p,spouse)&&s.minute<l.rang+.85){
+    if(p.focus||p.exchange||p.active||p.reserved||p.private)return
+    if(noticeFamily(s,w,p,spouse))return
+    const gap=distance(p,spouse)
+    if(gap<=0)return
+    const dx=p.x-spouse.x,dy=p.y-spouse.y
+    const point=seats[spouse.seat]?.approach??[spouse.x+dx*140/gap,spouse.y+dy*140/gap]
+    go(w,h,p.zone,'warn',point,'chat',Math.atan2(-dy*1.65,-dx),'去叮嘱家人')
   }else if(go(w,h,'hall','check',[1191,710],'watch',.23,'去门边查听')&&!l.checked){
     l.checked=true
     sceneFact(s,w,p,'去门边听了听动静。')
@@ -153,15 +171,20 @@ function mealTime(s,w,team,free){
   const plan=s.life.plan,now=s.minute
   const meal=plan.meals.find(m=>now>=m.start&&!m.done)
   if(!meal)return
-  const cook=bySkill(team.filter(p=>p!==w.player.person),'cooking')
+  const cooks=team.filter(p=>p!==w.player.person&&p.nature.skills.cooking)
+  const cook=cooks.find(p=>p.id===meal.cook)??bySkill(cooks,'cooking')
+  if(meal.ready!=null)answerMeal(s,w,meal,free)
   if(meal.service||(meal.finished!=null&&!meal.ready&&cook&&free.includes(cook))){
+    const serving=meal.ready==null
+    const helper=cook&&relayMeal(s,w,meal,cook,free,go)
     serveMeal(s,w,meal,cook)
+    if(serving&&meal.ready!=null)announceMeal(s,w,meal,cook,team,free)
     if(!meal.ready||meal.service){
       const server=w.people[meal.service?.who]?.person
       if(!meal.ready&&cook&&server&&server!==cook&&free.includes(cook)){
         go(w,w.people[cook.id],'hall','clear-'+meal.name,[993,261],'rest',2.6,'腾出灶台')
       }
-      return [cook,server].filter(Boolean)
+      return [cook,server,helper].filter(Boolean)
     }
   }
   if(!cook||now>=meal.start+265){meal.done=true;return}
@@ -171,25 +194,28 @@ function mealTime(s,w,team,free){
     const progress=meal.began==null?0:(now-meal.began)/meal.minutes
     const cutting=progress<.3
     if(go(w,h,'hall',(cutting?'cut-':'stir-')+meal.name,cutting?kitchen:pot,cutting?'cut':'stir',cutting?1.48:-1.75,'做'+meal.dish)){
+      meal.cook=cook.id
       if(meal.began==null){
         meal.began=now
         sceneFact(s,w,cook,'开始做'+meal.dish+'。')
       }
+      if(!cutting)watchPot(s,w,meal,cook,team,free)
       if(progress>=1){
         meal.heat={time:now,value:foodTemperature(s,meal)}
         meal.finished=now
         cook.task='rest'
       }
     }
-    return [cook]
+    return [cook,relayMeal(s,w,meal,cook,free,go)].filter(Boolean)
   }
   if(now<meal.ready+52){
     const diners=[]
     for(const p of free){
       if(p.nature.skills.tracking&&meal===plan.meals[0]&&now<plan.outing)continue
+      if(!headsToMeal(s,meal,p))continue
       const chair=tableSeat(s,p),place=seats[chair]
       const served=s.people[p.id].rations&&(s.stock.food||plan.portions?.includes(p.id))
-      if(go(w,w.people[p.id],'hall','meal-'+meal.name,place.at,served?'eat':'rest',place.face,
+      if(go(w,w.people[p.id],'hall','meal-'+meal.name+'-'+chair,place.at,served?'eat':'rest',place.face,
         served?'围桌吃'+meal.name:'到餐桌边坐坐',chair)){
         takeMeal(s,w,p,meal)
       }
@@ -225,10 +251,10 @@ function mealTime(s,w,team,free){
 export function takeMeal(s,w,p,meal){
   const stats=s.people[p.id],plan=s.life.plan
   if(!meal?.ready||s.minute<meal.ready||s.minute>=meal.ready+52||meal.ate.includes(p.id)||!stats.rations||
-     p.private||p.absent||!stats.home||!stats.alive||
+     p.private||p.absent||!stats.home||!stats.alive||p.cupId||p.cupMotion||
      p.zone!=='hall'||!within(p,tablePlace(s,p),12))return false
   // A habitual host waits for someone else to start before eating.
-  if(p!==w.player.person&&habit(s,p)==='fuss'&&matters(s,w.player.person,p).resolved!=='share'&&
+  if(p!==w.player.person&&stats.full>=40&&habit(s,p)==='fuss'&&matters(s,w.player.person,p).resolved!=='share'&&
     !meal.ate.length&&s.minute<meal.ready+9){
     p.task='rest';p.dailyLabel='等大家先动筷'
     return false
@@ -253,7 +279,13 @@ export function takeMeal(s,w,p,meal){
   remember(s,p.id,p.id,'我吃了'+meal.dish+'。','self')
   return true
 }
-export const tableSeat=(s,p)=>diningSeats[Object.keys(s.people).indexOf(p.id)]
+// Swap assignments rather than sending the next diner to an occupied chair.
+export function tableSeat(s,p){
+  const slot=Object.keys(s.people).indexOf(p.id)
+  const chosen=diningSeats.indexOf(s.life?.chair)
+  if(chosen<0)return diningSeats[slot]
+  return diningSeats[slot===0?chosen:slot===chosen?0:slot]
+}
 export const tablePlace=(s,p)=>seats[tableSeat(s,p)].at
 
 function downtime(s,w,p,free){
@@ -279,9 +311,9 @@ function downtime(s,w,p,free){
   }
   const job=s.people[p.id].job
   if(p.nature.skills.tracking&&now<plan.outing||job==='raise'||job==='grow'||job==='pump'){
-    const site=job==='grow'?'garden':job==='raise'?'pen':job==='pump'?'barn':'gate'
+    const site=job==='grow'?'garden':job==='raise'?'pen':job==='pump'?'well':'gate'
     const at=site==='gate'?[1129,434]:sites[site].at
-    if(go(w,h,'yard',site,at,site==='pen'?'tend':'watch',-.6,site==='gate'?'沿铁栏巡看':'照看'+sites[site].label)&&!plan.breaks[site+p.id]){
+    if(go(w,h,'yard',site,at,site==='pen'?'tend':'watch',sites[site].face??-.6,site==='gate'?'沿铁栏巡看':'照看'+sites[site].label)&&!plan.breaks[site+p.id]){
       plan.breaks[site+p.id]=true
       sceneFact(s,w,p,'去过'+sites[site].label+'。')
     }
@@ -295,16 +327,19 @@ function downtime(s,w,p,free){
     else go(w,h,'hall','break',[862,704],'rest',-2.24,'歇口气')
   }else if(period%3===1)go(w,h,'hall','fire',[421,549],'warm',-1.43,'烤火')
   else if(period%3===2)go(w,h,'hall','lookout',[1264,595],'look',.15,'看窗外')
-  else go(w,h,'hall','rest',[809,423],'rest',-1.6,'歇脚')
+  else go(w,h,'hall','rest',[735,467],'rest',-1.6,'歇脚')
 }
 
 export function advanceLife(s,w,dt){
   const l=s.life,plan=l.plan,team=residents(s,w),hero=w.player.person
+  stepCups(s,w,team)
+  stepGarden(s,w)
   if(s.day===1){
     if(team.some(p=>p.task==='stir'&&!p.walking&&within(p,pot,27)))l.simmer=s.minute
     if(l.gate&&s.guest==='waiting'&&!atGate(hero)&&l.rang==null)ring(s,w)
     checkBell(s,w)
     washroom(s,w,team,go,dt)
+    for(const p of team)if(p!==hero&&!p.private&&!plan.queue.includes(p.id)&&!plan.indoorQueue?.includes(p.id))tidyCups(s,w,p,go,sink)
   }else{
     const free=[]
     for(const p of team){
@@ -319,8 +354,9 @@ export function advanceLife(s,w,dt){
       if(plan.washed.includes(p.id)&&!plan.queue.includes(p.id)&&plan.using?.id!==p.id)free.push(p)
     }
     washroom(s,w,team,go,dt)
-    const busy=mealTime(s,w,team,free)||[]
-    const idle=free.filter(p=>!busy.includes(p))
+    const available=free.filter(p=>!p.cupId||!tidyCups(s,w,p,go,sink))
+    const busy=mealTime(s,w,team,available)||[]
+    const idle=available.filter(p=>!busy.includes(p)&&!tidyCups(s,w,p,go,sink))
     for(const p of idle)downtime(s,w,p,idle)
   }
   const conversation=stepTalk(s,w,dt)
