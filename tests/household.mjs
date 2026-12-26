@@ -34,24 +34,39 @@ async function inspectHand(){
   // through the regular gesture handler, without revealing the clue.
   await page.mouse.move(720,400)
   await page.mouse.wheel(0,680)
+  await page.waitForTimeout(650)
   const hit=await page.evaluate(async()=>{
-    const {Scene,Box3,Vector3}=await import('/three/three.module.js')
+    const {Scene,Box3,Vector3,Raycaster}=await import('/three/three.module.js')
     const saved=Scene.prototype.onBeforeRender
     return new Promise(resolve=>{
+      const timer=setTimeout(()=>{Scene.prototype.onBeforeRender=saved;resolve(null)},5000)
       Scene.prototype.onBeforeRender=function(renderer,scene,camera,...rest){
         saved.call(this,renderer,scene,camera,...rest)
+        if(!camera.isPerspectiveCamera)return
         let target
+        const ray=new Raycaster()
+        const part=node=>{
+          let label
+          for(;node;node=node.parent){
+            if(!node.visible)return null
+            label??=node.userData.part
+          }
+          return label
+        }
         this.traverseVisible(node=>{
-          if(!node.isMesh||node.userData.part!=='hand')return
+          if(target||!node.isMesh||part(node)!=='hand')return
           const pt=new Box3().setFromObject(node,true).getCenter(new Vector3()).project(camera)
-          if(Math.abs(pt.y)<.85&&(!target||pt.x>target.x))target=pt
+          if(Math.abs(pt.y)>.85||Math.abs(pt.x)>.9)return
+          ray.setFromCamera(pt,camera)
+          const first=ray.intersectObject(scene,true).find(h=>part(h.object))
+          if(first&&part(first.object)==='hand')target=pt
         })
         if(!target)return
+        clearTimeout(timer)
         Scene.prototype.onBeforeRender=saved
         const r=document.querySelector('#stage').getBoundingClientRect()
         resolve([r.x+(1+target.x)*r.width/2,r.y+(1-target.y)*r.height/2])
       }
-      setTimeout(()=>{Scene.prototype.onBeforeRender=saved;resolve(null)},5000)
     })
   })
   assert.ok(hit,'Expected a visible hand on the resident')

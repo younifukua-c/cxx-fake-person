@@ -1,5 +1,6 @@
 import {fruitTrees,treeById,treeStand} from './orchard-branches.js'
 import {treeDistance,treeGrowth} from './timber.js'
+import {lostToDrought} from './orchard-care.js'
 import {depth} from './country-space.js'
 export {fruitTrees,fruitPoint,treeStand} from './orchard-branches.js'
 
@@ -39,6 +40,7 @@ export function fruitStage(life,day,fruit){
   // retain their normal cooldown even when the other fruit are ripe.
   const staged=life?.orchard?.crop?.[tree.id]
   if(staged?.day===day)return staged.stage
+  if(lostToDrought(life,fruit))return 'gone'
   const age=(last==null?day-1+fruit.phase:day-last-2)%10
   return age<4?'green':age<7?'ripe':age<9?'overripe':'gone'
 }

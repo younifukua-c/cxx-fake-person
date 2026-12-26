@@ -14,7 +14,9 @@ export function cupPose(p,cups){
   if(p.holding||p.transfer||p.phonePose||p.serving)return null
   const cup=cups?.find(c=>(c.place==='hand'||c.pickup)&&(c.holder===p.id||c.holder==null&&c.id===p.cupId))
   if(!cup)return null
-  const motion=p.cupMotion,t=p.cupProgress||0
+  const pouring=p.active?.rootWater
+  const motion=p.cupMotion,t=pouring?Math.min(1,p.phase/p.active.duration):p.cupProgress||0
+  const pour=pouring?smooth(.15,.41,t)*(1-smooth(.69,.92,t)):0
   const wave=Math.sin(t*Math.PI)**2
   const sip=motion==='drink'?smooth(.05,.41,t)*(1-smooth(.69,.98,t)):0
   const tip=motion==='drink'?smooth(.32,.6,t)*(1-smooth(.64,.8,t)):0
@@ -25,11 +27,12 @@ export function cupPose(p,cups){
   const transfer=cup.pickup?smooth(.01,.31,t)*(1-smooth(.36,filling ? .52 : .95,t)):
     cup.destination==='kitchen'?smooth(.72,.98,t):
     cup.settle!=null?1:motion==='set'?smooth(.05,.91,t):0
-  const extend=Math.max(transfer,sink,wash)
-  const bend=cup.pickup==='floor'||cup.destination==='floor'?transfer:0
-  const amount=motion==='fill'?smooth(.36,.86,t):motion==='drink'?fraction(cup)*(1-smooth(.43,.76,t)):
+  const extend=Math.max(transfer,sink,wash,pour)
+  const bend=cup.pickup==='floor'||cup.destination==='floor'?transfer:pour*.76
+  const amount=pouring?fraction({ml:cup.ml-pouring*smooth(.37,.72,t)}):
+    motion==='fill'?smooth(.36,.86,t):motion==='drink'?fraction(cup)*(1-smooth(.43,.76,t)):
     motion==='wash'?fraction(cup)*(1-smooth(.12,.39,t)):fraction(cup)
-  return {cup,sip,tip,extend,wash,t,transfer,bend,amount,p,sink}
+  return {cup,sip,tip,extend,wash,t,transfer,bend,amount,p,sink,pour}
 }
 
 // Resolve a surface position in the orthographic actor pass, keeping the
@@ -73,13 +76,14 @@ export function turnCrank({limbs,root},p){
 }
 
 export function drinkingHand({limbs,spine,head,root:body},thumb){
-  let model
+  let model,stream
   const arm=limbs[0]
   const {elbow,hand,fingers}=arm
   const joints=[arm.arm,elbow,hand,thumb,...fingers]
   const last=joints.map(node=>node.quaternion.clone())
   let release=0
   return (pose,dt,p)=>{
+    if(stream)stream.visible=false
     if(!pose){
       if(model)model.root.visible=false
       if(release>0){
@@ -90,13 +94,13 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
       return
     }
     model??=enamelCup(spine)
-    const {cup,sip,tip,extend,wash,t,amount,transfer,sink}=pose
+    const {cup,sip,tip,extend,wash,t,amount,transfer,sink,pour=0}=pose
     const {root}=model
     root.visible=cup.place==='hand'
     const size=vesselScale/actorScale(p)
     root.scale.setScalar(size)
     const level=fraction(cup)
-    root.rotation.set(-tip*(.99-.34*level)-wash*1.3,0,wash*.3*Math.sin(18*t))
+    root.rotation.set(pour*1.42-tip*(.99-.34*level)-wash*1.3,0,wash*.3*Math.sin(18*t))
     // Rotate about the drinking edge, not the foot of the vessel. Both
     // the handle and the wrist follow that edge while the head nods.
     const lipToMouth=spine.worldToLocal(head.localToWorld(v(0,15,88)))
@@ -128,6 +132,23 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
     const reached=reach(arm,wrist.clone(),origin)
     // Very short forearms keep contact with the handle at full extension.
     root.position.add(spine.worldToLocal(reached).sub(spine.worldToLocal(wrist)))
+    if(pour&&t>.37&&t<.78){
+      if(!stream){
+        stream=new T.Mesh(new T.CylinderGeometry(1.7,.85,1,8),
+          new T.MeshStandardMaterial({color:0xa1d2d9,roughness:.14,transparent:true,opacity:.58,depthWrite:false}))
+        body.add(stream)
+      }
+      const start=body.worldToLocal(root.localToWorld(v(0,lip,radius)))
+      const end=start.clone()
+      end.y=0
+      end.z+=75
+      const delta=end.sub(start)
+      const front=smooth(.37,.45,t),back=smooth(.7,.78,t)
+      stream.position.copy(start).addScaledVector(delta,(front+back)/2)
+      stream.scale.y=delta.length()*(front-back)
+      stream.quaternion.setFromUnitVectors(v(0,-1,0),delta.normalize())
+      stream.visible=true
+    }
     hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert()
       .multiply(root.getWorldQuaternion(new T.Quaternion()))
     hand.rotateX(-Math.PI/2)

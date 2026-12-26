@@ -5,9 +5,10 @@ import {sceneFact} from './recollections.js'
 import {stops} from './room.js'
 import {canSpear,nextRun} from './river.js'
 import {whittledTool} from './branch-craft.js'
-import {feedStatus,feedSpots,placeFeed,takeFeed,returnFeed,kernels} from './livestock.js'
+import {feedStatus,feedSpots,placeFeed,takeFeed,returnFeed,scattered} from './livestock.js'
 import {barnStops,bundleHeight} from './barn-space.js'
 import {depth} from './country-space.js'
+import {canFeed,hasHens} from './animal-needs.js'
 import {gateNeedsClosing} from './doorways.js'
 import {doorSide,latchStand} from './door-space.js'
 
@@ -61,11 +62,13 @@ function feedingBlock(s,job,onLoft){
   if(job.take)return f.held?'carrying':!f.stock[job.take]?'emptyFeed':''
   if(job.put)return f.held===job.put?'':'away'
   if(job.offer){
+    if(!canFeed(s.life,job.offer))return 'away'
     if(f.held!==job.offer)return job.offer==='hay'?'needstraw':'needgrain'
     return f[job.offer+'Time']!=null?'eating':''
   }
   if(f.held)return 'carrying'
-  if(job===chores.eggs&&(!today(s).scatter||f.grain===kernels.length))return 'needscatter'
+  if(job===chores.eggs&&!hasHens(s.life))return 'away'
+  if(job===chores.eggs&&(!today(s).scatter||f.grain===scattered(s.life).length))return 'needscatter'
   return ''
 }
 export function obstacle(s,p,id){

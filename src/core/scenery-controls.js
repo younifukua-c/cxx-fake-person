@@ -1,5 +1,6 @@
 import {ensureOrchard,fruitStage,fruitTrees} from './orchard.js'
 import {treeById} from './orchard-branches.js'
+import {roots,setMoisture} from './orchard-care.js'
 import {woodType} from './timber.js'
 import {earth,gardenState,planted} from './garden.js'
 import {flowerState,setFlowerState,wildflowers} from './wildflowers.js'
@@ -44,6 +45,9 @@ function trees(rows,life,day){
     rows.push({key:'age:'+id,group:'果园',label:label+' · 生长天数',
       value,min:0,max,step:1,unit:'天'})
     const crop=life.orchard?.crop?.[id]
+    const root=roots(life,id)
+    rows.push({key:'root:'+id,group:'果园',label:label+' · 根区水分'+(root.dryDays>=2?' · 受旱':''),
+      value:Math.round(root.moisture),...percent})
     // The preset cannot undo a harvest or make a stump bear fruit.
     let hanging=0,ready=0
     for(const fruit of tree.fruit){
@@ -135,6 +139,7 @@ export function setSceneryControl(s,fixtures,key,value){
   const at=key.indexOf(':'),kind=key.slice(0,at),id=key.slice(at+1)
   // The growth and moisture sliders show whole points, but the bed can
   // still be at 98.9 when the player explicitly requests exactly 98.
+  if(kind==='root')return setMoisture(s.life,id,s.day,value)
   if(value===field.value&&kind!=='growth'&&kind!=='moisture')return true
   if(kind==='switch'){
     s.life.switches??={}

@@ -3,7 +3,23 @@ import {depth} from './country-space.js'
 import {walkingHeight} from './terrain.js'
 import {treesIn,axeRack,axeStand} from './woodland.js'
 import {fruitPoint,fruitStage,fruitAccess,fruitReach,treeStand,pickFruit} from './orchard.js'
-import {handsBusy} from './drinking.js'
+import {handsBusy,heldCup} from './drinking.js'
+import {irrigate,roomForWater} from './orchard-care.js'
+
+export function wateringCup(s,p,hit){
+  if(!p?.cupId||!hit?.tree?.fruit||hit.crown||hit.fruit||!hit.growth||!s.life.drinking)return
+  const cup=heldCup(s,p)
+  if(cup?.id===p.cupId&&cup.ml>0&&cup.place==='hand')return cup
+}
+function pour(s,p,hit){
+  const cup=wateringCup(s,p,hit)
+  if(!cup||p.cupMotion||p.holding||p.serving||p.transfer||p.feedCarry||p.houseCarry)return {error:'busy'}
+  if(p.zone!=='yard'||treeDistance(p,hit.tree)>101)return {error:'far'}
+  if(!treeGrowth(s.life,s.day,hit.tree))return {error:'gone'}
+  const ml=roomForWater(s.life,hit.tree.id,cup)
+  if(!ml)return {error:'soaked'}
+  return {seconds:1.8,pour:cup.id,treeId:hit.tree.id,ml}
+}
 
 const edible=new Set(['ripe','overripe'])
 // Screen-anchored tests. The fruit closest to the pointer wins even when
@@ -64,7 +80,9 @@ export function treeApproach(p,hit,area){
 }
 export const treeLabel=tree=>woodType(tree)[0]
 export function treeAction(s,p,hit){
-  if(handsBusy(p)||p.active||p.walking||p.recovery||s.ending)return {error:'busy'}
+  if(p.active||p.walking||p.recovery||s.ending)return {error:'busy'}
+  if(wateringCup(s,p,hit))return pour(s,p,hit)
+  if(handsBusy(p))return {error:'busy'}
   const {tree,fruit}=hit
   if(hit.rack){
     if(p.zone!=='yard'||Math.hypot(p.x-axeStand[0],(p.y-axeStand[1])/depth)>110)return {error:'far'}
@@ -87,6 +105,16 @@ export function treeAction(s,p,hit){
 // Called only by the running action's completion, never serialized. Repeat
 // the proximity, hand and ripeness checks after a possible interruption.
 export function finishTreeAction(s,p,hit,action,day){
+  if(action.pour){
+    if(action.emptied||day!==s.day||p.walking||p.recovery||p.active||s.ending||hit.tree?.id!==action.treeId)return
+    if(pour(s,p,hit).pour!==action.pour)return
+    const ml=irrigate(s.life,day,action.treeId,heldCup(s,p))
+    if(ml){
+      action.emptied=true
+      return {ml}
+    }
+    return
+  }
   if(day!==s.day||p.walking||handsBusy(p)||p.recovery||s.ending)return
   if(hit.rack){
     if(treeAction(s,p,hit).carry!==action.carry)return

@@ -8,6 +8,7 @@ import {cattlePose,flock} from '../core/livestock.js'
 import {feedingPlaces} from './feed-portions.js'
 import {poultry,poultryGeometry} from './poultry.js'
 import {drinkingTub} from '../core/pen-water.js'
+import {alive} from '../core/animal-needs.js'
 import {troughSupply} from './pen-water.js'
 
 function finish(root){
@@ -88,7 +89,7 @@ export function livestock(a,pen){
         a.shade(root,0,0,b.h*1.1,b.h*1.75,.8)
         const animate=poultry(root,b,geometry,mesh.material)
         animate(0,null)
-        turns.push(animate)
+        turns.push({animate,root,id:b.id})
       }
       a.flush()
     })
@@ -98,7 +99,11 @@ export function livestock(a,pen){
   return (t,life,action,phase)=>{
     water(t,life,action,phase)
     const {hayTime,grainTime}=meal(life??{})
-    feed?.(t,cattlePose(hayTime))
-    for(const pose of turns)pose(t,grainTime)
+    cow.visible=alive(life,'cow')
+    if(cow.visible)feed?.(t,cattlePose(hayTime))
+    for(const {animate,root,id} of turns){
+      root.visible=alive(life,id)
+      if(root.visible)animate(t,grainTime)
+    }
   }
 }

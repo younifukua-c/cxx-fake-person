@@ -7,6 +7,7 @@ import {toiletThreshold} from './body-needs.js'
 import {environmentFields,environmentValues,environmentPinned,setEnvironment,resetEnvironment} from './environment-controls.js'
 import {personControls,setPersonControl} from './person-controls.js'
 import {sceneryControls,setSceneryControl} from './scenery-controls.js'
+import {husbandryRows,editHusbandry} from './husbandry-controls.js'
 
 const doors={front:'前门',gate:'庄园铁门',barn:'谷仓门'}
 const fodder={hay:'草捆',grain:'碎谷'}
@@ -32,7 +33,7 @@ function supplies(s){
     rows.push({key:'stock-'+id,group:'庄园库存',label:g.name,value:s.stock[id]??0,min:0,
       max:Math.max(s.stock[id]??0,id==='cash'?50000:999),step:1})
   }
-  return rows
+  return rows.concat(husbandryRows(s.life))
 }
 function estate(s,fixtures){
   const gates=Object.entries(doors).map(([key,label])=>({key,label,group:'门扇',options,
@@ -70,6 +71,7 @@ export function editParameter(s,p,fixtures,tab,key,value){
   if(key==='loftHay'||Object.hasOwn(fodder,key))return setFeedStock(s.life,s.day,key,+value)
   const row=supplies(s).find(f=>f.key===key)
   if(!row)return false
+  if(!key.startsWith('stock-'))return editHusbandry(s.life,row,+value)
   s.stock[key.slice(6)]=Math.max(row.min,Math.min(row.max,Math.round(+value)))
   return true
 }

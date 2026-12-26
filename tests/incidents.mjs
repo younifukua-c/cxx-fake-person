@@ -31,6 +31,7 @@ try{
       await p.locator('[data-do=ask-steps]').waitFor()
       await shoot('question-door')
       await p.locator('[data-do=ask-steps]').click()
+      await p.locator('#line').filter({hasText:/暗号/}).waitFor()
       assert.match(await p.locator('#line').textContent(),/暗号/)
       if(route==='rescue'){
         await p.locator('[data-item="exit"]').click()

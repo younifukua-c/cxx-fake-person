@@ -1,7 +1,8 @@
 import * as T from '/three/three.module.js'
 import {noise,group} from './garden-craft.js'
+import {hasHens} from '../core/animal-needs.js'
 import {surface} from './estate-surfaces.js'
-import {manger,hayPortions,kernels,feedStatus} from '../core/livestock.js'
+import {manger,hayPortions,kernels,scattered,feedStatus} from '../core/livestock.js'
 
 const ochres=[0xd4ab63,0xcfa762,0x918040,0xab8847,0xe1c276,0x9a873f]
 function batch(parent,geometry,n,roughness=.86){
@@ -142,18 +143,19 @@ function nest(a,pen){
 function fallingFeed(hay,grain){
   const matrix=new T.Matrix4()
   const rise=(t,duration)=>.5*9.81*125*duration**2*t*(1-t)
-  let settled=true
+  let settled=true,previous=kernels
   // Enclose the release point as well as the patch on the ground.
   grain.boundingSphere.expandByPoint(new T.Vector3(82,162,155))
-  return ({hayTime,grainTime})=>{
+  return ({hayTime,grainTime},pattern)=>{
     if(hayTime!=null){
       const t=Math.min(1,hayTime/.54),s=1-t
       hay.position.set((-70-manger.x)*s,116*s+rise(t,.54),(148-manger.z)*s)
       hay.rotation.x=-.33*s
       hay.scale.set(.44+.56*t,.86+.14*t,.46+.54*t)
     }
-    if(grainTime==null||settled&&grainTime>.74)return
-    for(const [i,k] of kernels.entries()){
+    if(grainTime==null||settled&&grainTime>.74&&pattern===previous)return
+    previous=pattern
+    for(const [i,k] of pattern.entries()){
       const duration=.51+.12*((i*13)%31)/30
       const t=Math.min(1,grainTime/duration)
       const x=(1-t)*(82+Math.sin(i)*5)+t*k.x
@@ -192,8 +194,8 @@ export function feedingPlaces(a,pen){
     hay.count=stemsPerBite*meal.hay
     grain.visible=meal.grain>0
     grain.count=meal.grain
-    toss(meal)
-    eggs.visible=!life.plan?.chores?.eggs
+    toss(meal,scattered(life))
+    eggs.visible=hasHens(life)&&!life.plan?.chores?.eggs
     return meal
   }
 }

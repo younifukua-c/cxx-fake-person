@@ -1,5 +1,6 @@
 import {atPen,byre,farmService} from './estate-layout.js'
 import {depth} from './country-space.js'
+import {canFeed,swallow,flock,alive} from './animal-needs.js'
 
 export const feedLimit=4
 export const feedPickupPhase=.5
@@ -23,15 +24,7 @@ export function feedAt(x,y){
   return null
 }
 
-// Each arc of scattered kernels is reached by one bird. Centres are in
-// unprojected pen units. Keep a lane clear for the cow and the water tub.
-export const flock=[
-  {x:28,z:24,h:45,yaw:-1.1,dx:11,dz:78,face:.16,start:1.62,pace:.58,count:15},
-  {x:62,z:-16,h:40,yaw:.48,dx:49,dz:41,face:-.08,start:1.47,pace:.61,count:13},
-  {x:102,z:23,h:41,yaw:-1.64,dx:77,dz:90,face:-.22,start:2.1,pace:.48,count:16},
-  {x:174,z:54,h:35,yaw:-1.13,dx:126,dz:54,face:-.59,start:1.36,pace:.66,count:12,duck:true},
-  {x:212,z:105,h:34,yaw:.6,dx:165,dz:105,face:-1.16,start:1.88,pace:.55,count:14,duck:true}
-]
+export {flock} from './animal-needs.js'
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
 const between=(x,a,b)=>a+(b-a)*x
 const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
@@ -39,6 +32,7 @@ const contact=.54
 const walkBack=b=>b.start+b.count*b.pace+.36
 const grainEnd=Math.max(...flock.map(b=>walkBack(b)+b.start+.48))
 const hayFirst=1.86,hayPace=1.12
+const bites=age=>Math.min(hayPortions,Math.max(0,1+Math.floor((age-hayFirst)/hayPace)))
 const hayLast=hayFirst+(hayPortions-1)*hayPace,hayEnd=hayLast+1.56
 
 // Tips at full neck flexion were measured from the loaded hen and duck.
@@ -55,6 +49,15 @@ export const kernels=flock.flatMap((b,bird)=>Array.from({length:b.count},(_,i)=>
   return {x:x+Math.sin(yaw)*reach,z:z+Math.cos(yaw)*reach,
     time:b.start+(i+contact)*b.pace,bird}
 })).sort((a,b)=>b.time-a.time)
+
+// Keep the original peck order. A smaller flock scatters over fewer arcs.
+const patterns=new Map([[0,kernels]])
+export function scattered(life){
+  const mask=life?.livestock?.skipBirds??0
+  if(!Number.isInteger(mask)||mask<1||mask>=1<<flock.length)return kernels
+  if(!patterns.has(mask))patterns.set(mask,kernels.filter(k=>!(mask&(1<<k.bird))))
+  return patterns.get(mask)
+}
 
 export function poultryPose(b,age){
   const {x,z,yaw}=b
@@ -95,7 +98,7 @@ function stores(life,day){
   const old=life.livestock
   if(old?.day===day&&old?.stock)return old
   const held=old?.held??null
-  return {day,held,hayTime:old?.hayTime??null,grainTime:old?.grainTime??null,
+  return {day,held,hayTime:old?.hayTime??null,grainTime:old?.grainTime??null,skipBirds:old?.skipBirds??0,
     stock:{hay:feedLimit-Number(held==='hay'),grain:feedLimit-Number(held==='grain')}}
 }
 export function feedStatus(life,day){
@@ -103,8 +106,11 @@ export function feedStatus(life,day){
   const {stock,held,hayTime,grainTime}=state
   const loftHay=upstairs(state)
   let grain=0
-  if(grainTime!=null)while(grain<kernels.length&&kernels[grain].time>grainTime)grain++
-  const eaten=Math.max(0,1+Math.floor((hayTime-hayFirst)/hayPace))
+  if(grainTime!=null){
+    const pattern=scattered(life)
+    while(grain<pattern.length&&pattern[grain].time>grainTime)grain++
+  }
+  const eaten=bites(hayTime)
   return {stock:{...stock},loftHay,floorHay:stock.hay-loftHay,held,hayTime,grainTime,grain,
     hay:hayTime==null?0:Math.max(0,hayPortions-eaten)}
 }
@@ -161,8 +167,9 @@ export function returnFeed(life,day,onLoft=false){
 }
 export function placeFeed(life,day,kind){
   const state=stores(life,day)
-  if(!valid(kind)||state.held!==kind||state[kind+'Time']!=null)return false
+  if(!valid(kind)||state.held!==kind||state[kind+'Time']!=null||!canFeed(life,kind))return false
   state.held=null
+  if(kind==='grain')state.skipBirds=flock.reduce((mask,b,i)=>alive(life,b.id)?mask:mask|(1<<i),0)
   state[kind+'Time']=0
   life.livestock=state
   return true
@@ -171,11 +178,19 @@ export function advanceFeed(life,seconds){
   const state=life.livestock
   if(!state||!Number.isFinite(seconds)||seconds<=0)return
   if(state.hayTime!=null){
+    const before=bites(state.hayTime)
     state.hayTime+=seconds
-    if(state.hayTime>=hayEnd)state.hayTime=null
+    const count=bites(state.hayTime)-before
+    if(count)swallow(life,'cow',count/hayPortions)
+    if(state.hayTime>=hayEnd||!alive(life,'cow'))state.hayTime=null
   }
   if(state.grainTime!=null){
+    const before=state.grainTime
     state.grainTime+=seconds
+    for(const {time,bird} of scattered(life)){
+      if(time<=before)break
+      if(time<=state.grainTime)swallow(life,flock[bird].id,1/flock[bird].count)
+    }
     if(state.grainTime>=grainEnd)state.grainTime=null
   }
 }

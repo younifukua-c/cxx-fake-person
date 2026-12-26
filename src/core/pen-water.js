@@ -1,4 +1,6 @@
 import {atPen} from './estate-layout.js'
+import {drink,overnightCare} from './animal-needs.js'
+export {overnightUse} from './animal-needs.js'
 import {depth} from './country-space.js'
 
 // Coordinates are relative to the same rotated paddock as the trough mesh.
@@ -29,7 +31,6 @@ export function turnValve(life,action){
   life.penWater={...penWater(life),open:action==='openValve'}
   return life.penWater.open?'flowing':'stopped'
 }
-export const overnightUse=18
 export function advancePenWater(life,rain,elapsed,day){
   if(!(elapsed>0))return
   const state=life.penWater??={...initial}
@@ -37,8 +38,8 @@ export function advancePenWater(life,rain,elapsed,day){
   // manual save during the same day must not debit the trough again.
   if(Number.isInteger(day)){
     const nights=Math.max(0,day-(life.penWaterDay??day))
-    state.tub=Math.max(0,state.tub-overnightUse*nights)
-    life.penWaterDay=day
+    if(nights)state.tub=overnightCare(life,state.tub,nights)
+    life.penWaterDay=Math.max(day,life.penWaterDay??day)
   }
   // The shelter roof drains into a covered cistern. Use elapsed simulation
   // time, never render ticks, so looking away doesn't suspend the flow.
@@ -49,4 +50,5 @@ export function advancePenWater(life,rain,elapsed,day){
     state.tub+=volume
     if(state.tank<=0||state.tub>=penCapacity.tub)state.open=false
   }
+  state.tub=drink(life,state.tub)
 }
