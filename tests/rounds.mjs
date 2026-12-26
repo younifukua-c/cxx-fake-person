@@ -1,3 +1,4 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import {standingPoint,feet} from '../src/core/room.js'
@@ -6,7 +7,7 @@ import ranger from '../src/stories/ranger.json' with {type:'json'}
 import {W,H} from '../src/render/lens.js'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=outputFor('rounds')
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
@@ -42,7 +43,7 @@ async function stopAt(location){
 }
 try{
   await mkdir(output,{recursive:true})
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
+  await p.goto(playURL+'/?seed=0')
   await mode('room')
   await click('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await key('Escape')
   await click('decide');await click('admit')

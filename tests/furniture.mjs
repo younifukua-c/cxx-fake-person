@@ -1,8 +1,9 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {seats} from '../src/core/furniture.js'
-const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/furniture'
+const output=outputFor('furniture')
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
@@ -13,7 +14,7 @@ try{
   const box=id=>page.locator('[data-person="'+id+'"]').boundingBox()
   const wait=n=>page.waitForTimeout(n)
   const capture=name=>page.screenshot({path:output+'/'+name+'.jpg',quality:96,clip:{x:88,y:167,width:938,height:651}})
-  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
+  await page.goto(playURL+'/?seed=0')
   await page.waitForSelector('body[data-view=room]',{timeout:Number(process.env.PINEVEIL_TEST_TIMEOUT||75000)})
     .catch(async error=>{
       console.error(faults,await page.locator('body').innerText().then(t=>t.slice(0,180)))

@@ -1,8 +1,9 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {chromium} from 'playwright-core'
 import {unexpectedRecording} from './room-audio.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=outputFor('porch')
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
@@ -17,7 +18,7 @@ try{
   const shot=async name=>page.screenshot({path:output+'/porch-'+name+'.jpg',quality:96})
   const wait=ms=>page.waitForTimeout(ms)
   const press=k=>page.keyboard.press(k)
-  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
+  await page.goto(playURL+'/?seed=0')
   await page.waitForSelector('body[data-view=room]',{timeout:10000})
   await wait(960)
   await shot('room')
@@ -42,7 +43,7 @@ try{
   await page.locator('body[data-view=room][data-gesture=write]').waitFor({timeout:8000})
   await press('Escape')
   await page.getByText('青溪镇临时通行证').waitFor()
-  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=1&lang=en-US')
+  await page.goto(playURL+'/?seed=1&lang=en-US')
   await page.waitForSelector('html[lang="en-US"] body[data-view=room]')
   await page.getByText('Inspect',{exact:true}).waitFor()
   await press('t')

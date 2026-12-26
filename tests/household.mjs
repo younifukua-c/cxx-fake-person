@@ -1,7 +1,8 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/furniture'
+const output=outputFor('household')
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const page=await browser.newPage({viewport:{width:1440,height:810}})
@@ -57,7 +58,7 @@ async function inspectHand(){
   await page.mouse.click(...hit)
 }
 try{
-  await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
+  await page.goto(playURL+'/?seed=0')
   await page.waitForSelector('body[data-view=room]')
   await wait(800)
   await shot('live')

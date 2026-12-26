@@ -42,6 +42,7 @@
 | 读剧本、组装人物、随机抽取及伪人偏移 | `src/core/` 下的 `catalog.js`、`characters.js`、`random.js`、`traits.js`、`trait-contracts.js` |
 | 单人行为、多人协调、事件因果、追问条件 | `src/core/` 下的 `humans.js`、`household.js`、`events.js`、`encounter.js` |
 | 人物点数、起居、院落、闲聊和记忆 | [人物与日常](人物与日常.md)。`src/core/` 下的 `nature.js`、`daily-life.js`、`grounds.js`、`small-talk.js`、`recollections.js`。话题在 `src/stories/small-talk.json`。人物浮窗与场景交互在 `src/ui/nature-panel.js`、`src/ui/life.js` 和 `public/life.css`。验证用 `tests/life.test.mjs` 和 `tests/life.mjs` |
+| 空闲活动与试玩 | `src/core/leisure.js` 按岗位和技能调度，记录实际到达的活动。专项 `tests/leisure.test.mjs`。多条浏览器路线通过 `tests/play-session.mjs` 共用 PORT 与 INSPECTION_OUTPUT，见[百项核验](正篇百项试玩核验.md)。 |
 | 人物数值可见性 | 正篇 P 默认只读本人。`src/ui/nature-panel.js` 管人物窗，`relationship-panel.js` 管主观评价。显式 `?stats=edit` 保留本机旧编辑入口。验证 `tests/person-controls.test.mjs` 与 `tests/water-life.mjs` |
 | [左侧参数板](日常参数与谷仓.md) | `src/ui/estate-parameters.js` 与 `public/estate-parameters.css` 管显示和输入，`src/core/estate-controls.js` 分派到 environment、person、scenery 对应的 controls 模块。环境覆盖在 `environment-preview.js`，库存和门扇受原规则约束。验证 `tests/parameters.mjs` 与 `tests/estate-controls.test.mjs` |
 | 身体需求与体型 | `src/core/body-needs.js` 管困意、身体疲劳、清洁与如厕，`exertion.js` 管跑步和休息，`washroom.js` 管排队。`src/render/keeper-fit.js` 按杯沿口点校准头模。验证 `tests/body-needs.test.mjs`、`tests/keeper-fit.test.mjs` |

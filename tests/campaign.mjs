@@ -1,10 +1,11 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {bedside,usePlace} from './place-input.mjs'
 import {groundPixel,survey} from './ground-input.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=outputFor('campaign')
 
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
@@ -90,7 +91,7 @@ async function work(region,task,inputs){
 }
 async function week(){
   await p.setViewportSize({width:1280,height:720})
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=1');await mode('title')
+  await p.goto(playURL+'/?campaign=1');await mode('title')
   await click('settings');await click('sound');await click('back')
   await click('new');await click('enter');await mode('room')
   assert.equal((await state()).seed,1)
@@ -138,7 +139,7 @@ async function week(){
 
 try{
   await mkdir(output,{recursive:true})
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0')
+  await p.goto(playURL+'/?campaign=0')
   await mode('title')
   await snap('cover')
   await click('book');await click('tab cast')

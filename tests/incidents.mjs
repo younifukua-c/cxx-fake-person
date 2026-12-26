@@ -1,18 +1,20 @@
+import {playURL,outputFor} from './play-session.mjs'
+const output=outputFor('incidents')
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
-  await mkdir('.work',{recursive:true})
+  await mkdir(output,{recursive:true})
   const p=await b.newPage({viewport:{width:1440,height:810}})
   p.setDefaultTimeout(23000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  const shoot=async name=>p.screenshot({path:'.work/'+name+'.jpg',quality:95})
+  const shoot=async name=>p.screenshot({path:output+'/'+name+'.jpg',quality:95})
   const speed=n=>p.locator('[data-speed="'+n+'"]').click()
   for(const route of ['watch','interrupt','rescue']){
     const interrupt=route!=='watch'
-    await p.goto('http://127.0.0.1:2050/?seed=0')
+    await p.goto(playURL+'/?seed=0')
     await p.waitForSelector('body[data-view=room]')
     await speed(4)
     await p.locator('#incident').getByText(/门廊上/).waitFor()

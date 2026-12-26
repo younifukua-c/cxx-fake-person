@@ -14,7 +14,7 @@ import {foodTemperature,climate} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
 import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
-import {hearthMarks} from './hearth.js'
+import {spareTime} from './leisure.js'
 import {clamp} from './provisions.js'
 import {applyNature,nameOf} from './nature.js'
 import {exertion,restBreak} from './exertion.js'
@@ -22,12 +22,11 @@ import {bedtime,endBedNight} from './bedroom-life.js'
 import {kitchenLayout} from './kitchen-layout.js'
 export {hurry} from './exertion.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
-import {door,gate,visitor,sites,moveZone,enterZone,atGate,samePlace} from './grounds.js'
+import {door,gate,visitor,moveZone,enterZone,atGate,samePlace} from './grounds.js'
 import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
 import {washroom,personalCare,queued,washing} from './washroom.js'
 import {initNeeds,advanceNeeds,digest} from './body-needs.js'
 export {requestWash,deodorize} from './washroom.js'
-const seat=furniture.fireside.seat
 const {cut:kitchen,sink,wash:washSide,dry:drySide}=kitchenLayout
 const washMinutes=19
 const diningSeats=Object.keys(furniture.dining.seats).map(id=>'dining-'+id)
@@ -308,25 +307,7 @@ function downtime(s,w,p,free){
     }
     return
   }
-  const job=s.people[p.id].job
-  if(p.nature.skills.tracking&&now<plan.outing||job==='raise'||job==='grow'||job==='pump'){
-    const site=job==='grow'?'garden':job==='raise'?'pen':job==='pump'?'well':'gate'
-    const at=site==='gate'?[1129,434]:sites[site].at
-    if(go(w,h,'yard',site,at,site==='pen'?'tend':'watch',sites[site].face??-.6,site==='gate'?'沿铁栏巡看':'照看'+sites[site].label)&&!plan.breaks[site+p.id]){
-      plan.breaks[site+p.id]=true
-      sceneFact(s,w,p,'去过'+sites[site].label+'。')
-    }
-  }else if(p.nature.skills.firearms&&p.profile.equipment?.includes('rifle')){
-    const doubleCheck=habit(s,p)==='protect'&&now>=1110&&matters(s,w.player.person,p).resolved!=='share'
-    if(doubleCheck)go(w,h,'hall','double-check',[1195,715],'watch',-.5,'又去查了一遍门闩')
-    else if(period%2===0)go(w,h,'hall','clean',seat.at,'clean',seat.face,'在炉边擦枪','fireside')
-    else go(w,h,'hall','watch',[1195,715],'watch',-.5,'检查门闩')
-  }else if(p.nature.skills.cooking){
-    if(period%2)go(w,h,'hall','prep',[719,351],'inspect',-1.44,'收拾厨房')
-    else go(w,h,'hall','break',[862,704],'rest',-2.24,'歇口气')
-  }else if(period%3===1)go(w,h,'hall','fire',hearthMarks.tend.at,'warm',hearthMarks.tend.face,'烤火')
-  else if(period%3===2)go(w,h,'hall','lookout',[1264,595],'look',.15,'看窗外')
-  else go(w,h,'hall','rest',[735,467],'rest',-1.6,'歇脚')
+  spareTime(s,w,p,go)
 }
 
 export function advanceLife(s,w,dt){

@@ -1,9 +1,10 @@
+import {playURL,outputFor} from './play-session.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import {presentedPhone,selectResident} from './inspection-actions.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/variants'
+const output=outputFor('variants')
 const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
   await mkdir(output,{recursive:true})
@@ -17,7 +18,7 @@ try{
   const shot=async name=>{await p.waitForTimeout(420);await p.screenshot({path:output+'/'+name+'.jpg',quality:95})}
   const key=k=>p.keyboard.press(k)
   const load=async seed=>{
-    await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed='+seed)
+    await p.goto(playURL+'/?seed='+seed)
     await p.waitForSelector('body[data-view=room]')
   }
   for(const [seed,id] of [[11,'gu'],[2,'mom'],[5,'dad']]){

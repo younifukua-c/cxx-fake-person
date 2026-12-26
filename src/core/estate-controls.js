@@ -1,4 +1,5 @@
 import {goods} from './provisions.js'
+import {recentActivities} from './leisure.js'
 import {lightFire} from './temperature.js'
 import {feedLimit,feedStatus,setFeedStock} from './livestock.js'
 import {doorAmount,setDoorPosition} from './doorways.js'
@@ -78,7 +79,9 @@ export function parameterNote(s,p,tab,fields){
     const stats=s.people[p.id]
     if(!stats.alive)return '已离世 · 仅可查看'
     const state=p.absent?'不在庄园':p.private?'独处中':p.bed?'睡眠中':p.onLoft?'谷仓阁楼':p.zone==='hall'?'室内':'户外'
-    return state+'　·　如厕阈值 '+toiletThreshold(stats)+'　·　'+(p.walking?p.running?'跑步':'行走':p.profile.identity.name)
+    const recent=recentActivities(s.life.plan,p.id)
+    return state+'　·　如厕阈值 '+toiletThreshold(stats)+'　·　'+(p.walking?p.running?'跑步':'行走':p.profile.identity.name)+
+      (recent?'　·　最近 '+recent:'')
   }
   if(tab==='stock'){
     const meal=feedStatus(s.life,s.day)

@@ -25,6 +25,12 @@ export function checkExhaustion(p){
 }
 export const lossEnding=p=>p.cause==='exhaustion'?'exhaustion':'famine'
 export const canPay=(s,cost)=>Object.entries(cost).every(([k,n])=>s.stock[k]>=n)
+export function missingGoods(s,cost){
+  return Object.fromEntries(Object.entries(cost).flatMap(([key,n])=>{
+    const missing=n-(s.stock[key]??0)
+    return missing>0?[[key,missing]]:[]
+  }))
+}
 export function change(s,items,sign=1){
   for(const [k,n] of Object.entries(items))s.stock[k]+=n*sign
 }
