@@ -1137,6 +1137,8 @@
     "inspect.receive": "接过查看",
     "inspect.unzip": "拖动拉链打开背包",
     "inspect.lift": "点选隔层，再取出里面的物品。",
+    "inspect.pullOut": "按住露出的物件，向上提起。",
+    "inspect.turnItem": "拖动或按方向键转动物件。",
     "inspect.takeOut": "取出查看",
     "inspect.handing": "正在递交…",
     "inspect.requestPack": "请对方递过背包",

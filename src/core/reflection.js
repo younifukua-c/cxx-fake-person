@@ -34,15 +34,15 @@ function* statements({answers}){
   }
 }
 
-function* evidence({c,answers}){
-  if(c.examined){
+function* evidence({c,answers},compare){
+  if(compare&&c.examined){
     const sole=soles[c.track]
     if(sole)for(const [id,a] of answers){
       if(a.sole===sole)yield ['sole:'+id,'现场脚印和'+a.name+'的鞋底都是'+sole+'。还得看看谁也穿这种鞋。']
     }
     if(c.traces>1)yield ['prints','现场脚印互相叠着。得问问当时还有谁在那里。']
   }
-  const quiet=[...answers.entries()].find(([,a])=>a.sound==='')
+  const quiet=compare&&[...answers.entries()].find(([,a])=>a.sound==='')
   for(const event of c.heard??[]){
     const sound=sounds[event.type]
     if(!sound)continue
@@ -52,11 +52,13 @@ function* evidence({c,answers}){
 }
 
 // Never add a question, comparison or investigation to the original record.
-function insight(s,book){
-  const cases=(s.cases??[]).filter(c=>c.day<s.day).map(c=>({c,answers:testimony(s,c)}))
-  for(const clues of [statements,evidence]){
+function insight(s,book,iq){
+  if(!(iq>=100))return
+  const compare=iq>=110
+  const cases=(s.cases??[]).filter(c=>c.day<s.day).map(c=>({c,answers:compare?testimony(s,c):null}))
+  for(const clues of iq>120?[statements,evidence]:[evidence]){
     for(const row of cases){
-      for(const [key,line] of clues(row)){
+      for(const [key,line] of clues(row,compare)){
         const id=row.c.day+':'+key
         if(book.noticed[id])continue
         book.noticed[id]=true
@@ -89,7 +91,7 @@ export function think(s,p){
   const before=recalled(stats,s.day),self=reflectOnSelf(s,p)
   if(!self)return ''
   const book=stats.reflection??={noticed:{},next:0}
-  const clue=p.nature.iq>120&&insight(s,book)
+  const clue=insight(s,book,p.nature.iq)
   if(clue)return clue
   return recalled(stats,s.day)>before?self:lesson(s,p,book)
 }

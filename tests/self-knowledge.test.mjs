@@ -119,6 +119,32 @@ test('四位如实评价仍须亲身感受，静止时反复思考不解锁',()=
   assert.equal(axis('endurance').value,80)
 })
 
+test('容貌突出时镜像与赞美相互印证，前后顺序均可，不能增加真实值、票数或重复刷加成',()=>{
+  for(const mirrorFirst of [false,true]){
+    const {s,me,dad,set,at,axis}=game()
+    set('looks',98)
+    set('honesty',99,dad)
+    at(bathroomEntry.mirror)
+    at([me.x+26,me.y],dad)
+    const mirror=()=>mirrorImpression(s,me)
+    const praise=()=>inPersonOpinion(s,me,dad,'looks')
+    const [first,second]=mirrorFirst?[mirror,praise]:[praise,mirror]
+    assert.ok(first())
+    const entry=s.people[me.id].selfKnowledge.looks
+    assert.ok(!entry.reinforced)
+    const before=entry.estimate
+    assert.ok(second())
+    assert.ok(entry.reinforced&&entry.estimate>before)
+    const once=structuredClone(entry)
+    mirror()
+    praise()
+    assert.deepEqual(entry,once)
+    assert.equal(Object.keys(entry.voices).length,1)
+    assert.equal(axis('looks').value,undefined)
+    assert.equal(readSelf(s,me,true).find(row=>row.key==='looks').value,98)
+  }
+})
+
 test('听见动静、核验约定、搬运、聊天分别计入，思考一次只回顾一件事',()=>{
   const {s,me,axis}=game()
   remember(s,me.id,null,'脚步声','heard')

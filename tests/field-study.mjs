@@ -7,9 +7,10 @@ import {original} from './estate-native.mjs'
 
 export async function studyField(p,out,report,measure){
   const software=process.argv.includes('--software')
-  const fine=report.veinMaps=[]
+  const fine=report.veinMaps=[],scans=report.leafScans=[]
   p.on('response',response=>{
     if(response.ok()&&response.url().endsWith('-leaf-veins.webp'))fine.push(response.url().split('/').pop())
+    if(response.ok()&&response.url().includes('/detail/broadleaf-'))scans.push(response.url().split('/').pop())
   })
   const photo=name=>p.screenshot({path:out+'/'+name+'.png'})
   const speed=n=>p.locator('[data-speed="'+n+'"]').click()
@@ -94,6 +95,7 @@ export async function studyField(p,out,report,measure){
     await p.waitForFunction(()=>farm.state().life.leafWater>.8,null,{timeout:35000})
     if(!software)report.wide=await measure()
     assert.equal(fine.length,0)
+    assert.equal(scans.length,0)
     await p.evaluate(()=>{
       const room=farm.room
       room.zoom(5/room.frame().scale,0,0)
@@ -102,22 +104,32 @@ export async function studyField(p,out,report,measure){
       window.drawFoliage=true
     })
     await p.waitForTimeout(700)
+    const waitForSheet=async()=>{
+      try{
+        await p.waitForFunction(()=>window.orchardDraw?.sheet===1&&window.orchardDraw.width===1672)
+      }catch(e){
+        console.log('Expected visible fruit tree',scans,await p.evaluate(()=>window.orchardDraw))
+        throw e
+      }
+    }
+    await waitForSheet()
     if(!software)report.close=await measure()
-    else await p.waitForFunction(()=>window.orchardDraw?.weight===1)
-    assert.equal(fine.filter(name=>name==='orchard-leaf-veins.webp').length,1)
+    // A fast master can replace the intermediate veins before their first fetch.
+    assert.ok(fine.filter(name=>name==='orchard-leaf-veins.webp').length<=1)
+    assert.deepEqual(scans,['broadleaf-diff.webp','broadleaf-nor_gl.webp'])
     for(const name of ['storm','retained']){
       if(name==='retained'){
         await weather(0)
         await p.waitForFunction(()=>farm.state().life.leafPressure<.07,null,{timeout:software?150000:20000})
       }
-      await p.waitForFunction(()=>window.orchardDraw?.weight===1&&window.orchardDraw.width===1672)
+      await waitForSheet()
       const state=report[name]=await p.evaluate(()=>{
         const {leafWater,leafPressure}=farm.state().life
         return {leafWater,leafPressure,scale:farm.room.frame().scale}
       })
       assert.ok(state.leafWater>.5)
       await photo(name+'-viewport')
-      if(process.argv.includes('--print'))await original(p,out,report,name)
+      if(process.argv.includes('--print'))await original(p,out,report,name,software?0:24)
     }
     assert.ok(report.storm.leafPressure>.8)
     assert.ok(report.retained.leafWater<report.storm.leafWater)

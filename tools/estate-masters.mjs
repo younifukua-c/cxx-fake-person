@@ -18,6 +18,10 @@ if(process.argv[3]==='orchard'){
     const files_8k=Object.fromEntries(['Diffuse','nor_gl','Rough'].map(k=>[k,manifest[k]['8k'].jpg]))
     catalog.push({id,files_8k})
   }
+}else if(process.argv[3]==='plaid'){
+  const cloth=JSON.parse(await readFile('docs/inspection-plaid.json','utf8'))
+  catalog.splice(0,catalog.length,cloth)
+  slots[cloth.id]='plaid'
 }else if(process.argv[3]==='pine-sprig'){
   const twig=JSON.parse(await readFile('docs/pine-sprig.json','utf8'))
   catalog.splice(0,catalog.length,twig)
@@ -62,7 +66,7 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
     if(!entry&&((key==='arm'&&files_8k.Rough)||(key==='Rough'&&files_8k.arm)))continue
     assert.ok(name&&entry,id)
     const source=name==='saddle'&&channel==='diff'?'albedo':channel
-    const file=join(root,(name.startsWith('pome-')?'master-':'')+id+'_'+source+'_8k.jpg')
+    const file=join(root,entry.filename??((name.startsWith('pome-')?'master-':'')+id+'_'+source+'_8k.jpg'))
     await verify(file,entry)
     const mask=channel==='diff'&&files_8k.alpha?join(root,id+'_alpha_8k.png'):null
     if(mask){
@@ -70,8 +74,11 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
       assert.equal(dimensions(mask),dimensions(file))
     }
     const original=dimensions(file).split('x').map(Number)
-    assert.ok(original.every(n=>n>=8192),file)
-    const scanSize=original.every(n=>n===8192)?[]:['scale=8192:8192:flags=lanczos']
+    // Fabric080 is a 2:1 repeat. Keep its native pixel density on both axes.
+    const ratio=name==='plaid'?2:1
+    if(ratio===2)assert.deepEqual(original,[8192,4096],file)
+    else assert.ok(original.every(n=>n>=8192),file)
+    const scanSize=original[0]===8192&&original[1]===8192/ratio?[]:['scale=8192:8192:flags=lanczos']
     // Keep the fabric's reflectance variation but let the mesh supply the
     // dye. The scan is of blue cloth, shared by curtains, aprons and bedding.
     if(name==='flax'&&channel==='diff')scanSize.push('hue=s=0')
@@ -93,16 +100,16 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
           if(!e.stderr?.toString().includes('failed with error: 6'))throw e
           execFileSync('ffmpeg',[...args,'-compression_level','6','-quality','90','-y',tmp],{windowsHide:true})
         }
-        assert.equal(dimensions(tmp),side+'x'+side,tmp)
+        assert.equal(dimensions(tmp),side+'x'+side/ratio,tmp)
         await copyFile(tmp,target,existing?0:constants.COPYFILE_EXCL)
       }
-      assert.equal(dimensions(target),side+'x'+side,target)
+      assert.equal(dimensions(target),side+'x'+side/ratio,target)
       console.log(target,(await stat(target)).size)
     }
     await build(out,8192,scanSize)
-    if(['flax','thatch','soil','oak-bark','pine-sprig'].includes(name)){
+    if(['flax','thatch','soil','oak-bark','pine-sprig','plaid'].includes(name)){
       const base=join(dir,'..',name+'-'+channel+'.webp')
-      await build(base,2048,[...scanSize,'scale=2048:2048:flags=area'])
+      await build(base,2048,[...scanSize,'scale=2048:'+2048/ratio+':flags=area'])
     }
   }
 }

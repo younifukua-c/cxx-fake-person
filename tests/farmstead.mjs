@@ -80,9 +80,12 @@ try{
     `  const visible=mat.onBeforeRender
     mat.onBeforeRender=renderer=>{
       visible(renderer)
-      const image=detail.veins.value?.image
-      if(atlas==='orchard')window.orchardDraw={weight:detail.weight.value,
-        size:image?[image.width,image.height]:null,width:renderer.domElement.width}
+      if(atlas!=='orchard')return
+      const dimensions=map=>map.value?[map.value.image.width,map.value.image.height]:null
+      window.orchardDraw={weight:detail.weight.value,veins:dimensions(detail.veins),
+        width:renderer.domElement.width,sheet:master.sheetActive.value,
+        colour:dimensions(master.bladeColour),normal:dimensions(master.bladeNormal),
+        wet:controls?.leafWater?.value,close:controls?.leafDetail?.value}
     }
     mat.onBeforeCompile=shader=>{`))
   await instrument('vigil',s=>{

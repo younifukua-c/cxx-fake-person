@@ -35,11 +35,17 @@ function observe(s,p,key,estimate,witness){
     const voices=entry.voices??={}
     if(voices[witness.id]?.day===s.day)return false
     voices[witness.id]={day:s.day,honest:witness.honest||!!voices[witness.id]?.honest}
+    if(key==='looks'&&estimate>=80)entry.praised=true
   }else{
     if(entry.experienced===s.day)return false
     entry.experienced=s.day
   }
-  entry.estimate=Math.round(entry.estimate*.53+clamp(estimate)*.47)
+  // A strong first-hand impression reinforces praise once. It never
+  // counts as an extra witness or modifies the underlying appearance.
+  const corroborated=key==='looks'&&entry.praised&&entry.experienced&&!entry.reinforced&&truth(s,p,key)>=85
+  if(corroborated)entry.reinforced=true
+  const weight=corroborated?.81:.47
+  entry.estimate=Math.round(entry.estimate*(1-weight)+clamp(estimate)*weight)
   return true
 }
 function experience(s,p,key){

@@ -20,7 +20,7 @@ export function focusBackdrop(){
     outside=cold
     c.fillStyle='#050708'
     c.fillRect(0,0,W,H)
-    wash(W*.49,H*.42,730,cold?'#182329':'#21201e')
+    wash(W*.49,H*.42,730,cold?'#111315':'#161513')
     wash(W*.5,H*.86,420,'#a7927010')
     // Fixed, low amplitude grain prevents bands on large dark displays.
     const layer=c.getImageData(0,0,W,H)

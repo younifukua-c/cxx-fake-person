@@ -55,10 +55,15 @@ function closeWeave(mat,twill){
 // lining darkens it gradually, but the shell's impact rings stay outside.
 function innerFabric(source,lining){
   const mat=source.clone(),key=source.customProgramCacheKey()
-  mat.customProgramCacheKey=()=>key+'-inspection-lining'
+  const neutral=source.userData.neutralCheck
+  mat.customProgramCacheKey=()=>key+'-inspection-lining-'+!!neutral
   mat.onBeforeCompile=function(shader,renderer){
     source.onBeforeCompile.call(this,shader,renderer)
     shader.uniforms.liningWater=lining
+    if(neutral)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 cotton=texture2D(map,vMapUv).rgb;
+      diffuseColor.rgb*=dot(cotton,vec3(.35,.55,.10));
+    `)
     shader.fragmentShader='uniform float liningWater;\n'+shader.fragmentShader
       .replace('#include <lights_physical_fragment>',`
         diffuseColor.rgb*=vec3(1.)-vec3(.36,.31,.27)*liningWater;
@@ -94,6 +99,9 @@ export function inspectionCloth(person,id){
       node.material=shirts.get(mat)
     }
   })
+  // Studio fittings clone one material per panel. Upload the scan once
+  // and switch all of those material references together.
+  if(person.shirt)person.shirt.userData.panels=[...shirts.values()]
   if(patched.size)threadMap().then(texture=>{twill.value=texture})
   householdWeave(person)
   return (p=dry)=>{

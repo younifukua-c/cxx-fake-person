@@ -5,6 +5,20 @@ import {W,H} from '../render/lens.js'
 const label=id=>msg('inspect.'+id)
 const angles=['front','oblique','profile','turned','back']
 
+// Draw the two sides about the spine. The crown and soles share the
+// same 54-unit vertical scale as the camera's projected framing.
+const figureSide=`
+  <path d="M13.5 7.3 Q13.9 9.2 11.2 9.8 Q7.6 10 7.2 13.2
+    L6.5 17.8 Q5 19.9 4.7 22 L3.4 26.6 Q1.8 28.1 2.3 31.3
+    Q3.6 31.8 4.4 29.2 L5 28.5 5 26.7 Q7.6 23.3 8.1 20.2
+    L10 15.9 Q11.8 21.3 10 24 Q8 28 9.5 34 L10.7 39.4
+    Q9.1 42.2 11.2 47.8 L11.8 51.4 10 54 Q10 55 13.7 55
+    L13.6 51.8 14 44.2 13.6 39 Q15 33.2 15 28"/>
+  <path d="M8 12 Q10 11 15 12.5 M10 16 Q12.5 17.3 15 16
+    M11 21 L13 19.6 15 19 M10 24 Q13 24.8 15 28
+    M10.6 26 Q13.6 30 12.3 37 M10.7 39.4 Q12 41.5 13.6 39 M11 41 L13 50
+    M10 12 L7.3 19 5.4 24.2"/>`
+
 // The observer stays at the bottom of the dial. The notch follows the
 // subject's nose, including turns that happen without a pointer event.
 export function bearingGuide(inset){
@@ -21,10 +35,10 @@ export function bearingGuide(inset){
     </g></svg><div><b></b><small></small></div>
     <canvas width="512" height="288" aria-hidden="true"></canvas>
     <svg class="outline" viewBox="0 0 30 58" aria-hidden="true">
-      <circle cx="15" cy="6" r="4.2"/>
-      <path d="M12 11L6 14 2 33 5 34 10 20 9 33 10 55 13 55 15 37 17 55 20 55 21 33 20 20 25 34 28 33 24 14 18 11Z"/>
-      <path d="M10 15L15 17 20 15M15 17V29M10 28L15 32 20 28M10 42H14M16 42H20"/>
-      <rect x="1" width="28" rx="1.8" fill="currentColor" fill-opacity=".32"/>
+      <path d="M12 4 Q12 1 15 1 Q18 1 18 4 Q17.5 8 15 8 Q12.5 8 12 4Z
+        M12 4.6H18 M15 2V7 M15 12.5V24"/>
+      <g>${figureSide}</g><g transform="translate(30 0) scale(-1 1)">${figureSide}</g>
+      <rect x="1" width="28" rx="1.8" stroke-width=".7" fill="currentColor" fill-opacity=".24"/>
     </svg>`
   $('#game').append(dial)
   const arrow=dial.querySelector('g'),name=dial.querySelector('b'),help=dial.querySelector('small')
@@ -49,6 +63,7 @@ export function bearingGuide(inset){
   const canvas=dial.querySelector('canvas')
   update.preview=(sight,p,t)=>{
     if(!inset||!sight||actor===p&&t>=last&&t-last<1/15)return
+    if(canvas.checkVisibility?.({visibilityProperty:true})===false)return
     actor=p
     last=t
     inset(canvas,p,t)

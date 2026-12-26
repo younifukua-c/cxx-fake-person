@@ -1,12 +1,12 @@
 body[data-orbit=pending] #stage{filter:blur(7px) brightness(.48);cursor:progress!important}
 #inspectionBearing:not([hidden]){position:absolute;left:var(--g);bottom:6.5cqw;display:flex;align-items:center;gap:.72cqw;color:var(--gold);pointer-events:none;text-shadow:0 1px 5px #08090b;font-size:clamp(12px,1.08cqw,23px)}
 #inspectionBearing svg{width:clamp(36px,3.65cqw,74px);height:auto;filter:drop-shadow(0 1px 4px #0a0b0ccc)}
-#inspectionBearing svg g{stroke:none}
+#inspectionBearing svg:not(.outline) g{stroke:none}
 #inspectionBearing canvas{
   position:absolute;bottom:calc(100% + .75cqw);left:0;width:17.2cqw;aspect-ratio:16/9;
   border:1px solid #ddbf7c75;box-shadow:0 .45cqw 2cqw #01030382;mask-image:linear-gradient(180deg,#0009,#000 16%,#000 89%,#000b)
 }
-#inspectionBearing .outline{width:1.6cqw;stroke:#efd293;stroke-width:1;fill:#edcb8519;order:-1}
+#inspectionBearing .outline{width:max(30px,2.55cqw);stroke:#efd293;stroke-width:.62;stroke-linejoin:round;stroke-linecap:round;fill:#edcb8519;order:-1}
 #game:has(#inspectionBearing:not([hidden])):not(:has(#choices:not([hidden]))) #line,
 body:not([data-gesture=phone]) #game:has(#inspectionBearing:not([hidden])):has(#choices[data-kit]:not([hidden])) #line{
   left:21%;bottom:calc(18.6cqw + max(36px,3.65cqw));max-width:32%;font-size:clamp(13px,1.24cqw,26px)
@@ -46,7 +46,8 @@ body[data-view=close] #choices[data-kit]{width:clamp(260px,25.2cqw,560px);max-he
 @keyframes receiveKit{from{opacity:.38;transform:perspective(64rem) translate(-16%,12%) rotateX(27deg) rotateZ(-3deg) scale(.83)}}
 .still .inspect-print.kit{animation:none}
 @media(prefers-reduced-motion:reduce){.inspect-print.kit{animation:none}}
-.inspect-print.find{background-image:url('/art/search-finds.webp')}
+.inspect-print.kit[data-held]{animation:none;cursor:grab;background:#0b0a09}
+.inspect-print.kit[data-held]:active{cursor:grabbing}
 @keyframes develop{from{opacity:.6;transform:translateY(3px)}}
 @media(max-aspect-ratio:4/3),(max-width:1024px){body[data-view=close] #choices[data-kit]{width:29cqw;min-width:210px}body[data-view=close] #action{gap:.75cqw}}
 @media(prefers-reduced-motion:reduce){.inspect-print{animation:none}}

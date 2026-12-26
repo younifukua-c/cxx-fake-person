@@ -3,6 +3,14 @@ import {dailyHair} from './miniature-strands.js'
 import {earSteps} from './inspection-ear-clearance.js'
 import {drapeShader} from './inspection-hair-motion.js'
 
+// Keep the daily control points intact. Only insert samples on long
+// exposed chords between them and respect the ear clearance sampling.
+function strandPoint(data,previous,from,to,next,t){
+  if(t===1)return data[to]
+  const a=data[from],b=data[to]
+  return T.MathUtils.lerp(a,b,t)+.5*t*(1-t)*((1-t)*(2*a-data[previous]-b)+t*(2*b-a-data[next]))
+}
+
 // Keep the part, fringe, colour streaks and individual flyaways of the
 // daily cut. Each pair of ribbon edges supplies a centre and half-width.
 // The GPU fans out individual filaments without copying the entire guide.
@@ -20,6 +28,8 @@ export function closeStrands(id){
       split[j]=1
     }else{
       split[j]=earSteps(positions[k-6],positions[k-5],positions[k-4],positions[k],positions[k+1],positions[k+2])
+      if(split[j]===1&&positions[k+1]>110&&
+         Math.hypot(positions[k]-positions[k-6],positions[k+1]-positions[k-5],positions[k+2]-positions[k-4])>10)split[j]=2
       size+=split[j]-1
       edge+=6
     }
@@ -33,16 +43,18 @@ export function closeStrands(id){
     const start=starts[i],end=starts[i+1]-1
     const seed=(Math.imul(i+7,2654435761)>>>0)/4294967296
     for(let j=start;j<=end;j++){
-      const prev=Math.max(j-1,start)*6,next=Math.min(j+1,end)*6
+      const before=Math.max(j-2,start)*6,prev=Math.max(j-1,start)*6,next=Math.min(j+1,end)*6
       for(let step=1;step<=split[j];step++,n++){
         const t=step/split[j]
         for(let a=0;a<3;a++){
           const k=j*6+a,b=prev+a,c=next+a
-          const left=T.MathUtils.lerp(positions[b],positions[k],t)
-          const right=T.MathUtils.lerp(positions[b+3],positions[k+3],t)
+          const left=strandPoint(positions,before+a,b,k,c,t)
+          const right=strandPoint(positions,before+a+3,b+3,k+3,c+3,t)
           position[n*3+a]=(left+right)*.5
           width[n*3+a]=(right-left)*.5
-          tangent[n*3+a]=(positions[c]+positions[c+3]-positions[b]-positions[b+3])*.5
+          const last=positions[before+a]+positions[before+a+3]
+          tangent[n*3+a]=.5*T.MathUtils.lerp(positions[k]+positions[k+3]-last,
+            positions[c]+positions[c+3]-positions[b]-positions[b+3],t)
           tint[n*3+a]=T.MathUtils.lerp(colors[b],colors[k],t)
         }
         phase[2*n]=(j-start-1+t)/(end-start)
@@ -78,8 +90,9 @@ export const strandShader=`
     vec3 dir=normalize(hairFlow+vec3(.0001));
     vec3 n=normalize(position-vec3(0.,106.,-17.));
     float freeTip=smoothstep(.58,1.,t);
-    float spread=fibre+.17*sin(t*6.1+phase)+.43*freeTip*cos(phase);
-    vec3 offset=spread*halfWidth+n*(.38*sin(phase+3.6*t)+freeTip*.91*cos(phase));
+    float spread=fibre+.23*sin(t*6.1+phase)+.49*freeTip*cos(phase);
+    float lift=.52*sin(phase+3.6*t)+freeTip*1.13*cos(phase);
+    vec3 offset=spread*halfWidth+n*lift;
     vec3 p=position+offset*(1.-.23*hairWater);
     float bundle=sin(6.283185*seed);
     p=hangingStrand(liftCrown(p,t,seed),t,0.,bundle);
@@ -90,9 +103,9 @@ export const strandShader=`
     vec3 rim=normalize(vec3(.83,.34,-.55)+view);
     float a=dot(f,key)+.052*cos(phase),b=dot(f,rim)-.074;
     float facing=.33+.67*smoothstep(-.51,.64,dot(normalMatrix*n,view));
-    float variation=.87+.19*cos(phase);
+    float variation=(.84+.26*cos(phase))*(.76+.24*smoothstep(-.46,.43,lift));
     float gloss=mix(42.,74.,hairWater);
-    vec3 sheen=vec3(.031,.028,.023)*exp(-gloss*a*a)+vec3(.013,.017,.024)*exp(-57.*b*b);
+    vec3 sheen=vec3(.046,.041,.037)*exp(-gloss*a*a)+vec3(.024,.032,.041)*exp(-57.*b*b);
     vec3 pigment=hairTint*(1.-.24*hairWater)*(.74+.26*facing);
     float fade=(.55+.45*smoothstep(0.,.12,t))*(1.-.85*freeTip);
     strand=vec4(variation*(pigment+facing*sheen*(1.+.42*hairWater)),.52*fade);

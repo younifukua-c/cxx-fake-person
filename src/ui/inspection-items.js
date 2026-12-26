@@ -9,59 +9,108 @@ import {previewHandoff} from '../render/inspection-preview.js'
 
 const label=id=>msg('inspect.'+id)
 const settleSeconds=.52
-const print=n=>'<div class="inspect-print find" style="background-position:'+(n%2*100)+'% '+(n>>1)*100+'%"></div>'
 
 function searchView(choices,search,controls){
   const canvas=choices.querySelector('canvas'),hint=choices.querySelector('p')
   const take=choices.querySelector('[data-do=take-out]')
-  const state={canvas,search,tilt:0,opened:0}
+  const state={canvas,search,tilt:0,opened:0,lift:0}
   const point=e=>{
     const r=canvas.getBoundingClientRect()
     return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]
   }
   let drag
+  function release(){
+    drag=undefined
+    state.lift=0
+  }
   function slide(u){
     search.slide(u>.975?1:u)
     hint.textContent=label(search.zip===1?'lift':'unzip')
     canvas.setAttribute('aria-label',hint.textContent)
     canvas.dataset.open=String(search.zip===1)
+    canvas.dataset.zip=String(search.zip)
     take.hidden=!search.selected
   }
   canvas.onpointerdown=e=>{
     if(!state.ready||controls.blocked()||e.button!==0||drag!=null)return
     const [x,y]=point(e)
-    if(search.kit.id==='satchel'&&Math.abs(x-(.36+.32*search.zip))<.068&&Math.abs(y-.45)<.072){
-      drag=e.pointerId
-      canvas.setPointerCapture(drag)
-      fx('page')
-    }
+    const zipper=search.kit.id==='satchel'&&Math.abs(x-(.36+.32*search.zip))<.068&&Math.abs(y-.45)<.072
+    const area=search.kit.areas[search.selected?.pocket]
+    const item=area&&x>=area[0]&&x<=area[2]&&y>=area[1]-.19&&y<=area[3]
+    drag={id:e.pointerId,y,zipper,item}
+    canvas.setPointerCapture(e.pointerId)
+    if(zipper)fx('page')
   }
   canvas.onpointermove=e=>{
     if(controls.blocked())return
-    const [x]=point(e)
-    if(drag===e.pointerId)slide((x-.36)/.32)
+    const [x,y]=point(e)
+    if(drag?.id===e.pointerId){
+      if(drag.zipper)slide((x-.36)/.32)
+      else if(drag.item)state.lift=Math.min(1,Math.max(0,(drag.y-y)/.25))
+    }
     state.tilt=Math.max(-1,Math.min(1,x*2-1))
   }
-  canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=undefined}
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)release()}
   canvas.onpointerup=e=>{
-    if(!state.ready||e.button!==0||controls.blocked())return
-    if(drag!=null){drag=undefined;return}
+    if(drag?.id!==e.pointerId||e.button!==0)return
+    const {zipper,item,y:start}=drag
+    drag=undefined
+    if(!state.ready||controls.blocked())return release()
     const [x,y]=point(e)
+    if(zipper)return
+    if(item){
+      if(start-y>=.15&&search.selected)take.click()
+      return release()
+    }
+    if(x<0||y<0||x>1||y>1)return
     const result=search.open(x,y)
     if(!result)return
     state.opened=controls.now()
-    hint.textContent=label(result)
+    hint.textContent=label(search.selected?'pullOut':result)
     take.hidden=!search.selected
     fx('page')
   }
   canvas.onkeydown=e=>{
-    if(!state.ready||controls.blocked()||!['ArrowLeft','ArrowRight'].includes(e.key)||search.kit.id!=='satchel')return
+    if(!state.ready||drag||controls.blocked()||!['ArrowLeft','ArrowRight'].includes(e.key)||search.kit.id!=='satchel')return
     e.stopPropagation()
     e.preventDefault()
     slide(search.zip+(e.key==='ArrowRight'?.2:-.2))
   }
   slide(search.zip)
   return state
+}
+
+// Keep the same object and WebGL pass when a hand pulls it free.
+function hold(view,selected,t){
+  const {canvas}=view
+  view.held=selected
+  view.raised=t
+  view.fromLift=view.lift
+  canvas.dataset.held=selected.id
+  canvas.setAttribute('aria-label',label(selected.id)+' · '+label('turnItem'))
+  let grip
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||grip)return
+    grip={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:view.yaw??0,pitch:view.pitch??0}
+    canvas.setPointerCapture(grip.id)
+  }
+  canvas.onpointermove=e=>{
+    if(grip?.id!==e.pointerId)return
+    const unit=3/canvas.getBoundingClientRect().width
+    view.yaw=grip.yaw+(e.clientX-grip.x)*unit
+    view.pitch=grip.pitch+(e.clientY-grip.y)*unit
+  }
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+    if(grip?.id===e.pointerId)grip=undefined
+  }
+  canvas.onkeydown=e=>{
+    const turn={ArrowLeft:-1,ArrowRight:1,ArrowDown:1,ArrowUp:-1}[e.key]
+    if(!turn)return
+    e.preventDefault()
+    e.stopPropagation()
+    const axis=e.key==='ArrowLeft'||e.key==='ArrowRight'?'yaw':'pitch'
+    view[axis]=(view[axis]??0)+turn*.16
+  }
 }
 
 // One temporary exchange per observation, with no changes to wardrobe
@@ -95,14 +144,19 @@ export function inspectionItems(person,renderer,choices,controls,open,preview){
     const text=gear(part).remove?'remove':part==='pack'?'unpack':'pocket'
     open(title()+btn('kit',label(text),'next')+(part==='coat'?phoneOption():'')+btn('close',label('cancel')))
   }
-  function reveal(item,shown=false){
+  function reveal(item,shown=false,selected){
     if(!item?.topic)return
     controls.save()
     const questions=person.memory.relatedTopics(item.topic).filter(controls.allowed)
       .map(t=>btn('ask-'+t,promptFor(person,t),'next')).join('')
     if(item.id==='phone'&&!shown)controls.showPhone()
-    open(heading(label(item.id))+(item.id==='phone'?'':print(item.tile))+questions+
-      (shown?'':btn('kit',label('search'))))
+    open(heading(label(item.id))+questions+(shown?'':btn('kit',label('search'))))
+    if(selected&&item.id!=='phone'){
+      const {view}=exchange
+      hold(view,selected,controls.now())
+      choices.querySelector('.head').after(view.canvas)
+      view.canvas.after(Object.assign(document.createElement('p'),{textContent:label('turnItem')}))
+    }
   }
   function showKit(){
     if(!exchange||exchange.progress<1||exchange.returning||block())return
@@ -145,7 +199,10 @@ export function inspectionItems(person,renderer,choices,controls,open,preview){
     else if(id==='inspect-coat'||id==='inspect-pack')request(id.slice(8))
     else if(id==='kit')exchange?showKit():request(requested)
     else if(id==='dress'){controls.lower();controls.clear();giveBack()}
-    else if(id==='take-out')reveal(exchange?.view?.search.take())
+    else if(id==='take-out'){
+      const search=exchange?.view?.search,selected=search?.selected
+      if(selected)reveal(search.take(),false,selected)
+    }
     else if(id==='present-phone'){
       const item=visiblePhone(person,'coat')
       if(!item||exchange)return true

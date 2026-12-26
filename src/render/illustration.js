@@ -49,7 +49,8 @@ export async function picture(canvas,campaign=false){
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
     const rect=canvas.getBoundingClientRect()
-    if(lodge.current.world&&(params.get('resolution')==='8k'||rect.width*devicePixelRatio>=7680)){
+    const native=lodge.current.world||canvas.dataset.sculpt
+    if(native&&(params.get('resolution')==='8k'||rect.width*devicePixelRatio>=7680)){
       if(canvas.width!==7680)canvas.width=7680
       if(canvas.height!==4320)canvas.height=4320
       c.imageSmoothingQuality='high'
@@ -63,6 +64,9 @@ export async function picture(canvas,campaign=false){
   }
   size()
   new ResizeObserver(size).observe(canvas)
+  // A classic room has a fixed backdrop but inspection is real 3D. Restore
+  // the room's own buffer on exit, even if neither CSS dimension changed.
+  if(!campaign)new MutationObserver(size).observe(canvas,{attributes:true,attributeFilter:['data-sculpt']})
 
   function atmosphere(id,t){
     for(const [l,top,r,b] of windows[id]||[]){
@@ -220,6 +224,9 @@ export async function picture(canvas,campaign=false){
   // A second projection of the current frame. Never tick the simulation,
   // change the room camera or expose anything outside the keeper's sight.
   render.inset=(target,subject,t,people,facts,props,darkness)=>{
+    // The live inset occupies 17.2% of the scene, including on an 8K stage.
+    const units=clamp(Math.ceil(canvas.width*.172/16),32,84)
+    if(target.width!==16*units){target.width=16*units;target.height=9*units}
     const h=height(subject),scale=H/(h*1.55)
     const [x,y]=campaign?onEstate(subject.zone,subject.x,feet(subject)):[subject.x,feet(subject)]
     const view={scale,x:W/2-x*scale,y:H/2-(y-h*.45)*scale}

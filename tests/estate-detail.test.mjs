@@ -275,6 +275,33 @@ test('砖墙粗糙度、金属和环境遮蔽共享 ARM，位移只作用于原�
   assert.equal(m.displacementMap,relief)
   assert.equal(m.roughnessMap,arm)
 })
+test('观察内衫保留原始长宽和衣片纹理坐标，转向手中钥匙时释放三张原图',async t=>{
+  const plaid=material('plaid'),base=plaid.map
+  const loaded=[],closed=[],complete=Promise.withResolvers()
+  for(const id of channels){
+    const file='plaid-'+id+'.webp'
+    assert.deepEqual(sizeOf(readFileSync('public/art/estate/detail/'+file)),[8192,4096])
+    assert.deepEqual(sizeOf(readFileSync('public/art/estate/'+file)),[2048,1024])
+  }
+  const cache=detailCache(async(path,width,signal,height)=>{
+    loaded.push([path,width,height])
+    if(loaded.length===3)complete.resolve()
+    return {close:()=>closed.push(path)}
+  })
+  t.after(()=>cache.release())
+  const shirt=now=>cache.update('plaid',8192,[plaid],now)
+  shirt(0)
+  shirt(400)
+  await complete.promise
+  await wait(0)
+  shirt(800)
+  assert.deepEqual(loaded,channels.map(id=>['/art/estate/detail/plaid-'+id+'.webp',8192,4096]))
+  assert.notEqual(plaid.map,base)
+  assert.deepEqual(plaid.map.repeat,base.repeat)
+  for(const now of [810,1250])cache.update('forged',8192,[material('forged')],now)
+  assert.equal(plaid.map,base)
+  assert.deepEqual(closed,loaded.map(r=>r[0]))
+})
 test('树冠短暂空隙保留原图，退回远景即使没有新焦点也释放原图',async t=>{
   const oak=material('oak-bark'),base=oak.map
   let closed=0

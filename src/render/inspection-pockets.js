@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
-import {joint,mesh,panel,seam} from './sculpt.js'
+import {joint,mesh,panel} from './sculpt.js'
+import {agedBrass,keepsake,wornCloth} from './inspection-keepsakes.js'
 
 const {lerp,clamp,smoothstep}=T.MathUtils
 const atlas=url=>{
@@ -54,79 +55,61 @@ function zipper(group){
   }
 }
 
-// The evidence atlas supplies the original surface markings only. A brass
-// ring, phone bezel or folded corner must rise above the moving pocket lip.
-function keepsake(parent,map,{id,tile}){
-  const object=joint(parent)
-  const brass=new T.MeshStandardMaterial({color:0x996b37,roughness:.36,metalness:.42})
-  const face=new T.MeshStandardMaterial({map,roughness:.54,side:T.DoubleSide})
-  function imprint(geometry,x,y,w,h,z){
-    const uv=geometry.attributes.uv
-    for(let i=0;i<uv.count;i++){
-      uv.setXY(i,((tile%2)+x+w*uv.getX(i))/2,(1-(tile>>1)+1-y-h*(1-uv.getY(i)))/2)
-    }
-    return mesh(object,geometry,face,0,0,z)
-  }
-  if(id==='patch'){
-    panel(object,0x302f21,0,-.05,0,.64,.71,.024,.019)
-    mesh(object,new T.TorusGeometry(.286,.022,8,48),brass,0,0,.044)
-    imprint(new T.CircleGeometry(.286,48),.228,.218,.434,.434,.048)
-  }else if(id==='key'){
-    mesh(object,new T.TorusGeometry(.14,.035,10,40),brass,0,.22,0)
-    panel(object,brass,0,-.14,0,.075,.47,.024,.018)
-    for(const y of [-.32,-.24])panel(object,brass,-.06,y,0,.117,.053,.026,.008)
-    seam(object,0x8f281f,.027,[[.1,-.04,0],[.08,.21,-.02],[0,.38,0],[.16,.19,.06],[.23,-.14,0]])
-  }else if(id==='phone'){
-    panel(object,0x161418,0,0,0,.45,.84,.022,.02)
-    imprint(new T.PlaneGeometry(.412,.767),.37,.109,.299,.77,.036)
-  }else{
-    const note=new T.PlaneGeometry(.87,.78,16,4)
-    const p=note.attributes.position
-    for(let i=0;i<p.count;i++)p.setZ(i,.048*Math.abs(p.getX(i))+.042*Math.abs(p.getY(i)))
-    note.computeVertexNormals()
-    imprint(note,.142,.144,.72,.72,.003)
-  }
-  return object
-}
-
 function makeKit(kit,fabric,items){
   const scene=new T.Scene(),root=joint(scene,-.5)
+  const fabricLayer=joint(root)
+  const metal=kit.areas.some(a=>a[4]==='key'||a[4]==='patch')?agedBrass():null
+  const backing=metal?wornCloth():null
   const camera=new T.OrthographicCamera(-.5,.5,.5,-.5,.01,5)
   camera.position.z=2
   const key=new T.DirectionalLight(0xffdfb4,1.72)
   key.position.set(-.68,.8,1.2)
   scene.add(new T.HemisphereLight(0xfff2d5,0xd6e2f9,1.76),key)
-  cloth(root,fabric,kit.tile,[0,0,1,1],0)(.024)
-  const zip=kit.id==='satchel'?zipper(root):null
+  cloth(fabricLayer,fabric,kit.tile,[0,0,1,1],0)(.024)
+  const zip=kit.id==='satchel'?zipper(fabricLayer):null
   const pockets=kit.areas.map(([l,t,r,b],index)=>{
     // Recess behind the mouth. As the lip rolls towards the player
     // the item rises out from behind it, with no underlying evidence tag.
     const lining=new T.MeshStandardMaterial({color:0x190e09,roughness:1})
-    const pocket=joint(root)
+    const pocket=joint(fabricLayer)
     panel(pocket,lining,(l+r)/2,.5-(t+b)/2,.029,r-l-.012,b-t-.01,.004,.004)
     const roll=cloth(pocket,fabric,kit.tile,[l,t,r,b],.04)
-    const item=joint(pocket,(l+r)/2,.5-t,.034)
+    const item=joint(root,(l+r)/2,.5-t,.034)
     const scale=Math.min(r-l,.26)
     item.scale.setScalar(scale)
-    let prop
-    return (selected,open,zipDistance)=>{
+    let prop,previous
+    return (selected,open,zipDistance,state,raised)=>{
       const chosen=index===selected?.pocket
-      roll(.025,chosen?open:zip&&!index?zipDistance*.63:0)
+      const fold=chosen?open:zip&&!index?zipDistance*.63:0
+      if(previous!==fold)roll(.025,fold)
+      previous=fold
       item.visible=chosen
       if(!chosen)return
-      prop??=keepsake(item,items,selected)
-      item.position.y=.5-t+scale*(open*.68-.41)
-      item.rotation.z=-.11*open
-      prop.rotation.x=.28*open
+      prop??=keepsake(item,items,selected,metal,backing)
+      prop.name=selected.id
+      const lift=(state.held?state.fromLift:state.lift)??0
+      const y=.5-t+scale*(open*.68-.41)+lift*.18
+      item.position.set(lerp((l+r)/2,.5,raised),lerp(y,0,raised),lerp(.034+.12*lift,.29,raised))
+      item.scale.setScalar(lerp(scale,.89,raised))
+      item.rotation.z=-.11*open*(1-raised)
+      prop.rotation.set(lerp(.28*open,clamp(state.pitch??0,-.94,.94),raised),
+        clamp(state.yaw??0,-1.28,1.28)*raised,selected.id==='key'?-.06:0)
     }
   })
-  return {scene,camera,update(state,t){
-    const {zip:progress,selected}=state.search
-    const open=smoothstep(t-state.opened,0,.32)
-    zip?.(progress)
-    for(const update of pockets)update(selected,open,progress)
-    root.rotation.y=state.tilt*.09
-    root.rotation.x=-.025-.045*progress
+  let lastZip
+  return {scene,camera,metal,backing,update(state,t){
+    const {zip:progress}=state.search
+    const selected=state.held??state.search.selected
+    const open=state.still?1:smoothstep(t-state.opened,0,.32)
+    const raised=!state.held?0:state.still?1:smoothstep(t-state.raised,0,.43)
+    if(lastZip!==progress)zip?.(progress)
+    lastZip=progress
+    fabricLayer.position.y=-1.12*raised
+    fabricLayer.visible=raised<1
+    for(const update of pockets)update(selected,open,progress,state,raised)
+    root.rotation.y=state.tilt*.09*(1-raised)
+    root.rotation.x=(-.025-.045*progress)*(1-raised)
+    return state.held?raised===1:!selected||open===1
   }}
 }
 
@@ -144,10 +127,16 @@ export function inspectionPockets(renderer){
     if(!fabric.image||!items.image)return
     if(!cache.has(kit.id))cache.set(kit.id,makeKit(kit,fabric,items))
     const model=cache.get(kit.id)
-    const key=[search.zip,search.selected?.pocket,state.tilt].join('/')
-    if(state.last===key&&state.settled)return
-    model.update(state,t)
-    const surface=renderer.domElement,n=clamp(Math.min(surface.width,surface.height),1,800)
+    const surface=renderer.domElement
+    const n=clamp(Math.min(surface.width,surface.height),1,Math.max(800,Math.ceil(surface.width*.26)))
+    const {metal,backing}=model
+    const focused=state.held&&metal
+    const key=[n,search.zip,search.selected?.pocket,state.tilt,state.lift,state.held?.id,state.yaw,state.pitch,
+      metal?.map.id,metal?.normalMap.id,metal?.roughnessMap.id,metal?.map.image?.width,metal?.normalMap.image?.width,
+      metal?.roughnessMap.image?.width,backing?.map.image?.width,backing?.normalMap.image?.width,
+      backing?.roughnessMap.image?.width,state.still].join('/')
+    if(state.last===key&&state.settled)return focused
+    const settled=model.update(state,t)
     const viewport=renderer.getViewport(new T.Vector4()),scissor=renderer.getScissor(new T.Vector4())
     const test=renderer.getScissorTest()
     try{
@@ -155,11 +144,12 @@ export function inspectionPockets(renderer){
       renderer.setScissor(0,0,n,n)
       renderer.setScissorTest(true)
       renderer.render(model.scene,model.camera)
+      if(canvas.width!==n)canvas.width=canvas.height=n
       const ctx=canvas.getContext('2d')
       ctx.clearRect(0,0,canvas.width,canvas.height)
       ctx.drawImage(surface,0,surface.height-n,n,n,0,0,canvas.width,canvas.height)
       state.last=key
-      state.settled=!search.selected||t-state.opened>=.32
+      state.settled=settled
       if(!state.ready){
         state.ready=true
         canvas.dataset.ready='true'
@@ -169,5 +159,6 @@ export function inspectionPockets(renderer){
       renderer.setScissor(scissor)
       renderer.setScissorTest(test)
     }
+    return focused
   }
 }

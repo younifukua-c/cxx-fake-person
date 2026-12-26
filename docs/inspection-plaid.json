@@ -1,0 +1,13 @@
+{
+  "id": "Fabric080",
+  "source": "https://ambientcg.com/view?id=Fabric080",
+  "license": "CC0",
+  "archive": "https://ambientcg.com/get?file=Fabric080_8K-JPG.zip",
+  "archiveSha256": "e2bf2acfe4cc996075512438a84809e1c58c9eb497131723c9525e5d6e92949d",
+  "resolution": [8192, 4096],
+  "files_8k": {
+    "Diffuse": {"filename":"Fabric080_8K-JPG_Color.jpg","size":35203418,"md5":"0478dda6efbde552e3d629ca610b5ace"},
+    "nor_gl": {"filename":"Fabric080_8K-JPG_NormalGL.jpg","size":31687119,"md5":"1331ae6dd7bd23d5b09eb0e7e8b6814c"},
+    "Rough": {"filename":"Fabric080_8K-JPG_Roughness.jpg","size":12522747,"md5":"7e859953c0349a19694f0d912760609b"}
+  }
+}

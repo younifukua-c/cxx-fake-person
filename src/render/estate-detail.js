@@ -148,13 +148,13 @@ export function focusShadows(shadow,width){
   shadow.radius=size===4096?2.2:1.55
   shadow.needsUpdate=true
 }
-async function decode(url,size,signal){
+async function decode(url,size,signal,height=size){
   const r=await fetch(url,{signal})
   if(!r.ok)throw Error(url+' '+r.status)
   const opts={imageOrientation:'flipY',colorSpaceConversion:'none',premultiplyAlpha:'none'}
-  if(size<8192)Object.assign(opts,{resizeWidth:size,resizeHeight:size,resizeQuality:'high'})
+  if(size<8192)Object.assign(opts,{resizeWidth:size,resizeHeight:height,resizeQuality:'high'})
   const image=await createImageBitmap(await r.blob(),opts)
-  if(image.width!==size||image.height!==size){
+  if(image.width!==size||image.height!==height){
     image.close()
     throw Error('Unexpected scan dimensions '+url)
   }
@@ -233,7 +233,7 @@ export function detailCache(read=decode){
       if(signal.aborted)return
       const slot=name==='rug'&&id!=='diff'?'flax':name
       const file=slot+'-'+id+'.webp'
-      const image=await read(prefix+file,size,signal)
+      const image=await read(prefix+file,size,signal,slot==='plaid'?size/2:size)
       if(signal.aborted){image.close();return}
       sources.set(path+file,new T.Source(image))
       // Give the renderer time between successive channel uploads.

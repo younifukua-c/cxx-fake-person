@@ -15,6 +15,7 @@ import {shirtFront,shirtRows} from './inspection-shirt.js'
 import {hairClothing} from './inspection-hair-motion.js'
 import {hikingTrousers} from './inspection-trousers.js'
 import {dressingMotion} from './inspection-dressing.js'
+import {surface} from './estate-surfaces.js'
 
 // Shared skin sampling and lighting at the collar seam. Blend into the
 // original garment along its V, then fade into the neck above the collar.
@@ -49,24 +50,12 @@ function neckline(tunic,face,id){
 }
 
 function plaid(id){
-  const cloth=document.createElement('canvas')
-  cloth.width=cloth.height=512
-  const c=cloth.getContext('2d')
-  c.fillStyle=id==='dad'?'#723626':'#394246';c.fillRect(0,0,512,512)
-  for(let side=0;side<2;side++){
-    c.setTransform(1-side,side,side,1-side,0,0)
-    for(let i=0;i<512;i+=128){
-      for(const [off,width,ink] of [[0,42,'#11131985'],[15,4,'#ead6ad77'],[53,4,'#141110cc'],[79,19,'#b8ab9380'],[86,4,'#2019118a'],[108,2,'#e1ca9f88']]){
-        c.fillStyle=ink;c.fillRect(i+off,0,width,512)
-      }
-    }
-    c.fillStyle='#100f102e'
-    for(let i=0;i<512;i+=3)c.fillRect(i,0,1,512)
-  }
-  const map=new T.CanvasTexture(cloth)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapT=map.wrapS=T.RepeatWrapping
-  return new T.MeshStandardMaterial({map,roughness:.96})
+  const mat=surface('plaid',{tint:id==='dad'?0xa57763:0x727e7a,normal:.38,rough:1})
+  mat.userData.neutralCheck=id!=='dad'
+  // The scan spans twice as much warp as weft. Keep checks square on
+  // both the main panels and the separately unwrapped sleeve caps.
+  for(const map of [mat.map,mat.normalMap,mat.roughnessMap])map.repeat.set(.5,1)
+  return mat
 }
 
 function innerShirt(id,spine,limbs){
@@ -245,5 +234,5 @@ export async function inspectionPerson(id,amber){
     }
     if(!outer.userData.deferFitting)settle()
   }
-  return {root,rig,pose,origin:face.origin,neck:head,limbs,coat:tunic,glanceDown,hairFit,settle}
+  return {root,rig,pose,origin:face.origin,neck:head,limbs,coat:tunic,shirt:shirt[0],glanceDown,hairFit,settle}
 }

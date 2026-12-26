@@ -85,12 +85,12 @@ vec3 decorate(vec3 p,vec3 source){
      float turns=atan(p.x,p.z+.001)/6.2831853;
      float span=224.;
    #endif
-   float period=cut==1.?55.:cut==3.?8.:cut==4.?19.:0.;
+   float period=cut==3.?8.:cut==4.?19.:0.;
    if(period>0.)uv.x=turns*period*floor(span/period+.5);
    if(cut==1.){
-     vec2 b=mod(uv,55.)-27.5;
-     c*=1.-.53*stripe(b.x,10.);c*=1.-.53*stripe(b.y,10.);
-     c=mix(c,vec3(.63,.48,.31),.62*max(stripe(abs(b.x)-15.,.91),stripe(abs(b.y)-15.,.91)));
+     // Retain the photographed checks, including irregular yarn at the
+     // intersections. The wardrobe supplies the dye and fold depth.
+     c=texture2D(map,vMapUv).rgb*mix(vec3(.36),dye,.75)*(.88+.16*wrinkle);
    }else if(cut==2.){
      c*=.98+.13*sin(uv.y*3.1)*thread;
    }else if(cut==3.)c*=1.-.23*repeatBand(uv.x,8.,.76);

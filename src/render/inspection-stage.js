@@ -9,6 +9,7 @@ import {inspectionComplexion} from './inspection-complexion.js'
 import {inspectionMotion} from './inspection-motion.js'
 import {inspectionHandoff} from './inspection-handoff.js'
 import {inspectionPockets} from './inspection-pockets.js'
+import {detailCache} from './estate-detail.js'
 import {portraitPass} from './identity-photo.js'
 
 export function inspectionStage(canvas){
@@ -18,6 +19,7 @@ export function inspectionStage(canvas){
   const backdrop=focusBackdrop()
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
   const pockets=inspectionPockets(renderer)
+  const scans=detailCache()
   renderer.localClippingEnabled=true
   const ambient=new T.HemisphereLight(0xfff7ef,0x946858,1.12)
   const key=new T.DirectionalLight(0xffdeb2,2.34),fill=new T.DirectionalLight(0xa0cfff,.96)
@@ -42,6 +44,7 @@ export function inspectionStage(canvas){
   let current=null,revision=0
   const amber=new URLSearchParams(location.search).get('figures')!=='olive'
   function release(){
+    scans.release()
     if(!current)return
     current.gesture.reset()
     current.person.handoff.reset()
@@ -163,7 +166,14 @@ export function inspectionStage(canvas){
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     backdrop(c,camera,current.porch,person.rig.limbs)
     c.drawImage(renderer.domElement,0,0,W,H)
-    pockets(exchange?.view,t)
+    const metal=pockets(exchange?.view,t)
+    // One active scan across the close-up and its item viewport. An item
+    // takes precedence over the shirt exposed when removing the outer layer.
+    const eligible=canvas.width>=6000&&renderer.capabilities.maxTextureSize>=8192
+    const panels=person.shirt?.visible&&person.shirt.userData.panels
+    if(eligible&&metal)scans.update('forged',8192,[metal],performance.now())
+    else if(eligible&&panels?.length)scans.update('plaid',8192,panels,performance.now())
+    else scans.update(null,0,[],performance.now())
     const vignette=c.createRadialGradient(W/2,H*.45,264,W/2,H*.45,1000)
     vignette.addColorStop(0,'rgba(9,8,8,0)');vignette.addColorStop(1,'rgba(0,4,7,.64)')
     c.fillStyle=vignette;c.fillRect(0,0,W,H)

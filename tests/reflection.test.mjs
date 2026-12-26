@@ -55,6 +55,22 @@ test('智力沿用 120 分界，复问后才提醒改口，案卷和发现记录
   assert.deepEqual([c,s.discoveries,s.journal,s.life.memories],before)
 })
 
+test('先回忆亲耳听到的事，再联想证据，最后核对两次说法，低档不会消耗未发现的线索',()=>{
+  const {s,c,p,ponder,ask}=game(99)
+  c.heard.push({type:'glass',gain:.2})
+  ask('dad')
+  ask('dad')
+  assert.doesNotMatch(ponder(),/第1夜/)
+  assert.ok(setPersonControl(s,p,'iq',100))
+  assert.match(ponder(),/玻璃碎裂声.*分不出是谁/)
+  assert.doesNotMatch(ponder(),/第1夜/)
+  assert.ok(setPersonControl(s,p,'iq',110))
+  assert.match(ponder(),/玻璃碎裂声.*父亲说没听到/)
+  assert.doesNotMatch(ponder(),/父亲先说/)
+  assert.ok(setPersonControl(s,p,'iq',121))
+  assert.match(ponder(),/父亲先说/)
+})
+
 test('两个人都开口后才核对相遇地点，优先于听到的声响，不把听力差异当成说谎',()=>{
   const {c,ask,ponder}=game()
   c.accounts.dad.seen=['mom']

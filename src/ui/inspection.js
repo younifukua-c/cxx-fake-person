@@ -121,6 +121,7 @@ export function inspection(canvas,controls){
     renderer.lens.track(sight)
     const exchange=s.items.step(t,sight)
     if(exchange)exchange.still=!transitionsEnabled()
+    if(exchange?.view)exchange.view.still=exchange.still
     const progress=exchange?.remove?Math.min(1,exchange.progress/.67):0
     s.items.preview(guide,sight,t)
     renderer.paint(s.person,t,talking,progress===1,progress===1?0:progress,s.display,lit,props,exchange)

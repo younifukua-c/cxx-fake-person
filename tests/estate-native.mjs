@@ -73,7 +73,11 @@ export async function original(p,out,report,name,count=0){
   if(software)assert.match(data.adapter,/SwiftShader/i)
   if(process.argv.includes('--field-study')){
     data.orchard=await p.evaluate(()=>window.orchardDraw)
-    assert.deepEqual(data.orchard,{weight:1,size:[2304,1536],width:7680})
+    const {sheet,width,weight,colour,normal,wet,close}=data.orchard
+    assert.deepEqual([sheet,width,weight],[1,7680,0])
+    assert.deepEqual(colour,[8192,8192])
+    assert.deepEqual(normal,[8192,8192])
+    assert.ok(wet>.5&&close>0,'Wet near-field shading must be active on the actual draw')
   }
   assert.deepEqual(data.canvas,[7680,4320])
   assert.deepEqual(data.size,data.canvas)

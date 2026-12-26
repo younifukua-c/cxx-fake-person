@@ -1137,6 +1137,8 @@
     "inspect.receive": "Take a closer look",
     "inspect.unzip": "Drag the zipper to open the bag",
     "inspect.lift": "Select a pocket, then take out what’s inside.",
+    "inspect.pullOut": "Hold the exposed item and pull it up.",
+    "inspect.turnItem": "Drag or use the arrow keys to turn the item.",
     "inspect.takeOut": "Take out and inspect",
     "inspect.handing": "Handing over…",
     "inspect.requestPack": "Ask for the bag",
