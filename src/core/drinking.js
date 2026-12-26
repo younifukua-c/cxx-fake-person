@@ -2,6 +2,7 @@ import {areas,sites,samePlace} from './grounds.js'
 import {facing,stops} from './room.js'
 import {perception} from './senses.js'
 import {clamp,waterPerPortion,spendEnergy} from './provisions.js'
+import {digest} from './body-needs.js'
 import {adjust} from './relationships.js'
 import {witness,remember} from './recollections.js'
 
@@ -33,7 +34,7 @@ export function initDrinking(s,w){
   return state
 }
 export const heldCup=(s,p)=>s.life.drinking.cups.find(c=>c.holder===p.id)
-export const handsBusy=p=>!!(p?.cupId||p?.cupMotion||p?.holding||p?.transfer||p?.serving||
+export const handsBusy=p=>!!(p?.houseCarry||p?.feedCarry||p?.cupId||p?.cupMotion||p?.holding||p?.transfer||p?.serving||
   p?.heatGear||p?.fishing||p?.active?.task==='eat'||p?.active?.task==='drink')
 export function strokesLeft(s){
   const state=s.life.drinking
@@ -44,7 +45,7 @@ export function strokesLeft(s){
 export function waterBlock(p){
   if(p.private||p.absent)return 'away'
   if(p.serving||p.heatGear)return 'serving'
-  if(p.holding||p.transfer)return 'hands'
+  if(p.holding||p.transfer||p.feedCarry||p.houseCarry)return 'hands'
   if(p.rising)return 'rising'
   if(p.active?.cupAction)return 'pouring'
   if(p.active||p.reserved)return 'busy'
@@ -99,7 +100,9 @@ export function useWater(s,p,action,id){
     if(!cup)hand(p,c)
     if(action==='fill'){s.stock.water--;c.ml=cupSize}
   }else if(action==='drink'){
-    stats.water=clamp(stats.water+waterPerPortion*cup.ml/cupSize)
+    const portion=waterPerPortion*cup.ml/cupSize
+    stats.water=clamp(stats.water+portion)
+    digest(stats,'water',portion)
     cup.ml=0
     cup.dirty=true
     cup.user=p.id

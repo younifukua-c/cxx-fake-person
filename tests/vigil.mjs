@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import {unexpectedRecording} from './room-audio.mjs'
 import {storyRisk} from './story-risk.mjs'
+import {presentedPhone,deniedKit} from './inspection-actions.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
@@ -16,7 +17,7 @@ const delay=n=>p.waitForTimeout(n)
 const item=name=>p.locator('[data-item="'+name+'"]').click()
 const click=name=>p.locator('[data-do="'+name+'"]:visible').first().click()
 const key=k=>p.keyboard.press(k)
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/night'
 const shot=async name=>{await delay(380);await p.screenshot({path:output+'/'+name+'.jpg',quality:96})}
 const mode=name=>p.locator('body[data-view="'+name+'"]').waitFor()
 const has=async topic=>!!await p.locator('button[data-do="ask-'+topic+'"]:visible').count()
@@ -28,13 +29,6 @@ const drag=async(x,y,dx,dy)=>{
   await p.mouse.move(x+dx,y+dy,{steps:9});await p.mouse.up()
 }
 const live=()=>p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
-async function kit(x,y,u,v){
-  await at(x,y);await click('kit')
-  const print=p.locator('.inspect-print.kit')
-  await print.waitFor()
-  const r=await print.boundingBox()
-  await at(r.x+r.width*u,r.y+r.height*v)
-}
 try{
   await mkdir(output,{recursive:true})
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+(process.env.VIGIL_PATH||'/?seed=0'))
@@ -44,23 +38,23 @@ try{
   await item('kitchen');await p.getByText('母亲',{exact:true}).waitFor();await shot('kitchen');await click('soup');await p.getByText('热汤',{exact:true}).waitFor();await key('Escape')
   await item('drawer');await click('take')
   await key('Escape')
-  await at(1162,447);await p.getByText(/91.6/).waitFor();await key('Escape')
-  await at(1172,375);await p.getByText('雾松庄园 · 每晚').waitFor()
+  await item('radio');await p.getByText(/91\.6/).waitFor();await key('Escape')
+  await at(1172,375);await p.getByText('共生 · 每晚').waitFor()
   assert.match(await reply(),/九十/)
   await shot('tariff')
   await key('Escape')
   await key('e');await mode('close');await live()
   await shot('portrait-gu')
-  await at(720,272);await shot('eyes-gu')
-  await key('r');await drag(340,300,228,32);await shot('side-gu')
+  await at(711,127);await shot('eyes-gu')
+  await key('r');await drag(340,300,228,32);await shot('porch-gu')
   await drag(340,300,385,-32);await shot('satchel')
-  await kit(720,560,.5,.61)
-  assert.ok(await has('bag'))
-  await key('Escape');await key('r');await delay(370)
-  await kit(683,540,.65,.71);await delay(2500);await shot('phone-detail')
+  assert.equal(await p.locator('#inspectionBearing b').innerText(),'正面')
+  await key('r');await delay(260)
+  await deniedKit(p,'pack')
+  await presentedPhone(p);await shot('phone-detail')
   assert.ok(await has('screen'));assert.equal(await has('contact'),false)
   await click('ask-screen');assert.match(await reply(),/摔/)
-  await click('dress');await delay(1900)
+  await click('lower');await delay(1900)
   await key('Escape');await mode('room');await shot('returned')
   await question('family')
   assert.match(await reply(),/女儿/)
@@ -94,7 +88,8 @@ try{
   assert.ok(await has('washNoise'))
   assert.equal(await has('mirrorTalk'),false)
   await key('Escape')
-  await live();await at(160,270);await click('ask-mirrorTalk')
+  await live();await at(160,270);assert.equal(await has('mirrorTalk'),false)
+  await click('surroundings');await click('trace-0');await click('ask-mirrorTalk')
   await key('t');await click('notes')
   assert.match(await p.locator('#choices').textContent(),/这就是我女儿/)
   await key('Escape');await key('q')
@@ -106,7 +101,7 @@ try{
   await question('family');await key('t')
   assert.equal(await has('contact'),false)
   await key('Escape');await key('r');await delay(370)
-  await kit(683,540,.65,.71);assert.ok(await has('contact'))
+  await presentedPhone(p);assert.ok(await has('contact'))
   await click('ask-contact');await key('Escape')
   await key('q');await click('refuse');await p.getByText('雨中的脚印').waitFor()
   await click('again')
@@ -118,7 +113,7 @@ try{
   await key('Escape');await mode('room')
   await shot('small-room')
   assert.deepEqual(errors,[])
-  console.log('PASS room, radio, dialog, 4 sides, macro, both discovery orders, phone return, signing, both decisions, irritation')
+  console.log('PASS room, radio, dialog, closed porch, macro, both discovery orders, phone return, signing, both decisions, irritation')
 }catch(e){
   console.error(errors,await p.locator('body').innerText())
   await shot('veranda-failed')

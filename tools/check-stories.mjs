@@ -2,7 +2,8 @@ import {canPerform,validSkills} from '../src/core/skills.js'
 import {station,furniture,seats} from '../src/core/furniture.js'
 import {routeFor} from '../src/core/rounds.js'
 import {invalidTrait,supports} from '../src/core/trait-contracts.js'
-import {existsSync,readdirSync,readFileSync} from 'node:fs'
+import {existsSync} from 'node:fs'
+import {checkLocales} from './check-locales.mjs'
 import {night,profiles} from '../src/core/catalog.js'
 import {tasks,actions} from '../src/core/actions.js'
 import {validateAppearance,validateGait} from '../src/core/actor-spec.js'
@@ -17,19 +18,7 @@ import {flawIds} from '../src/core/temperament.js'
 let count=0
 const faults=[]
 const check=(pass,where,message)=>{if(!pass)faults.push(where+' · '+message)}
-// The startup language must be readable even when a translation falls back.
-const stories=new URL('../src/stories/',import.meta.url)
-const locales=readdirSync(stories).filter(file=>/^locale-.*\.json$/.test(file))
-check(locales.includes('locale-zh-CN.json'),'locale-zh-CN.json','缺少默认语言包')
-for(const file of locales){
-  try{
-    const pack=JSON.parse(readFileSync(new URL(file,stories),'utf8'))
-    check(pack&&typeof pack==='object'&&!Array.isArray(pack),file,'语言包格式错误')
-    for(const [id,value] of Object.entries(pack?.messages??{})){
-      check(typeof value==='string',file,'消息必须是文本 '+id)
-    }
-  }catch(error){check(false,file,error.message)}
-}
+faults.push(...checkLocales())
 const positive=n=>Number.isFinite(n)&&n>0
 const chance=n=>Number.isFinite(n)&&n>=0&&n<=1
 const validPoint=(at,area=level)=>Array.isArray(at)&&at.length===2&&at.every(Number.isFinite)&&area.walkable(at)
@@ -90,7 +79,11 @@ for(const slot of slots){
     if(p.life){
       check(Object.hasOwn(careers,p.life.career),id,'职业经历不存在')
       if('fixedFlaw' in p.life)check(flawIds.includes(p.life.fixedFlaw),id,'固定缺点不存在')
-      for(const k in motives)check(Number.isInteger(p.life[k])&&chance(p.life[k]/100),id,motives[k]+'应在 0 到 100 之间')
+      for(const k in motives){
+        // buildNature draws these two traits from the seed when omitted.
+        if(['honesty','politeness'].includes(k)&&!Object.hasOwn(p.life,k))continue
+        check(Number.isInteger(p.life[k])&&chance(p.life[k]/100),id,motives[k]+'应在 0 到 100 之间')
+      }
       for(const [k,role] of Object.entries(p.life.ties||{})){
         check(slots.includes(k)&&slot!==k&&['spouse','child','parent'].includes(role),id,'亲属关联无效 '+k)
       }

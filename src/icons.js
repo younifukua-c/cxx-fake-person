@@ -1,4 +1,12 @@
 const shapes = {
+  broom:'M14 13L21 2M10 11l6 4-3 6-10-5 7-5ZM7 18l3-4m1 6 2-4',
+  window:'M4 3h16v17H4ZM2 21h20M4 11h16M12 3v8m-2 3h4M7 9l2-2m6 2 2-2',
+  curtain:'M2 3h20M3 5h7q0 7-5 9l3 7H3zM21 5h-7q0 7 5 9l-3 7h5zM2 14h4m12 0h4',
+  hood:'M9 3h6v6l6 7v4H3v-4l6-7zM3 16h18M9 9h6M6 18h1m2 0h1m4 0h4',
+  fan:'M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 11Q3 2 12 3q5 0 1 7M14 11q11-2 6 6-3 4-7-3M11 14Q7 24 3 16q-2-5 7-4',
+  bed:'M2 20V5M22 20v-7q0-3-3-3h-8v6M2 16h20M2 12h9M9 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  lamp:'M8 3h8l4 10H4zM12 13v8M7 21h10m0-8v4',
+  jar:'M6 3h12v3H6zM8 6v2l-2 2v10l1 1h10l1-1V10l-2-2V6M6 12h12M6 17h12',
   fish:'M2 12Q9 2 17 10L22 6V18L17 14Q9 22 2 12ZM7 11h.1M10 7l3-4 3 5M10 17l4 3 1-4',
   well:'M2 9l3-5h14l3 5H2Zm3 0v6m14-6v6M3 15h18v6H3zM8 15v3m8 0v3M3 18h18M12 9v3m-2 0h4',
   pot:'M4 11h16v6q0 4-4 4H8q-4 0-4-4ZM1 12h3m16 0h3M3 9h18l-5-2H8L3 9Zm7-3V5h4v1M6 5q-2-1 0-3m12 3q2-1 0-3',
@@ -63,6 +71,7 @@ const shapes = {
   call: 'M2 9h6l12-6v17L8 14H2zm6 0v5m-4 1 2 6h3l-2-6m15-6v5',
   aim: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6',
   walk: 'M4 12h16m-7-7 7 7-7 7',
+  ladder:'M5 22 9 2M15 22 19 2M8.4 5h10M7.5 10h10M6.5 15h10M5.5 20h10',
   refresh:'M4 10a8 8 0 1 1 1 7m-2-13v7h7',
 }
 export const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + shapes[key] + '"/></svg>'

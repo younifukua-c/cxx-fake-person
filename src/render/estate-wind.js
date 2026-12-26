@@ -1,5 +1,11 @@
 import * as T from '/three/three.module.js'
-import {windField,rainfall} from './estate-rain.js'
+import {leafHistory,leafField,seasonalColor} from './leaf-fall.js'
+import {bindLeafShadow} from './leaf-master.js'
+import {crushable,plantBending} from './plant-bending.js'
+import {windField,rainfall,rainStrength,rainResponse} from './estate-rain.js'
+import {fieldBlooms} from './estate-wildflowers.js'
+import {updatePlants} from './plant-stands.js'
+import {dampGarden} from './estate-soil.js'
 import {facadeWeather} from './estate-wet-facade.js'
 import {trackSampler,solePressure,impressions,footResponse,growVerge} from './estate-tread.js'
 
@@ -30,48 +36,60 @@ const prints=`
   }
 `
 
-const crushable=new Set(['meadow','oat','grass'])
-
-function deformation(kind){
-  if(crushable.has(kind)||kind==='sedge'||kind==='shrub'||kind==='bentGrass'){
-    const bend=kind==='shrub'?.082:.31
-    return `
-      float h=max(0.,world.y-basis[3].y);
-      float flex=h*smoothstep(0.,13.,h);
-      float wave=.22*sin(phase+windTime*4.4);
-      vec3 offset=vec3(gust+wave,-.17*abs(gust),.19*gust+wave*.7)*flex*${bend};
-      ${crushable.has(kind)?'offset+=pushAside(land,h);':''}
-    `
+// Only cut the camera-facing parts of branches, in view space. Keep real
+// shadows, distant foliage, orchard fruit and the trunk collision intact.
+function openCanopy(shader,kind){
+  const fruitTree=kind==='pipLeaf'||kind==='orchard'
+  const bearing=kind==='orchard'
+  if(bearing){
+    shader.vertexShader='attribute float fruitWood; varying float onSpur;\n'+shader.vertexShader
+    shader.fragmentShader='varying float onSpur;\n'+shader.fragmentShader
   }
-  if(kind==='leaf'||kind==='creeper')return `
-    float h=length(world.xyz-basis[3].xyz);
-    vec3 offset=vec3(.48,-.19,.16)*(gust+.33*sin(phase+windTime*4.3))*h*.18;
-  `
-  const outer=kind.startsWith('outer')
-  const leaf=['fir','outerFir','pipLeaf','autumn'].includes(kind)
-  const root=outer?'basis[3].y':kind==='orchard'||kind==='pipLeaf'||kind==='pome'?'yardLevel':'windBase+yardLevel'
-  // Shared trunk/branch displacement at every fork. The much faster local
-  // flutter starts at zero at the root of each spray.
-  return `
-    float h=max(0.,world.y-(${root}));
-    float travel=h*smoothstep(18.,535.,h)*.041;
-    vec3 offset=vec3(gust,-.043*gust*gust,.24*gust+.16*sin(windTime*1.75+land.y*.009))*travel;
-    ${leaf?`
-      float tip=${outer?'smoothstep(90.,410.,h)':'smoothstep(.01,1.,length(position.xyz))'};
-      float shiver=sin(windTime*3.97+phase)+.5*sin(windTime*6.2+land.y*.072);
-      offset+=vec3(1.9*gust+.96*shiver,1.55*shiver,.67*gust)*tip*smoothstep(14.,102.,h);
-    `:''}
-  `
+  shader.vertexShader='uniform vec4 walker; varying vec3 branchOffset;\n'+shader.vertexShader.replace(
+    '#include <project_vertex>',`
+      #include <project_vertex>
+      branchOffset=mvPosition.xyz-(viewMatrix*vec4(walker.xyz,1.)).xyz;
+      ${bearing?'onSpur=fruitWood;':''}
+    `)
+  shader.fragmentShader='uniform vec4 walker; varying vec3 branchOffset;\n'+shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      bool faceLine=abs(branchOffset.x)<38. && branchOffset.y>walker.w*.58;
+      if(walker.w>0. && branchOffset.z>${kind==='outerStem'?'(faceLine?4.:110.)':'4.'}){
+        vec2 d=branchOffset.xy;
+        d.y=max(0.,abs(d.y)-walker.w);
+        float r=length(d);
+        ${fruitTree?`
+          // The next row can be well in front of the subject while its
+          // leader projects onto the trunk being inspected. Keep the
+          // bearing tree itself intact and part only the nearer branches.
+          float row=smoothstep(370.,650.,branchOffset.z);
+          // At arm's reach the fruit stays visible. Retain the short
+          // wooden spur as well, or the apple floats over a bare sleeve.
+          r=max(0.,r-row*94.);
+          ${bearing?`
+            float face=smoothstep(walker.w*.74,walker.w*.94,branchOffset.y)
+                       *(1.-smoothstep(25.,48.,abs(branchOffset.x)));
+            r+=onSpur*98.*(1.-face)*(1.-smoothstep(115.,225.,branchOffset.z));
+          `:''}
+        `:''}
+        if(r<98.){
+          float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+          if(smoothstep(46.,98.,r)<threshold)discard;
+        }
+      }
+    `)
 }
 
-function windMaterial(mat,kind,uniforms){
+function windMaterial(mat,kind,uniforms,stock=mat.userData.deciduous){
   const original=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-  const tree=kind==='bark'||kind==='paperBark'||kind==='fir'||kind==='autumn'
-  mat.customProgramCacheKey=()=>key+'-wind-'+kind
+  const tree=kind==='bark'||kind==='paperBark'||kind==='fir'
+  const orchardWood=mat.userData.windKind==='orchard'
+  mat.customProgramCacheKey=()=>key+'-wind-'+kind+(stock??'')+(orchardWood?'-bearing':'')
   mat.onBeforeCompile=function(shader,renderer){
     original.call(this,shader,renderer)
     Object.assign(shader.uniforms,uniforms)
-    if((kind==='fir'||kind==='outerFir')&&!mat.isMeshDepthMaterial){
+    if(!stock&&(kind==='fir'||kind==='outerFir')&&!mat.isMeshDepthMaterial){
       // Needle sprays are double sided. Transmitted sky in backlit needles
       // keeps detail in the lower canopy without lighting a second scene.
       shader.fragmentShader='uniform float daylight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -81,7 +99,9 @@ function windMaterial(mat,kind,uniforms){
       `)
     }
     const press=crushable.has(kind)
-    const header=windField+fieldUniforms+(tree?'attribute float windBase;':'')+(press?prints:'')
+    if(stock&&!mat.isMeshDepthMaterial)seasonalColor(shader)
+    const blades=stock?leafField+(stock==='orchard'?'':'attribute vec4 leafBase; attribute vec3 leafCenter;'):''
+    const header=windField+rainResponse+fieldUniforms+blades+(tree?'attribute float windBase;':'')+(press?prints:'')
     shader.vertexShader=header+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
       mat4 basis=modelMatrix;
       #ifdef USE_INSTANCING
@@ -89,9 +109,7 @@ function windMaterial(mat,kind,uniforms){
       #endif
       vec3 world=(basis*vec4(transformed,1.)).xyz;
       vec2 land=world.xz-yardOffset;
-      float phase=dot(land,vec2(.047,.013));
-      float gust=gustAt(land);
-      ${deformation(kind)}
+      ${plantBending(kind,stock)}
       // Inverse of rotation times non-uniform scale. Keep the displaced
       // coordinates in the stock world, shadow and depth calculations.
       mat3 axesWorld=mat3(basis);
@@ -99,6 +117,7 @@ function windMaterial(mat,kind,uniforms){
       transformed+=(transpose(axesWorld)*offset)/max(vec3(.000001),sq);
       #include <project_vertex>
     `)
+    if(!mat.isMeshDepthMaterial&&(orchardWood||['outerFir','outerStem','pipLeaf'].includes(kind)))openCanopy(shader,kind)
   }
 }
 
@@ -120,7 +139,8 @@ function plantShadows(a,uniforms){
     if(!depths.has(mat)){
       const shadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,
         alphaTest:mat.alphaTest,map:mat.alphaTest?mat.map:null,side:mat.side})
-      windMaterial(shadow,kinds.get(mat),uniforms)
+      bindLeafShadow(shadow,mat)
+      windMaterial(shadow,kinds.get(mat),uniforms,mat.userData.deciduous)
       depths.set(mat,shadow)
     }
     mesh.customDepthMaterial=depths.get(mat)
@@ -133,25 +153,64 @@ export function gardenWeather(a,yard){
   const sample=trackSampler(yard.getObjectByName('Courtyard tracks').geometry)
   const pressure=solePressure(sample)
   const bounds=new T.Vector4()
-  const uniforms={windTime:{value:0},wet:{value:1},daylight:{value:1},yardOffset:{value:new T.Vector2(x,z)},
+  const walker=new T.Vector4(0,0,0,0)
+  const foliage=leafHistory(),wind=new T.Vector2()
+  const uniforms={...foliage.uniforms,windVector:{value:wind},walker:{value:walker},windTime:{value:0},wet:{value:0},daylight:{value:1},yardOffset:{value:new T.Vector2(x,z)},
     treadBounds:{value:bounds},
-    yardLevel:{value:y},tread:{value:pressure.tracks},axes:{value:pressure.axes}}
-  const drops=rainfall(yard,uniforms,sample)
+    yardLevel:{value:y},tread:{value:pressure.tracks},axes:{value:pressure.axes},
+    leafWater:{value:0},leafPressure:{value:0},leafDetail:{value:0}}
+  const drops=rainfall(yard,uniforms,sample,a)
+  const feet=new T.Vector3(),up=new T.Vector3(0,1,0)
+  const people=[]
+  let count=0,cameraX,cameraY,cut,plants,canopy,axis
+  function person(pos,height){
+    const actor=people[count++]??={}
+    actor.pos=pos
+    actor.height=height
+  }
+  function cover(tip,direction=up){
+    canopy=tip
+    axis=direction
+  }
   const finish=footResponse(yard,pressure)
   a.surfaces.meadow=growVerge(yard,sample)
+  const blooms=fieldBlooms(yard)
+  const soil={value:0}
+  dampGarden(a,soil)
   plantShadows(a,uniforms)
   facadeWeather(a,uniforms)
-  function step(t,cx,cy,raining,inside,darkness){
+  function step(t,cx,cy,raining,inside,darkness,life,airflow,scale=1){
+    wind.set(airflow?.dx??0,airflow?.dz??0).multiplyScalar(airflow?.wind??0)
+    foliage.advance(t,airflow,wind)
     uniforms.windTime.value=t
-    uniforms.wet.value=raining?1:0
+    uniforms.wet.value=rainStrength(raining)
+    uniforms.leafWater.value=life?.leafWater??0
+    uniforms.leafPressure.value=life?.leafPressure??0
+    uniforms.leafDetail.value=T.MathUtils.smoothstep(scale,1.85,3.25)
+    soil.value=airflow?.soil??life?.soilWater??uniforms.wet.value
     uniforms.daylight.value=1-T.MathUtils.smoothstep(darkness,.41,.97)
-    drops(cx,cy,inside)
+    blooms(life)
+    updatePlants(yard,life,t)
+    count=0;canopy=null
+    cameraX=cx;cameraY=cy;cut=inside;plants=life
     pressure.tick(t)
   }
   function sole(boot,u,v,lift,yaw,width,length){
-    pressure.press(boot,u-x,v-z,lift,yaw,width,length,uniforms.wet.value)
+    pressure.press(boot,u-x,v-z,lift,yaw,width,length,soil.value)
   }
   function apply(){
+    // The plant meshes, actor feet and umbrella crown now have this
+    // frame's transforms, including the climb and folding animations.
+    drops(cameraX,cameraY,cut,plants)
+    if(uniforms.wet.value>.01){
+      if(walker.w>0){
+        const h=walker.w/.35
+        drops.person(feet.set(walker.x,walker.y-h*.5,walker.z),h)
+      }
+      for(let i=0;i<count;i++)drops.person(people[i].pos,people[i].height)
+      drops.umbrella(canopy,axis)
+      drops.finish()
+    }
     bounds.set(1e6,1e6,-1e6,-1e6)
     for(const v of pressure.tracks){
       if(v.z<=0)continue
@@ -160,5 +219,5 @@ export function gardenWeather(a,yard){
     }
     finish(uniforms.windTime.value)
   }
-  return {step,sole,wet:uniforms.wet,finish:apply}
+  return {step,wind,walker,sole,wet:uniforms.wet,soil,person,cover,finish:apply}
 }

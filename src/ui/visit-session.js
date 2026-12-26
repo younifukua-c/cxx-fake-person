@@ -3,6 +3,7 @@ import {endTalk} from '../core/small-talk.js'
 import {phoneOffer,stepPhone} from '../core/phone-actions.js'
 import {toast} from './paper.js'
 import {patrol} from '../core/rounds.js'
+import {inspectionBearing} from '../core/inspection-bearing.js'
 import {icon} from '../icons.js'
 import {fx,setAmbience} from '../ambience.js'
 import {msg} from '../languages.js'
@@ -45,10 +46,6 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     const last=run?.cases.find(c=>c.accounts[subject])
     if(last){hidePanel();camp.openCase(last,subject)}
   }
-  function behind(){
-    const p=person(),viewer=actor.person
-    return subject==='gu'&&(viewer.x-p.x)*Math.cos(p.heading)+(viewer.y-p.y)*2.18*Math.sin(p.heading)<-32
-  }
   const faceGuest=()=>actor.face(person())
 
   function select(id,fromFloor=false){
@@ -60,15 +57,16 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     align()
   }
   function shade(){
+    if(!orbit.transitionsEnabled())return
     $('#blend').animate([{opacity:.63},{opacity:0}],{duration:245,easing:'ease-out'})
   }
-  function inspect(fromBack=false){
+  function inspect(){
     if(view!=='room')return
     hidePanel()
     actor.stop()
     faceGuest()
     view='close'
-    orbit.begin(person(),fromBack)
+    orbit.begin(person())
     if(performanceCue?.kind==='phone')showPhone()
     shade()
   }
@@ -109,7 +107,6 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     finishGesture(false)
     if(view==='patrol'){
       hidePanel();clearLine();view='room';setAmbience('room')
-      world.people.gu.resume()
       hud();shade()
     }else if(view==='close'){
       hidePanel();view='room';hud();shade()
@@ -120,7 +117,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     if(!orbit.pending&&!pendingVisit)for(const p of world.all)stepPhone(p,dt)
     updateOffer(dt)
   }
-  function approach(fn,speaking=false){
+  function approach(fn,speaking=false,watching=false){
     endTalk(world,actor.person)
     selectedFromFloor=false
     hidePanel()
@@ -128,22 +125,46 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     const done=()=>{if(subject===id){showVerbs=true;align();fn()}}
     if(view!=='room'){done();return}
     props.cancel()
-    world.approach(subject,done,reason=>toast(word(reason||'left')),speaking)
+    const cancel=reason=>toast(word(reason||'left'))
+    if(watching){
+      world.watch(subject,done,cancel)
+      // Use the walk to load only the requested model. Arrival still owns the
+      // camera, the live pose and the visibility check, even on a cache miss.
+      if(actor.person.walking&&view==='room'){
+        const model=person().profile.appearance.model
+        orbit.prepare().then(stage=>stage.prepareSubject(model))
+          .catch(error=>console.warn('Inspection preload failed',error))
+      }
+      return
+    }
+    world.approach(subject,done,cancel,speaking)
     if(speaking&&actor.person.walking)toast(word('approaching').replace('{name}',displayName(person())))
   }
   function callResident(){
     select('gu')
-    const visit=rounds.at(world.people.gu.location())
-    if(!visit){
-      subtitle(msg('waitUntilStopped'),'',2.5)
-      return
-    }
     showVerbs=false
-    approach(()=>nextVisit(visit))
+    approach(()=>{
+      const visit=rounds.at(world.people.gu.location())
+      if(visit)nextVisit(visit)
+      else inspect()
+    },false,true)
+  }
+  function patrolAt(site){
+    if(run?.day===1&&run.guest==='admit'&&view==='room'&&!pendingVisit)return rounds?.availableAt(site)
+  }
+  function inspectStop(site){
+    const stop=patrolAt(site)
+    if(!stop)return
+    const notice=msg('inspect.meeting').replace('{name}',displayName(world.people.gu.person))
+    const started=world.meetAt(site,()=>{
+      if($('#toast').textContent===notice)$('#toast').hidden=true
+      if(patrolAt(site)===stop)nextVisit(stop)
+    },reason=>toast(word(reason)))
+    if(started&&view==='room'&&!pendingVisit)toast(notice)
   }
   async function nextVisit(visit=rounds.next){
     const activePatrol=rounds
-    if(!visit){if(run)camp.show('night');else end('admit');return}
+    if(!visit){if(run)back();else end('admit');return}
     select('gu')
     finishGesture(false)
     pendingVisit=true
@@ -151,7 +172,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     hidePanel();clearLine()
     try{
       const stage=await orbit.prepare()
-      await stage.prepareRoom(person().profile.appearance.model,visit.portrait.shot)
+      await stage.prepareSubject(person().profile.appearance.model)
     }catch(error){
       if(rounds!==activePatrol)return
       console.error(error)
@@ -161,21 +182,26 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
       if(rounds===activePatrol)pendingVisit=false
     }
     if(rounds!==activePatrol)return
-    const opening=rounds.enter(visit)
-    if(visit.time&&(!run||run.day===1)){
-      advanceClock(visitTime(visit.time))
-      if(run)run.minute=Math.max(run.minute,1247+visitTime(visit.time)/18)
+    if(!inspectionBearing(actor.person,person()).visible){
+      back()
+      toast(msg('inspect.lost'))
+      return
     }
+    const opening=rounds.enter(visit)
+    // The single-night visit starts a conversation without the campaign's
+    // meeting stop. Let the speaker face us for the opening reply, then resume.
+    if(!run&&opening)world.people[subject].attend(actor.person,6)
+    if(visit.time&&!run)advanceClock(visitTime(visit.time))
     $('#incident').hidden=true
     setAmbience(visit.location)
     view='patrol'
-    orbit.begin(person(),false,visit.portrait.shot)
+    orbit.begin(person(),visit)
     shade();showLine(opening)
   }
   function leaveGate(){
     if(!life?.gatePending())return
+    // The guest follows their own route. The keeper stays where they answered.
     run.life.gate=false
-    life.command('home')
   }
   function admit(){
     if(!world.admit())return
@@ -239,7 +265,13 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
       if(subject!=='gu')select('gu')
     }
     if(id==='sign'){items.walkTo('ledger');return}
-    if(id==='watch'){approach(()=>{awaken();inspect(behind())});return}
+    if(id==='watch'){
+      approach(()=>{
+        if(subject==='gu'&&!rounds)awaken()
+        inspect()
+      },false,true)
+      return
+    }
     if(id==='admit'&&scene.state.asked.has('sign')){admit();return}
     if(id==='refuse'){end(id);return}
     if(['talk','notes','decide','actions'].includes(id)){
@@ -250,7 +282,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     }
     if(id.startsWith('ask-')){ask(id.slice(4));return}
   }
-  return {focus,dialogue,overlay,select,orbiting,step,approach,question,command,returnHome,
+  return {focus,dialogue,overlay,select,orbiting,step,approach,question,command,returnHome,patrolAt,inspectStop,
     dispose(){rounds=null;finishGesture(false);orbit.stop()},
     showPhone,finishGesture,back,awaken,shade,
     get pending(){return pendingVisit},

@@ -1,4 +1,6 @@
 import {chromium} from 'playwright-core'
+import {survey} from './ground-input.mjs'
+import {choose} from './place-input.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
@@ -53,8 +55,20 @@ function screen({yard},x,y){
 }
 async function arrive(site){
   const [x,y]=sites[site].iconAt
-  const point=screen(await sample(),x,y)
-  await p.mouse.click(...point)
+  const mark=p.locator('#places [data-site="'+site+'"]')
+  if(await mark.isVisible())await mark.click()
+  else await p.mouse.click(...await survey(p,'yard',[x,y]))
+  await p.waitForSelector('#placeMenu:visible')
+  assert.equal(await mark.getAttribute('aria-expanded'),'true')
+  assert.ok(await p.locator('.riverHint').isHidden())
+  assert.ok(!(await sample()).active)
+  if(site==='river'){
+    await p.keyboard.press('Escape')
+    assert.ok(await p.locator('#placeMenu').isHidden())
+    assert.ok(!(await state()).life.riverBucket)
+    await mark.click()
+  }
+  await choose(p,{river:'work-draw',fishing:'rack',woodlot:'work-split'}[site])
   await p.waitForFunction(([x,y])=>{
     const s=window.riverState()
     return !s.walking&&Math.hypot(s.x-x,s.y-y)<1
@@ -115,14 +129,28 @@ try{
   await p.waitForSelector('[data-cue=bell]')
   await p.click('[data-speed="4"]')
   await snap('house')
+  const initial=await sample()
   await p.keyboard.press('k')
+  await p.waitForTimeout(350)
+  const idle=await sample()
+  assert.ok(!idle.walking)
+  assert.deepEqual(idle.yard,initial.yard)
+  assert.equal(await p.locator('#waterAccess').count(),0)
+  const landing=await survey(p,'yard',[riverX(2430),1096])
+  const surveyed=await sample()
+  assert.ok(!surveyed.walking)
+  const [u,v]=screen(surveyed,riverX(2430),1096)
+  assert.ok(Math.hypot(u-landing[0],v-landing[1])<12,'right drag must pan to the intended ground')
+  await p.mouse.click(...landing)
+  await p.waitForFunction(()=>window.riverState().walking,null,{timeout:5000})
+  await p.keyboard.press('r')
   await p.waitForSelector('body[data-zone=yard]')
   await p.waitForFunction(()=>window.riverState().x>5000,undefined,{timeout:95000})
   const walk=await sample()
   const [px,py]=screen(walk,walk.x,walk.y)
   assert.ok(px>100&&px<1500&&py>170&&py<840,'keeper must stay in shot while walking')
   await snap('trail')
-  await p.waitForFunction(x=>window.riverState().x>x-1&&!window.riverState().walking,riverX(2430),{timeout:110000})
+  await p.waitForFunction(x=>Math.abs(window.riverState().x-x)<12&&!window.riverState().walking,riverX(2430),{timeout:110000})
   await p.keyboard.press('r')
   await p.waitForTimeout(900)
   await snap('valley')

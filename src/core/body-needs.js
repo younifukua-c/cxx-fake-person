@@ -1,0 +1,97 @@
+import {draw} from './random.js'
+
+// These are simulation points, not medical measurements. Save only the
+// accumulated pressures and the part of a meal or drink still in transit.
+const points=n=>Math.max(0,Math.min(100,n))
+const relative=(value,start)=>points((value-start)*100/(100-start))/100
+export const toiletThreshold=stats=>Math.round(24+67*((stats.tolerance??50)/100)**.65)
+
+export function initNeeds(s,p){
+  const stats=s.people[p.id]
+  const personal=key=>draw(s.seed,'body-needs',p.id,key)
+  const n=p.nature
+  const fit=p.profile.personality.fitness??1
+  stats.endurance??=points(Math.round(45+(fit-1)*90+.38*(n.strength-50)+personal('effort')*15))
+  stats.tolerance??=points(Math.round(14+n.willpower*.59-n.caution*.12+personal('wait')*26))
+  stats.sleepiness??=points(Math.round(Math.max(0,s.minute-325)*.062+personal('sleep')*10))
+  stats.fatigue??=Math.round(5+personal('tired')*10)
+  stats.cleanliness??=Math.round(77+personal('clean')*17)
+  stats.bladder??=Math.round(12+personal('liquid')*22)
+  stats.bowel??=Math.round(9+personal('food')*19)
+  p.needsPace=p.pace
+  p.drowsiness=relative(stats.sleepiness,54)
+}
+
+// Intake follows the completed sip or portion, not the UI command or
+// changes in a debug meter. Several small drinks can still add up.
+export function digest(stats,kind,amount){
+  if(stats.bladder==null||amount<=0)return
+  if(kind==='water')stats.liquidLoad=points((stats.liquidLoad??0)+amount*.52)
+  if(kind==='food')stats.foodLoad=points((stats.foodLoad??0)+amount*.44)
+}
+
+function metabolism(stats,minutes,asleep){
+  const liquid=(stats.liquidLoad??0)*-Math.expm1(-minutes/44)
+  const food=(stats.foodLoad??0)*-Math.expm1(-minutes/178)
+  if(liquid)stats.liquidLoad-=liquid
+  if(food)stats.foodLoad-=food
+  const rate=.075+.072*stats.water/100
+  stats.bladder=points(stats.bladder+liquid+minutes*rate*(asleep?.48:1))
+  stats.bowel=points(stats.bowel+food+minutes*(.022+.015*stats.full/100))
+  stats.sleepiness=points(stats.sleepiness+minutes*(asleep?-.205:.072))
+  stats.cleanliness=points(stats.cleanliness-minutes*(asleep?.004:.014))
+}
+
+export function nightNeeds(stats,slept){
+  if(stats.sleepiness==null)return
+  delete stats.restIntent
+  metabolism(stats,360,slept)
+  stats.fatigue=points(stats.fatigue+(slept?-80:14))
+}
+
+export function exertBody(stats,cost){
+  if(stats.fatigue==null||cost<=0)return
+  stats.fatigue=points(stats.fatigue+cost*(1.31-.008*stats.endurance))
+  stats.cleanliness=points(stats.cleanliness-cost*.29)
+}
+
+// The clock drives digestion and sleep. Locomotion and physical recovery
+// use simulation seconds just like the existing running and seating costs.
+export function advanceNeeds(s,residents,dt){
+  const minutes=Math.max(0,s.minute-(s.life.bodyMinute??s.minute))
+  s.life.bodyMinute=s.minute
+  // Map travel temporarily removes the crew from the house. They still
+  // digest their meals, but cannot rest on a chair or queue back at home.
+  if(minutes>0)for(const id in s.people){
+    const stats=s.people[id]
+    if(stats.home&&stats.alive&&!residents.some(p=>p.id===id))metabolism(stats,minutes,false)
+  }
+  const {plan}=s.life
+  for(const p of residents){
+    const stats=s.people[p.id]
+    // Both a closed bathroom door and sleeping hide the actor from view.
+    const inBathroom=plan.indoor?.id===p.id||plan.using?.id===p.id
+    const asleep=!!p.bed||s.day>1&&p.private&&!inBathroom&&s.minute<plan.wake[p.id]
+    const sitting=p.seat&&p.gait?.seat>=.99&&!p.walking&&!p.active
+    const dozing=sitting&&p.dailyTarget==='doze'&&p.task==='rest'&&!p.focus
+    const floorDistance=Math.max(0,p.pace-p.needsPace)
+    p.needsPace=p.pace
+    if(minutes>0)metabolism(stats,minutes,asleep||dozing)
+    p.drowsiness=relative(stats.sleepiness,54)
+    if(asleep){
+      stats.fatigue=points(stats.fatigue-minutes*.35)
+    }else if(p.recovery?.weight===1){
+      // At the energy reserve even someone holding a bowl must recover.
+      stats.fatigue=points(stats.fatigue-3.2*dt)
+    }else if(floorDistance>0){
+      const outdoors=p.zone==='yard'
+      const damp=stats.clothing?.lining??0
+      const effort=(.0012-.000007*stats.endurance)*(1+.5*damp)
+      stats.fatigue=points(stats.fatigue+floorDistance*effort)
+      stats.cleanliness=points(stats.cleanliness-floorDistance*(outdoors?.00053:.00009))
+    }else if(!p.walking&&!p.active&&!p.serving&&!p.holding&&!p.fishing){
+      const rate=sitting?2.1:p.task==='rest'?.63:.09
+      stats.fatigue=points(stats.fatigue-rate*dt)
+    }
+  }
+}

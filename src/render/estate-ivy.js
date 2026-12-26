@@ -23,7 +23,7 @@ export function blade(){
 
 // The plants stay on the removable façade. Each shoot has its own length,
 // branch angle and mature-to-young colour gradient. There is no game RNG.
-export function wallIvy(a,root,bays){
+export function wallIvy(a,root,bays,lintel){
   const rng=noise(27816),leaf=blade(),{sin,cos,PI}=Math
   const mat=new T.MeshStandardMaterial({name:'Boston ivy',map:a.tile('leaf'),
     roughness:.53,side:T.DoubleSide})
@@ -37,7 +37,7 @@ export function wallIvy(a,root,bays){
       theta+=.28*(rng()-.5)+drift
       x+=3.1*sin(theta)
       y+=3.1*cos(theta)
-      if(y>212||y< -13||x<4||bays.some(([cx,b])=>y>65&&y<203&&Math.abs(cx-x)<b*.5+7))break
+      if(y>lintel+17||y< -13||x<4||bays.some(([cx,b])=>y>65&&y<lintel+8&&Math.abs(cx-x)<b*.5+7))break
       if(i%4===3||i===n-1){
         a.rod(root,'wood',0x443729,last,[x,y,z],.87-.53*t)
         last=[x,y,z]
@@ -45,7 +45,7 @@ export function wallIvy(a,root,bays){
       for(let j=0;j<2;j++){
         const w=width*(.36+.78*rng())*(1-.48*t)
         const u=x+side*w*cos(theta)*(.16+j*.56),v=y-side*w*sin(theta)*.5
-        if(v< -12||v>214||bays.some(([cx,b])=>v>65&&v<201&&Math.abs(cx-u)<b*.5+3))continue
+        if(v< -12||v>lintel+19||bays.some(([cx,b])=>v>65&&v<lintel+6&&Math.abs(cx-u)<b*.5+3))continue
         const angle=PI+side*(.41+1.05*rng())-.37*theta
         const tint=palette[Math.floor(rng()*palette.length)].clone()
         tint.multiplyScalar((.63+1.45*rng())*(.75+t*.73)*(j?.91:1.18))

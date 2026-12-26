@@ -33,10 +33,15 @@ export function chat(s,a,b,text,reply=false,question){
   recordLine(s,a,b,text,reply,question)
   return true
 }
-function recordLine(s,a,b,text,reply,question){
+function recordLine(s,a,b,line,reply,question){
+  const text=line?.text??line
   const heard=remember(s,b.id,a.id,nameOf(a)+(reply?'回答我':'主动找我说过')+'「'+text+'」','received')
-  if(reply&&question)heard.dialogue={question,answer:text}
-  remember(s,a.id,b.id,(reply?'我回答了':'我找过')+nameOf(b)+'，说的是「'+text+'」',reply?'answered':'initiated')
+  const said=remember(s,a.id,b.id,(reply?'我回答了':'我找过')+nameOf(b)+'，说的是「'+text+'」',reply?'answered':'initiated')
+  if(line?.key)heard.lineKey=said.lineKey=line.key
+  if(reply&&question){
+    heard.dialogue={question:question.text??question,answer:text}
+    if(question.key)heard.dialogue.questionKey=question.key
+  }
 }
 export const hearingThreshold=.025
 export function audible(p,event,rangeScale=1){

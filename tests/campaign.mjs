@@ -1,4 +1,5 @@
-import {usePlace} from './place-input.mjs'
+import {bedside,usePlace} from './place-input.mjs'
+import {groundPixel,survey} from './ground-input.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import assert from 'node:assert/strict'
@@ -11,11 +12,24 @@ await storyRisk(p)
 const errors=[]
 p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||20000))
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
-p.on('response',r=>{if(r.status()>=400||r.url().includes('/voice/'))errors.push(r.url())})
+p.on('console',message=>{if(message.type()==='error')console.error(message.text().slice(0,650))})
+p.on('requestfailed',r=>{
+  if(r.failure()?.errorText!=='net::ERR_ABORTED')console.error(r.url(),r.failure()?.errorText)
+})
+p.on('response',r=>{
+  if(r.status()>=400||r.url().includes('/voice/')){
+    errors.push(r.url())
+    console.error(r.status(),r.url())
+  }
+})
 const act=id=>p.locator('[data-do="'+id+'"]:visible').first().click()
 const click=cmd=>p.locator('[data-cmd="'+cmd+'"]:visible').last().click()
 const key=k=>p.keyboard.press(k)
-const mode=v=>p.locator('body[data-view="'+v+'"]').waitFor()
+async function mode(v){
+  const view=p.locator('body[data-view="'+v+'"]')
+  await view.or(p.locator('#opening [role=alert]')).first().waitFor()
+  assert.ok(await view.isVisible(),'未能进入 '+v)
+}
 const sheet=id=>p.locator('#folio[data-page="'+id+'"]:visible').waitFor()
 const close=()=>key('Escape')
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
@@ -23,9 +37,50 @@ const snap=async name=>{
   await p.waitForTimeout(330)
   await p.screenshot({path:output+'/'+name+'.jpg',quality:95})
 }
-async function work(region,inputs){
+async function assignResident(id,job){
+  if(await p.locator('body[data-zone=yard]').count())await usePlace(p,'home')
+  await survey(p,'hall',[810,390])
+  const aim={dad:[545,552],mom:[765,235],gu:[744,460]}[id]
+  // On a reload at dawn the guest can still be asleep or washing.
+  if(id==='gu')await p.locator('[data-speed="4"]').click()
+  await p.keyboard.down('Shift')
+  try{
+    await p.mouse.move(...await groundPixel(p,'hall',aim),{steps:5})
+    await p.waitForTimeout(850)
+    await p.locator('[data-person='+id+']').waitFor({state:'visible',timeout:45000})
+  }finally{await p.keyboard.up('Shift')}
+  if(id==='gu')await p.locator('[data-speed="1"]').click()
+  const xy=await p.waitForFunction(id=>{
+    const r=document.querySelector('[data-person='+id+']').getBoundingClientRect()
+    for(const h of [.45,.31,.65,.21,.72]){
+      const x=r.x+r.width/2,y=r.y+r.height*h
+      if(document.elementFromPoint(x,y)?.id==='stage')return [x,y]
+    }
+  },id)
+  await p.mouse.click(...await xy.jsonValue())
+  await act('talk')
+  await act('life-duty')
+  await sheet('jobs')
+  assert.equal(await p.locator('#folio [data-cmd^="person "]').count(),0)
+  await click('job '+job)
+  assert.equal((await state()).people[id].job,job)
+}
+async function work(region,task,inputs){
   await key('m')
+  if(region==='pine'){
+    assert.ok(await p.locator('[data-cmd=venture]').isDisabled())
+    await click('area lake')
+    assert.ok(await p.locator('[data-cmd=venture]').isDisabled())
+    await click('focus search')
+    await click('area pine')
+    assert.ok(await p.locator('[data-cmd="focus search"].chosen').isVisible())
+    await click('venture')
+    assert.ok(await p.locator('[data-cmd=practice]').isVisible())
+    await click('page map')
+  }
+  await click('focus '+task)
   await click('area '+region)
+  assert.ok(await p.locator('[data-cmd="focus '+task+'"].chosen').isVisible())
   if(region==='pine'){await click('join dad');await click('mode guard')}
   await click('venture');await click('practice')
   await snap('campaign-'+region)
@@ -44,14 +99,18 @@ async function week(){
   await key('q');await p.locator('[data-do=refuse]').click()
   await usePlace(p,'drawer');await p.locator('[data-do=clock]').click();await close()
   await p.waitForTimeout(500);await snap('drawerclock')
-  await key('m');await click('join dad');await click('join mom');await snap('campaign-map')
+  await key('m');await click('focus chop');await click('area pine')
+  await click('join dad');await click('join mom');await snap('campaign-map')
   await click('venture');await click('gather steady');await sheet('return');await close()
   await click('page plots')
   for(const x of ['well','garden','coop'])await click('build '+x)
   await close()
-  await key('j');await click('job pump');await click('person mom');await click('job grow');await click('person dad');await click('job raise');await close()
+  await bedside(p,'selfDuty');await click('job pump');await close()
+  assert.equal((await state()).people.zhou.job,'pump')
+  await assignResident('mom','grow');await close()
+  await assignResident('dad','raise');await close()
   for(let i=0;i<6;i++){
-    await key('n');await click('sleep');await sheet('morning')
+    await bedside(p);await click('sleep');await sheet('morning')
     if(i===0){
       // In campaign 1 the resident family is human. Verify the quiet
       // night here, independently of the random family on restart.
@@ -59,7 +118,7 @@ async function week(){
       await snap('campaign-weather')
       await close()
       await key('m');await click('venture');await click('gather steady')
-      await sheet('return');await close();await key('n')
+      await sheet('return');await close();await bedside(p)
       await click('prepare')
       assert.equal((await state()).weather.prepared,true)
       await snap('campaign-prepared')
@@ -68,7 +127,7 @@ async function week(){
     assert.equal((await state()).day,i+2)
     await close()
   }
-  await key('n');await click('depart');await sheet('end');await snap('evac')
+  await bedside(p);await click('depart');await sheet('end');await snap('evac')
   assert.equal((await state()).ending,'rescue')
   await click('book');await click('tab endings');await snap('end-book')
   await close();await click('home');await mode('title')
@@ -85,7 +144,9 @@ try{
   await click('book');await click('tab cast')
   assert.doesNotMatch(await p.locator('#album').innerText(),/顾卫东/)
   await close()
-  await click('new');await click('enter');await mode('room')
+  await click('new');await mode('room')
+  assert.equal((await state()).minute,540)
+  assert.equal(await p.locator('#folio:visible,#dock [data-cmd="page jobs"],#dock [data-cmd="page night"]').count(),0)
   assert.equal(await p.locator('#time').isVisible(),false)
   await p.locator('[data-cue=bell]').dblclick()
   await p.locator('#verbs:visible').waitFor()
@@ -93,22 +154,25 @@ try{
   await act('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await close();await act('decide');await act('admit')
   await p.waitForSelector('body[data-admitted=true]')
   assert.equal((await state()).stock.cash,350)
-  await work('pine',['mark','mark','mark'])
+  await work('pine','chop',['mark','mark','mark'])
   await click('page trade');await click('buy clock');await click('buy water')
   await click('sell med');await close()
   await key('i');await click('install');await close()
   await p.waitForTimeout(220)
   assert.equal(await p.locator('#time').isVisible(),true)
-  assert.match(await p.locator('time').innerText(),/^22:4[78]$/)
+  const minute=Math.floor((await state()).minute)
+  assert.ok(minute>=660&&minute<720)
+  const [hours,minutes]=(await p.locator('time').innerText()).split(':').map(Number)
+  assert.ok(Math.abs(hours*60+minutes-minute)<=1)
   await click('page plots')
   for(const plot of ['garden','well','coop'])await click('build '+plot)
   await snap('campaign-plots')
   await key('b');await click('tab skills');await snap('campaign-book')
   await click('close');await sheet('plots');await close()
   assert.equal((await state()).land.length,3)
-  await key('j');await click('person mom');await click('job grow')
+  await assignResident('mom','grow')
   await snap('campaign-team');await close()
-  await key('n');await click('sleep');await p.locator('#folio.black').waitFor()
+  await bedside(p);await click('sleep');await p.locator('#folio.black').waitFor()
   await sheet('morning');await snap('campaign-dawn')
   const next=await state()
   assert.equal(next.cases[0].outcome,'missing')
@@ -119,14 +183,14 @@ try{
   await click('compare gu');await snap('campaign-case')
   assert.match(await p.locator('#folio').innerText(),/鞋底/)
   await close();await close();await click('save');await click('home');await mode('title')
-  await click('load');await click('manual');await mode('room')
+  await p.hover('[data-cmd=continue]');await click('manual');await mode('room')
   assert.equal((await state()).cases[0].accounts.gu.asked,2)
   assert.equal(await p.locator('[data-person=dad]').isVisible(),false)
   await snap('campaign-reload')
-  await key('j');await click('person gu');await click('job isolate');await close()
-  await work('lake',['mark'])
-  await work('ford',['mark 1','mark 0'])
-  await key('n');await click('evening')
+  await assignResident('gu','isolate');await close()
+  await work('lake','hunt',['mark'])
+  await work('ford','search',['mark 1','mark 0'])
+  await bedside(p);await click('evening')
   await p.keyboard.down('Shift');await p.mouse.move(344,290)
   await p.waitForTimeout(1200);await p.keyboard.up('Shift');await snap('campaign-lamp')
   await key('Space');await click('confirm');await click('restart')
@@ -138,7 +202,7 @@ try{
   await close()
   await p.locator('[data-cue=bell]').dblclick()
   await p.locator('#verbs:visible').waitFor()
-  await key('q');await act('refuse');await key('n');await click('sleep');await sheet('morning')
+  await key('q');await act('refuse');await bedside(p);await click('sleep');await sheet('morning')
   const restarted=await state()
   assert.equal(restarted.guest,'refuse')
   const night=restarted.cases[0]

@@ -33,14 +33,37 @@ const icons=[
   ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
 ]
 
-export function mountOverlay(slots){
+export function translateOverlay(){
   $('#brand b').textContent=msg('brand')
-  $('#time').firstChild.textContent=msg('day')+' '
+  const guide=$('#line .manorGuide')
+  if(guide)guide.textContent=msg('place.help')
+  if(document.body.dataset.view==='room')$('#help').innerHTML=msg('roomHelp')
+  for(const [name,,key] of icons){
+    const b=$('#props [data-item="'+name+'"]')
+    if(!b)continue
+    b.setAttribute('aria-label',msg(key))
+    if(b.querySelector('span'))b.querySelector('span').textContent=msg(key)
+  }
   for(const button of document.querySelectorAll('#verbs [data-do]'))button.lastChild.textContent=msg(button.dataset.do)
   $('[data-do="pause"]').setAttribute('aria-label',msg('pause'))
+  $('[data-do="pause"]').title=msg('house.pauseHelp','暂停 / 玩法')
+  $('#population').title=msg('house.beds','住客与床位')
+  $('#food').title=msg('house.food','剩余口粮')
+  $('#cash').title=msg('house.cash','现金')
+  $('#stage').setAttribute('aria-label',msg('house.stage','点击地面走动，点击来客互动'))
+  const speed={1:msg('house.normal','正常速度'),2:msg('house.double','两倍速度'),4:msg('house.fast','四倍速度')}
+  for(const button of document.querySelectorAll('#speed [data-speed]')){
+    button.title=speed[button.dataset.speed]
+    button.setAttribute('aria-label',button.title)
+  }
+}
+export function mountOverlay(slots){
+  translateOverlay()
+  $('#time').firstChild.textContent=msg('day')+' '
   for(const el of document.querySelectorAll('i[data-icon]'))el.innerHTML=icon(el.dataset.icon)
   $('#props').innerHTML=icons.map(([name,shape,text])=>`<button data-item="${name}" aria-label="${msg(text)}">${['tv','radio'].includes(name)?'<i></i>':icon(shape)}<span>${msg(text)}</span></button>`).join('')
   for(const id of slots){
+    if(subjects[id]?.isConnected)continue
     const el=document.createElement('button')
     el.dataset.person=id
     el.tabIndex=-1
@@ -64,7 +87,8 @@ export function positions(frame,world,pointed,panel,elapsed){
     el.style.width=82*scale/W*100+'%'
     el.style.height=height(p)*scale/H*100+'%'
     const selected=pointed===p.id
-    const reason=p.reactionLabel||p.dailyLabel||(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))
+    const label=p.reactionLabel||p.dailyLabel
+    const reason=label?msg('house.'+label,label):p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task])
     const name=displayName(p)
     if(showNames)badge(el,p,x+p.x*scale,y+(feet(p)-1.08*height(p))*scale,occupied)
     const title=showNames?name:p.id==='zhou'?msg('player'):name+' · '+reason
@@ -76,9 +100,13 @@ export function positions(frame,world,pointed,panel,elapsed){
   if(p.active&&p.active.chore!=='spear'){
     if(!work.firstChild)work.innerHTML='<span></span>'
     const el=work.firstChild
-    el.textContent=p.active.cupAction==='fill'?msg('cup.filling'):p.active.cupAction?msg('cup.'+p.active.cupAction):
+    el.textContent=p.active.floorTool?.cleaning?msg(p.active.floorTool.tool==='mop'?'house.拖地':'house.扫地'):
+      p.active.treePick?msg(p.active.treePick.lift?'yard.climb':'yard.pick'):
+      p.active.tree?msg('yard.fell'):p.active.rackAxe?msg('yard.'+p.active.rackAxe):
+      p.active.cupAction==='fill'?msg('cup.filling'):p.active.cupAction?msg('cup.'+p.active.cupAction):
       p.active.chore?msg('yard.'+p.active.chore):msg('action.'+p.active.task,tasks[p.active.task])
-    el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-226)*scale)/H*100+'%'
+    const height=p.active.treePick?Math.max(p.height+38,p.active.treePick.height+62):226
+    el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-height)*scale)/H*100+'%'
     el.style.setProperty('--done',100*p.phase/p.active.duration+'%')
   }else if(work.firstChild)work.innerHTML=''
 }
@@ -102,14 +130,15 @@ export function alignToPerson(frame,p,hideStore){
   }
 }
 
-export function describeView(view,rounds){
+export function describeView(view,rounds,canDecide=true){
   identify(false)
   document.body.dataset.view=view
   const close=view==='close'
-  $('#return').innerHTML=icon('back')+msg('returnHall')+' <kbd>Esc</kbd>'
+  $('#return').innerHTML=icon('back')+msg(close?'stopInspect':'returnHall')+' <kbd>Esc</kbd>'
   $('#help').innerHTML=close?msg('inspect.orbitHelp'):msg('roomHelp')
-  $('#action').innerHTML=
-    (close?btn('talk',icon('talk')+handoff(msg('talk'),'T'))+btn('actions',icon('hand')+msg('actions')):'')+btn('decide',icon('key')+handoff(rounds?(rounds.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg('finish')):msg('decide'),'Q'))
+  const actions=close?btn('talk',icon('talk')+handoff(msg('talk'),'T'))+btn('actions',icon('hand')+msg('actions')):''
+  const decision=rounds?.next?msg('rounds')+msg('scene.'+rounds.next.location,rounds.next.label):msg(rounds?'finish':'decide')
+  $('#action').innerHTML=actions+(canDecide?btn('decide',icon('key')+handoff(decision,'Q')):'')
   $('#hud').textContent=''
 }
 

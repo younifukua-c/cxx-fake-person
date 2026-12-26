@@ -1,11 +1,17 @@
 import * as T from '/three/three.module.js'
 import {blade} from './estate-ivy.js'
+import {group} from './estate-craft.js'
+import {hangCurtains} from './hearth-curtains.js'
+import {fitWindow} from './window-motion.js'
+import {doubleHung} from './window-sash.js'
+import {homeWindows} from '../core/home-windows.js'
 
 const sides=[-1,1],brass=0xb48249
 export const ivory=0xe8dfc4,green=0x355646
-export const sill=73,lintel=195
+export const {low:sill,high:lintel}=homeWindows.loungeWindow
 
-export function casement(a,p,board,x,width,count,rng){
+export function casement(a,p,board,window,rng){
+  const {x,width,count}=window
   const {beam,rod,piece,glow}=a
   const h=lintel-sill,mid=(sill+lintel)/2
   for(const s of sides){
@@ -18,7 +24,8 @@ export function casement(a,p,board,x,width,count,rng){
     const w=count===2?44:width*.39,cx=edge+s*(14+w/2)
     for(const t of sides)board(green,cx+t*(w-5)/2,mid,24,5,h,5)
     for(const y of [sill+3,mid,lintel-3])board(0x2d4b3c,cx,y,24,w-8,6,5)
-    for(let i=0;i<2;i++)for(let j=0;j<10;j++){
+    const slats=Math.floor((h/2-10)/5)
+    for(let i=0;i<2;i++)for(let j=0;j<slats;j++){
       board(j%3?green:0x426750,cx,sill+8+i*h/2+j*5,23.5,w-9,5.6,2.5,-.49)
     }
     for(const y of [sill+10,lintel-10]){
@@ -30,37 +37,12 @@ export function casement(a,p,board,x,width,count,rng){
   }
   const bay=width/count
   if(count===2)board(ivory,x,mid,12,8,h,22)
-  for(let i=0;i<count;i++){
-    const cx=x-width/2+bay*(i+.5)
-    // One continuous pane behind the muntins. Slight waves in old glass
-    // and the shadow of the frame break up the uniform sky reflection.
-    const pane=new T.PlaneGeometry(bay-5,h-5,24,32)
-    const {position,uv}=pane.attributes
-    for(let n=0;n<position.count;n++){
-      const u=uv.getX(n),v=uv.getY(n)
-      position.setZ(n,.21*Math.cos(u*16+cx+v*4)*Math.sin(v*12+u))
-      const ripple=.023*Math.sin(15*v+5*u+cx)+.017*Math.cos(u*17-6*v)
-      uv.setXY(n,.04+.92*u,.04+.92*v+ripple)
-    }
-    pane.computeVertexNormals()
-    piece(p,pane,'casement',0xffffff,cx,mid,6,1,1,1)
-    for(const s of sides)board(0x685441,cx+s*(bay/2-4),mid,8,2.6,h-4,5)
-    board(0x66513d,cx,lintel-3,8,bay,3,5)
-    for(let n=1;n<=2;n++)board(ivory,cx+(n/3-.5)*bay,mid,11,2.7,h-6,5)
-    for(let n=1;n<=3;n++)board(ivory,cx,sill+n*h/4,12,bay-7,n===2?5.5:2.7,6)
-  }
-  // Drawn-back linen has folded edges. The centre stays clear to the room.
-  const linen=new T.PlaneGeometry(1,1,36,14)
-  const pos=linen.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)+.5,t=pos.getY(i)+.5
-    const fold=Math.cos(u*Math.PI*8)
-    pos.setXYZ(i,u*(27+17*t*t+8*Math.cos(5*t)),h*t+fold*(1-t)*2,fold*(1.6+2*t))
-  }
-  linen.computeVertexNormals()
-  for(const s of sides){
-    piece(p,linen,'muslin',0xffddac,x-s*(width/2-1),sill,.8,1,1,1,0,s<0?Math.PI:0)
-  }
+  const lower=doubleHung(a,p,window)
+  const inside=group(p,x,0,0)
+  inside.rotation.y=Math.PI
+  const curtain=hangCurtains(a,inside,0,lintel+13,width,sill)
+  const section=sillSection(a,p,window)
+  fitWindow(a,p,window,lower,curtain,null,section)
   if(count===2){
     const left=x-bay/2
     rod(p,'iron',brass,[left,sill,-8],[left,sill+30,-8],4)
@@ -69,6 +51,30 @@ export function casement(a,p,board,x,width,count,rng){
   }
   glow(p,x,mid,19,width*1.9,0xffa65c,.18)
   if(count===1)flowerBox(a,p,board,x,width,rng)
+}
+
+// Keep just the near-wall cross section in the cutaway. The sliding
+// rail and linen ends are clipped with the wall, leaving the room readable.
+function sillSection(a,front,{id,x,width}){
+  const lodge=a.scene.getObjectByName('Lodge')
+  if(!lodge)return
+  const groupOnWall=group(lodge)
+  groupOnWall.name=id+' section'
+  groupOnWall.position.copy(front.position)
+  groupOnWall.quaternion.copy(front.quaternion)
+  const {beam}=a
+  beam(groupOnWall,'wood',0x68402a,x,sill/2,0,width+15,sill,10)
+  beam(groupOnWall,'wood',0xa8734b,x,sill,0,width+24,5,24)
+  const rail=group(groupOnWall,x,sill+5,-1)
+  beam(rail,'wood',0x8c603b,0,0,0,width,5,9)
+  const fabric=group(groupOnWall,x,sill+5,-11)
+  beam(fabric,'linen',0xb27347,0,0,0,width,6,5)
+  return (raised,drawn)=>{
+    groupOnWall.visible=!front.visible
+    rail.visible=raised<.2
+    fabric.visible=drawn<.95
+    fabric.scale.x=Math.max(.01,1-drawn)
+  }
 }
 
 function flowerBox(a,p,board,x,w,rng){

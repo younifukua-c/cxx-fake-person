@@ -13,7 +13,6 @@ import {campaign} from './ui/campaign.js'
 import {lookAt} from './ui/findings.js'
 import {toast} from './ui/paper.js'
 import {icon} from './icons.js'
-import {night} from './core/catalog.js'
 import {toggleMute,fx,setAmbience,mixHousehold} from './ambience.js'
 import {W,H,clamp} from './render/lens.js'
 import {manorCamera} from './render/manor-camera.js'
@@ -21,19 +20,23 @@ import {handling} from './core/handling.js'
 import {newHousehold} from './core/household.js'
 import {msg} from './languages.js'
 import {$} from './ui/controls.js'
-import {pauseMenu,outcomeMenu} from './ui/results.js'
+import {pauseMenu,showOutcome} from './ui/results.js'
 import {displayName} from './ui/dialogue.js'
 import {handCamera} from './ui/field-camera.js'
 import {floorLight} from './render/camera-light.js'
 import {identify,updateTime,sceneMinute} from './ui/overlay.js'
 import {inspection} from './ui/inspection.js'
 import {bindInput} from './ui/input.js'
+import {homeWeather} from './core/home-gear.js'
+import {rainSound} from './ambience.js'
 import {gameStart,newSeed,previewVisitor} from './ui/game-start.js'
 import {visitSession} from './ui/visit-session.js'
 import {visitPanels} from './ui/visit-panels.js'
 import {roomObjects} from './ui/room-objects.js'
 import {roomPointer} from './ui/room-pointer.js'
 import {playCommands} from './ui/play-commands.js'
+import {sceneClock} from './core/environment-preview.js'
+import {installParameters} from './ui/estate-parameters.js'
 
 const stage=$('#stage'),scrim=$('#scrim'),query=new URL(location.href)
 const opening=await gameStart(query,stage)
@@ -46,7 +49,10 @@ let camp,run,life,hearing,world,actor,scene,props,visit,panels,items,pointer,act
 let clock=0,elapsed=0,speed=1,muted=!!start.muted,paused=false,ended=false
 const now=()=>elapsed
 const orbit=inspection(stage,{
-  viewerHeight:()=>actor.person.height,
+  viewer:()=>actor.person,
+  inset:(canvas,p,t)=>draw.inset(canvas,p,t,world.all,world.events.facts,props,lightLevel(run)),
+  attend:()=>world.people[visit.focus.subject].attend(actor.person,12),
+  access:()=>run?.life,
   clear:()=>panels.hidePanel(),refresh:()=>visit.overlay.hud(),now,save:()=>camp?.save(),
   allowed:topic=>visit.focus.view!=='patrol'||visit.focus.rounds.topics().includes(topic),
   blocked:()=>paused||camp?.blocked(),occupied:()=>panels.occupied,
@@ -58,7 +64,7 @@ const orbit=inspection(stage,{
     if(run){lookAt(run,p,'hand',p.profile.appearance.hands,thumb);camp.save()}
   },
   unavailable(text){visit.back();toast(text)},
-  roomClue(x,y){visit.dialogue.offer(visit.focus.rounds.examine(x,y))},
+  roomClue(x,y){visit.dialogue.offer(visit.focus.rounds.examine(x,y));camp?.save()},
   strap(){return visit.dialogue.offer(visit.focus.rounds.observe('strap'))}
 })
 function setSpeed(n){
@@ -73,7 +79,6 @@ function pause(){
 }
 function end(result){
   if(run){
-    if(result==='admit'){camp.show('night');return}
     visit.returnHome(true)
     camp.resolve(result)
     $('#hud').textContent=''
@@ -84,9 +89,7 @@ function end(result){
   ended=true;paused=true
   if(!visit.focus.rounds)fx(result==='admit'?'accept':'reject')
   panels.hidePanel();panels.clearLine()
-  scrim.hidden=false
-  $('#cash').innerHTML=icon('coin')+(result==='admit'?350:260)
-  $('article').innerHTML=outcomeMenu(world,result,night.traits,$('time').textContent)
+  showOutcome(world,result)
 }
 const playback={
   pause,setSpeed,
@@ -97,7 +100,8 @@ const playback={
   sound(){muted=toggleMute();return muted}
 }
 
-function reset(){
+function reset(entering=false){
+  keys.clear()
   visit?.dispose()
   visit=null
   setAmbience('room');document.body.dataset.admitted='false'
@@ -124,12 +128,13 @@ function reset(){
   visit=visitSession(world,run,{room,orbit,draw,panels,life,camp,props,flags,now,end,
     advanceClock:minute=>{clock=Math.max(clock,minute)}})
   items=roomObjects(world,run,props,flags,{camp,life,visit,panels})
-  pointer=roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo:items.walkTo})
-  act=playCommands(world,run,{life,camp,visit,panels,items,stage,room,draw,query,playback})
+  rainSound(homeWeather(run,world.all,0))
+  pointer=roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo:items.walkTo,save:()=>camp.save()})
+  act=playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback})
   visit.showActions(!visit.focus.left&&!life?.addressed())
   items.stock();setSpeed(1)
-  visit.overlay.hud();visit.shade()
-  if(run&&!start.save)panels.subtitle(msg('place.help'),'',7)
+  if(!entering){visit.overlay.hud();visit.shade()}
+  if(run&&!start.save)panels.subtitle('<span class="manorGuide">'+msg('place.help')+'</span>','',7)
 }
 
 function beginCampaign(saved,flags){
@@ -148,9 +153,9 @@ function beginCampaign(saved,flags){
     ...flags,completed:visit?.focus.rounds?.completed??flags.completed
   }),{
     finishCapture:device.finish,
-    drink(quick){
+    showCup(){
       if(visit.focus.view!=='room')return toast(msg('cup.room'))
-      life.command(quick?'cup-quick':actor.person.cupId?'cup-toggle':'cup-fill')
+      if(actor.person.cupId)life.command('cup-show')
     },
     pack:()=>props.putAway(),
     roster(){
@@ -161,21 +166,24 @@ function beginCampaign(saved,flags){
     },
     morning(){
       for(const p of world.all)p.memory.state.patience=0
+      document.body.dataset.admitted=String(run.guest!=='waiting')
       returnHome()
       for(const h of Object.values(world.people))h.resume()
     },
-    returned:returnHome,
-    decide:()=>{returnHome();act('decide')},
-    interview:id=>{returnHome();select(id);act('talk')}
+    returned:returnHome
   },muted)
   life=lifeUI(run,world,{
+    hiddenPlaces:draw.hiddenPlaces,
+    night:()=>camp.sleepAtBed(),
     focusWork:mode=>room.cut(mode||'lodge'),
     editStats:['127.0.0.1','localhost','[::1]'].includes(query.hostname)&&query.searchParams.get('stats')==='edit',
     soup:props.soup,useItem:(...args)=>items.walkTo(...args),sit:id=>pointer.sitHere(id),stowCamera:device.stow,
     dismiss(){hidePanel();visit.showActions(false)},
-    note,select,save:()=>camp.save(),waterChanged:()=>camp.changed(),open:page=>camp.show(page),
+    note,select,save:()=>camp.save(),waterChanged:()=>camp.changed(),open:(page,id)=>camp.show(page,id),
     clear(){hidePanel();clearLine();props.cancel();visit.showActions(false)},
     arrivedAtDoor(){visit.overlay.hud()},
+    patrolAt:id=>visit.patrolAt(id),
+    inspectStop:id=>visit.inspectStop(id),
     arrive(){
       if(!atGate(actor.person)||run.guest!=='waiting')return
       select('gu');world.people.gu.attend(actor.person,8)
@@ -190,8 +198,12 @@ function beginCampaign(saved,flags){
   })
 }
 
-bindInput(stage,{
+const fieldReady=()=>visit.focus.view==='room'&&!panels.occupied&&!device.review()&&!life?.gardening()&&!visit.focus.gesture
+const keys=bindInput(stage,{
+  useGear:(code,drop)=>fieldReady()&&pointer.useGear?.(code,drop),
+  walking:()=>run?{world,run,life,visit,props,panels,review:device.review()}:null,
   active:()=>visit.orbiting()?orbit.lens:room,identify,
+  context:(u,v)=>fieldReady()&&pointer.context?.(u,v),
   paused:()=>paused||orbit.pending||visit.pending||camp?.blocked(),
   act:(...args)=>act(...args),hover:(u,v)=>pointer.hover(u,v),point(u,v){
     const source=pointer,sprint=source.point(u,v)
@@ -213,12 +225,14 @@ function tick(now){
   const dt=clamp((now-then)/1000,0,.15)
   then=now
   requestAnimationFrame(tick)
+  keys.step()
   if(life?.gardening()){
     device.suspend(true,true,false)
     mixHousehold(null)
     if(!document.hidden&&!camp.blocked()){
       world.tick(dt)
       camp.step(dt)
+      rainSound(homeWeather(run,world.all,dt))
     }
     return
   }
@@ -230,18 +244,13 @@ function tick(now){
   if(blocked)return
   elapsed+=dt
   visit.step(dt)
-  if(focus.view==='patrol'||pending){
-    panels.expire(false)
-    if(!focus.left&&scene.state.over&&panels.canLeave){end('admit');return}
-    if(focus.view==='patrol')renderFrame(dt)
-    return
-  }
+  if(pending)return
   const rate=focus.view==='room'&&!life?.work.valid()?speed:1
   clock+=dt*rate
   camp?.step(dt*rate)
-  if(focus.view!=='room'&&focus.person.focus)focus.person.attention=Math.max(focus.person.attention,dt*rate+.38)
   const steps=focus.view==='room'?hearing.footfall:null
   world.tick(dt*rate,steps,steps)
+  rainSound(homeWeather(run,world.all,dt*rate))
   life?.work.step(elapsed,dt)
   if(stage.dataset.seat!==(actor.person.seat||''))stage.dataset.seat=actor.person.seat||''
   props.tick(dt*rate)
@@ -259,39 +268,51 @@ function tick(now){
     room.step(dt)
     const frame=room.frame()
     visit.overlay.position(frame)
+    pointer.refresh?.(frame,!fieldReady())
     const occupied=life?.update(frame,elapsed,panels.occupied||!!props.pass||!!focus.gesture,
       props.box.lid>0||actor.person.task==='rummage')
     hearing.update(frame,elapsed,occupied)
     if(life||focus.showVerbs||actor.person.task==='rummage')visit.overlay.align()
   }
   visit.overlay.update(life)
-  if(!focus.left&&scene.state.over&&panels.canLeave){end('leave');return}
-  panels.expire(true)
+  if(!focus.left&&scene.state.over&&panels.canLeave){end(focus.view==='patrol'?'admit':'leave');return}
+  panels.expire(focus.view!=='patrol')
   visit.dialogue.wait(dt*rate)
   renderFrame(dt)
-  updateTime(clock,scene.state,run?.minute)
+  if(focus.view==='patrol'&&(!run||run.clock)){
+    const hud=$('#hud'),stamp=$('time').textContent
+    if(!hud.textContent.startsWith(stamp))hud.textContent=hud.textContent.replace(/^\d+:\d+/,stamp)
+  }
   if(world.people.gu.person.absent)$('#hud').textContent=''
 }
 function renderFrame(dt){
+  updateTime(clock,scene.state,sceneClock(run))
   if(orbit.pending||visit.pending)return
   const talking=panels.articulation(dt)
   const {view}=visit.focus
-  if(visit.orbiting())orbit.paint(elapsed,talking,device.lit)
+  props.life=run?.life
+  props.riverJob=life?.work.current()
+  props.bankAngle=0
+  props.clock=run?.clock?sceneClock(run):null
+  props.heat=run?kitchenHeat(run,world.all):null
+  if(visit.orbiting())orbit.paint(elapsed,talking,device.lit,props)
   else if(view==='room'){
-    props.life=run?.life
-    props.riverJob=life?.work.current()
-    props.bankAngle=0
-    props.clock=run?.clock?run.minute:null
-    props.heat=run?kitchenHeat(run,world.all):null
     const frame=room.frame()
     draw(frame,elapsed,world.all,world.events.facts,props,lightLevel(run))
     if(device.lit)floorLight(stage,frame,actor.person)
   }else return
-  device.frame(view,actor.person.zone??'hall',run?.day??1,sceneMinute(clock,run?.minute))
+  device.frame(view,actor.person.zone??'hall',run?.day??1,sceneMinute(clock,sceneClock(run)))
 }
 
-reset()
-await opening.ready(world.all)
+reset(true)
+await opening.ready(world.all,()=>{
+  visit.overlay.hud()
+  life?.update(room.frame(),elapsed,panels.occupied,props.box.lid>0)
+  visit.overlay.update(life)
+  renderFrame(0)
+})
 then=performance.now()
 requestAnimationFrame(tick)
 if(classic)previewVisitor(query,visit,act,panels.clearLine)
+else installParameters(query,()=>({run,world,fixtures:props.fixtures,
+  save:camp.save,redraw:()=>camp.blocked()&&renderFrame(0)}))

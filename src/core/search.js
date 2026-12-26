@@ -9,12 +9,16 @@ export function belongings(profile,part){
   if(!Object.hasOwn(items,id))return
   return {id,...items[id]}
 }
-export function searchPocket(person,part,x,y){
+export function pocketContents(person,part,x,y){
   const kit=belongings(person.profile,part)
   const area=kit?.areas.find(([l,t,r,b])=>x>=l&&y>=t&&x<=r&&y<=b)
   if(!area)return
   const id=area[4],found=evidence[id]
   if(!found||!person.profile.facts.includes(found.fact))return {id:'empty'}
-  person.memory.notice(found.topic)
   return {id,tile:found.tile,topic:found.topic}
+}
+export function searchPocket(person,part,x,y){
+  const item=pocketContents(person,part,x,y)
+  if(item?.topic)person.memory.notice(item.topic)
+  return item
 }

@@ -1,11 +1,13 @@
 import {adjust,affinity,opinion} from '../core/relationships.js'
 import {msg} from '../languages.js'
+import {contactName} from './contact-words.js'
 
 const word=k=>msg('book.'+k)
 const general=new Set(['mood','strain'])
 const value=(s,p,b,key)=>general.has(key)?s.people[p.id][key]:
   key==='affinity'?affinity(s,p,b):opinion(s,p,b)[key]
-const label=(w,id)=>w.people[id]?.person.name||''
+const role=p=>p?msg('person.'+p.profileId,p.name):''
+const label=(w,id)=>role(w.people[id]?.person)
 const signed=n=>n>0?'+'+n:String(n)
 
 function logRow(w,entry,changes=entry.changes){
@@ -36,25 +38,26 @@ export function relationshipPanel(root,s,w,p,range,save){
   const choice=document.createElement('select')
   const hero=w.player.person
   let b=others.find(o=>o===hero)??others[0]
-  for(const other of others)choice.add(new Option(other.name,other.id,false,other===b))
+  for(const other of others)choice.add(new Option(role(other),other.id,false,other===b))
   const row=key=>range('social-'+key,word(key),value(s,p,b,key))
   root.innerHTML='<div class="moralValue"></div>'+row('mood')+row('strain')+(b?
     '<label class="career">'+word('relation')+'</label>'+row('affinity')+row('trust')+row('resentment')+
-    '<p class="reverse"></p><small>'+word('feelNote')+'</small>':'')+
+    (save?'<p class="reverse"></p><small>'+word('feelNote')+'</small>':''):'')+
     '<h4>'+word('measures')+'</h4><div class="socialHistory"></div>'
   if(b)root.querySelector('.career').append(choice)
-  if(p===hero&&s.life.calls){
+  if(save&&p===hero&&s.life.calls){
     const title=document.createElement('h4')
     title.textContent=msg('town.name')
     root.append(title)
     for(const row of Object.values(s.life.calls)){
       const line=document.createElement('p')
-      line.textContent=row.person.name+' · '+msg('town.trust')+' '+row.trust+'　'+msg('town.resent')+' '+row.resentment
+      line.textContent=contactName(row.person.name)+' · '+msg('town.trust')+' '+row.trust+'　'+msg('town.resent')+' '+row.resentment
       root.append(line)
     }
   }
   const reverse=root.querySelector('.reverse'),log=root.querySelector('.socialHistory')
-  root.querySelector('.moralValue').textContent=word('morality')+' '+p.nature.morality+'　·　'+word('flaw.'+s.people[p.id].flaw)
+  const flaw=word('flaw.'+s.people[p.id].flaw)
+  root.querySelector('.moralValue').textContent=save?word('morality')+' '+p.nature.morality+'　·　'+flaw:flaw
   const sliders=root.querySelectorAll('[data-field^="social-"]')
   let serial=-1
   function sync(){
@@ -64,16 +67,17 @@ export function relationshipPanel(root,s,w,p,range,save){
       input.value=n
       input.nextElementSibling.textContent=n
     }
-    if(b){
+    if(b&&reverse){
       const {trust,resentment}=opinion(s,b,p)
-      reverse.textContent=b.name+' → '+p.name+'　'+word('trust')+' '+trust+'　'+word('resentment')+' '+resentment
+      reverse.textContent=role(b)+' → '+role(p)+'　'+word('trust')+' '+trust+'　'+word('resentment')+' '+resentment
     }
     if(serial===(s.life.serial||0))return
     serial=s.life.serial||0
     log.replaceChildren()
     for(const entry of s.life.changes||[]){
       if(entry.who===p.id){
-        const relevant=entry.other&&entry.other!==b?.id?entry.changes.filter(c=>general.has(c.key)):entry.changes
+        const relevant=entry.changes.filter(c=>(save||c.key!=='morality')&&
+          (!entry.other||entry.other===b?.id||general.has(c.key)))
         if(relevant.length)log.append(logRow(w,entry,relevant))
       }
       else if(entry.other===p.id){

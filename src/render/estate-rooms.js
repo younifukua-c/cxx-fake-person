@@ -4,6 +4,17 @@ import {noise,paint} from './garden-craft.js'
 import {linen,rug} from './estate-textiles.js'
 import {receptionWall} from './reception-wall.js'
 import {hearth} from '../core/hearth.js'
+import {entrySpan} from '../core/bedroom-passages.js'
+import {wallHeight} from '../core/home-scale.js'
+import {bedrooms,mattresses,bedLength,mattressTop,bedsideLift,bedsideTop,bedsideLampId,lampDepth} from '../core/bedroom-layout.js'
+import {wardrobe,bedsideDetails,roomRunner,lampPull} from './bedroom-furniture.js'
+import {hearthWindow} from './hearth-window.js'
+import {homeWindows} from '../core/home-windows.js'
+import {medicineShelf} from '../core/house-stations.js'
+import {householdSupplies} from './house-carry.js'
+import {bathroomDoor,washOpening} from './bathroom-door.js'
+import {advanceWindows} from './window-motion.js'
+import {fitCover} from './bed-quilt.js'
 import {stoneSurround} from './hearth-masonry.js'
 import {mantel} from './hearth-mantel.js'
 import {hearthFire} from './hearth-fire.js'
@@ -87,55 +98,8 @@ function deck(a,name,outline,tiles=false){
   rows.forEach((mesh,i)=>mesh.finish(tiles?'glaze':'oakFloor',colors[i]))
 }
 
-// A gathered curtain narrows in the tie-back and fans out below it.
-// The crease lines, loose hem and inner lining stay attached to the rail.
-function drape(a,p,sign,x,y,height){
-  const geo=new T.PlaneGeometry(1,1,40,27)
-  const pos=geo.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)+.5,t=.5-pos.getY(i)
-    const pinch=Math.exp(-30*(t-.67)**2),edge=Math.sin(t*PI)
-    const phase=PI*2*(u*4.55+edge*.13+.042*sin(u*PI*4))
-    const width=36-22*pinch+5*t
-    const xx=sign*((u-.5)*width+pinch*6+3*edge)
-    const yy=-t*(height+4*sin(u*7)+2*cos(phase))
-    const zz=(6-4*pinch)*cos(phase)+5*edge+2*cos(1.5*phase)
-    pos.setXYZ(i,xx,yy,zz)
-  }
-  geo.computeVertexNormals()
-  a.piece(p,geo,'drape',0xcc935d,x,y,23,1,1,1)
-  for(let j=-2;j<=2;j++)a.rod(p,'iron',brass,[x+j*7,y,20],[x+j*7,y+4,20],2)
-  const knot=x+6*sign,h=y-height*.67
-  a.oval(p,'iron',brass,knot,h,26,10,2,7)
-  a.rod(p,'iron',brass,[knot,h,32],[knot-5*sign,h-14,33],1.2)
-  a.oval(p,'linen',honey,knot-5*sign,h-15,33,2,4,2)
-}
 
-function sash(a,p,x,low,high,width,curtains){
-  const {beam,rod,oval}=a
-  const mid=(low+high)/2,h=high-low
-  for(const sign of sides){
-    beam(p,'wood',oak,x+sign*width/2,mid,3,8,h+9,15)
-    beam(p,'wood',honey,x+sign*(width/2+4),mid,10,2,h+7,4)
-    beam(p,'wood',walnut,x,mid+sign*h/2,4,width+22,8,20)
-    beam(p,'wood',oak,x,mid+sign*(h/2+4),7,width+28,3,23)
-  }
-  for(let row=0;row<3;row++)for(let col=0;col<4;col++){
-    const px=x+(col-1.5)*width/4,py=mid+(row-1)*h/3
-    beam(p,'windowGlass',[0x243340,0x334658,0x425c71][row],px,py,-4,width/4,h/3,2)
-  }
-  for(let i=-1;i<=1;i++)beam(p,'wood',oak,x+i*width/4,mid,2,i?2.4:4,h,7)
-  for(const sign of sides)beam(p,'wood',oak,x,mid+sign*h/6,2,width,2.5,6)
-  if(!curtains)return
-  rod(p,'iron',brass,[x-width*.73,high+6,18],[x+width*.73,high+6,18],3)
-  for(const sign of sides){
-    const edge=x+sign*width*.51
-    oval(p,'iron',brass,x+sign*width*.73,high+6,18,4,4,4)
-    drape(a,p,sign,edge,high+4,h+23)
-  }
-}
-
-function wall(a,name,line,h,window=null,bath=false){
+function wall(a,name,line,h,window=null,bath=false,opening=null){
   const {p,length:l}=span(a.scene,name,...line),{beam}=a
   const dado=bath?111:63
   function run(start,end,from,to){
@@ -154,34 +118,25 @@ function wall(a,name,line,h,window=null,bath=false){
     for(const [y,height,d] of [[7,14,7],[top-6,6,5],[top-1,3,8]])
       beam(p,'wood',walnut,x,y,1,w,height,d)
   }
+  let start=0
+  if(opening){
+    const {x,width,high}=opening
+    run(0,x-width/2,0,h);run(x-width/2,x+width/2,high,h)
+    start=x+width/2
+  }
   if(window){
-    const [x,low,high,width,curtains]=window
-    run(0,x-width/2,0,h);run(x+width/2,l,0,h)
+    const {x,low,high,width}=window
+    run(start,x-width/2,0,h);run(x+width/2,l,0,h)
     run(x-width/2,x+width/2,0,low);run(x-width/2,x+width/2,high,h)
-    sash(a,p,...window)
-  }else run(0,l,0,h)
+    if(window.id)hearthWindow(a,p,window)
+  }else run(start,l,0,h)
   for(const x of [0,l])beam(p,'wood',walnut,x,h/2,-4,12,h,19)
   for(const [drop,height,d] of [[1,6,23],[7,7,17],[13,3,20]])
     beam(p,'wood',drop===13?oak:walnut,l/2,h-drop,-4,l,height,d)
   return p
 }
 
-function door(a,p,x,w,h){
-  const {beam,oval}=a
-  beam(p,'matte',0x1e1817,x,h/2,6,w,h,4)
-  beam(p,'wood',walnut,x,h/2,9,w-6,h-3,5)
-  for(const sign of sides){
-    beam(p,'wood',oak,x+sign*(w/2+3),h/2,8,11,h,22)
-    beam(p,'wood',walnut,x+sign*(w/2+8),h/2,14,3,h,11)
-    for(const y of [.24,.74])beam(p,'wood',oak,x+sign*w*.215,y*h,12,w*.35,h*.39,3)
-  }
-  beam(p,'wood',oak,x,h+4,10,w+29,11,22)
-  beam(p,'wood',walnut,x,h+11,10,w+34,4,25)
-  beam(p,'iron',brass,x+w*.38,h*.46,16,6,14,3)
-  oval(p,'iron',brass,x+w*.38,h*.46,20,4,4,5)
-}
-
-function bedsideLamp(a,p,x,y,z){
+function bedsideLamp(a,p,x,y,z,room){
   const {piece,oval,rod}=a
   oval(p,'iron',brass,x,y+2,z,12,2,12)
   rod(p,'iron',brass,[x,y,z],[x,y+42,z],3)
@@ -194,28 +149,32 @@ function bedsideLamp(a,p,x,y,z){
     rod(p,'linen',0xd39856,[x+s*11,y+52,z+c*11],[x+s*19,y+28,z+c*19],.72)
   }
   const point=new T.PointLight(0xff9a4b,64200,351)
-  point.position.set(x,y+39,z+14)
+  point.position.set(x,y+39,z)
+  point.userData.id=bedsideLampId(room)
   p.add(point)
 }
 
-function bed(a,wall,x,w,tint,sign){
+export function bed(a,wall,id,animate){
+  const {axis:x,width:w,tint,room}=mattresses[id]
   const {beam,piece,oval}=a,p=group(wall,x,0,16)
   p.name='Bed'
-  const length=196
+  const length=bedLength
+  a.shade(p,0,length/2,w+64,length+62)
   for(const side of sides){
     beam(p,'wood',walnut,side*w/2,28,length/2,8,23,length)
     beam(p,'wood',oak,side*w/2,34,length/2,10,4,length)
     for(const z of [0,length]){
-      const h=z?46:98
+      const h=z?51:112
       beam(p,'wood',walnut,side*w/2,h/2,z,10,h,11)
       oval(p,'wood',honey,side*w/2,h+4,z,7,8,7)
     }
   }
-  beam(p,'wood',walnut,0,55,0,w,75,9)
-  for(let i=-2;i<=2;i++)beam(p,'wood',oak,i*w*.18,61,5,w*.16,47,3)
-  beam(p,'wood',oak,0,92,0,w+11,7,14)
+  beam(p,'wood',walnut,0,62,0,w,89,9)
+  for(let i=-2;i<=2;i++)beam(p,'wood',oak,i*w*.18,71,5,w*.16,55,3)
+  beam(p,'wood',oak,0,106,0,w+11,7,14)
   beam(p,'wood',walnut,0,26,length,w,21,8)
-  beam(p,'linen',0xdbbd9a,0,44,length/2,w,15,length)
+  const support=36.5
+  beam(p,'linen',0xdbbd9a,0,(support+mattressTop)/2,length/2,w-8,mattressTop-support,length-10)
 
   // Lift each quilt pocket between the seams and let both hems fall by gravity.
   const quilt=new T.PlaneGeometry(1,1,84,84).rotateX(-PI/2)
@@ -225,14 +184,17 @@ function bed(a,wall,x,w,tint,sign){
     const hang=Math.max(0,offset-w/2)
     const fold=3*sin(19*v+u)+1.8*cos(41*v+4*u)
     const edge=hang/29
-    const px=Math.sign(u)*(Math.min(offset,w/2)+12*Math.tanh(hang/8)+edge*fold)
-    const pz=44+151*v+sin(u*18)*2+sin(u*7)*3
+    // Tuck the upper hem beside the moving drawer, then let it flare out.
+    const flare=.39+.61*Math.min(1,v*4)
+    const px=Math.sign(u)*(Math.min(offset,w/2)+flare*(12*Math.tanh(hang/8)+edge*fold))
+    const pz=48+(length-49)*v+sin(u*18)*2+sin(u*7)*3
     const stitch=3.6*(abs(sin(u*PI*7)*sin(v*PI*7)))**.55
-    const py=55+stitch+fold*.48-30*edge**1.3+6*Math.exp(-600*(v-.065)**2)
+    const py=mattressTop+3.5+stitch+fold*.48-30*edge**1.3+6*Math.exp(-600*(v-.065)**2)
     pos.setXYZ(i,px,py,pz)
   }
   quilt.computeVertexNormals()
   piece(p,quilt,'linen',tint,0,0,0,1,1,1)
+  animate.push(fitCover(quilt,id,w))
   const pillow=new T.SphereGeometry(1,40,24)
   const pad=pillow.attributes.position
   for(let i=0;i<pad.count;i++){
@@ -242,16 +204,26 @@ function bed(a,wall,x,w,tint,sign){
   }
   pillow.computeVertexNormals()
   const count=w>122?2:1
-  for(let i=0;i<count;i++)piece(p,pillow,'linen',0xe9d5b2,(i-(count-1)*.5)*w/2,62,24,
-    w/count*.46,13,21,.19,i?.06:-.07)
-  const side=sign*(w/2+39)
-  beam(p,'wood',walnut,side,24,24,46,48,38)
-  for(const h of [15,35]){
-    beam(p,'wood',oak,side,h,45,41,16,5)
-    oval(p,'iron',brass,side,h,49,2.8,2.8,3)
-  }
-  beam(p,'wood',oak,side,49,24,52,5,45)
-  bedsideLamp(a,p,side,52,24)
+  for(let i=0;i<count;i++)piece(p,pillow,'linen',0xe9d5b2,(i-(count-1)*.5)*w/2,mattressTop+7,30,
+    w/count*.46,10,20,.14,i?.06:-.07)
+  if(id==='spareBed')return
+  const side=bedrooms[room].table-x
+  a.shade(p,side,24,77,85)
+  for(const s of sides)for(const z of [-16,16])
+    beam(p,'wood',walnut,side+s*19,bedsideLift/2,24+z,8,bedsideLift,8)
+  const cabinet=group(p,side,bedsideLift,24)
+  // Leave the upper pocket clear for the working drawer and its contents.
+  beam(cabinet,'wood',walnut,0,13,0,49,26,42)
+  for(const s of sides)beam(cabinet,'wood',walnut,22.5*s,36.25,0,4,20.5,42)
+  beam(cabinet,'wood',walnut,0,36.25,-19.5,41,20.5,3)
+  beam(cabinet,'wood',walnut,0,45,19,41,3,4)
+  beam(cabinet,'wood',oak,0,15,23,44,16,5)
+  oval(cabinet,'iron',brass,0,15,27,2.8,2.8,3)
+  beam(cabinet,'wood',oak,0,49,0,54,5,48)
+  const lampZ=lampDepth-p.position.z
+  bedsideLamp(a,p,side,bedsideTop,lampZ,room)
+  animate.push(bedsideDetails(a,cabinet,room))
+  animate.push(lampPull(a,p,side,bedsideTop,lampZ,room))
 }
 
 function shelves(a,p,x,w,h,n,books=true){
@@ -270,7 +242,8 @@ function shelves(a,p,x,w,h,n,books=true){
     beam(p,'wood',walnut,x,y-2,38,w+9,4,4)
     if(row===n)continue
     let at=x-w/2+7
-    while(at<x+w/2-(books?13:27)){
+    const openShelf=!books&&w<150&&row===medicineShelf.row
+    while(at<(openShelf?x-24:x+w/2-(books?13:27))){
       if(books&&rng()<.9){
         const width=4+rng()*5,height=rise*(.49+rng()*.31),z=17+rng()*3
         const px=at+width/2
@@ -312,8 +285,9 @@ function shelves(a,p,x,w,h,n,books=true){
   beam(p,'wood',walnut,x,h-3,20,w+18,6,45)
   if(!books&&w<150){
     for(const side of sides){
-      for(let i=0;i<=2;i++)beam(p,'wood',walnut,x+side*i*w/4,h*.5,38,2,h-10,3)
+      for(let i=0;i<=2;i++)if(side<0||i!==1)beam(p,'wood',walnut,x+side*i*w/4,h*.5,38,2,h-10,3)
       for(let i=1;i<=3;i++)beam(p,'wood',walnut,x+side*w/4,rise*i+6,39,w/2,3,4)
+      if(side>0)continue
       oval(p,'iron',brass,x+5*side,h*.5,43,2,2,3)
       beam(p,'cabinetGlass',0x47524e,x+side*w/4,h*.5,38,w/2-2,h-12,.7)
     }
@@ -342,21 +316,8 @@ function foliage(a,p,x,y,z){
   }
 }
 
-function lamps(a,wall,store,office){
+function lamps(a,store,office){
   const {beam,rod,oval}=a
-  const sideTable=(x,z)=>{
-    const p=group(wall,x,0,z)
-    for(const s of sides)for(const t of sides){
-      beam(p,'wood',walnut,s*27,29,t*21,4,58,4)
-      oval(p,'wood',oak,s*27,48,t*21,4,6,4)
-    }
-    beam(p,'wood',oak,0,12,0,56,4,46)
-    beam(p,'wood',walnut,0,51,0,58,12,46)
-    beam(p,'wood',oak,0,58,0,66,5,54)
-    oval(p,'iron',brass,0,51,24,3,3,3)
-    bedsideLamp(a,p,0,61,-4)
-  }
-  sideTable(57,60)
   for(const [p,x,y] of [[store,74,126],[office,252,137]]){
     beam(p,'wood',walnut,x,y,4,18,39,9)
     rod(p,'iron',brass,[x,y-9,6],[x,y+14,29],3)
@@ -394,26 +355,31 @@ export function modeledRooms(a){
   surfaces.china=surfaces.glaze
   surfaces.cabinetGlass=new T.MeshPhongMaterial({transparent:true,opacity:.2,specular:0x8f908d,depthWrite:false})
   surfaces.windowGlass=windowGlass()
-  deck(a,'Oak floor',[[32,282],[946,161],[994,206],[1191,178],[1564,389],[1497,599],
+  deck(a,'Oak floor',[[20,217],[504,150],[947,92],[954,116],[1380,57],[1564,389],[1497,599],
     [1390,633],[1351,763],[1235,724],[596,864],[160,941],[53,788],[67,611],[129,554]])
-  deck(a,'Tiled floor',[[1175,366],[1420,328],[1541,383],[1368,415]],true)
+  deck(a,'Tiled floor',[[1170,366],[1420,328],[1555,389],[1492,596],[1171,483]],true)
   rug(a)
 
-  const main=wall(a,'Main bedroom',[36,285,500,221],171,[72,53,144,88,true])
-  wall(a,'Bedroom side',[36,285,129,554],115)
-  bed(a,main,216,153,0x58605c,1)
-  // The bedroom opens to the interior passage, away from the exterior wall.
-  const partition=wall(a,'Pantry wall',[500,221,601,313],251)
-  door(a,partition,137,102,224)
-  wall(a,'North kitchen',[501,223,947,164],171,[352,101,156,99,false])
-  wall(a,'Scullery',[947,164,1007,215],166)
-  const spare=wall(a,'Second bedroom',[999,208,1190,182],171)
-  bed(a,spare,128,93,0x425067,-1)
-  wall(a,'East wall',[1190,182,1559,389],171,[150,64,146,96,true])
-  wall(a,'Landing',[1014,220,1170,366],111)
-  wall(a,'Washroom',[1170,366,1420,328],170,null,true)
+  const animate=[]
+  const glazing=(name,id)=>wall(a,name,homeWindows[id].wall,wallHeight,homeWindows[id])
+  const main=glazing('Main bedroom','familyWindow')
+  wall(a,'Bedroom side',[20,217,129,554],115)
+  wall(a,'Pantry wall',[504,150,512,472],wallHeight)
+  glazing('North kitchen','kitchenWindow')
+  wall(a,'Scullery',[947,92,1014,220],wallHeight)
+  const spare=glazing('Second bedroom','twinWindow')
+  for(const [room,parent] of [['family',main],['twin',spare]]){
+    for(const [id,definition] of Object.entries(mattresses))
+      if(definition.room===room)bed(a,parent,id,animate)
+    animate.push(wardrobe(a,parent,room,bedrooms[room].wardrobe))
+    roomRunner(a,parent,room)
+  }
+  glazing('East wall','eastWindow')
+  wall(a,'Washroom',[1170,366,1420,328],wallHeight,null,true)
 
-  const fireplaceWall=wall(a,'Hearth room',hearth.wall,251,[101,65,202,130,true])
+  // The former internal window is now a walk-through opening. The
+  // independent door assembly owns its jambs and sliding leaves.
+  const fireplaceWall=wall(a,'Hearth room',hearth.wall,wallHeight,{x:entrySpan/2,low:0,high:wallHeight,width:entrySpan})
   const flames=fireplace(a,fireplaceWall)
   shelves(a,fireplaceWall,458,56,157,4)
   const {p:office,length:officeWidth}=span(a.scene,'Office',852,544,1171,484)
@@ -421,10 +387,11 @@ export function modeledRooms(a){
   shelves(a,office,185,117,178,4,false)
   // One washroom entrance on the service side of reception. Keep the
   // neighbouring corner free of a second, conflicting door swing.
-  const outer=wall(a,'Wall by the stairs',[1171,483,1494,600],270,[291,88,214,135,true])
-  door(a,outer,94,110,244)
-  const store=wall(a,'Store shelves',[55,793,406,732],224)
-  lamps(a,fireplaceWall,store,office)
+  const landing=homeWindows.landingWindow
+  const outer=wall(a,'Wall by the stairs',landing.wall,wallHeight,landing,false,washOpening)
+  const bathDoor=bathroomDoor(a,outer)
+  const store=wall(a,'Store shelves',[55,793,406,732],wallHeight)
+  lamps(a,store,office)
   ivyPot(a,fireplaceWall,456,157,19)
   foliage(a,office,157,178,19)
   shelves(a,store,245,188,176,4,false)
@@ -434,5 +401,12 @@ export function modeledRooms(a){
     beam(p,'wood',walnut,length/2,9,0,length,23,16)
     beam(p,'wood',oak,length/2,21,0,length+2,5,21)
   }
-  return flames
+  const supplies=householdSupplies(a)
+  return (time,life,people=[])=>{
+    advanceWindows(a,time,life,people)
+    bathDoor(time,people)
+    flames(time)
+    for(const step of animate)step(time,life?.bedrooms,people)
+    supplies(time,life)
+  }
 }

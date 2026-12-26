@@ -1,17 +1,26 @@
-import {riverX,valleyOffset} from '../core/valley-space.js'
-import {countryHeight,survey} from '../core/country-space.js'
+import {valleyOffset} from '../core/valley-space.js'
+import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
 import {countryView} from './estate-country.js'
+import {estateWoods} from './estate-woods.js'
+import {estateDetail,focusShadows} from './estate-detail.js'
+import {walkingHeight} from '../core/terrain.js'
+import {harvestLift} from './harvest-motion.js'
 import * as T from '/three/three.module.js'
 import {W,H} from './lens.js'
 import {actorScale} from '../core/gait.js'
-import {onEstate,yardOrigin} from '../core/property-space.js'
+import {onMattress} from './bedroom-pose.js'
+import {moveSun,refreshShadow} from './room-daylight.js'
+import {wearRain} from './wet-clothing.js'
+import {estateGear} from './estate-gear.js'
+import {cleaningTools} from './housekeeping-tools.js'
+import {door,onEstate,yardOrigin} from '../core/property-space.js'
 import {feet} from '../core/room.js'
 import {furniture} from '../core/furniture.js'
 import {buildInterior} from './interior-models.js'
 import {placeChair} from './interior-pass.js'
 import {stoneWell,wellFoot,crankHandle,axleFoot,crankPhase} from './stone-well.js'
 import {enamelCup,fraction} from './enamel-cup.js'
-import {tableFoot} from './cup-positions.js'
+import {diningTableHeight,tableFoot} from './cup-positions.js'
 import {movingCups,cupFoot} from './water-models.js'
 import {vapor} from './kitchen-heat.js'
 import {drawClock} from './clock.js'
@@ -19,23 +28,23 @@ import {estateCraft,locate,group,ground,project,depth,vertical,v} from './estate
 import {courtyard} from './estate-yard.js'
 import {house} from './estate-house.js'
 import {facade} from './estate-facade.js'
-import {approachingEntry} from '../core/property-line.js'
+import {doorAmount} from '../core/doorways.js'
+import {barnOffset} from '../core/barn-ladder.js'
 import {grove,kitchenGarden} from './estate-grove.js'
 import {gardenWeather} from './estate-wind.js'
 import {roomSections} from './estate-section.js'
 import {estateLamps,rainFinish,forestMist} from './estate-weather.js'
 import {bankAngle} from './river-camera.js'
 import {batchFurniture,batchFittings} from './estate-batches.js'
-import {primeEstate} from './estate-warmup.js'
+import {primeEstate,prepareGrounds} from './estate-warmup.js'
 
 const yardLevel=-21
 function grade(x,y,zone){
   if(zone==='yard'){
     const u=x-yardOrigin[0],v=y-yardOrigin[1]
-    if(u<survey.west||u>survey.east||v<survey.north||v>2040)
-      return yardLevel+countryHeight(u,v/depth)
+    const rise=walkingHeight(u,v)
+    if(rise)return yardLevel+rise
   }
-  if(zone==='yard'&&x>yardOrigin[0]+riverX(3010)&&x<yardOrigin[0]+riverX(3190)&&y>yardOrigin[1]+727&&y<yardOrigin[1]+984)return yardLevel+4
   if(x<1335||x>1630||y<740||y>920)return zone==='hall'?0:yardLevel
   return yardLevel*T.MathUtils.smoothstep(y+.21*(x-1470),828,875)
 }
@@ -77,19 +86,19 @@ function furnishings(scene,yard,interactive){
   locate(well,...wellFoot)
   locate(crank.root,...axleFoot,115*.83)
   const mugs=[],placing=new WeakMap()
-  function supply(people,props){
+  function supply(people,props,t){
     const {heat,box}=props
     const worn=people.map(p=>p.heatGear).filter(Boolean)
     for(const p of parts){
       if(p.chair)placeChair(p,furniture[p.anchor].seats[p.chair],people)
       const at=p.at??furniture[p.anchor].origin
-      locate(p.root,...at,p.cook?91:p.hang?139:0)
+      locate(p.root,...at,p.cook?counterHeight:p.hang?railHeight:0)
       if(p.hinge){
         p.hinge.rotation.x=-1.85*box.lid
         p.tin.visible=!box.taken&&box.phase<.56
       }
       if(p.meal)p.meal.visible=!!heat?.served
-      p.cook?.(!!heat?.cooking)
+      p.cook?.(!!heat?.cooking,t)
       p.hang?.(worn)
     }
     const cups=movingCups(props.life.drinking?.cups,people,placing,tableFoot())
@@ -104,7 +113,7 @@ function furnishings(scene,yard,interactive){
       mug.root.name='Mug_'+i
       const floor=cup.place==='floor'
       const [u,w]=floor?onEstate(cup.zone,x,y):[x,y]
-      locate(mug.root,u,w,floor?grade(u,w,cup.zone):cup.place==='table'?108:91)
+      locate(mug.root,u,w,floor?grade(u,w,cup.zone):cup.place==='table'?diningTableHeight:counterHeight)
       mug.root.scale.setScalar(.208);mug.root.rotation.y=.47
       mug.fill(fraction(cup),cup.dirty)
     })
@@ -113,7 +122,7 @@ function furnishings(scene,yard,interactive){
   function steam(c,t,heat){
     if(!heat)return
     for(const part of parts){
-      if(part.cook)vapor(c,678,163,t,heat.pot,1.22)
+      if(part.cook)vapor(c,kitchenLayout.pot[0],kitchenLayout.pot[1]-23,t,heat.pot,1.22,heat.extraction)
       if(part.meal?.visible)vapor(c,...project(part.steam.getWorldPosition(v())),t,heat.table)
     }
   }
@@ -250,9 +259,12 @@ export function createEstate(interactive=false){
   }
   scene.add(sky,key,key.target,amber)
   if(interactive)batchFittings(scene)
+  const gear=interactive?estateGear(a):null
+  const cleaners=interactive?cleaningTools(scene):null
+  const trees=estateWoods(a,yard,interactive)
   const landscape=interactive?countryView(a,yard):null
   const weather=interactive?gardenWeather(a,yard):null
-  const reflect=rainFinish(a,lamps?.lights,weather?.wet)
+  const reflect=rainFinish(a,lamps?.lights,weather?.soil)
   const halo=new T.Mesh(new T.RingGeometry(45,46.5,72),new T.MeshBasicMaterial({
     color:0xffda90,transparent:true,opacity:.82,depthWrite:false,side:T.DoubleSide}))
   halo.rotation.x=-Math.PI/2
@@ -263,65 +275,78 @@ export function createEstate(interactive=false){
     sky.intensity=interactive?1.27-darkness*.43:1.45-darkness*.69
     key.intensity=interactive?2.55-darkness*1.37:2.3-darkness*1.24
     if(interactive)amber.intensity=.51-darkness*.15
-    landscape?.(cx-yardOrigin[0],cy-yardOrigin[1],scale)
-    if(!interactive)reflect()
+    const day=props.life?.plan?.day??1
     const hero=people.find(p=>p.id==='zhou')
-    // Bound the lag of the long cast shadow at a run. The close contact
-    // pass still follows each sole every frame, including in the wide view.
+    trees(cx-yardOrigin[0],cy-yardOrigin[1],scale,props.life,day,hero?.zone==='hall')
+    landscape?.(cx-yardOrigin[0],cy-yardOrigin[1],scale,props.life,day)
+    if(!interactive)reflect()
+    // The contact pass still follows each sole between shadow updates.
     shadowInterval=scale>1.1&&hero?.walking&&hero.speed>140?1/20:.1
-    const exterior=!hero||hero.zone==='yard'&&(hero.y>485||hero.x>643)
+    // Restore the exterior when looking beyond the house from an indoor
+    // position. Leave a margin for the door crossing and its foot contacts.
+    const yardView=cy-yardOrigin[1]>door.yard[1]+60||cx-yardOrigin[0]>684||cx-yardOrigin[0]<-1180
+    const exterior=!hero||hero.zone==='yard'&&(hero.y>485||hero.x>643)||yardView
     if(section?.(hero)||front.visible!==exterior)shadowTime=-Infinity
     front.visible=exterior
-    hearth(t,!!props.heat?.cooking,exterior)
-    weather?.step(t,cx-yardOrigin[0],cy-yardOrigin[1],props.heat?.air?.rain??true,!exterior,darkness)
-    haze(t,weather?.wet.value)
+    hearth(t,!!props.heat?.cooking,exterior,props.life?.devices?.tv!=null,darkness,people,props.life)
+    gear?.(props.life,hero,t)
+    cleaners?.(props.life)
+    weather?.step(t,cx-yardOrigin[0],cy-yardOrigin[1],props.heat?.air?.intensity??0,!exterior,darkness,props.life,props.heat?.canopy,scale)
+    haze(t,weather?.wet.value,weather?.wind)
     const nearRiver=right>yardOrigin[0]+valleyOffset
-    farm(t,props.life,people.some(approachingEntry),hero,nearRiver,scale)
+    farm(t,props.life,doorAmount(props.life,'gate'),hero,nearRiver,scale,exterior)
     grow(props.life.garden?.beds)
-    return furniture.supply(people,props)
+    const cups=furniture.supply(people,props,t)
+    lamps?.prepare(props,people,darkness)
+    return cups
   }
   function place(people,actors){
     halo.visible=false
+    if(weather)weather.walker.w=0
     contacts?.start()
     actors.forEach((o,i)=>{
       const p=people[i]
       const [x,y]=onEstate(p.zone,p.x,feet(p))
       const altitude=grade(x,y,p.zone)
-      o.visible=!p.absent&&!p.private&&(p.visibility!==0||!!p.arriving)
+      o.visible=!p.absent&&(!!p.bed||!p.private&&(p.visibility!==0||!!p.arriving))
       if(!o.visible)return
-      if(p.id==='zhou'){
+      if(p.id==='zhou'&&!p.bed){
         halo.visible=true
         locate(halo,x,y,altitude+2)
       }
       o.scale.setScalar(actorScale(p))
       locate(o,x,y,altitude)
+      if(p.onLoft||p.active?.ladder){
+        const [dx,h,dz]=barnOffset(p)
+        o.position.x+=dx;o.position.y+=h;o.position.z+=dz
+        if(p.id==='zhou')halo.position.copy(o.position).y+=2
+      }
+      onMattress(o,p)
+      if(p.active?.treePick)o.position.y+=harvestLift(p)
+      if(weather&&p.zone==='yard'){
+        const pos=o.position
+        if(p.id==='zhou')weather.walker.set(pos.x,pos.y+p.height*.5,pos.z,p.height*.35)
+        else if(p.visibility>=.42)weather.person?.(pos,p.height)
+      }
+      wearRain(o,p)
       scene.add(o)
-      contacts?.actor(o,p.zone,p.visibility)
+      if(p.id==='zhou'||p.houseCarry)gear?.mount(o,p)
+      if(!p.bed)contacts?.actor(o,p.zone,p.visibility)
     })
+    weather?.cover?.(gear.cover,gear.canopyAxis)
     weather?.finish()
   }
   const sunOffset=v(-980,2300,-1170)
   const horizontal=v().crossVectors(key.shadow.camera.up,sunOffset).normalize()
   const upright=v().crossVectors(sunOffset,horizontal).normalize()
   let shadowTime=-Infinity
-  function sunlight(x,y,t,scale=1,darkness=0){
+  function sunlight(x,y,t,scale=1,darkness=0,sun){
     const z=y/depth
     if(interactive){
-      lamps.update(x,y,t<0?-1:performance.now()*.001,darkness,scale)
+      moveSun(key,sky,amber,sunOffset,horizontal,upright,sun,a.surfaces.windowGlass)
+      lamps.update(x,y,t<0?-1:performance.now()*.001,darkness,scale,sun)
       reflect()
-      // A closer lens needs a smaller patch of the ground. Keep a margin
-      // for tall casters and use stable zoom bands to avoid crawling edges.
-      const radius=scale>=2.25?1050:scale>=1.4?1450:2010
-      const lens=key.shadow.camera
-      const resized=lens.right!==radius
-      if(resized){
-        Object.assign(lens,{left:-radius,right:radius,bottom:-radius,top:radius})
-        lens.updateProjectionMatrix()
-      }
-      key.shadow.autoUpdate=false
-      key.shadow.needsUpdate=resized||!key.shadow.map||t-shadowTime>=shadowInterval||t<shadowTime||
-        Math.abs(x-key.target.position.x)>180||Math.abs(z-key.target.position.z)>240
-      if(!key.shadow.needsUpdate)return
+      if(!refreshShadow(key,x,z,scale,t,shadowTime,shadowInterval))return
       shadowTime=t
     }
     const target=key.target.position.set(x,0,z)
@@ -336,10 +361,11 @@ export function createEstate(interactive=false){
     }
     key.position.copy(target).add(sunOffset)
   }
-  return {scene,step,place,sunlight,steam:furniture.steam}
+  const primeGrounds=interactive?prepareGrounds(trees,weather,lamps):null
+  return {scene,step,place,sunlight,shadow:key.shadow,primeGrounds,steam:furniture.steam,hiddenPlaces:section?.hiddenPlaces}
 }
 
-export function estateView(c,actors){
+export function estateView(main,actors){
   // Subscribe before construction. The shared loaders deliver scanned
   // props and animated animals while the base shaders compile.
   const assets=new Promise(resolve=>{
@@ -357,25 +383,26 @@ export function estateView(c,actors){
   const pivot=v()
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),body=new T.Sphere(v(),232)
   function visible(p){
-    if(p.absent||p.private||p.visibility===0&&!p.arriving)return false
+    if(p.absent||!p.bed&&(p.private||p.visibility===0&&!p.arriving))return false
+    if(p.onLoft||p.active?.ladder)return true
     const [x,y]=onEstate(p.zone,p.x,feet(p))
     const level=grade(x,y,p.zone)
     body.center.set(x,level+110,(y+level*vertical)/depth)
     return frustum.intersectsSphere(body)
   }
-  function render(frame,t,people,facts,props,darkness){
+  function render(frame,t,people,facts,props,darkness,c=main){
     const {x,y,scale}=frame
     const cx=(W*.5-x)/scale,cy=(H*.5-y)/scale
     const cups=world.step(t,people,props,darkness,(W-x)/scale,scale,cx,cy)
     props.waterModels=true
     const hero=people.find(p=>p.id==='zhou')
     const side=props.riverJob==='spear'||props.riverJob==='draw'
-    world.sunlight(cx,cy,t,side?1:scale,darkness)
+    focusShadows(world.shadow,c.canvas.width)
+    world.sunlight(cx,cy,t,side?1:scale,darkness,props.heat?.sun)
     turn=side?Math.min(1,turn+Math.max(0,t-last)/.34):0
     last=t
     const angle=props.bankAngle=bankAngle*T.MathUtils.smoothstep(turn,0,1)
-    // Slide the depth range with the lens, retaining the same isometric
-    // projection and pointer coordinates on both sides of the homestead.
+    // Preserve the isometric projection on both sides of the homestead.
     const wide=1-T.MathUtils.smoothstep(scale,.27,.61)
     const [u,w]=angle?onEstate('yard',hero.x,hero.y):[cx,cy-T.MathUtils.clamp(cy,550,1100)*(1-wide)]
     const altitude=angle?yardLevel:0
@@ -410,6 +437,7 @@ export function estateView(c,actors){
           })
         })
         renderer.render(world.scene,camera)
+        estateDetail(renderer,world.scene,camera,scale)
       }finally{
         for(const [o,m] of masked)o.material=m
       }
@@ -423,6 +451,7 @@ export function estateView(c,actors){
     for(const p of shown)if(p.bowlRim&&props.heat?.portions[p.id])
       vapor(c,p.x+p.bowlRim[0],feet(p)+p.bowlRim[1],t,props.heat.portions[p.id],p.task==='eat'?.58:.92)
   }
+  render.hiddenPlaces=world.hiddenPlaces
   let ready
   render.prepare=(people,progress)=>{
     if(!ready){
@@ -431,8 +460,8 @@ export function estateView(c,actors){
       camera.right=2696;camera.bottom=-2696*H/W
       camera.updateProjectionMatrix()
       world.sunlight(1348,-camera.bottom/2,-1)
-      ready=actors.warmWorld(people,world.scene,camera,assets,silhouette,
-        (renderer,figures)=>primeEstate(renderer,world.scene,camera,c.canvas,figures,silhouette),progress)
+      ready=actors.warmWorld(people,world.scene,camera,assets.then(world.primeGrounds),silhouette,
+        (renderer,figures)=>primeEstate(renderer,world.scene,camera,main.canvas,figures,silhouette),progress)
     }
     return ready
   }

@@ -44,6 +44,12 @@ export function watchPot(s,w,m,cook,team,free){
   if(remaining>leadMinutes)return
   const calls=m.calls??={near:{}}
   const others=audience(s,m,cook,team)
+  // A cook can call the household across an open room without knowing
+  // everyone's position. Only someone who actually heard it can reply.
+  const canReply=p=>p!==cook&&present(p)&&samePlace(p,cook)&&
+    audible(cook,{type:'call',x:p.x,y:p.y,zone:p.zone})>.12
+  for(const p of team)if(!others.includes(p)&&canReply(p)&&
+    (familiar(cook,p)||calls.soon?.heard.includes(p.id)))others.push(p)
   if(!others.length||!freeToSpeak(cook))return
   if(remaining>0){
     const {talk,family}=cook.nature
@@ -66,8 +72,10 @@ export function watchPot(s,w,m,cook,team,free){
   if(calls.helper||others.length<2||calls.soon&&s.minute-calls.soon.at<replyDelay)return
   const hungry=wantsFood(s,cook)
   if(!hungry&&(m.volunteer||roll(s,m,cook,'delegate')>.35))return
-  const helper=others.filter(p=>free.includes(p)&&freeToSpeak(p)&&!p.walking&&!p.seat&&
-    !wantsFood(s,p)&&samePlace(cook,p)&&distance(cook,p)<480&&
+  // Someone already walking over in response to this meal can answer on the way.
+  const approaching=p=>p.id===calls.waiting&&p.dailyTarget==='wait-'+m.name
+  const helper=others.filter(p=>free.includes(p)&&freeToSpeak(p)&&(!p.walking||approaching(p))&&!p.seat&&
+    !wantsFood(s,p)&&canReply(p)&&(distance(cook,p)<480||calls.soon?.heard.includes(p.id))&&
     p.nature.morality+p.nature.family+disposition(s,p,cook)>=80)
     .sort((a,b)=>distance(cook,a)-distance(cook,b))[0]
   if(!helper)return

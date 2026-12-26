@@ -4,11 +4,48 @@ import {meshBuffer} from './mesh-buffer.js'
 
 const source='/art/estate/'
 const textures=new Map()
+// UV repeat belongs to the material. Keep one GPU source for all repeats
+// and decode scans off the render thread with the same upright orientation.
+const originals=new Map()
+let bitmaps=false
+// Only the interactive renderer opts into upright bitmaps. The offline glTF
+// exporter and the standalone viewer read the original image via drawImage.
+export function prepareScans(){
+  if(bitmaps||typeof createImageBitmap!=='function')return
+  bitmaps=true
+  for(const atlas of ['woodland','orchard']){
+    for(const id of ['diff','nor_gl'])scan(source+atlas+'-leaf-'+id+'.webp')
+  }
+  // Start the largest, always present sets while the cast loads. The same
+  // objects will be claimed by the furniture, walls, fruit trees and woods.
+  for(const key of ['hearthrock','saddle','casement','veneer','limewash','white-pine','orchard-bark-brown','orchard-bark-sakura']){
+    for(const id of ['diff','nor_gl','rough'])scan(source+key+'-'+id+'.webp')
+  }
+}
+export function scan(file,previewSide){
+  if(originals.has(file))return originals.get(file).clone()
+  let texture
+  if(bitmaps){
+    texture=new T.Texture()
+    const assign=image=>{
+      texture.image=image
+      texture.needsUpdate=true
+    }
+    const options={imageOrientation:'flipY'}
+    if(previewSide)Object.assign(options,{resizeWidth:previewSide,resizeHeight:previewSide,resizeQuality:'high'})
+    new T.ImageBitmapLoader().setOptions(options).load(file,assign,undefined,()=>{
+      new T.ImageLoader().load(file,assign)
+    })
+  }else texture=new T.TextureLoader().load(file)
+  texture.name=file
+  originals.set(file,texture)
+  return texture
+}
 export function surface(key,{tint=0xffffff,normal=1,rough=.8,prop=false,repeat=1,leaves=false}={}){
   function sample(id){
     const file=source+key+'-'+id+'.webp',slot=file+'@'+repeat
     if(textures.has(slot))return textures.get(slot)
-    const tex=new T.TextureLoader().load(file)
+    const tex=scan(file)
     if(id==='diff')tex.colorSpace=T.SRGBColorSpace
     tex.wrapS=tex.wrapT=T.RepeatWrapping
     tex.repeat.setScalar(repeat)

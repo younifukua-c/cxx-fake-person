@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {instrumentMaterials,recordMaterials} from './estate-materials.mjs'
+import {farmPoint} from './place-input.mjs'
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/ManorLight/estate'
 await mkdir(out,{recursive:true})
 if(process.platform==='win32')Object.assign(process.env,{TEMP:out,TMP:out,TMPDIR:out})
@@ -31,7 +32,12 @@ try{
     await p.waitForTimeout(650)
     await shot(name)
   }
-  await check('pen',1574,344,787)
+  await p.keyboard.press('Home')
+  const [px,py]=await farmPoint(p,'pen')
+  await p.mouse.move(px,py)
+  await p.mouse.wheel(0,-685)
+  await p.waitForTimeout(650)
+  await shot('pen')
   await check('hearth',329,273,660)
   await check('porch',920,447,565)
   await check('garden',748,711,626)

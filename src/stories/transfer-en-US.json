@@ -1,0 +1,19 @@
+{
+  "transfer.title": "Transfer saves",
+  "transfer.back": "← Return to manor",
+  "transfer.intro": "Save and return to the title screen first. Export here and choose the same file on your other device. Photos and videos stay in their original album. Only import trusted saves.",
+  "transfer.export": "Export local saves",
+  "transfer.choose": "Choose a file",
+  "transfer.import": "Import selected data",
+  "transfer.readError": "Could not read the local saves.",
+  "transfer.merge": "Merge collection",
+  "transfer.conflict": "Existing save will be replaced",
+  "transfer.noData": "This file contains no saves.",
+  "transfer.invalid": "Invalid or incompatible file. No saves changed.",
+  "transfer.select": "Select data to import.",
+  "transfer.confirm": "Replace the selected saves? A local backup will be retained first.",
+  "transfer.changed": "Saves have changed. Please choose the file again.",
+  "transfer.success": "Import complete. Return to the manor to see your data.",
+  "transfer.writeError": "Could not write the save. Check available storage.",
+  "transfer.backup": "Export backup {date}"
+}

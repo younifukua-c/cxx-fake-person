@@ -3,9 +3,10 @@ import {joint,oval,seam} from './sculpt.js'
 import {block,contact,finish,turned,ring} from './interior-craft.js'
 import {depth,smooth} from '../core/gait.js'
 import {vertical} from './actor-contacts.js'
+import {wellFoot} from '../core/well-site.js'
 
 const {PI,sin,cos}=Math
-export const wellFoot=[681,225]
+export {wellFoot}
 const yaw=-1.07,size=.83,axleHeight=115,throwRadius=23,gripX=82
 export const gripYaw=PI/2+yaw
 const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw)

@@ -18,6 +18,7 @@
 
 | 任务 | 优先入口 |
 | --- | --- |
+| [卧室、餐桌与厨房](docs/卧室与餐厨.md) | `src/core/bedroom-layout.js`、`bedroom-life.js`、`kitchen-layout.js`、`seasoning.js` 管家具与操作。餐厨表现从 `src/render/estate-kitchen.js`、`kitchen-range.js`、`kitchen-hood.js`、`dining-chair.js` 进入。 |
 | 启动、当前局、时钟与输入 | `src/vigil.js`、`src/ui/game-start.js`、`play-commands.js` |
 | 点地走路、场景物件与家务 | `src/ui/room-pointer.js`、`room-objects.js`、`life.js`、`place-options.js` |
 | 选人、交谈、观察与复查 | `src/ui/visit-session.js`、`visitor-dialogue.js`、`resident-chat.js`、`inspection.js` |

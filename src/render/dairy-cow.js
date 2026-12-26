@@ -1,9 +1,10 @@
 import * as T from '/three/three.module.js'
+import {manger} from '../core/livestock.js'
 
 const smooth=T.MathUtils.smoothstep
 const bell=(x,centre,width)=>Math.exp(-(((x-centre)/width)**2))
 // Pen coordinates. Keep the entire sweep of the muzzle inside the front rail.
-export const dairyPen={x:-9,z:-16,yaw:-.69,units:106.5,length:1.04,hayX:-96,hayZ:90}
+export const dairyPen={x:-9,z:-16,yaw:-.69,units:106.5,length:1.04,hayX:manger.x,hayZ:manger.z}
 // 7 cm stagger in front and 9 cm behind, with opposite legs leading.
 // Counter-rotate the fetlocks so the soles remain flat.
 const stance={upperarm_L:.0603,forearm_L:.0265,front_hoof_L:-.0868,
@@ -145,9 +146,11 @@ export function dairyCow(scene,clips){
   const play=name=>mixer.clipAction(pose(T.AnimationClip.findByName(clips,name),name==='graze')).play()
   const idle=play('idle'),graze=play('graze').setEffectiveWeight(0)
   let last
-  return t=>{
+  return (t,bend)=>{
     const phase=t%17
-    const amount=smooth(phase,2.2,4.3)*(1-smooth(phase,10.8,13))
+    // The model viewer retains its preview cycle. In the estate the meal
+    // sets the pose, including zero weight when the trough is empty.
+    const amount=bend??(smooth(phase,2.2,4.3)*(1-smooth(phase,10.8,13)))
     idle.setEffectiveWeight(1-amount)
     graze.setEffectiveWeight(amount)
     mixer.update(T.MathUtils.clamp(t-(last??t),0,.12))

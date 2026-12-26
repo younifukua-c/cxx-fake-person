@@ -21,12 +21,15 @@ function tread(length,offset){
   return g
 }
 
-function shaft(){
+function shaft(lower){
   const profile=[[11,7],[11,10],[12.8,11],[13,13],[12,14],[10.5,15],
     [10,17],[11,18],[11,20],[10.1,21],[10,28],[10.1,103],[9.7,164],
     [8.65,262],[8.4,285],[9.3,286],[9.4,288],[8.4,289],[8.5,294],
     [10,296],[11.8,298],[12.4,301],[12.4,303]]
-  const g=new T.LatheGeometry(profile.map(pair=>new T.Vector2(...pair)),32)
+  // Section above the switch. The cap is inside the upper shaft in the
+  // exterior view and closes the cut when the canopy is out of sight.
+  const section=lower?[...profile.slice(0,13),[9.68,164],[0,164]]:profile.slice(12)
+  const g=new T.LatheGeometry(section.map(pair=>new T.Vector2(...pair)),32)
   const {position,uv}=g.attributes
   for(let i=0;i<position.count;i++){
     const y=position.getY(i)
@@ -45,7 +48,7 @@ export function portico(a,porch,canopy,deck=porch){
   limestone.normalScale.setScalar(.35)
   limestone.roughness=.72
   surfaces.limestone=limestone
-  const columns=shaft()
+  const base=shaft(true),columns=shaft(false)
   for(let i=0;i<3;i++){
     const edges=i===1?[-134.5,-91,-27,37,101,134.5]:[-134.5,-67,1,69,134.5]
     const y=-6.64-i*6,z=120+i*21
@@ -59,10 +62,11 @@ export function portico(a,porch,canopy,deck=porch){
   }
   for(const side of [-1,1]){
     const x=127*side
+    piece(deck,base,'limestone',pale,x,0,99,1,.97,1)
     piece(porch,columns,'limestone',pale,x,0,99,1,.97,1)
-    beam(porch,'stone',edge,x,2,99,28,13,28)
+    beam(deck,'stone',edge,x,2,99,28,13,28)
     for(const [y,w,h,tint] of [[8,26,3,pale],[292,27,3,edge],[295,30,4,pale]])
-      beam(porch,'limestone',tint,x,y,99,w,h,w)
+      beam(y<10?deck:porch,'limestone',tint,x,y,99,w,h,w)
   }
   // The architrave bears on both capitals. Reveal the underside of the
   // cornice, and use a recessed timber tympanum rather than an open truss.

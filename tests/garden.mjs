@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {clickArt} from './place-input.mjs'
+import {usePlace} from './place-input.mjs'
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Garden'
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||'chrome'})
@@ -13,12 +13,12 @@ p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const snap=async name=>{await p.waitForTimeout(350);await p.screenshot({path:out+'/garden-'+name+'.jpg',quality:93})}
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.garden)
 const canvas=p.locator('#garden canvas')
-p.setDefaultTimeout(30000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||30000))
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('[data-cue=bell]')
   await snap('start')
-  await clickArt(p,'garden')
+  await usePlace(p,'garden','tend')
   await canvas.waitFor()
   await p.waitForTimeout(1800)
   await snap('bed')
@@ -143,7 +143,7 @@ try{
   assert.equal(await hit(570,368),'hoe/')
   await back()
   await canvas.waitFor({state:'hidden'})
-  await clickArt(p,'garden')
+  await usePlace(p,'garden','tend')
   await canvas.waitFor()
   assert.ok((await state()).rack.hoe)
   await click(570,368)

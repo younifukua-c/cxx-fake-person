@@ -5,8 +5,9 @@ export const enclosure={plinth:102,bar:305,point:330,pier:346,gateMin:289,gateCr
 const {x,y,yaw,left,right,pitch}=ironEntry
 const end=d=>[x+d*Math.cos(yaw),y-depth*d*Math.sin(yaw)]
 // Both ends join masonry at the front. The west run encloses the orchard.
-export const perimeter=[end(-190-left*pitch),[486,1690],[-1440,1690],[-1440,-762],
-  [1650,-762],[1840,-310],[1840,325],end(190+right*pitch)]
+export const perimeter=[end(-190-left*pitch),[555,2010],[-1960,2070],[-2290,990],[-2100,-1380],
+  [1270,-1505],[3360,-1750],[5040,-1480],[5190,-96],[4930,520],
+  [4260,638],[2930,681],[2060,437],end(190+right*pitch)]
 export function gateOffset(u,vv){
   const dx=u-x,dz=(vv-y)/depth
   return [dx*Math.cos(yaw)-dz*Math.sin(yaw),dx*Math.sin(yaw)+dz*Math.cos(yaw)]

@@ -11,8 +11,16 @@ export {depth}
 // The estate uses one orthographic world. Only the old painted stage
 // needs a depth gradient. The old aisle layout also uses this projection.
 export const stageHeight=p=>p.height+(Math.min(p.y,827)-627)*.104
-export const height=p=>p.zone==='hall'||outdoors(p.zone)?p.height:stageHeight(p)
-export const actorScale=p=>height(p)/skeleton.units
+const onEstate=p=>p.zone==='hall'||outdoors(p.zone)
+export const height=p=>onEstate(p)?p.height:stageHeight(p)
+// Idle sole to crown, including fitted hair and the planted boot. These
+// are mesh dimensions, independent of the wearer's tuned height or pose.
+const standingHeight=Object.freeze({zhou:1219.4,dad:1213.8,mom:1195.2,gu:1213.8})
+export function actorScale(p){
+  if(!onEstate(p))return stageHeight(p)/skeleton.units
+  const model=p.profile?.appearance?.model
+  return p.height/(Object.hasOwn(standingHeight,model)?standingHeight[model]:skeleton.units)
+}
 export const angle=a=>atan2(sin(a),cos(a))
 const limit=x=>Math.max(0,Math.min(1,x))
 const ease=x=>x*x*(3-2*x)

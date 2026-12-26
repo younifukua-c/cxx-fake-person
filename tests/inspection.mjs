@@ -1,5 +1,6 @@
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
+import {deniedKit,openPack,presentedPhone,selectResident} from './inspection-actions.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
@@ -22,7 +23,7 @@ p.on('response',r=>{
 const key=k=>p.keyboard.press(k)
 const btn=k=>p.locator('[data-do="'+k+'"]:visible').first().click()
 const visible=selector=>p.locator(selector).first().waitFor()
-const out=process.env.INSPECTION_OUTPUT||'.work'
+const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/inspection'
 const shot=async k=>{
   await p.waitForTimeout(420)
   await p.screenshot({path:out+'/inspect-'+k+'.jpg',quality:95})
@@ -50,24 +51,20 @@ try{
   await key('e');await live();await shot('visitor')
   assert.equal(await p.locator('[data-do=orbit]').count(),0)
   assert.equal(await p.locator('#stage').getAttribute('data-sculpt'),'MH_GuWeidong')
-  await p.mouse.click(720,272);await key('ArrowRight');await live()
+  await p.mouse.click(711,127);await key('ArrowRight');await live()
   await shot('inspect-turn');await key('r')
-  await drag(340,300,228,32);await shot('profile')
-  await drag(340,300,385,-32);await shot('back')
-  await p.mouse.click(720,560);await btn('kit');await point(.5,.61)
-  await btn('ask-bag');assert.match(await p.locator('#line').textContent(),/林场/)
+  await drag(340,300,228,32);await shot('door')
+  await drag(340,300,385,-32)
+  assert.equal(await p.locator('#inspectionBearing b').innerText(),'正面')
+  await key('r')
+  await deniedKit(p,'pack');await deniedKit(p,'coat')
   await key('r')
   await p.mouse.move(733,260);await p.mouse.wheel(0,-320)
   await drag(520,480,120,60,'right');await shot('zoom');await key('r')
   await p.waitForTimeout(350)
-  // Aim inside the front panel, clear of both backpack straps as he breathes.
-  await p.mouse.click(683,540);await btn('kit')
-  await visible('.inspect-print.kit')
-  await point(.33,.73)
-  assert.match(await p.locator('#choices').innerText(),/空的/)
-  await point(.65,.71);await shot('phone')
+  await presentedPhone(p);await shot('phone')
   assert.equal(await p.locator('#choices [data-do=ask-contact]').count(),0)
-  await btn('ask-screen');await btn('dress')
+  await btn('ask-screen');await btn('lower')
   await p.waitForTimeout(2200)
   await ask('family');await ask('contact')
   await visible('body[data-view=close][data-orbit=true][data-gesture=phone]')
@@ -79,27 +76,33 @@ try{
   await key('Escape');await room()
   const returned=await player()
   assert.ok(Math.abs(returned.x-start.x)<1&&Math.abs(returned.y-start.y)<1,JSON.stringify({start,returned}))
+  // After admission the two actors can meet on the same walkable strip.
+  // Reuse the resident from the gate so an asset fetch cannot consume the visit.
+  await btn('sign');await visible('body[data-view=room][data-gesture=write]')
+  await key('Escape');await btn('decide');await btn('admit');await room()
+  await key('q');await visible('body[data-view=patrol]');await live()
+  await openPack(p,shot)
+  await btn('belongings');await btn('inspect-coat')
+  await visible('.inspect-print.kit[data-ready=true]');await shot('jacket')
+  await point(.33,.73)
+  assert.match(await p.locator('#choices').innerText(),/空的/)
+  await point(.65,.71);await btn('take-out')
+  assert.match(await p.locator('#choices').innerText(),/碎屏手机/)
+  await btn('dress');await visible('[data-do=belongings]')
+  await key('Escape');await room()
   for(const [id,x,y,topic] of [['dad',.34,.69,'hand'],['mom',.5,.55,'herb']]){
     await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0')
     await room()
-    // A moving resident can be behind a prop's clickable icon, particularly
-    // at the stove. Pick an exposed point on the same person's upper body.
-    const visiblePoint=await p.waitForFunction(id=>{
-      const el=document.querySelector('[data-person='+id+']')
-      if(!el||el.hidden)return
-      const r=el.getBoundingClientRect()
-      for(const t of [.38,.31,.23,.54,.61]){
-        const x=r.x+r.width/2,y=r.y+t*r.height
-        const target=document.elementFromPoint(x,y)
-        if(target?.id==='stage')return [x,y]
-      }
-    },id)
-    await p.mouse.click(...await visiblePoint.jsonValue())
-    await p.locator('#verbs strong').getByText(id==='mom'?'母亲':'父亲').waitFor()
+    await selectResident(p,id)
     await btn('watch');await live();await shot(id)
     assert.equal(await p.locator('#stage').getAttribute('data-sculpt'),id==='dad'?'MH_ZhouJianshan':'MH_ShenLan')
-    await p.mouse.click(744,566);await btn('kit')
-    await visible('.inspect-print.kit');await point(x,y);await shot(id+'-pocket')
+    await btn('belongings')
+    assert.equal(await p.locator('[data-do=inspect-pack]').count(),0)
+    await btn('inspect-coat')
+    await visible('.inspect-print.kit[data-ready=true]');await shot(id+'-kit')
+    await point(x,y);await shot(id+'-pocket')
+    assert.equal(await p.locator('[data-do=ask-'+topic+']:visible').count(),0)
+    await btn('take-out')
     await btn('ask-'+topic)
     assert.match(await p.locator('#line').textContent(),id==='dad'?/谷仓/:/迷迭香/)
     await key('Escape');await room()
@@ -112,22 +115,34 @@ try{
   await key('f');await live()
   await key('q');await p.getByText(/22:08.*盥洗室/).waitFor()
   await live();await shot('washroom')
-  await p.mouse.click(160,270);await btn('ask-mirrorTalk');await live()
+  await p.mouse.click(160,270)
+  assert.equal(await p.locator('[data-do=ask-mirrorTalk]:visible').count(),0)
+  await btn('surroundings');await btn('trace-0');await btn('ask-mirrorTalk');await live()
   await key('Escape');await room()
   // A newly created campaign uses the same path as a single-night run.
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0')
   await visible('body[data-view=title]')
-  for(const cmd of ['new','enter'])await p.locator('[data-cmd="'+cmd+'"]:visible').first().click()
+  await p.locator('[data-cmd=new]:visible').first().click()
   await room()
   await p.locator('[data-cue=bell]').dblclick()
   await visible('#verbs:visible')
   await key('e');await live()
   await shot('ranger')
+  const preview=p.locator('#inspectionBearing canvas')
+  await preview.waitFor()
+  const inset=await preview.boundingBox(),line=await p.locator('#line').boundingBox()
+  if(line)assert.ok(line.y+line.height<=inset.y||line.x>=inset.x+inset.width,'实时小图遮挡访客字幕')
+  const indicator=p.locator('#inspectionBearing .outline rect')
+  const full=Number(await indicator.getAttribute('height'))
+  assert.ok(full>0)
   assert.equal(await p.locator('#stage').getAttribute('data-sculpt'),'MH_GuWeidong')
   await drag(456,300,210,0)
-  await shot('ranger-side')
-  await key('r');await p.mouse.move(738,274);await p.mouse.wheel(0,-320)
+  await shot('ranger-gate')
+  assert.equal(await p.locator('#inspectionBearing b').innerText(),'正面')
+  await deniedKit(p,'pack')
+  await key('r');await p.mouse.click(715,128)
   await shot('ranger-near')
+  assert.ok(Number(await indicator.getAttribute('height'))<full,'放大时人体取景标记应收窄')
   await key('Escape');await room()
   for(const [id,asset] of [['gu','MH_GuWeidong'],['dad','MH_ZhouJianshan'],['mom','MH_ShenLan']]){
     const entry=id==='gu'?'seed=0&figures=olive&inspect=gu':'seed=1&inspect='+id
@@ -138,10 +153,14 @@ try{
     if(id==='gu'){
       await p.mouse.move(720,400);await p.mouse.wheel(0,590)
       await shot('olive-body')
-      await drag(480,387,570,0);await shot('olive-rear')
-      await p.mouse.click(764,375);await btn('kit');await visible('.inspect-print.kit')
-      await point(.5,.61);await btn('ask-bag')
-      assert.match(await p.locator('#line').textContent(),/林场/)
+      await drag(480,387,570,0);await shot('olive-gate')
+      // Aim at the middle of the diagonal leather strap after the drag.
+      // A coat seam opens a different search and must not unlock the bag.
+      await p.mouse.click(757,267)
+      assert.match(await p.locator('[data-do=kit]:visible').first().innerText(),/背包/)
+      await btn('kit');await visible('#choices [data-blocked=reach]')
+      assert.equal(await p.locator('.inspect-print.kit').count(),0)
+      await key('Escape')
     }
     await key('Escape');await room()
   }

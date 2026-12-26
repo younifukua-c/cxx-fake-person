@@ -23,21 +23,26 @@ export function projectBowl(p,{bowl,root}){
 }
 
 export const diningPadHeight=57.5
-const diningPlaces=new Set(Object.values(furniture.dining.seats))
-const standingHip=646,thighRadius=82
+const standingHip=646
+const pads=new Map([
+  ...Object.values(furniture.dining.seats).map(place=>[place,{surface:diningPadHeight,thigh:82}]),
+  [furniture.fireside.seat,{surface:57.5,thigh:92}],
+  [furniture.stool.seat,{surface:63,thigh:96}]
+])
 
 export function seatOffset(p){
   const weight=p.gait?.seat??0
   const place=p.seatContact
-  // The dining pad has a fixed world height. Only the thickness of the
-  // occupant's thigh follows their scale. Keep other seat fittings intact.
-  const drop=diningPlaces.has(place)?standingHip-thighRadius-diningPadHeight/actorScale(p):place?.drop??231
+  // A seat is fixed in the room. Only the thigh follows the occupant's
+  // scale, including when different people take turns on the same stool.
+  const pad=pads.get(place)
+  const drop=pad?standingHip-pad.thigh-pad.surface/actorScale(p):place?.drop??231
   return {back:(place?.setback??259)*weight,drop:drop*weight}
 }
 
 export function cushionPoint(p){
   const {back,drop}=seatOffset(p)
-  const scale=actorScale(p),offset=diningPlaces.has(p.seatContact)?thighRadius:102
+  const scale=actorScale(p),offset=pads.get(p.seatContact)?.thigh??102
   return [p.x-back*Math.cos(p.heading)*scale,
     p.gait.y-(back*Math.sin(p.heading)*depth+(standingHip-drop-offset)*vertical)*scale]
 }

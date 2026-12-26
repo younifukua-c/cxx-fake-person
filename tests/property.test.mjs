@@ -10,8 +10,11 @@ import {manorCamera} from '../src/render/manor-camera.js'
 import {groundPoint,onEstate,door} from '../src/core/property-space.js'
 import {moveZone,enterZone,atGate,siteAt,sites,yard,gateDesk} from '../src/core/grounds.js'
 import {requestWash,leaveQueue,deodorize} from '../src/core/washroom.js'
+import {bathroomEntry} from '../src/core/estate-layout.js'
 import {visitGarden} from '../src/core/garden.js'
 import {obstacle,finishChore} from '../src/core/yard-work.js'
+import {barnStops} from '../src/core/barn-space.js'
+import {feedSpots,advanceFeed} from '../src/core/livestock.js'
 import {village,dailyCaller,contacts,answerCall,deliver,parcelAction,statusOf} from '../src/core/neighbours.js'
 import {goods} from '../src/core/provisions.js'
 import {flawIds} from '../src/core/temperament.js'
@@ -30,7 +33,7 @@ test('one physical doorstep, same height, foot plant and screen coordinates in e
   const lens=manorCamera()
   lens.connect(p)
   const f=lens.frame()
-  for(const [zone,at,id] of [['hall',[1401,289],'indoor'],['yard',[121,455],'shed'],['yard',[1352,521],'gate']]){
+  for(const [zone,at,id] of [['hall',sites.indoor.iconAt,'indoor'],['yard',sites.shed.iconAt,'shed'],['yard',[1352,521],'gate']]){
     const {scale,x,y}=f[zone]
     const hit=groundPoint(f,x+scale*at[0],y+scale*at[1])
     assert.equal(hit.zone,zone)
@@ -90,7 +93,10 @@ test('private indoor use resumes exactly once, hand washing has no flush and the
   assert.ok(requestWash(s,p.id,true))
   assert.ok(!requestWash(s,p.id,false))
   step(s,w,3)
+  assert.ok(p.walking&&!p.private)
+  for(let i=0;i<65&&!p.private;i++)step(s,w,1)
   assert.ok(p.private)
+  assert.deepEqual([p.x,p.y],bathroomEntry.toilet)
   const saved=save(s,w),next=restoreWorld(saved)
   assert.ok(next.player.person.private)
   step(saved.estate,next,110)
@@ -99,6 +105,10 @@ test('private indoor use resumes exactly once, hand washing has no flush and the
   assert.ok(!next.player.person.private)
   const toilet=life.plan.hygiene[p.id].toilet
   assert.ok(requestWash(saved.estate,p.id,true,'wash'))
+  const visitor=next.player.person
+  for(let i=0;i<65&&!visitor.private;i++)step(saved.estate,next,1)
+  assert.ok(visitor.private)
+  assert.deepEqual([visitor.x,visitor.y],bathroomEntry.mirror)
   step(saved.estate,next,80)
   assert.ok(life.plan.hygiene[p.id].wash>toilet)
   assert.equal(life.plan.hygiene[p.id].toilet,toilet)
@@ -136,10 +146,21 @@ test('farm proximity, daily costs, supplies, dry beds and gate do not overlap',(
   assert.ok(!atGate(p))
   assert.equal(obstacle(s,p,'feed'),'needstraw')
   moveZone(w.player,'yard',sites.barn.at,0)
+  assert.ok(!doWork('straw'),'cannot pick up a bale through a closed barn')
+  moveZone(w.player,'yard',barnStops.straw.at,0)
   assert.ok(doWork('straw'))
   assert.ok(!finishChore(s,w,p,'wood',s.day-1))
   moveZone(w.player,'yard',sites.pen.at,0)
-  assert.ok(doWork('feed')&&doWork('eggs'))
+  assert.ok(doWork('feed'))
+  moveZone(w.player,'yard',feedSpots.eggs.at,0)
+  assert.ok(!doWork('eggs'),'feeding the cow does not lead the hens away')
+  moveZone(w.player,'yard',barnStops.grain.at,0)
+  assert.ok(doWork('grain'))
+  moveZone(w.player,'yard',feedSpots.grain.at,0)
+  assert.ok(doWork('scatter'))
+  advanceFeed(s.life,2.5)
+  moveZone(w.player,'yard',feedSpots.eggs.at,0)
+  assert.ok(doWork('eggs'))
   assert.equal(s.stock.food,before.food+2)
   assert.equal(s.stock.water,before.water-1)
 })
@@ -162,7 +183,7 @@ test('100 distinct fixed contacts, reproducible incoming calls, no disturbance t
     assert.ok(answerCall(s,p,person.id,true))
     assert.ok(!answerCall(s,p,person.id,true))
     assert.ok(!deliver(s,p,person.id,'pack'))
-    moveZone(w.player,'yard',sites.barn.at,1)
+    moveZone(w.player,'yard',barnStops.parcel.at,1)
     assert.equal(parcelAction(s,p),'pack')
     assert.ok(deliver(s,p,person.id,'pack'))
     assert.ok(!deliver(s,p,person.id,'pack'))

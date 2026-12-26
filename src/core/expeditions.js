@@ -37,8 +37,8 @@ export function travel(s,region,task,crew,mode,choice,work){
     const find=['seed','med','ammo','hen'][Math.floor(roll('salvage')*4)]
     amount[find]=bonus?2:1
   }
-  const matching=work?.task===task&&work.day===s.day&&work.seed===s.seed
-  const extra=choice==='steady'&&bonus&&crew.includes('zhou')&&matching?work.reward():null
+  const matching=work?.region===region&&work.task===task&&work.day===s.day&&work.seed===s.seed
+  const extra=choice==='steady'&&crew.includes('zhou')&&matching?work.reward():null
   for(const [item,n] of Object.entries(extra||{}))amount[item]=(amount[item]||0)+n
   const tamper=group.some(p=>p.traits.length)&&roll('loss')<.35+s.day*.035
   if(tamper&&!guard){

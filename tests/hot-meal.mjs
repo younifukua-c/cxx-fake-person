@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {openPlace,group,choose,joinTable} from './place-input.mjs'
+import {bedside,usePlace,openPlace,group,choose,joinTable} from './place-input.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/life'
 const towel=process.argv.includes('--towel')
@@ -39,8 +39,9 @@ try{
   await p.locator('[data-cue=bell]').dblclick()
   await show('#verbs')
   await key('q');await act('refuse')
+  await usePlace(p,'home')
   await show('body[data-zone=hall]')
-  await key('n');await p.locator('[data-cmd=sleep]').click()
+  await bedside(p);await p.locator('[data-cmd=sleep]').click()
   await show('#folio[data-page=morning]')
   await key('Escape')
   await speed(4)

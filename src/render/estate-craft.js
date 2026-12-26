@@ -17,7 +17,7 @@ export const project=p=>[p.x,p.z*depth-p.y*vertical]
 // Dense scans can fill a small patch. Branches spread over much greater
 // distances, so keep them in wider batches to limit the number of draws.
 const lowCover=new Set(['rocks','grass','shrub','sedge','oat'])
-const woodland=new Set(['fir','bark','leaf','autumn','foliage','bentGrass','outcrop','paperBark'])
+const woodland=new Set(['fir','bark','leaf','underLeaf','autumn','foliage','bentGrass','outcrop','paperBark'])
 function landscapeBatches(kind,geo,list){
   const dense=lowCover.has(kind)
   if(!dense&&!woodland.has(kind))return [list]
@@ -26,7 +26,7 @@ function landscapeBatches(kind,geo,list){
   const triangles=(geo.index?.count??geo.attributes.position.count)/3
   const batches=[]
   function split(items){
-    if(items.length<2||items.length*triangles<minTriangles){
+    if(items.length<2||!dense&&items.length*triangles<minTriangles){
       batches.push(items)
       return
     }
@@ -39,7 +39,10 @@ function landscapeBatches(kind,geo,list){
       z0=Math.min(z0,z);z1=Math.max(z1,z)
     }
     const dx=x1-x0,dz=z1-z0
-    if(Math.max(dx,dz)<minSpan){
+    // Sparse scans can span the whole estate despite their low triangle
+    // count. Avoid sending their empty middle to both camera and shadow.
+    const span=items.length*triangles<minTriangles?minSpan*2:minSpan
+    if(Math.max(dx,dz)<span){
       batches.push(items)
       return
     }
@@ -85,7 +88,6 @@ export function estateCraft(scene){
     return map
   }
   const board=timberForms(),paintedBoard=timberForms(true)
-  const dirt=tile('farm_soil-base'),rock=tile('farm_soil-normal')
   const soft=paint(128,c=>{
     const g=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.12,.66],[.32,.32],[.6,.11],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -97,7 +99,7 @@ export function estateCraft(scene){
     tiles:surface('tile',{tint:0x7b9abe,normal:1.1,rough:.61}),
     stone:finishSurface('stone'),iron:finishSurface('iron'),slate:finishSurface('slate'),
     brass:finishSurface('brass'),glaze:finishSurface('glaze'),bark:finishSurface('bark'),
-    earth:phong({map:dirt,normalMap:rock,shininess:4}),
+    earth:surface('soil',{normal:1,rough:.94}),
     matte:finishSurface('plaster'),
     foliage:phong({map:tile('leaf'),color:new T.Color(4.9,2.34,12.6),side:T.DoubleSide,
       specular:0x212c1e,shininess:12}),
@@ -135,7 +137,7 @@ export function estateCraft(scene){
       new T.Quaternion().setFromUnitVectors(v(0,1,0),path.normalize()),v(d,length,d))
   }
   function shade(p,x,z,w,d,y=.6){
-    piece(p,groundShade,'shadow',0xffffff,x,y,z,w,1,d)
+    return piece(p,groundShade,'shadow',0xffffff,x,y,z,w,1,d)
   }
   function flush(){
     for(const {parent,geo,mat,kind,list} of bins.values()){
@@ -150,8 +152,13 @@ export function estateCraft(scene){
           shape.setAttribute('windBase',new T.InstancedBufferAttribute(Float32Array.from(batch,o=>o.base??0),1))
         }
         const mesh=new T.InstancedMesh(shape,mat,batch.length)
-        batch.forEach(({matrix,color},i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-        mesh.castShadow=mesh.receiveShadow=!mat.isMeshBasicMaterial
+        batch.forEach(({matrix,color},i)=>{
+          mesh.setMatrixAt(i,matrix)
+          mesh.setColorAt(i,color)
+          matrix.onInstance?.(mesh,i)
+        })
+        mesh.receiveShadow=!mat.isMeshBasicMaterial
+        mesh.castShadow=mesh.receiveShadow&&kind!=='windowGlass'&&kind!=='innerPane'
         parent.add(mesh)
       }
     }

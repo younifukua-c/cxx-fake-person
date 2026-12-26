@@ -1,0 +1,18 @@
+{
+  "default": "zh-CN",
+  "languages": [
+    {
+      "id": "zh-CN",
+      "name": "简体中文",
+      "aliases": ["zh"],
+      "sections": ["management", "house-ui", "transfer", "village"],
+      "wordmark": "symbol"
+    },
+    {
+      "id": "en-US",
+      "name": "English",
+      "aliases": ["en"],
+      "sections": ["management", "house-ui", "transfer", "village"]
+    }
+  ]
+}

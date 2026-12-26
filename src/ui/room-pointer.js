@@ -1,31 +1,54 @@
+import {treeAt} from '../core/tree-work.js'
+import {treeHint} from './tree-work.js'
 import {rackAt} from '../render/river-camera.js'
 import {siteAt,yard} from '../core/grounds.js'
+import {bathFixtureAt} from '../core/wash-layout.js'
 import {groundPoint} from '../core/property-space.js'
 import {seatAt,seats} from '../core/furniture.js'
 import {onShelf} from '../render/cup-positions.js'
 import {endTalk} from '../core/small-talk.js'
 import {toast} from './paper.js'
+import {msg} from '../languages.js'
 import {target} from '../core/room.js'
+import {bedroomHit} from '../core/bedroom-layout.js'
 import {markDestination} from './overlay.js'
+import {homeActions,homeTarget} from './home-actions.js'
+import {fieldIntent} from './field-intent.js'
 
 // Resolve hits against the active room. A second click can upgrade only
 // the walk begun by the first click, never a new actor after a restart.
-export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo}){
+export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo,save}){
   const actor=world.player
+  const home=life&&homeActions(run,actor,life,props,visit,save)
+  const field=life&&fieldIntent(run,room,actor,life,home,save)
+  const atHome=(u,v)=>home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
   const {focus,orbiting}=visit
+  function visibleTarget(x,y){
+    const item=target(x,y)
+    return item&&!life?.menu.hiddenByWall(item[0])?item:null
+  }
   function hover(u,v){
     if(focus.view!=='room')return 'grab'
     const {local:xy,zone}=groundPoint(room.frame(),u,v)
+    if(life){
+      const item=atHome(u,v)
+      const hit=!item&&zone==='yard'?treeAt(run,...xy,room.frame().scale):null
+      const stage=document.getElementById('stage')
+      const farm=zone==='yard'&&life.farm.hint(...xy)
+      const hint=item?.hint??(farm||treeHint(run,hit,actor.person))
+      if(stage.title!==hint)stage.title=hint
+      if(hit||item||farm||field.onSelf(u,v)){visit.overlay.highlight('');return 'pointer'}
+    }
     if(life&&zone==='yard'&&rackAt(...xy,actor.person,run.life))return 'pointer'
     const pointed=world.pick(...room.point(u,v))?.id||''
     visit.overlay.highlight(pointed)
     if(life&&actor.person.zone!==zone)return 'pointer'
-    return (pointed||life&&siteAt(actor.person.zone,...xy)||zone==='hall'&&(seatAt(...xy)||target(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
+    return (pointed||life&&siteAt(actor.person.zone,...xy)||zone==='hall'&&(seatAt(...xy)||visibleTarget(...xy)||life&&bedroomHit(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
   }
   function sitHere(id){
     const p=actor.person
-    if(p.holding||p.transfer)return toast('先放好手上的东西')
-    if(!actor.available(id))return toast('这里已经有人了')
+    if(p.holding||p.transfer)return toast(msg('place.seatHands'))
+    if(!actor.available(id))return toast(msg('place.seatTaken'))
     visit.showActions(false)
     life?.menu.close()
     props.cancel()
@@ -34,7 +57,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
       return
     }
     const go=()=>{
-      if(!actor.takeSeat(id))return toast('这里已经有人了')
+      if(!actor.takeSeat(id))return toast(msg('place.seatTaken'))
       if(run?.life&&id.startsWith('dining-'))run.life.chair=id
       markDestination(room.frame(),seats[id].at)
     }
@@ -42,6 +65,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     else go()
   }
   function point(u,v){
+    field?.close()
     const p=actor?.person,previous=p?.goal
     pickPoint(u,v)
     if(focus.view!=='room'||!p?.walking||!p.goal||previous===p.goal)return
@@ -58,20 +82,40 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     if(focus.view!=='room')return
     if(life&&!life.free())return
     endTalk(world,actor.person)
+    if(field?.onSelf(u,v))return field.self()
     const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
+    if(life?.farm.point(x,y,zone,()=>{
+      const f=room.frame()[zone]
+      point(f.x+x*f.scale,f.y+y*f.scale)
+    }))return
+    const item=atHome(u,v)
+    if(item)return home.approach(item)
     const tool=life&&zone==='yard'&&rackAt(x,y,actor.person,run.life)
     if(tool)return life.inspect('fishing',tool)
-    const prop=zone==='hall'&&target(x,y)
+    const furnishing=life&&zone==='hall'&&bedroomHit(x,y)
+    const prop=zone==='hall'&&visibleTarget(x,y)
     const npc=world.pick(...room.point(u,v))
-    const site=life&&siteAt(zone,x,y)
+    let site=life&&siteAt(zone,x,y)
+    if(site==='indoor')site=bathFixtureAt(x,y)
+    // Keep the path through the ironwork clickable while a visitor waits.
+    if(site==='gate'&&x>1200&&yard.walkable([x,y]))site=null
     if(life&&zone==='hall'&&onShelf(x,y)){life.inspect('cups');return}
     if(life?.menu.showing()&&!site&&!life.menu.known(prop?.[0]))life.menu.close()
+    const tree=life&&zone==='yard'&&treeAt(run,x,y,room.frame().scale)
+    if(tree&&site!=='barn'&&(tree.fruit||tree.rack||!npc&&!site)){
+      visit.showActions(false)
+      life.menu.close()
+      props.cancel()
+      return life.cross('yard',()=>life.work.trees(tree))
+    }
     if(npc&&prop?.[0]!=='ledger'){walkTo(npc.id==='gu'?'visitor':npc.id);return}
+    if(furnishing&&!site){life.inspect(furnishing);return}
     const chair=zone==='hall'&&seatAt(x,y)
     if(chair){sitHere(chair);return}
     if(site){life.inspect(site);return}
+    if(life&&prop?.[0]==='exit'){life.inspect('exit');return}
     if(life&&prop&&life.menu.known(prop[0])){
-      life.inspect(prop[0]==='exit'&&actor.person.zone==='yard'?'home':prop[0])
+      life.inspect(prop[0])
       return
     }
     if(life&&zone!==actor.person.zone){
@@ -84,5 +128,5 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     props.cancel()
     markDestination(room.frame(),actor.go([x,y]))
   }
-  return {point,hover,sitHere}
+  return {point,hover,sitHere,useGear:home?.use,context:field?.context,refresh:field?.refresh}
 }

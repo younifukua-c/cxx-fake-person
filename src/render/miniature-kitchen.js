@@ -4,6 +4,7 @@ import {feet} from '../core/room.js'
 import {vertical,graspHandle} from './actor-contacts.js'
 import {origin,socket,reach} from './arm-reach.js'
 import {mealSpoon} from './meal-spoon.js'
+import {worktopPose,knifeEdge} from './worktop-pose.js'
 
 const {smoothstep,lerp,clamp}=T.MathUtils
 const v=(...xyz)=>new T.Vector3(...xyz)
@@ -63,8 +64,8 @@ function utensil(holder,knife){
     shaft(9,9,37,46,steel)
     const blade=new T.Shape()
     blade.moveTo(44,5);blade.lineTo(159,5)
-    blade.quadraticCurveTo(146,-22,104,-24)
-    blade.lineTo(44,-24);blade.closePath()
+    blade.quadraticCurveTo(146,2-knifeEdge,104,-knifeEdge)
+    blade.lineTo(44,-knifeEdge);blade.closePath()
     const part=new T.Mesh(new T.ExtrudeGeometry(blade,{depth:3,bevelEnabled:false}),steel)
     part.rotation.y=-Math.PI/2;part.position.x=1.5
     holder.add(part)
@@ -84,6 +85,8 @@ export function kitchenTools(rig,hands){
   const thumb=hands[0].thumb,relaxed=thumb.quaternion.clone()
   const spoon=mealSpoon(rig,thumb)
   utensil(knife,true);utensil(ladle,false)
+  let anchored=false
+  rig.worktop=(p,t)=>{anchored=worktopPose(rig,p,t)}
   function fit(){
     const meal=bowl.visible&&bowl.userData.meal
     bowl.scale.setScalar(meal?.8:1)
@@ -91,7 +94,7 @@ export function kitchenTools(rig,hands){
     if(rifle.visible)return
     if(knife.visible||ladle.visible){
       const {hand}=limbs[0]
-      hand.rotation.x+=knife.visible?.94:-.16
+      if(!anchored)hand.rotation.x+=knife.visible?.94:-.16
       graspHandle(limbs[0],thumb)
     }
     if(!bowl.visible)return
@@ -128,5 +131,9 @@ export function kitchenTools(rig,hands){
       for(const [i,finger] of fingers.entries())finger.rotation.z=-sign*rimCurl[i]
     }
   }
-  return {prepare(){thumb.quaternion.copy(relaxed)},fit}
+  return {prepare(){
+    anchored=false
+    for(const tool of [knife,ladle])tool.quaternion.identity()
+    thumb.quaternion.copy(relaxed)
+  },fit}
 }

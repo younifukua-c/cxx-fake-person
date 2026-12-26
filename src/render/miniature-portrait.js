@@ -3,9 +3,11 @@ import {faceMesh,eyes} from './inspection-mesh.js'
 import {joint,topology} from './sculpt.js'
 import {headSculpt,readingGlasses} from './miniature-head.js'
 import {dailyHair,beard} from './miniature-strands.js'
+import {registeredSkin,skinLighting} from './daily-skin.js'
+import {fittedHead} from './keeper-fit.js'
+import {portraitExpression} from './inspection-person-expression.js'
 
-// Portrait landmarks in the two daily atlases at half resolution. Nose,
-// eyelids, lips and ears each have a vertical and horizontal registration.
+// Half-resolution registration landmarks for both daily portrait atlases.
 const profiles={
   // The daily family sheet bakes a broad grin and a scowl into the skin.
   // Give each parent a separate portrait and relaxed eyelid/brow landmarks.
@@ -251,9 +253,7 @@ function anatomy(data,tex,profile,id){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('sideUV',new T.Float32BufferAttribute(detail,4))
   geo.morphTargetsRelative=true;geo.morphAttributes.position=[close,brows,smile].map(a=>new T.Float32BufferAttribute(a,3))
-  const mat=new T.MeshPhongMaterial({map:tex,shininess:23,specular:0x130e0b})
-  if(mother)mat.color.setRGB(1.38,1.41,1.37)
-  if(father)mat.color.setRGB(1.33,1.26,1.23)
+  const mat=registeredSkin(tex,mother?[1.38,1.41,1.37]:father?[1.33,1.26,1.23]:null)
   mat.onBeforeCompile=s=>{
     s.uniforms.hairTone={value:new T.Color(profile.hair)}
     s.uniforms.eyeCenter={value:iris}
@@ -321,12 +321,11 @@ function anatomy(data,tex,profile,id){
       col*=vec3(.965,1.,1.055)*occlusion*(1.-.15*under);
       col=mix(col,hairTone,hair);
       diffuseColor.rgb*=col;
-    `).replace('#include <opaque_fragment>',`
-      outgoingLight=.69*outgoingLight+.31*diffuseColor.rgb*1.06;
-      #include <opaque_fragment>`)
+    `)
+    skinLighting(s,mat.userData.damp)
   }
   const surface=new T.Mesh(geo,mat)
-  surface.castShadow=true
+  surface.castShadow=surface.receiveShadow=true
   return surface
 }
 
@@ -337,9 +336,10 @@ export async function dailyPortraits(){
   const data=new Map(),textures=new Map()
   await Promise.all([...sources].map(async key=>{
     try{
-      const source=await faceMesh(key)
-      if(key==='mom'||key==='dad'){
-        const neutral=await new T.TextureLoader().loadAsync('/art/inspect-'+key+'.webp')
+      const [source,neutral]=await Promise.all([
+        faceMesh(key),key==='mom'||key==='dad'?new T.TextureLoader().loadAsync('/art/inspect-'+key+'.webp'):null
+      ])
+      if(neutral){
         neutral.flipY=false
         neutral.colorSpace=T.SRGBColorSpace
         neutral.anisotropy=4
@@ -349,7 +349,8 @@ export async function dailyPortraits(){
     }
     catch(e){console.warn('Daily portrait unavailable',key,e)}
   }))
-  return (head,id,atlas)=>{
+  return (neck,id,atlas)=>{
+    const head=fittedHead(neck,id)
     const profile=profiles[id],base=data.get(profile.source)
     if(!base)return headSculpt(head,id,atlas)
     const mother=id==='mom'
@@ -358,31 +359,28 @@ export async function dailyPortraits(){
     const sheet=profile.atlas
     if(!textures.has(sheet))textures.set(sheet,skinTexture(atlas[sheet]))
     const face=anatomy(base,textures.get(sheet),profile,id)
+    const damp=face.material.userData.damp
     face.name='daily-face-'+id
     ready.add(face)
     const gaze=dailyEyes(ready,base,id)
     dailyHair(ready,id)
     if(id==='dad'||id==='gu')beard(ready,face,id==='dad')
     if(id==='dad')readingGlasses(ready,0x67432a,.74)
-    const parent=!!profile.lids
     return (t,person)=>{
-      const phase=((t+.38*Math.sin(t*.51))%4.95)-1.45
-      const blink=parent?ss(phase,-.118,-.018)*(1-ss(phase,.024,.19)):bell(phase/.064)
-      const turn=person.gait.turn
-      face.morphTargetInfluences[0]=parent?blink:.97*blink
-      face.morphTargetInfluences[1]=.39*Math.sin(.84*t)+.4*Math.abs(turn)
+      damp.value=person.clothing?.surface??0
+      const {blink,brow,down,side}=portraitExpression(t,person,id)
+      face.morphTargetInfluences[0]=profile.lids?blink:.97*blink
+      face.morphTargetInfluences[1]=brow
       if(mother){
         const attentive=person.signal?.sign==='nod'||person.signal?.sign==='wave'
         ready.rotation.z=(person.walking?.016:.081)+.014*Math.sin(t*.8)
         face.morphTargetInfluences[2]=(attentive?.84:.33)+.22*Math.sin(.77*t)
-        gaze(t,blink,person.walking?.03:-.105,.65*turn-.08)
-      }else if(parent){
+      }else if(profile.lids){
         face.morphTargetInfluences[2]=.54+.39*Math.sin(.77*t)
-        gaze(t,blink,person.walking?.04:-.08,.72*turn)
       }else{
         face.morphTargetInfluences[2]=.39+.28*Math.sin(.95*t)
-        gaze(t,blink,person.walking?-.1:-.36,.72*turn+(id==='gu'?.29:0))
       }
+      gaze(t,blink,down,side)
     }
   }
 }

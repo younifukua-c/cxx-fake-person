@@ -5,6 +5,7 @@ import {headSculpt,faceData} from './miniature-head.js'
 import {joint as group,batchParts} from './sculpt.js'
 import * as T from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {restingPose} from './bedroom-pose.js'
 import {castPoses} from './cast-poses.js'
 import {modelIds,skeleton} from '../core/actor-spec.js'
 import {checkRig} from './rig-binding.js'
@@ -16,6 +17,9 @@ import {projectBowl} from './actor-contacts.js'
 import {kitchenTextiles} from './kitchen-textiles.js'
 import {cupPose,drinkingHand,turnCrank} from './cup-motion.js'
 import {depth} from '../core/gait.js'
+import {wearRain} from './wet-clothing.js'
+import {uploadMaps,yieldToFrame} from './estate-upload.js'
+import {compileSilhouettes,shadowPrograms} from './estate-programs.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
 const {sin}=Math
@@ -67,6 +71,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
     const figure=posedFigure(person)
     rig.cupPose=cupPose(person,cups)
     rig.update(figure,dt)
+    if(person.bed)restingPose(rig,person)
     if(figure!==person&&figure.palms)person.palms=figure.palms
     if(person.gait){
       pelvis.updateMatrix()
@@ -84,6 +89,19 @@ function model(scene,id,maps,w,makeHead=headSculpt){
   return {update,rig}
 }
 
+// The menu may start fetching the wardrobe and faces. Only a real entry
+// claims them and creates a renderer. Never retain a failed speculative load.
+let pendingCast
+export function preloadCast(){
+  if(pendingCast)return pendingCast
+  const request=Promise.all([
+    faceData(),wardrobe(modelIds,amber,true),import('./miniature-portrait.js').then(m=>m.dailyPortraits())
+  ])
+  pendingCast=request
+  request.catch(()=>{if(pendingCast===request)pendingCast=null})
+  return request
+}
+
 // Render the four articulated actors into separate cells of one transparent
 // orthographic pass. The floor compositor can then place furniture between them.
 export async function cast(){
@@ -91,9 +109,9 @@ export async function cast(){
   const gl=board.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})
   const ids=['zhou','dad','mom','gu']
   if(!gl)return fallback(modelIds)
-  const [maps,clothing,makeHead]=await Promise.all([
-    faceData(),wardrobe(modelIds,amber),import('./miniature-portrait.js').then(m=>m.dailyPortraits())
-  ])
+  const pending=preloadCast()
+  pendingCast=null
+  const [maps,clothing,makeHead]=await pending
   const renderer=new T.WebGLRenderer({canvas:board,context:gl,alpha:true,antialias:true})
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-2550,2550,1370,-300,1,10000)
@@ -132,31 +150,43 @@ export async function cast(){
   }
   const photo=portraitPass(renderer)
   const pose=castPoses(variant,placeSoup)
+  async function prepareFigures(people){
+    const figures=[]
+    for(const person of people){
+      await yieldToFrame()
+      const {node}=variant(person)
+      wearRain(node,person,0)
+      figures.push(node)
+    }
+    return figures
+  }
   return {
     // Prepare the current outfits with the estate's lighting. Building a
     // variant here must not advance its gait or touch any gameplay state.
     async warmWorld(people,estate,camera,assets,silhouette,prime,progress){
-      const figures=people.map(p=>variant(p).node)
-      await Promise.all([assets,renderer.compileAsync(estate,camera),
-        renderer.compileAsync(new T.Mesh(undefined,silhouette),camera,estate),
-        ...cells.map(cell=>renderer.compileAsync(cell,camera,estate))])
-      progress?.('materials')
-      await renderer.compileAsync(estate,camera)
-      // Linkage alone doesn't upload texture data. Pay that cost on the
-      // loading screen, once per map, rather than at each bend in the path.
-      const textures=new Set()
-      function collect(object){
-        if(!object.material)return
-        const materials=Array.isArray(object.material)?object.material:[object.material]
-        for(const material of materials){
-          for(const map of Object.values(material))if(map?.isTexture&&map.image?.width)textures.add(map)
-        }
-      }
-      estate.traverse(collect)
-      for(const cell of cells)cell.traverse(collect)
-      for(const map of textures)renderer.initTexture(map)
-      progress?.('lights')
-      await prime(renderer,figures)
+      await yieldToFrame()
+      const uploaded=new Set()
+      const shadows=shadowPrograms(renderer,estate,camera)
+      try{
+        const scenery=renderer.compileAsync(estate,camera)
+        const depth=shadows.compile([estate])
+        const first=uploadMaps(renderer,[estate],uploaded)
+        const figures=prepareFigures(people)
+        const outfits=figures.then(nodes=>Promise.all([
+          compileSilhouettes(renderer,nodes,camera,estate,silhouette),
+          ...cells.map(cell=>renderer.compileAsync(cell,camera,estate))
+        ]))
+        // Revisit late arrivals like livestock and instance colours once
+        // ready, without submitting the initial textures twice.
+        const finish=Promise.all([assets,first,figures]).then(()=>{
+          progress?.('materials')
+          return Promise.all([renderer.compileAsync(estate,camera),shadows.compile([estate,...cells]),
+            uploadMaps(renderer,[estate,...cells],uploaded)])
+        })
+        const [nodes]=await Promise.all([figures,scenery,depth,finish,outfits])
+        progress?.('lights')
+        await prime(renderer,nodes)
+      }finally{shadows.dispose()}
     },
     world(people,cups,render,visible){
       const {figures,subset}=pose(people,cups,visible)

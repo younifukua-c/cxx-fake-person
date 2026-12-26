@@ -1,0 +1,86 @@
+:host {
+  zoom:var(--fit,1);
+  --paper: #f0e4cc;
+  --gold: #e4be78;
+  --muted: #bdb4a3;
+  --line: #c7ac763d;
+  --panel: #101717f5;
+  position: fixed;
+  left: max(9px, env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 85;
+  color: var(--paper);
+  color-scheme: dark;
+  font: 14px/1.5 "Microsoft YaHei UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  pointer-events: auto;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+button, select, input { color: inherit; font: inherit; min-width: 0 }
+button, select { cursor:pointer }
+button { background:none; border:none; padding:4px 8px }
+button:hover,button:focus-visible { color:#fff1ce; background-color:#ffe2a312 }
+:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px }
+button:disabled { opacity:.5; cursor: default }
+.trigger,section {
+  background:linear-gradient(125deg,#cdb68610,transparent 36%),var(--panel);
+  border:1px solid #bca2708a;
+  border-radius:7px;
+  box-shadow:0 8px 32px #0005, inset 0 1px #fff1;
+}
+.trigger {
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:6px;
+  padding:11px 7px 12px;
+  color:#f0d59c;
+  letter-spacing:1px;
+  font-family:"ZCOOL XiaoWei",serif;
+}
+svg { width:20px; stroke:currentColor; fill:none; stroke-width:1.5; stroke-linecap:round }
+section {
+  width:clamp(320px,22vw / var(--fit,1),440px);
+  max-width:calc(100vw - 20px);
+  height:min(79dvh / var(--fit,1),950px);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+header,footer,nav,.filter,.field { display:flex; align-items:center; gap:9px }
+header { padding:14px 13px 11px 18px }
+strong { font:20px "ZCOOL XiaoWei",serif; letter-spacing:2px; color:#ffe1a7; margin-right:auto }
+#date,.hint,small,footer { font-size:12px; color:var(--muted) }
+.close { font-size:22px; line-height:1 }
+nav { gap:0; margin:0 15px; border-bottom:1px solid var(--line) }
+nav button { flex:1; color:var(--muted); padding:8px 2px; border-bottom:2px solid transparent }
+nav [aria-pressed=true] { color:var(--gold); border-color:var(--gold); background:linear-gradient(0deg,#dec29314,transparent) }
+select,input:not([type=range]) { border-radius:4px; border:1px solid var(--line); background:#0c1112; padding:5px 7px }
+#who { margin:10px 15px 0; color:var(--gold) }
+.filter { margin:10px 15px 0 }
+.filter input { flex:1; width:45% }
+#group { width:42% }
+.hint { margin:8px 16px 7px; line-height:1.45 }
+#list { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 12px; scrollbar-color:#9f865b #1116; scrollbar-width:thin }
+h3 { font:500 13px/1.4 "Microsoft YaHei UI",sans-serif; color:var(--gold); letter-spacing:2px; display:flex; align-items:center; gap:9px; margin:16px 0 7px }
+h3:first-child { margin-top:6px }
+h3::after { content:""; height:1px; background:var(--line); flex:1 }
+.field { flex-wrap:wrap; gap:2px 5px; padding:6px 0; min-height:39px }
+.field label { flex:1; overflow-wrap:anywhere }
+.field select { max-width:55% }
+input[type=number] { width:73px; text-align:right; font-size:13px }
+input[type=time] { width:115px }
+input[type=range] {
+  appearance:none; flex:0 0 100%; height:18px; cursor:pointer; margin:1px 0 0;
+  background:linear-gradient(to right,#91ada2 var(--progress),#434843 var(--progress)) center/100% 3px no-repeat;
+}
+input[type=range]::-webkit-slider-thumb { appearance:none; width:12px; height:12px; border-radius:50%; background:#ddd7bd; box-shadow:0 1px 4px #0009 }
+.fixed label,.restore,.reset { color:var(--gold) }
+.fixed input[type=range]::-webkit-slider-thumb { background:var(--gold) }
+.restore { font-size:19px; padding:0 5px }
+.traitRadar { text-align:center; margin:0 auto .8em; color:#cecab7 }
+.traitRadar svg { display:block; width:min(100%,342px); height:auto; aspect-ratio:320/220; stroke:none; margin:auto }
+footer { border-top:1px solid var(--line); padding:10px 14px; min-height:53px }
+.reset { flex:none; border:1px solid var(--line); border-radius:4px; min-height:32px }
+@media(max-height:620px){section{height:94dvh}header{padding-block:6px}footer{min-height:38px;padding-block:4px}}

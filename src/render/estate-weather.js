@@ -2,6 +2,9 @@ import * as T from '/three/three.module.js'
 import {paint,noise} from './garden-craft.js'
 import {depth,vertical} from './estate-craft.js'
 import {W,H} from './lens.js'
+import {houseLights} from './house-lights.js'
+import {windowLight} from './room-daylight.js'
+import {dampPaving} from './well-apron.js'
 
 // Find the real pane batches (the same glass is used for bottles) and the
 // two unlit task fixtures. Use their local frames, never camera coordinates.
@@ -14,7 +17,8 @@ function roomLight(a){
     if(mesh.material===a.surfaces.bulb&&mesh.count===1){
       for(let p=mesh.parent;p;p=p.parent){
         if(p.name==='Farmhouse kitchen'||p.name==='Washstand'){
-          tasks.push(mesh)
+          // The old save keys came from the projected light positions.
+          tasks.push([mesh,p.name==='Washstand'?'lamp:1358:231:139':'lamp:781:57:131'])
           break
         }
       }
@@ -27,20 +31,20 @@ function roomLight(a){
     mesh.add(light)
     return light
   }
-  for(const mesh of tasks)source(mesh,0xffcf90,11900,175).position.add(new T.Vector3(0,-10,15))
+  for(const [mesh,id] of tasks){
+    const lamp=source(mesh,0xffcf90,11900,175)
+    lamp.userData.id=id
+    lamp.position.add(new T.Vector3(0,-10,15))
+  }
   // Approximate the diffuse return from the pale prep area. This stays
   // with the island as the cook passes, never with the camera or actor.
   const island=a.scene.getObjectByName('Butcher block')
   if(island){
     const bounce=new T.PointLight(0xffd6a7,15300,244)
-    bounce.position.set(-46,212,59)
+    bounce.position.set(-46,212-island.position.y,59)
     island.add(bounce)
   }
-  return windows.map(mesh=>{
-    const daylight=source(mesh,0x9acfff,62000,336)
-    daylight.position.add(new T.Vector3(0,57,-96))
-    return daylight
-  })
+  return windows.map(mesh=>windowLight(a,mesh,source))
 }
 
 // Keep the light uniforms constant while moving between the house and yard.
@@ -62,7 +66,7 @@ export function estateLamps(a){
     return {light,source:null,fade:0}
   })
   let last=-1
-  function update(x,y,t,darkness,scale){
+  function update(x,y,t,darkness,scale,sun){
     const snap=last<0||t<last||t-last>.5
     const delta=snap?1:Math.min(.45,(t-last)*6)
     last=t
@@ -70,11 +74,16 @@ export function estateLamps(a){
     const halfWidth=W*.5/scale,halfHeight=H*.5/scale
     for(const s of sources){
       const bulb=s.bulb
-      if(s.window)bulb.intensity=62000-darkness*49400
+      if(s.window){
+        if(sun)bulb.userData.daylight(sun)
+        else bulb.intensity=62000-darkness*49400
+      }
       s.rank=Infinity
       let p=bulb
-      while(p&&p.visible)p=p.parent
-      if(p||!bulb.intensity)continue
+      // Removing the roof for a sightline hides the bulb itself. Its
+      // switch and the pool on the stairs still work from either side.
+      while(p&&(p.visible||p===s.cutawayRoot))p=p.parent
+      if(p||s.off||!bulb.intensity)continue
       // The kitchen and table lights are parented to movable furniture.
       const at=bulb.getWorldPosition(s.at)
       const dx=at.x-x,dy=at.z*depth-at.y*vertical-y
@@ -123,11 +132,12 @@ export function estateLamps(a){
       light.intensity=light.userData.spill/Math.pow(.52*reach,diffuse)
     }
   }
-  return {update,lights:slots.map(s=>s.light)}
+  return {update,prepare:houseLights(a,sources),lights:slots.map(s=>s.light)}
 }
 
 // Lamp reflections break up in the shallow depressions of the dirt track.
 export function rainFinish(a,lamps,wet={value:1}){
+  if(a.surfaces.apron)dampPaving(a.surfaces.apron,wet)
   const {earth,litter,road}=a.surfaces
   const lights=lamps??[]
   if(!lamps)a.scene.traverse(o=>{
@@ -138,13 +148,14 @@ export function rainFinish(a,lamps,wet={value:1}){
     return new T.Vector3(p.x,p.z,Math.max(p.y+21,30))
   })
   const powers=lights.map(o=>o.intensity/145000)
+  const clay=earth.map,clayNormal=earth.normalMap,fallen=litter.map
   road.onBeforeCompile=shader=>{
     shader.uniforms.rainWet=wet
-    shader.uniforms.clay={value:earth.map}
-    shader.uniforms.clayNormal={value:earth.normalMap}
-    shader.uniforms.litterMap={value:litter.map}
+    shader.uniforms.clay={value:clay}
+    shader.uniforms.clayNormal={value:clayNormal}
+    shader.uniforms.litterMap={value:fallen}
     shader.uniforms.litterTint={value:litter.color}
-    shader.uniforms.litterRepeat={value:litter.map.repeat}
+    shader.uniforms.litterRepeat={value:fallen.repeat}
     shader.uniforms.lanternPositions={value:positions}
     shader.uniforms.lanternPowers={value:powers}
     // Keep lamp falloff per vertex. Only the small-scale breakup is per pixel.
@@ -233,12 +244,22 @@ export function forestMist(yard){
     const x=i<15?685+(i%5)*250:-810+180*(i-15)
     sprite.position.set(x,105+rng()*143,i<15?180+Math.floor(i/5)*125:1320+rng()*460)
     yard.add(sprite)
-    clouds.push({sprite,x})
+    clouds.push({sprite,x,z:sprite.position.z})
   }
-  return (t,wet=1)=>{
-    clouds.forEach(({sprite,x},i)=>{
-      sprite.position.x=x+109*Math.sin(t*.135+i*.34)+17*Math.sin(t*.43+i)
-      sprite.material.opacity=(.54+.46*wet)*((i<15?.095:.085)+.025*Math.sin(t*.4+i))
+  let last,dx=0,dz=0
+  return (t,wet=0,wind)=>{
+    const dt=Math.min(.2,Math.max(0,t-(last??t)))
+    last=t
+    dx+=dt*(wind?.x??0)*19
+    dz+=dt*(wind?.y??0)*19
+    clouds.forEach(({sprite,x,z},i)=>{
+      // Wrap a passing wisp only while it is fully transparent.
+      const u=(dx+i*271+600)%1200,v=(dz+i*187+600)%1200
+      const tx=(u+1200)%1200-600,tz=(v+1200)%1200-600
+      sprite.position.x=x+tx
+      sprite.position.z=z+tz
+      sprite.material.opacity=(.41+.59*wet)*(i<15?.095:.085)*
+        (1-T.MathUtils.smoothstep(Math.max(Math.abs(tx),Math.abs(tz)),355,600))
     })
   }
 }

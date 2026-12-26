@@ -3,12 +3,23 @@ import * as T from '/three/three.module.js'
 import {ground,group,depth} from './estate-craft.js'
 import {noise} from './garden-craft.js'
 import {gateDesk} from '../core/grounds.js'
+import {privy} from '../core/outhouse.js'
 import {surface,roofSlope,finishSurface} from './estate-surfaces.js'
 import {verge} from './estate-verge.js'
 import {yardSoil,yardGrass} from './estate-soil.js'
 import {straw} from './estate-textiles.js'
 import {buildBarn} from './estate-barn.js'
-import {livestock} from './estate-animals.js'
+import {barnOffset} from '../core/barn-ladder.js'
+import {doorAmount} from '../core/doorways.js'
+import {barnSupply} from '../core/livestock.js'
+import {farmElms} from './estate-farm-elms.js'
+import {buildSilo} from './estate-farm-silo.js'
+import {farmMeadow} from './estate-farm-meadow.js'
+import {farmTrees} from '../core/estate-layout.js'
+import {routeEdge,trackWear} from '../core/yard-tracks.js'
+import {pen} from './estate-byre.js'
+import {fieldAxe} from './estate-field-axe.js'
+import {treeFall} from './tree-fall.js'
 import {ironEntry} from '../core/property-line.js'
 import {fortify} from './estate-perimeter.js'
 import {orchard} from './estate-orchard.js'
@@ -16,57 +27,32 @@ import {valley} from './estate-river.js'
 import {hills} from './estate-hills.js'
 import {woodlot} from './estate-woodlot.js'
 import {fishing} from './estate-fishing.js'
+import {wellApron} from './well-apron.js'
 
-// Centre lines in yard coordinates. The last value is the width worn
-// either side of a route, measured in the unprojected walking plane.
-const walks=[
-  [[449,394,138],[483,493,161],[643,505,157],[824,478,182],[1024,456,141],
-    [1189,497,116],[1354,640,128],[1542,811,93]],
-  [[643,505,112],[696,392,99],[755,281,70]],
-  [[824,478,126],[913,331,132],[955,191,109]],
-  [[931,340,88],[1083,365,76],[1296,387,76]],
-  [[1024,456,104],[1030,584,77],[1164,606,78]],
-  [[483,493,95],[337,544,74],[179,564,68],[136,513,58]],
-  [[536,506,92],[489,598,77],[419,660,61]]
-]
 
 function courtyardGround(a,yard){
   const litter=surface('duff',{tint:0x8a9a91,repeat:11,normal:1.15})
+  for(const tex of [litter.map,litter.normalMap,litter.roughnessMap])
+    tex.repeat.set(11*yardSoil.width/3470,11*yardSoil.length/6280)
   a.surfaces.litter=litter
-  const lawn=new T.Mesh(new T.PlaneGeometry(yardSoil.width,yardSoil.length,97,174),litter)
+  const lawn=new T.Mesh(new T.PlaneGeometry(yardSoil.width,yardSoil.length,194,228),litter)
   lawn.name='Estate soil'
+  // Its subdivisions carry grass weights only. The underlying plane is flat.
+  lawn.userData.flatSoil=true
   lawn.rotation.x=-Math.PI/2
   lawn.position.set(yardSoil.x,-3,yardSoil.z);lawn.receiveShadow=true
   yard.add(lawn)
   const road=surface('pebbles',{normal:.86,tint:0xb9ab96})
-  const geo=new T.PlaneGeometry(1710,1800,190,200).rotateX(-Math.PI/2)
-  geo.translate(855,0,505/depth)
+  const geo=new T.PlaneGeometry(4200,2520,350,210).rotateX(-Math.PI/2)
+  geo.translate(2100,0,760)
   const {position:p,uv}=geo.attributes
-  const {sin,cos}=Math,{clamp,smoothstep}=T.MathUtils
-  const tracks=walks.flatMap(points=>points.slice(1).map(([u,v,s],i)=>{
-    const [x,y,r]=points[i],dx=u-x,dz=(v-y)/depth
-    return {x,z:y/depth,dx,dz,r,dr:s-r,lengthSq:dx*dx+dz*dz}
-  }))
+  const {sin,cos}=Math,{smoothstep}=T.MathUtils
   const wear=new T.BufferAttribute(new Float32Array(p.count*2),2)
   const leafUV=new T.BufferAttribute(new Float32Array(p.count*2),2)
   const {width,height}=lawn.geometry.parameters
-  function routeEdge(x,z){
-    let edge=-Infinity
-    for(const t of tracks){
-      const u=x-t.x,v=z-t.z,f=clamp((u*t.dx+v*t.dz)/t.lengthSq,0,1)
-      const dx=u-f*t.dx,dz=v-f*t.dz
-      edge=Math.max(edge,t.r+t.dr*f-Math.sqrt(dx*dx+dz*dz))
-    }
-    return edge
-  }
   yardGrass(lawn.geometry,litter,routeEdge)
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i),edge=routeEdge(x,z)
-    const swell=sin(.019*x+.012*z)*cos(.017*z-.009*x)
-    const ripple=sin(.056*x-.021*z)*cos(.068*z+.034*x)
-    const fringe=28*swell+16*ripple+7*sin(.14*x+.08*z)
-    const traffic=smoothstep(edge+fringe,-60,72)
-    const hollow=.48+.29*swell+.15*ripple+.14*sin(.033*x+.047*z)
+    const x=p.getX(i),z=p.getZ(i),{traffic,hollow}=trackWear(x,z)
     wear.setXY(i,traffic,hollow)
     // Sample the exact same patch of fallen leaves on both sides of the verge.
     leafUV.setXY(i,.5+(x-lawn.position.x)/width,.5-(z-lawn.position.z)/height)
@@ -109,11 +95,11 @@ function courtyardGround(a,yard){
 }
 
 function outhouse(a,yard){
-  const x=137,y=513,w=141,d=166,h=274
+  const {x,y,width:w,length:d,height:h,yaw}=privy
   const {beam,rod,shade}=a
   const base=ground(yard,x,y)
   base.name='Outhouse'
-  base.rotation.y=.46
+  base.rotation.y=yaw
   const barn=group(base)
   const dark=0x5f493c,oak=0xb59068
   shade(base,0,-d*.4,w*1.6,d*2)
@@ -146,6 +132,8 @@ function outhouse(a,yard){
   }
   beam(barn,'iron',0x544f4e,0,h+d*.19+6,-d*.5,w+34,6,9)
   const light=a.lamp(barn,-54,h-31,24,.64)
+  // Keep the old projected key so the player's manual light switch survives.
+  light.userData.id='lamp:1130:768:216'
   // A low, capped section continues the cutaway of the house. Do not
   // disclose occupants or change the real doorway, route or action point.
   const section=group(base)
@@ -177,31 +165,6 @@ function outhouse(a,yard){
   }
 }
 
-function pen(a,yard){
-  const {beam,rod}=a
-  const paddock=ground(yard,1350,267)
-  paddock.name='Paddock'
-  paddock.rotation.y=-.32
-  for(const s of [-1,1]){
-    const height=s>0?54:98
-    for(let i=-3;i<=3;i++)if(s<0||i%2)beam(paddock,'wood',0xb59874,s>0&&i===-1?-38:i*70,height/2,s*140,10,height,10)
-    for(let i=-1;i<=1;i++)beam(paddock,'wood',0x76614c,s*210,47,i*70,10,98,10)
-    for(const h of [17,41,68]){
-      if(s<0||h<50)beam(paddock,'wood',0xc7a67a,0,s>0?h*.77:h,140*s,421,6,5)
-      beam(paddock,'wood',0xa48a65,s*210,h,0,5,6,284)
-    }
-    beam(paddock,'wood',0x6f5440,175*s,99,-117,15,201,15)
-    rod(paddock,'wood',0xb89868,[s*175,154,-117],[s*175,200,-60],9)
-    if(s<0)for(let j=0;j<10;j++)beam(paddock,'wood',0x79523e,0,10+19*j,-146,390,18.7,8)
-  }
-  beam(paddock,'wood',0x977458,0,194,-66,426,12,14)
-  const roof=group(paddock,0,225,-215)
-  roof.rotation.x=.2
-  roofSlope(a,roof,438,166,10)
-  a.lamp(paddock,-171,147,-69,.94)
-  return livestock(a,paddock)
-}
-
 function boundary(a,yard){
   const {beam,rod,lamp,oval,shade}=a
   const frame=ground(yard,ironEntry.x,ironEntry.y)
@@ -227,31 +190,52 @@ function boundary(a,yard){
   return (t,open)=>{
     const step=Math.min(.18,Math.max(0,t-(last??t)))*4.5
     last=t
-    angle+=T.MathUtils.clamp((open?1.46:0)-angle,-step,step)
+    if(typeof open==='number')angle=open*1.46
+    else angle+=T.MathUtils.clamp((open?1.46:0)-angle,-step,step)
     for(const {leaf,s} of hinges)leaf.rotation.y=-s*angle
   }
 }
 export function courtyard(a,yard){
   a.surfaces.road=courtyardGround(a,yard)
+  a.surfaces.apron=wellApron(yard)
   a.surfaces.straw=straw()
   a.surfaces.paintedSiding=finishSurface('paint')
-  verge(a,yard)
-  buildBarn(a,yard)
+  const rack=verge(a,yard)
+  a.farmElms=farmElms(a,yard,farmTrees)
+  farmMeadow(a,yard)
+  const barn=buildBarn(a,yard)
+  const hatch=buildSilo(a,yard)
   const privy=outhouse(a,yard)
   const animals=pen(a,yard),gate=boundary(a,yard)
-  orchard(a,yard)
+  const crops=orchard(a,yard)
   const foothills=group(yard,valleyOffset,0,0)
   foothills.name='Foothills'
-  hills(a,foothills)
+  hills(a,foothills,yard)
   const flow=valley(a,foothills,yard),chop=woodlot(a,yard),fish=fishing(a,yard)
-  return (t,life,open,hero,nearRiver=true,scale=0)=>{
+  const axe=fieldAxe(a,yard),fall=treeFall(a,yard)
+  return (t,life,open,hero,nearRiver=true,scale=0,exterior=false)=>{
+    const action=hero?.active
+    const reach=action?.started&&action.farmFixture?Math.min(1,hero.phase/action.duration):0
+    const lift=Math.min(1,Math.max(0,(reach-.25)*5),Math.max(0,(.93-reach)*5))
+    const amount=lift*lift*(3-2*lift)
+    const silo=action?.farmFixture==='siloHatch'
+    hatch(silo?amount:0,silo?action.homeReach:null)
+    rack(life,action,amount)
+    const hidden=action?.started&&action.treePick&&hero.phase>=action.duration*.64?action.treePick.fruitId:null
+    crops(life,life.plan?.day??1,hidden)
+    axe(life,hero)
+    fall(t,life,hero)
     const plan=life.plan
-    const progress=hero?.active?.chore==='split'?hero.phase/hero.active.duration:null
+    const progress=action?.chore==='split'&&!action.tree?hero.phase/hero.active.duration:null
     if(nearRiver){
       flow(t);chop(t,progress,!!plan.chores?.split)
     }
     fish(t,hero,life,nearRiver)
-    privy(plan.using,hero?.zone==='hall')
-    animals(t);gate(t,open)
+    privy(plan.using,!exterior&&hero?.zone==='hall')
+    barn(hero,doorAmount(life,'barn'),hero?barnOffset(hero)[1]:0,{
+      ...barnSupply(life,plan.day??1,hero),wood:!plan.chores?.wood,
+      parcel:!!life.parcel,fieldaxe:!life.timber?.axe
+    })
+    animals(t,life,action,reach);gate(t,open)
   }
 }

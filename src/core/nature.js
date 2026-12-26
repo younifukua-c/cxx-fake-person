@@ -3,7 +3,8 @@ import {clamp,condition} from './provisions.js'
 import {skills} from './skills.js'
 
 export const attributes={strength:'力量',pace:'步速',hearing:'听觉',sight:'视距',field:'视野宽度',alert:'警觉',warmth:'亲和'}
-export const motives={family:'重视家人',caution:'谨慎',willpower:'毅力',talk:'健谈',morality:'道德感'}
+export const motives={family:'重视家人',caution:'谨慎',willpower:'毅力',talk:'健谈',morality:'道德感',honesty:'诚实',politeness:'礼貌'}
+export const proportions={height:{label:'身高比例',min:92,max:108},frameWidth:{label:'体宽比例',min:91,max:109}}
 export const careers={
   none:{label:'无职业经历',bonus:{}},
   hunter:{label:'猎人',bonus:{strength:24,pace:7,hearing:24,sight:19,field:22,alert:26},skills:{tracking:2,firearms:2}},
@@ -14,21 +15,32 @@ export const careers={
 const aging={strength:-15,pace:-19,hearing:-14,sight:-8,field:-7,alert:-10,warmth:16}
 export const phases=age=>age>=60?'长者':age>=40?'中年':age>=18?'青壮年':age>=14?'少年':'儿童'
 export const realName=p=>p.identity.job==='keeper'?p.identity.name:p.identity.title
-export function buildNature(base,edit={}){
+export function buildNature(base,edit={},random=()=>.5){
   const entry=base.life||{}
   const age=Math.min(95,Math.max(8,Math.round(edit.age??base.identity.age)))
   const career=Object.hasOwn(careers,edit.career)?edit.career:(entry.career||'none')
   const job=careers[career],experience=Math.min(1.4,Math.max(0,(age-40)/24))
   const result={age,career,stage:phases(age),ties:entry.ties||{},parts:{},skills:{...base.skills}}
   result.tread=clamp(edit.tread??base.animation?.tread??50)
-  for(const k in motives)result[k]=clamp(edit[k]??entry[k]??50)
+  result.laziness=clamp(edit.laziness??entry.laziness??(base.personality?.drives?.laziness??0)*100)
+  for(const [key,{min,max}] of Object.entries(proportions)){
+    if(Number.isFinite(edit[key]))result[key]=Math.max(min,Math.min(max,Math.round(edit[key])))
+  }
+  const score=(key,low,span)=>Math.round(low+span*random('profile-value',key))
+  result.iq=Math.max(50,Math.min(150,Math.round(edit.iq??entry.iq??score('iq',78,48))))
+  result.looks=clamp(edit.looks??entry.looks??score('looks',24,72))
+  const social={honesty:score('honesty',32,64),politeness:score('politeness',18,78)}
+  for(const k in motives)result[k]=clamp(edit[k]??entry[k]??social[k]??50)
   for(const k in attributes){
     const years=Math.round(aging[k]*experience)
     const training=job.bonus[k]||0
     const temperament=k==='alert'?Math.round((result.caution-50)*.25):0
-    const offset=Math.max(-50,Math.min(50,edit[k]||0))
+    // Save an adjustment relative to age and training. The final ability
+    // must still be able to reach either end of the 0–100 scale.
+    const basePoints=50+years+training+temperament
+    const offset=clamp(basePoints+(edit[k]||0))-basePoints
     result.parts[k]={years,training,temperament,offset}
-    result[k]=clamp(50+years+training+temperament+offset)
+    result[k]=basePoints+offset
   }
   for(const [k,n] of Object.entries(job.skills||{}))result.skills[k]=Math.max(result.skills[k]||0,n)
   for(const k of Object.keys(skills)){
@@ -41,7 +53,11 @@ export function buildNature(base,edit={}){
 }
 export function applyNature(p,stats){
   const base=profiles[p.profileId]
-  const n=p.nature=buildNature(base,stats.tuning)
+  const previous=p.nature
+  const n=p.nature=buildNature(base,stats.tuning,p.random)
+  if(n.height!=null||previous?.height!=null)p.height=base.appearance.height*(n.height??100)/100
+  if(n.frameWidth!=null)p.frameWidth=n.frameWidth/100
+  else if(previous?.frameWidth!=null)delete p.frameWidth
   p.profile={...base,identity:{...base.identity,age:n.age},skills:n.skills,
     personality:{...base.personality,drives:{...base.personality.drives,caution:n.caution/100,protect:n.family/100}}}
   stats.skills=n.skills
@@ -49,6 +65,7 @@ export function applyNature(p,stats){
   stats.strength=n.strength
   stats.hearing=n.hearing
   stats.courage=n.family/100
+  if(stats.clothing)p.clothing=stats.clothing
   p.condition=condition(stats)
   p.offsets.response=(.25/base.personality.tempo+p.effect.reaction)*(1.5-n.alert/100)
   return n

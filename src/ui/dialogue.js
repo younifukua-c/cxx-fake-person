@@ -1,16 +1,21 @@
-import {caption,msg,promptFor,localize} from '../languages.js'
+import {caption,msg,promptFor,localize,previousLine} from '../languages.js'
+import {recall} from './spoken.js'
 import {btn,heading} from './controls.js'
+
+const printed=(p,key,value)=>localize(p.profileId,key,msg('house.'+key+'.'+value,value))
 
 export function displayName(p){
   const {asked}=p.memory.state
-  return p.id==='gu'&&(asked.has('work')||asked.has('sign'))?localize(p.profileId,'title',p.title):msg('person.'+p.profileId,p.name)
+  return p.id==='gu'&&(asked.has('work')||asked.has('sign'))?printed(p,'title',p.title):msg('person.'+p.profileId,p.name)
 }
 
 export function papers(p){
   const {identity,documents}=p.profile
   const date=p.memory.history.find(item=>item.topic==='sign')?.date||documents.date
-  return {title:localize(p.profileId,'issuer',documents.issuer)+msg('pass'),text:localize(p.profileId,'title',identity.title)+'　'+identity.age+msg('age')+localize(p.profileId,'occupation',documents.occupation)+
-    msg('booking')+date}
+  const stamp=date.replace(/^(\d+) 年 (\d+) 月 (\d+) 日$/, (original,year,month,day)=>
+    msg('house.date',original).replace('{year}',year).replace('{month}',month.padStart(2,'0')).replace('{day}',day.padStart(2,'0')))
+  return {title:printed(p,'issuer',documents.issuer)+msg('pass'),text:printed(p,'title',identity.title)+'　'+identity.age+msg('age')+printed(p,'occupation',documents.occupation)+
+    msg('booking')+stamp}
 }
 
 export function conversation(tab,p,hasKey,memories=[]){
@@ -23,9 +28,11 @@ export function conversation(tab,p,hasKey,memories=[]){
     // never unlock scripted questions or change the visitor's patience.
     for(const entry of memories){
       if(entry.kind!=='received'||entry.about!==p.id||!entry.dialogue)continue
-      const {question,answer}=entry.dialogue
+      const {question,answer,questionKey}=entry.dialogue
       const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-      contents+='<p><small>'+escape(question)+'</small><br>'+escape(answer)+'</p>'
+      const asked=questionKey?msg(questionKey,question):previousLine(question)
+      const said=entry.lineKey?msg(entry.lineKey,answer):recall(answer)
+      contents+='<p><small>'+escape(asked)+'</small><br>'+escape(said)+'</p>'
     }
   }
   if(tab==='notes')contents+=memory.history.slice().reverse().map(line=>

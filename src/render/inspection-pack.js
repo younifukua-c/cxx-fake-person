@@ -1,11 +1,23 @@
 import * as T from '/three/three.module.js'
 import {joint,mesh,topology,seam,form} from './sculpt.js'
+import {packHandle} from './pack-handle.js'
+
+// Seam centre on the front panel of gu-turn, in the 627-unit tailoring
+// atlas. The olive shoulder belt is woven into this panel's texture.
+export function satchelBelt(uv){
+  if(!uv)return false
+  const row=627*(1-uv.y)
+  if(row<123||row>239)return false
+  const centre=row<164?123+(164-row)*.65:123-(row-164)*.80
+  return Math.abs(uv.x*627-centre)<8
+}
 
 // Match the leather flap and stamped disc to the back of the olive outfit.
 export function satchel(pack,map){
   pack.clear()
   pack.position.set(-74,9,-107)
   pack.rotation.set(-.025,-2.87,.13)
+  packHandle(pack,false)
   const hide=new T.MeshStandardMaterial({map,roughness:.83,side:T.DoubleSide})
   const pouch=form(pack,hide,[[-78,44,9],[-74,58,22],[-64,65,27],[-42,68,32],
     [-17,66,30],[9,68,35],[36,65,34],[53,62,26],[60,55,17],[62,46,12]],.042,56)
@@ -74,6 +86,27 @@ export function fieldPack(pack){
   if(!roll)return
   for(const piece of [...roll.children])if(piece.isGroup)roll.remove(piece)
   const cloth=new T.MeshStandardMaterial({color:0x443b2b,roughness:.94,side:T.DoubleSide})
+  // Weave in bedroll space so the fibres and border travel with the bag.
+  // Fade subpixel yarn at a distance to avoid shimmer while it swings.
+  cloth.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 rollPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n rollPoint=position;')
+    shader.fragmentShader='varying vec3 rollPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float across=rollPoint.y+.28*sin(rollPoint.x*.27);
+      float around=atan(rollPoint.x,rollPoint.z)*51.;
+      vec2 thread=vec2(across,around);
+      float detail=1.-smoothstep(.6,2.1,length(fwidth(thread)));
+      float nap=fract(sin(dot(floor(thread*1.9),vec2(47.1,53.73)))*13829.);
+      float rib=.5+.5*cos(around*2.7+sin(across*2.1));
+      float slub=.07*sin(around*.58)+.05*sin(across*1.2+around*.32);
+      float stripe=abs(abs(across)-60.);
+      float hem=1.-smoothstep(2.1,3.,stripe);
+      hem+=.65*(1.-smoothstep(.5,1.6,abs(stripe-6.)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.136,.064),hem*.72);
+      diffuseColor.rgb*=1.+slub+detail*(.52*(nap-.5)+.4*(rib-.5));
+    `)
+  }
   const wool=roll.children[0]
   wool.material=cloth
   const p=wool.geometry.attributes.position

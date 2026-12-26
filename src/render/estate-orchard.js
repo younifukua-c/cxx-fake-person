@@ -1,132 +1,15 @@
 import * as T from '/three/three.module.js'
-import {orchardTrees,orchardCart} from '../core/orchard.js'
+import {orchardCart} from '../core/orchard.js'
+import {orchardFloor,orchardPaths} from '../core/orchard-floor.js'
+import {attachPlant} from './plant-stands.js'
 import {depth,ground,group,v} from './estate-craft.js'
+import {orchardCrown,geometry,offset} from './orchard-wood.js'
+import {surface} from './estate-surfaces.js'
 import {noise} from './garden-craft.js'
 import {appleForm,fruitSkin} from './estate-fruit.js'
 
 const {sin,cos,PI}=Math
 const soil=-3,oak=0x936343,grey=0x645d4f,iron=0x423c33
-const offset=(o,t,r,h)=>v(o.x+r*sin(t),o.y+h,o.z+r*cos(t))
-
-function geometry(xyz,uv,index){
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setIndex(index)
-  geo.computeVertexNormals()
-  return geo
-}
-
-// A single continuous strip around each limb. Transporting the cross section
-// along the bend keeps the grain aligned from the root flare to the last shoot.
-function limbs(){
-  const xyz=[],uv=[],index=[]
-  function grow(path,widths,n){
-    let normal=v(1,0,0),length=0
-    const grain=(xyz.length*.1357)%1
-    for(let j=0;j<path.length;j++){
-      const p=path[j],prev=path[j-1]??p
-      const t=(path[j+1]??p).clone().sub(prev).normalize()
-      if(Math.abs(t.dot(normal))>.98)normal=v(0,1,0)
-      const binormal=t.clone().cross(normal).normalize()
-      normal=binormal.clone().cross(t)
-      length+=p.distanceTo(prev)
-      for(let k=0;k<=n;k++){
-        const angle=2*PI*k/n
-        const radius=widths[j]*(1+.095*cos(angle*3+j*.33)+.052*sin(angle*5))
-        const b=p.clone().addScaledVector(normal,radius*cos(angle)).addScaledVector(binormal,radius*sin(angle))
-        const i=xyz.length/3
-        xyz.push(b.x,b.y,b.z)
-        uv.push(grain+.12*k/n,length/117)
-        if(j&&k)index.push(i-n-2,i-n-1,i-1,i-1,i-n-1,i)
-      }
-    }
-  }
-  return {grow,mesh:()=>geometry(xyz,uv,index)}
-}
-
-function orchardCrown(a,grove){
-  const {piece,shade,surfaces}=a
-  surfaces.pome=fruitSkin()
-  surfaces.pipLeaf=new T.MeshStandardMaterial({
-    map:a.tile('leaf'),roughness:.67,side:T.DoubleSide
-  })
-  // A raised midrib, downturned tip and asymmetric shoulders per leaf.
-  const leaf=geometry([0,0,0, -.44,.14,.33, 0,.21,.33, .47,.09,.33,
-    -.37,.19,.68, 0,.23,.68, .34,.12,.68, .07,-.04,1],
-    [.5,0, 0,.33, .5,.33, 1,.33, .06,.68, .5,.68, .94,.68, .5,1],
-    [0,1,2,0,2,3, 1,4,2,4,5,2, 2,5,3,5,6,3, 4,7,5,5,7,6])
-  const apple=appleForm()
-  function fruit(p,size,tint,parent=grove){
-    piece(parent,apple,'pome',tint,p.x,p.y,p.z,size,size,size,.11,(p.z+p.x)*.34,-.09)
-  }
-  function tree(x,y,i){
-    const r=noise(3542+i*89),trunk=limbs()
-    const base=v(x,soil,y/depth)
-    const scale=.91+r()*.19,angle=r()*2*PI
-    const bark=0x916b4c
-    const hue=i%3===1?0xcba043:0xb94023
-    const greens=[0xb6d19c,0xb9c68e,0xd9bd73,0x8cad8b,0xe5d88a]
-    const spine=[base.clone().add(v(0,-4,0))]
-    for(let j=0;j<6;j++)spine.push(offset(base,angle+j*.52,2+j*3,scale*[9,56,112,155,184,216][j]))
-    trunk.grow(spine,[22,16,12.6,11.7,9,6,2.4],12)
-    for(let j=0;j<6;j++){
-      const t=angle+j*PI/3
-      trunk.grow([spine[1],offset(base,t,21,4),offset(base,t+.1,35,1),offset(base,t-.07,52,-2)],
-        [9,6.5,3,1],6)
-    }
-    for(let j=0;j<7;j++){
-      const t=angle+j*2.4+r()*.26,stem=spine[3+Math.floor(j/2)]
-      const span=scale*(91+r()*18-j*6)
-      const height=scale*(39+j*6+r()*22)
-      const bend=(r()-.5)*.65
-      const arm=[stem,offset(stem,t,span*.21,height*.42),offset(stem,t+bend*.6,span*.49,height*.62),
-        offset(stem,t+bend,span*.81,height*.7),offset(stem,t+bend*.8,span,height)]
-      trunk.grow(arm,[8.4-j*.45,6,5.1,3.7,2],7)
-      for(let k=0;k<4;k++){
-        const point=arm[k+1]
-        const way=t+(k%2?-1:1)*(.53+r()*.98)
-        const fork=offset(point,way,16+r()*9,21+r()*11)
-        const end=offset(fork,way+.36,18,8+r()*22)
-        trunk.grow([point,fork,end],[3.6,2.3,1],5)
-        if(k===(j%4)||k===(j+2)%4){
-          const size=5.2+r()*2.8
-          const drop=offset(fork,way,4,-size-4)
-          trunk.grow([fork,drop],[.72,.44],4)
-          fruit(drop,size,new T.Color(hue).multiplyScalar(.73+r()*.69))
-        }
-        for(let l=0;l<3;l++){
-          const start=l===0?fork:end
-          const yaw=way+l*2.16+r()*.48
-          const tip=offset(start,yaw,19+r()*18,28*r()-8)
-          trunk.grow([start,tip],[1.2,.37],4)
-          for(let m=0;m<8;m++){
-            const origin=start.clone().lerp(tip,(m+1)/8)
-            const s=scale*(21+r()*13)
-            const tilt=(m%2?1:-1)*(.45+r()*1.1)
-            const color=new T.Color(greens[Math.floor(r()*greens.length)])
-            color.multiplyScalar(.68+r()*.64+j*.056)
-            piece(grove,leaf,'pipLeaf',color,origin.x,origin.y,origin.z,
-              s*.59,s,s,r()*.99-.45,yaw+tilt,r()*1.2-.6)
-          }
-        }
-      }
-    }
-    piece(grove,trunk.mesh(),'bark',new T.Color(bark).multiplyScalar(2.24),0,0,0,1,1,1)
-    shade(grove,x,base.z,174,145,soil+.65)
-    for(let j=0;j<4;j++)fruit(offset(base,angle+j*2.37,35+r()*62,4.4),5.2,j?0x9e4724:hue)
-  }
-  orchardTrees.forEach(([x,y],i)=>tree(x,y,i))
-  for(let i=0;i<orchardTrees.length;i++){
-    const [x,y]=orchardTrees[i],r=noise(732+i)
-    for(let j=0;j<27;j++){
-      const b=offset(v(x,soil+.48,y/depth),r()*2*PI,29+r()*105,0)
-      const size=11+r()*12
-      piece(grove,leaf,'pipLeaf',j%3?0xd89953:0xb46c38,b.x,b.y,b.z,size*.64,size*.37,size,.01,r()*6.28)
-    }
-  }
-  return fruit
-}
 
 function splitRails(a,grove){
   const {beam}=a
@@ -208,35 +91,46 @@ function barrow(a,yard,fruit){
   for(let i=0;i<9;i++)rod(p,'iron',grey,[27+i*3.75,6,-17],[27+i*3.75,1,-8],1.4)
 }
 
-// Both tracks share the existing farm soil scan. Rounded wheel ruts, wavering
-// verges and buried outer edges are actual elevation changes in the mesh.
+// A worn route from the back door splits around the wheelbarrow. The
+// ruts, grass islands and loose stones follow the same two centre lines.
+const paths=orchardPaths.map(pts=>new T.CatmullRomCurve3(pts.map(([x,y])=>v(x,0,y/depth))))
+function rutPoint(path,t,side){
+  const p=path.getPoint(t),d=path.getTangent(t)
+  return [p.x+side*d.z,p.z-side*d.x]
+}
 function tracks(a,p){
   const r=noise(451)
-  const xyz=[],uv=[],index=[]
-  for(const east of [false,true]){
+  const xyz=[],uv=[],index=[],colors=[]
+  const {smoothstep}=T.MathUtils
+  for(const [turn,path] of paths.entries()){
     for(let i=0;i<=100;i++){
-      const t=i/100,bend=sin(7*t)*16+sin(13*t)*6
-      const width=68+sin(t*19)*8+cos(t*41)*5
+      const t=i/100,bend=sin(7*t)*7+sin(23*t)*3
+      const width=(turn?53:69)+sin(t*19)*8+cos(t*41)*5
       for(let j=0;j<=16;j++){
         const s=j/8-1,b=Math.abs(s)
-        const side=s*width+(r()-.5)*b*5+bend
-        const x=east?-876+t*1277:-415+side
-        const z=east?1184/depth+side:(940+t*655)/depth
-        const rut=Math.exp(-((b-.48)**2)*107)
-        const rise=(east?1.69:2.23)-rut*.68+.35*sin(x*.082+z*.043)+r()*.38
-        const wane=3.7*T.MathUtils.smoothstep(b,.68,1)+4*T.MathUtils.smoothstep(t,.955,1)
-        const h=soil+rise-wane-(east?4*T.MathUtils.smoothstep(1-t,.95,1):0)
+        const side=s*width+(r()-.5)*b*9+bend
+        const [x,z]=rutPoint(path,t,side)
+        const rut=Math.exp(-((b-.48)**2)*54)
+        const rise=(turn?1.29:1.79)-rut*.58+.2*sin(x*.082+z*.043)+r()*.32
+        const fade=(1-smoothstep(b,.46,1))*smoothstep(t,0,.1)*(1-smoothstep(t,.88,1))
+        const worn=(.35+.4*rut+.23*r())*fade
         const n=xyz.length/3
-        xyz.push(x,h,z)
-        uv.push(x/260,z/260)
-        if(i&&j){
-          if(east)index.push(n-18,n-17,n-1,n-1,n-17,n)
-          else index.push(n-18,n-1,n-17,n-17,n-1,n)
-        }
+        xyz.push(x,soil+rise,z)
+        colors.push(1,.91,.74,worn)
+        uv.push(x/236,z/236)
+        if(i&&j)index.push(n-18,n-1,n-17,n-17,n-1,n)
       }
     }
   }
-  a.piece(p,geometry(xyz,uv,index),'earth',0xe7d0b1,0,0,0,1,1,1)
+  const geo=geometry(xyz,uv,index)
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,4))
+  const material=surface('scree',{normal:.73,rough:.93,tint:0xbaa687})
+  material.vertexColors=material.transparent=true
+  material.depthWrite=false
+  const ruts=new T.Mesh(geo,material)
+  ruts.name='Orchard paths'
+  ruts.receiveShadow=true
+  p.add(ruts)
 }
 
 function grassClump(r){
@@ -259,9 +153,9 @@ function grassClump(r){
   return geometry(xyz,uv,index)
 }
 
-function meadow(a,p){
-  const r=noise(477),{piece}=a
-  const tufts=[grassClump(r),grassClump(r),grassClump(r)]
+function meadow(a,p,yard){
+  const forms=noise(477),{piece}=a
+  const tufts=[grassClump(forms),grassClump(forms),grassClump(forms)]
   const pebble=new T.IcosahedronGeometry(1,0)
   const pollen=new T.OctahedronGeometry(1)
   const stalk=new T.CylinderGeometry(.31,.5,1,4,1,true)
@@ -269,48 +163,33 @@ function meadow(a,p){
     [.5,0,0,.6,1,.6,0,1,1,1],[0,1,2,1,3,2,2,3,4])
   const greens=[0x51673d,0x697340,0x788245,0x9c894e,0x6c7d4a]
   const blooms=[0xd19437,0xe6d59e,0xa189b2]
-  for(let j=0;j<42;j++){
-    let x,z
-    if(j<9){
-      const [u,w]=orchardTrees[j]
-      x=u+24
-      z=w/depth-11
-    }else if(j<20){
-      x=-872+(j-9)*118
-      z=1630/depth-17
-    }else if(j<31){
-      x=j%2?-865:358
-      z=(974+(j-20)*59)/depth
-    }else{
-      x=-415+(j%2?1:-1)*(75+r()*56)
-      z=(990+(j-31)*55)/depth
-    }
-    for(let i=0;i<10;i++){
-      const u=x+r()*68-34,w=z+r()*84-42
-      const size=14+r()*28
-      piece(p,tufts[i%3],'foliage',greens[Math.floor(r()*5)],u,soil-1,w,size,size,size,0,r()*6.28)
-      if(i>2)continue
-      const h=size*.75+r()*16
-      piece(p,stalk,'foliage',0x47552a,u,soil+h/2,w,1,h,1)
-      piece(p,pollen,'matte',0xd0902e,u,soil+h+.4,w,1.45,1.25,1.45)
-      for(let f=0;f<5;f++)piece(p,petal,'foliage',blooms[j%3],u,soil+h,w,1,1,1,
-        r()*.48-.35,f*PI*.4,.2)
-    }
-  }
+  const r=orchardFloor((plant,k,hue,size,tint,yaw,petals)=>{
+    const {x,y,height:h}=plant,z=y/depth
+    const bind=m=>attachPlant(yard,plant,m,soil)
+    bind(piece(p,tufts[k],'foliage',greens[tint],x,soil-1,z,size,size,size,0,yaw))
+    if(!petals)return
+    bind(piece(p,stalk,'foliage',0x47552a,x,soil+h/2,z,1,h,1))
+    bind(piece(p,pollen,'matte',0xd0902e,x,soil+h+.4,z,1.45,1.25,1.45))
+    petals.forEach((angle,f)=>bind(piece(p,petal,'foliage',blooms[hue],x,soil+h,z,1,1,1,angle,f*PI*.4,.2)))
+  })
   for(let i=0;i<120;i++){
     const size=1+r()*6,side=(i%2?1:-1)*(59+r()*27)
-    const x=i<60?-415+side:-830+r()*1195
-    const z=i<60?(975+r()*597)/depth:1184/depth+side
+    const [x,z]=rutPoint(paths[i%2],r(),side)
     piece(p,pebble,'slate',i%3?0x6d6557:0x8a7c64,x,soil+.3,z,size,size*.51,size*.83,.3,r()*6)
   }
 }
 
 export function orchard(a,yard){
   const p=group(yard)
-  p.name='Apple orchard'
+  p.name='Family orchard'
   tracks(a,p)
   splitRails(a,p)
-  const fruit=orchardCrown(a,p)
-  barrow(a,yard,fruit)
-  meadow(a,p)
+  a.surfaces.pome=fruitSkin()
+  const apple=appleForm(),update=orchardCrown(a,p,apple,soil)
+  barrow(a,yard,(point,size,tint,parent)=>{
+    a.piece(parent,apple,'pome',tint,...point,size,size,size,.11,(point.z+point.x)*.34,-.09)
+  })
+  meadow(a,p,yard)
+  update({},1)
+  return update
 }

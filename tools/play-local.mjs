@@ -6,10 +6,17 @@ import {fileURLToPath} from 'node:url'
 
 const url='http://127.0.0.1:2050/'
 const probeOnly=process.argv.includes('--check')
-async function ready(){
+// Both names and languages share the same playable page. Other entry points
+// (including the studio and save transfer) may also display the game's name.
+export async function ready(request=fetch){
   try{
-    const result=await fetch(url,{signal:AbortSignal.timeout(4000),redirect:'error'})
-    if(!result.ok||!(await result.text()).includes('雾松庄园'))throw Error('2050 端口正在运行其他服务，已保留原进程。')
+    const result=await request(url,{signal:AbortSignal.timeout(4000),redirect:'error'})
+    const html=result.ok&&/^text\/html(?:;|$)/i.test(result.headers.get('content-type'))?
+      (await result.text()).replace(/<!--[\s\S]*?-->/g,''):''
+    if(!html.includes('<main id="game">')||!html.includes('<canvas id="stage"')||
+      !html.includes('<script type="module" src="/src/vigil.js"></script>')){
+      throw Error('2050 端口正在运行其他服务，已保留原进程。')
+    }
     return true
   }catch(e){
     if(e.cause?.code==='ECONNREFUSED')return false
@@ -31,7 +38,9 @@ async function play(){
     if(!await ready()){host.kill();throw Error('游戏服务未就绪。')}
     console.log('游戏运行期间请保留这个窗口。退出游戏后可关闭。')
   }
-  console.log('雾松庄园  '+url)
+  console.log('共生  '+url)
   if(!probeOnly)await once(spawn('explorer.exe',[url],{windowsHide:true,stdio:'ignore'}),'spawn')
 }
-play().catch(e=>{console.error(e.message);process.exitCode=1})
+if(import.meta.main??(process.argv[1]===fileURLToPath(import.meta.url))){
+  play().catch(e=>{console.error(e.message);process.exitCode=1})
+}

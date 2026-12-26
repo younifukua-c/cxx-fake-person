@@ -1,21 +1,22 @@
 // A column of rising, spreading wisps. The simulation supplies intensity;
 // phase only moves the air and never determines the temperature of the food.
-export function vapor(c,x,y,t,level,size=1){
+export function vapor(c,x,y,t,level,size=1,speed=0){
   if(!(level>.015))return
   c.save()
   c.translate(x,y);c.scale(size,size)
   const alpha=c.globalAlpha
+  const pull=speed*.5
   c.globalCompositeOperation='screen'
   for(let i=0;i<3;i++){
     const phase=i*2.47
     for(let j=0;j<12;j++){
-      const age=(j/12+t*(.43+i*.048)+i*.39)%1
+      const age=(j/12+t*(.43+i*.048+speed*.17)+i*.39)%1
       const v=age*(.56+.44*level)
       const wave=phase+age*6.7-t*1.9
-      const u=(i-1)*7+v*10*Math.sin(wave)+v*v*10*Math.sin(t*.66+phase)
-      const h=-70*v
-      const r=4+v*(11+3*Math.sin(wave))
-      const a=alpha*level*(1-age)**1.05*Math.min(1,age*18)*(.43+.13*Math.cos(wave))
+      const u=((i-1)*7+v*10*Math.sin(wave)+v*v*10*Math.sin(t*.66+phase))*(1-pull*v)
+      const h=-(70-30*pull)*v
+      const r=4+v*(11+3*Math.sin(wave))*(1-.72*pull)
+      const a=alpha*level*(1-age)**(1.05+pull)*Math.min(1,age*18)*(.43+.13*Math.cos(wave))
       const mist=c.createRadialGradient(u,h,0,u,h,r)
       mist.addColorStop(0,'#f8f5ea');mist.addColorStop(.46,'#f3f3e679');mist.addColorStop(1,'#f8f7e000')
       c.globalAlpha=a;c.fillStyle=mist
@@ -72,7 +73,7 @@ export function kitchenLayer(c,heat,t,people,print){
       c.fillStyle=g;c.fillRect(648,156,60,60)
     }
   }
-  vapor(c,678,161,t,hot,1.22)
+  vapor(c,678,161,t,hot,1.22,heat?.extraction)
   // Two colour-coded pairs are hung beside the folded cloth.
   c.save();c.translate(738,128);c.rotate(-.06)
   c.fillStyle='#402514';c.fillRect(-8,-2,55,4)

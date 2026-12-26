@@ -9,6 +9,7 @@ import {execFileSync} from 'node:child_process'
 import {homedir} from 'node:os'
 import {castKeys,study} from '../portrait-studio/portraits.js'
 import {renderAsset} from '../portrait-studio/game-assets.mjs'
+import {checkLocales} from '../tools/check-locales.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const version='45.2.3'
@@ -41,7 +42,7 @@ async function sources(){
       // Cabin and the first-night prototype are separate applications.
       if(/^cabin(?:[-.]|$)/.test(basename(relative)))continue
       if(folder==='public'){
-        if(!/^(?:index\.html|transfer\.html|[\w-]+\.(?:svg|css)|art\/[\w./-]+\.(?:json|webp|png|glb)|sound\/[\w-]+\.mp3)$/.test(relative))continue
+        if(!/^(?:index\.html|transfer\.html|[\w-]+\.(?:svg|css)|fonts\/[\w-]+\.css|art\/[\w./-]+\.(?:json|webp|png|glb)|sound\/[\w-]+\.mp3)$/.test(relative))continue
         if(['game.css','reception.css'].includes(relative))continue
         include('/'+relative,'public/'+relative)
       }else if(/^(?:(?:(?:core|ui|render)\/)?[\w-]+\.js|stories\/[\w-]+\.json)$/.test(relative)){
@@ -76,9 +77,16 @@ async function sources(){
 }
 
 async function pack(folder){
+  const issues=checkLocales()
+  if(issues.length)throw Error(issues.join('\n'))
   const files=await sources()
+  const manifest='/src/stories/locales.json'
+  if(!files.has(manifest))throw Error('Missing runtime entry '+manifest)
+  const {languages}=JSON.parse(await readFile(files.get(manifest),'utf8'))
+  const localeFiles=languages.flatMap(({id,sections=[]})=>
+    ['locale',...sections].map(name=>'/src/stories/'+name+'-'+id+'.json'))
   for(const entry of ['/index.html','/transfer.html','/src/vigil.js','/src/render/mesh-buffer.js',
-    '/src/ui/save-exchange.js','/src/ui/save-transfer.js','/src/stories/locale-en-US.json','/src/stories/locale-zh-CN.json']){
+    '/src/ui/save-exchange.js','/src/ui/save-transfer.js','/src/languages.js',...localeFiles]){
     if(!files.has(entry))throw Error('Missing runtime entry '+entry)
   }
   const index={}

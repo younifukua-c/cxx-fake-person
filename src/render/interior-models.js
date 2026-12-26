@@ -1,4 +1,6 @@
 import * as T from '/three/three.module.js'
+import {kitchenLayout} from '../core/kitchen-layout.js'
+import {depth} from '../core/country-space.js'
 import {joint,oval,seam,mesh} from './sculpt.js'
 import {appleForm,fruitSkin} from './estate-fruit.js'
 import {finish,block,turned,ring,drape,contact} from './interior-craft.js'
@@ -6,6 +8,7 @@ import {upholstered} from './upholstery.js'
 import {armchairHide,armchairSeams} from './hearth-chair.js'
 import {diningChair} from './dining-chair.js'
 import {soupBowl,kettle,kitchenRack,pantryTin} from './tableware.js'
+import {diningTable as table} from './dining-layout.js'
 
 const oak=finish('oak',0xaa6338),walnut=finish('oak',0x713d29),dark=finish('oak',0x482315)
 const cherry=finish('oak',0x904522),honey=finish('oak',0xd18b52)
@@ -60,19 +63,20 @@ function book(parent,x,y,z,angle,open=false){
   }
 }
 
-function plankTop(parent,w,d,h,apron=13){
+function plankTop(parent,w,d,h,apron=13,inset=0){
   const top=joint(parent,0,h,0)
   block(top,dark,0,-7,0,w-2,6,d-2,2)
   for(let i=0;i<5;i++){
     const board=block(top,i%2?oak:cherry,0,-2.6,(i-2)*d/5,w,5.2,d/5,1)
     board.rotation.y=i%2?Math.PI:0
   }
+  const frameW=w-2*inset,frameD=d-2*inset
   for(const s of sides){
-    block(top,walnut,0,-7.5-apron*.5,s*(d/2-8),w-14,apron,5)
-    block(top,walnut,s*(w/2-8),-7.5-apron*.5,0,5,apron,d-14)
-    block(top,oak,0,-5-apron,s*(d/2-6),w-16,1.5,2,.5)
+    block(top,walnut,0,-7.5-apron*.5,s*(frameD/2-8),frameW-14,apron,5)
+    block(top,walnut,s*(frameW/2-8),-7.5-apron*.5,0,5,apron,frameD-14)
+    block(top,oak,0,-5-apron,s*(frameD/2-6),frameW-16,1.5,2,.5)
     for(const q of sides){
-      const foot=joint(parent,s*(w/2-10),0,q*(d/2-10))
+      const foot=joint(parent,s*(frameW/2-10),0,q*(frameD/2-10))
       contact(foot,0,0,0,16,16)
       turned(foot,walnut,0,0,0,[[0,0],[5,0],[6,3],[4,6],[3,h*.5],[6,h*.58],[5,h*.64],[5,h-10]])
       ring(foot,brass,0,4,0,5,.7)
@@ -100,21 +104,20 @@ function bouquet(table){
   }
 }
 
-const table={x:6,z:9,yaw:.36}
 function dining(parent){
   const base=joint(parent,table.x,0,table.z)
   base.rotation.y=table.yaw
-  // Seated elbows are 100–112 units above the floor. Keep the apron
-  // shallow so the upper legs have clearance underneath.
-  const top=plankTop(base,190,80,108,5)
+  // A shallow apron keeps the lowered table clear of seated knees.
+  const top=plankTop(base,table.width,table.depth,table.height,table.apron,table.inset)
+  const edge=table.depth/2,hem=edge+4
   const runner=joint(top,-8,0,0)
-  drape(runner,finish('linen',0xd1a375),45,[[-34,-43],[-3,-43],[1,-40],[1.2,-18],
-    [1.3,0],[1.3,23],[1.1,40],[-2,43],[-14,43],[-37,44]],1.35)
-  for(let j=0;j<16;j++)seam(runner,finish('linen',0xb78b5e),.5,[[j*2.7-20,-35,44],[j*2.7-20,-41+Math.cos(j),44]])
-  const flowers=joint(top,8,0,-12)
+  drape(runner,finish('linen',0xd1a375),45,[[-34,-edge-3],[-3,-edge-3],[1,-edge],[1.2,-edge/2],
+    [1.3,0],[1.3,edge/2],[1.1,edge],[-2,edge+3],[-14,edge+3],[-37,hem]],1.35)
+  for(let j=0;j<16;j++)seam(runner,finish('linen',0xb78b5e),.5,[[j*2.7-20,-35,hem],[j*2.7-20,-41+Math.cos(j),hem]])
+  const flowers=joint(top,8,.68,-9)
   flowers.scale.setScalar(.69)
   bouquet(flowers)
-  const apples=joint(top,-48,0,0)
+  const apples=joint(top,-43,0,0)
   const fruit=appleForm()
   contact(apples,0,0,0,26,23)
   turned(apples,walnut,0,0,0,[[0,0],[9,0],[17,7],[17,9],[15,9],[8,3],[0,3]])
@@ -125,17 +128,18 @@ function dining(parent){
     apple.rotation.y=a
     seam(apples,dark,.65,[[x,y+4,z],[x+1,y+7,z]])
   }
-  const place=joint(top,35,0,19)
+  const place=joint(top,56,0,-16)
   contact(place,0,0,0,34,29)
   turned(place,walnut,0,0,0,[[0,0],[20,0],[23,2],[23,3],[21,3],[17,1.5],[0,1.5]])
   ring(place,brass,0,3,0,22,.5)
-  const bowl=joint(place,0,7,0)
-  bowl.scale.setScalar(.185)
+  const scale=.185,bowl=joint(place,0,1.5+28*scale,0)
+  bowl.scale.setScalar(scale)
   soupBowl(bowl).towel.visible=false
   return {meal:place,steam:joint(bowl,0,28,0)}
 }
 
 function stool(parent){
+  parent.scale.set(.87,1,.87)
   const hide=finish('hide',0x7e3520)
   turned(parent,walnut,0,0,0,[[0,49],[23,49],[26,52],[26,55],[24,57],[0,57]])
   turned(parent,hide,0,0,0,[[0,54],[23,54],[26,56],[26,59],[23,62],[0,63]])
@@ -151,13 +155,13 @@ function stool(parent){
 }
 
 function tea(parent){
-  const base=joint(parent,6,0,0)
+  const base=joint(parent,10,0,2)
   base.rotation.y=.44
   const table=plankTop(base,131,68,49)
   book(table,-51,1,-6,-.15)
   book(table,-49,8,-8,.04)
-  const cup=joint(table,2,1,8)
-  contact(cup,0,-1,0,15,14)
+  const cup=joint(table,2,0,8)
+  contact(cup,0,0,0,15,14)
   turned(cup,ivory,0,0,0,[[0,0],[5,0],[7,12],[6,13],[5,11],[0,11]])
   oval(cup,dark,0,12,0,6,.6,6)
   ring(cup,ivory,7,7,0,3.6,.94).rotation.x=0
@@ -183,9 +187,10 @@ function piping(parent,c,w,h,d,r,y){
   seam(parent,c,.83,[...points,points[0]])
 }
 
-function lounge(parent,sofa){
-  const seat=joint(parent,sofa?0:5,0,sofa?-4:62)
-  seat.rotation.y=sofa?Math.PI+.45:.36
+function lounge(parent,sofa,face){
+  const seat=joint(parent,sofa?0:5,0,sofa?-4:77)
+  seat.rotation.y=sofa?Math.PI+.45:Math.PI/2-face
+  if(!sofa)seat.scale.set(.85,1,.93)
   const span=sofa?254:117,backHeight=sofa?104:113
   const hide=sofa?finish('hide',0x525339):armchairHide()
   const welt=finish('hide',sofa?0x332819:0x542b18)
@@ -254,7 +259,7 @@ function phone(root){
 function desk(parent){
   const base=joint(parent,4,0,0)
   base.rotation.y=-.6
-  block(base,walnut,0,44,0,202,86,86,4)
+  block(base,walnut,0,43.5,0,202,87,86,4)
   for(let i=-2;i<=2;i++){
     block(base,dark,i*38,43,43,35,61,4)
     block(base,walnut,i*38,43,46,31,55,3)
@@ -321,15 +326,15 @@ export function buildInterior(layout){
   add('desk',desk,{offset:-28,slope:.31})
   add('stool',stool)
   add('sofa',p=>lounge(p,true),{offset:43,slope:-.22})
-  add('fireside',p=>lounge(p,false),{offset:16,slope:-.16})
+  add('fireside',p=>lounge(p,false,layout.fireside.seat.face),{offset:24,slope:.12})
   add('tea',tea,{offset:22,slope:-.2})
-  add('dining',dining,{offset:9,slope:-.17})
+  add('dining',dining,{offset:table.z*depth,slope:-Math.tan(table.yaw)*depth})
   const {seats}=layout.dining
   for(const [id,seat] of Object.entries(seats)){
     add('dining-'+id,p=>diningChair(p,id,seat),{anchor:'dining'})
   }
   add('crate',crate,{at:[364,810],offset:6,slope:-.18})
-  add('pot',root=>({cook:kettle(root)}),{at:[678,186],ground:false})
-  add('rail',root=>({hang:kitchenRack(root)}),{at:[738,128],ground:false})
+  add('pot',root=>({cook:kettle(root)}),{at:kitchenLayout.pot,ground:false})
+  add('rail',root=>({hang:kitchenRack(root)}),{at:kitchenLayout.rail,ground:false})
   return parts
 }

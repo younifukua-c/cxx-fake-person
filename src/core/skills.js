@@ -16,7 +16,8 @@ export function qualified(profile,requires={}){
   })
 }
 
-// Only the controlled character can grant access to the stat sheet.
+// Insight reveals additional observations in the field, never someone
+// else's private meters. Personal status does not require this skill.
 export const canReadStats=person=>!!person?.nature&&qualified(person.nature,{insight:1})
 
 export function canPerform(profile,task){

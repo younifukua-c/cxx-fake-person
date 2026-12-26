@@ -23,12 +23,14 @@ function pillar(a,parent,x,size=41,h=pier){
   for(const [y,dh,w] of [[10,21,8],[h-26,8,5],[h-13,13,12],[h-3,7,4]])
     a.beam(parent,'stone',cap,x,y,0,size+w,dh,size+w)
 }
-// Keep a run on a single parent so the estate renderer batches the masonry
-// and bars instead of submitting a draw call for each railing.
-function wall(a,parent,start,end,firstPillar=true){
+// Cull long runs in groups of three bays. Keep the original local coordinates
+// and seed so stones, gate hinges and the collision boundary still line up.
+function wall(a,run,start,end,firstPillar=true){
   const n=Math.ceil(Math.abs(end-start)/375)
   const bay=(end-start)/n
+  let parent=run
   for(let i=0;i<n;i++){
+    if(n>3&&firstPillar&&i%3===0)parent=group(run)
     const x=start+i*bay,mid=x+bay/2,w=Math.abs(bay)
     if(i||firstPillar)pillar(a,parent,x)
     a.beam(parent,'stone',stone[2],mid,-5,0,w+1,17,38)

@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {joint} from './sculpt.js'
+import {swingPack,handlePoint,holdingPoint,foldHarness,fabricGrip} from './inspection-transfer.js'
 
 const {smoothstep:ease,lerp:mix}=T.MathUtils
 
@@ -82,6 +83,7 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
     if(o.isMesh)sleeves.push({...panel(layer,o),lower:i%2,limb:limbs[Math.floor(i/2)]})
   })
   const inverse=new T.Matrix4(),bagMatrix=new T.Matrix4()
+  const handle=new T.Vector3()
   const grip=new T.Vector3(),start=new T.Vector3(),end=new T.Vector3()
   const rotation=new T.Quaternion(),tilt=new T.Quaternion(),size=new T.Vector3()
   const offset=new T.Vector3(),local=new T.Vector3(),wrist=new T.Vector3()
@@ -96,7 +98,8 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
     const reach=ease(u,.46,.75),carry=ease(u,.65,.95)
     spine.updateWorldMatrix(true,true)
     inverse.copy(spine.matrixWorld).invert()
-    grip.set(-sign*19,-63,-3).applyMatrix4(hand.matrixWorld).applyMatrix4(inverse)
+    if(outer===pack)holdingPoint(hand,sign,grip).applyMatrix4(inverse)
+    else fabricGrip(grip,sign).applyMatrix4(hand.matrixWorld).applyMatrix4(inverse)
     if(u===1&&parked?.hand===hand&&parked.withBag===withBag){
       layer.position.subVectors(grip,parked.point)
       return
@@ -122,6 +125,12 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
       point.x=mix(a,holdX+wide*(x*.72+s*z*.28),gather)
       point.y=holdY+offsetY*(1-.21*gather)+fold*gather*.37
       point.z=mix(b-36*open,holdZ+z*.34+fold-19*(1-high),gather)
+      // Draw the folded yoke between the thumb and fingers. Keep the
+      // remainder of the jacket hanging freely below this pinch.
+      const pinch=gather*ease(y,295,366)*(1-ease(Math.abs(x),55,129))
+      point.x=mix(point.x,grip.x+.12*x,pinch)
+      point.y=mix(point.y,grip.y+.35*(y-360),pinch)
+      point.z=mix(point.z,grip.z+.09*z,pinch)
     }
     for(const part of panels){
       let active=true
@@ -189,14 +198,20 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
     rotation.premultiply(tilt)
     end.set(holdX,holdY-(harness?214:321),holdZ-(harness?139:56))
     offset.set(0,bagY,bagZ).applyMatrix4(bagMatrix)
-    offset.z-=open*93
-    offset.y-=drop*164
-    offset.lerp(end,swing)
-    offset.sub(local.set(0,bagY,bagZ).applyQuaternion(rotation))
+    if(outer===pack){
+      handlePoint(handle,harness,sign).multiply(size).applyQuaternion(rotation)
+      swingPack(offset,grip,sign,harness,u,handle)
+    }else{
+      offset.z-=open*93
+      offset.y-=drop*164
+      offset.lerp(end,swing)
+    }
+    offset.sub(local.set(0,bagY,bagZ).multiply(size).applyQuaternion(rotation))
     cargo.matrix.compose(offset,rotation,size)
     cargo.matrixWorldNeedsUpdate=true
     for(const band of webbing){
       band.animate(inverse,(v,i,s)=>{
+        if(outer===pack)return foldHarness(v,u,cargo.matrix,end)
         const {x,y,z}=v
         const front=ease(z,-141,-25)
         end.copy(v).applyMatrix4(cargo.matrix)
@@ -209,7 +224,21 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
       })
     }
   }
-  return {layer,dress}
+  function handleAt(target,side){
+    handlePoint(target,harness,side)
+    if(harness)target.add(pack.children[0].position)
+    return target.applyMatrix4(cargo.matrix).add(layer.position)
+  }
+  return {layer,dress,handleAt}
+}
+
+// Treat the pack as the root of the removable layer. The collector skips
+// that subtree, so the harness can come off without duplicating the coat.
+export function detachablePack(spine,pack,limbs){
+  const moving=garment(spine,pack,null,pack,[],limbs)
+  moving.layer.userData.part='pack'
+  moving.layer.visible=false
+  return moving
 }
 
 export function dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hair){

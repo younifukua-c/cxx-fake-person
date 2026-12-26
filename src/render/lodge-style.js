@@ -1,5 +1,11 @@
 import {furnishings,carriedObjects} from './props.js'
 import {writingStand} from './porch.js'
+import {preloadLivestock} from './estate-stock.js'
+
+export function preloadEstate(){
+  preloadLivestock()
+  return import('./estate-surfaces.js').then(m=>m.prepareScans())
+}
 
 async function modeledRoom(){
   const shell=new Image()
@@ -21,12 +27,15 @@ export async function prepareLodge(c,load,style,campaign){
   const cache=new Map()
   async function prepare(print){
     if(!cache.has(print)){
-      const actors=print?await printActors(load):await import('./cast.js').then(mod=>mod.cast())
+      const [actors,estate]=await Promise.all([
+        print?printActors(load):import('./cast.js').then(mod=>mod.cast()),
+        campaign&&!print?Promise.all([import('./interior-pass.js'),import('./estate-view.js'),preloadEstate()]):null
+      ])
       if(campaign&&actors.world&&!print){
-        const [{carriedPass},{estateView}]=await Promise.all([import('./interior-pass.js'),import('./estate-view.js')])
-        const furnishingsLayer={objects:carriedObjects(c,false,carriedPass())}
-        let estate
-        cache.set(print,{print,actors,furnishingsLayer,world:()=>estate??=estateView(c,actors)})
+        const [{carriedPass},{estateView}]=estate
+        let room,carry
+        const furnishingsLayer={objects:carriedObjects(c,false,()=>carry??=carriedPass())}
+        cache.set(print,{print,actors,furnishingsLayer,world:()=>room??=estateView(c,actors)})
         return cache.get(print)
       }
       const [[,art],{shell,models}]=await Promise.all([

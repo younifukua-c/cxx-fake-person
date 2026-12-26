@@ -1,8 +1,14 @@
 import * as T from '/three/three.module.js'
 import {GLTFLoader} from '/three/loaders/GLTFLoader.js'
+import {loadLivestock} from './estate-stock.js'
 import {group} from './estate-craft.js'
 import {noise} from './garden-craft.js'
 import {dairyCow,dairyPen} from './dairy-cow.js'
+import {cattlePose,flock} from '../core/livestock.js'
+import {feedingPlaces} from './feed-portions.js'
+import {poultry,poultryGeometry} from './poultry.js'
+import {drinkingTub} from '../core/pen-water.js'
+import {troughSupply} from './pen-water.js'
 
 function finish(root){
   root.traverse(node=>{
@@ -24,19 +30,16 @@ function feedingGround(a,pen){
   }
   dirt.computeVertexNormals()
   piece(pen,dirt,'earth',0xd6bd86,0,0,0,1,1,1)
-  const bed=group(pen,dairyPen.hayX,3,dairyPen.hayZ)
-  shade(bed,0,0,158,112,.9)
   const straw=new T.ConeGeometry(.5,1,3)
-  for(let i=0;i<1160;i++){
-    const near=i<720,angle=rng()*6.28,r=Math.sqrt(rng())
-    const x=near?Math.cos(angle)*r*60:rng()*398-199-bed.position.x
-    const z=near?Math.sin(angle)*r*42:rng()*252-126-bed.position.z
-    const rise=near?(1-r*r)*24*rng():0
-    piece(bed,straw,'straw',[0xdbb269,0xb3a356,0x9c7036,0xe1d293][i%4],
-      x,1+rise,z,1.2,9+rng()*20,.75,1.15+rng()*.34,rng()*6.28)
+  // Loose bedding stays to the rear. Leave the feeding ground bare so
+  // individual kernels remain visible and the empty trough reads clearly.
+  for(let i=0;i<340;i++){
+    const x=rng()*398-199,z=rng()*137-126
+    piece(pen,straw,'straw',[0xdbb269,0xb3a356,0x9c7036,0xe1d293][i%4],
+      x,3.45,z,1.2,9+rng()*20,.75,1.45+rng()*.19,rng()*6.28)
   }
-  const tub=group(pen,160,3,-24)
-  tub.rotation.y=1.34
+  const tub=group(pen,drinkingTub.x,3,drinkingTub.z)
+  tub.rotation.y=drinkingTub.turn
   shade(tub,0,0,165,106,1)
   for(const k of [-1,1]){
     for(let i=0;i<3;i++){
@@ -48,11 +51,12 @@ function feedingGround(a,pen){
       for(const h of [6,33])rod(tub,'iron',0x9a7f54,[x,h,k*28],[x,h,k*29],2)
     }
   }
-  beam(tub,'slate',0x435954,0,31,0,91,2,44)
+  return troughSupply(a,pen,tub)
 }
 
 export function livestock(a,pen){
-  feedingGround(a,pen)
+  const water=feedingGround(a,pen)
+  const meal=feedingPlaces(a,pen)
   const loader=new GLTFLoader()
   const {x,z,yaw,units,length}=dairyPen
   const cow=group(pen,x,3,z)
@@ -65,36 +69,36 @@ export function livestock(a,pen){
   }
   const turns=[]
   let feed
-  loader.load('/art/estate/dairy.glb',({scene,animations})=>{
+  loadLivestock(loader,'dairy',({scene,animations})=>{
     feed=dairyCow(scene,animations)
     scene.scale.set(units,units,units*length)
     finish(scene)
     cow.add(scene)
   })
-  function flock(model,spots){
-    loader.load('/art/estate/'+model+'.glb',({scene})=>{
+  function birds(model,duck){
+    loadLivestock(loader,model,({scene})=>{
       finish(scene)
-      const bounds=new T.Box3().setFromObject(scene)
-      const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
-      for(const [x,z,h,yaw] of spots){
-        const root=group(pen,x,3,z)
-        const bird=scene.clone()
-        root.name=model+'_'+x
-        const scale=h/size.y
-        bird.scale.setScalar(scale)
-        bird.position.set(-center.x,-bounds.min.y,-center.z).multiplyScalar(scale)
-        root.rotation.y=yaw
-        a.shade(root,0,0,h*1.1,h*1.75,.8)
-        root.add(bird)
-        turns.push({root,yaw,x})
+      scene.updateMatrixWorld(true)
+      const mesh=scene.getObjectByProperty('isMesh',true)
+      const geometry=poultryGeometry(mesh)
+      for(const b of flock){
+        if(!!b.duck!==duck)continue
+        const root=group(pen,b.x,3,b.z)
+        root.name=model+'_'+b.x
+        a.shade(root,0,0,b.h*1.1,b.h*1.75,.8)
+        const animate=poultry(root,b,geometry,mesh.material)
+        animate(0,null)
+        turns.push(animate)
       }
       a.flush()
     })
   }
-  flock('farm-hen',[[-177,8,45,-2.31],[-159,-41,40,.48],[88,98,41,-1.64]])
-  flock('mallard-duck',[[156,81,35,-1.13],[29,89,34,.6]])
-  return t=>{
-    feed?.(t)
-    for(const {root,yaw,x} of turns)root.rotation.y=yaw+.19*Math.sin(t*.82+x)
+  birds('farm-hen',false)
+  birds('mallard-duck',true)
+  return (t,life,action,phase)=>{
+    water(t,life,action,phase)
+    const {hayTime,grainTime}=meal(life??{})
+    feed?.(t,cattlePose(hayTime))
+    for(const pose of turns)pose(t,grainTime)
   }
 }

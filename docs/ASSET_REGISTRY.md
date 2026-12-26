@@ -1,5 +1,27 @@
 # 视觉素材与资产登记
 
+## 正篇按需加载的原尺寸贴图
+
+来源、通道、校验、复测命令和仍在使用的低清版本见[正篇画质与交互核验](正篇画质与交互核验.md)。[补充扫描清单](estate-scan-index.json)列出 Poly Haven 各组公开文件和可用分辨率，清单中也保留了缺少 8K 版本的物件。`public/art/estate/detail/` 只放已核对的转换成品，原件及下载片段留在 E 盘。保留原 UV 和物体比例，梨皮只取图集的一块。共用材质不能作为树种或品种鉴定。
+
+### 起居室地毯和井边铺石
+
+- [克利夫兰艺术博物馆 1961.383](https://www.clevelandart.org/art/1961.383) 是 1890 年阿塞拜疆羊毛棉织地毯，馆方按 [Open Access](https://www.clevelandart.org/open-access) 开放。使用 [馆藏 TIFF](https://openaccess-cdn.clevelandart.org/1961.383/1961.383_full.tif) 的 9955 × 12495 原片。校验值和裁边参数固定在 `tools/estate-carpet.mjs`。原片及转换日志保存在 E:/temp/Pineveil/LivingEstate/detail-audit。去外沿后 8800 × 10904，缩采样到 8192²，WebP 质量 92，文件 24,444,870 字节。模型按裁后比例铺设，保持起居室原布局，实际尺寸按房间调整。底色全图不平铺，表面凹凸、粗糙度借用 flax 织物扫描。常规距离从相同源文件解码 2048 预览，近看由 `estate-detail.js` 切换三通道。
+- [Poly Haven Cobblestone Floor 03](https://polyhaven.com/a/cobblestone_floor_03) 的底色、法线和粗糙度由 `tools/estate-masters.mjs` 转为 road，应用在 `well-apron.js` 的排水面，保留井座、辘轳和水桶的位置。庭院道路仍为 pebbles。
+
+## 正篇果树与林木叶面
+
+[ambientCG LeafSet009](https://ambientcg.com/view?id=LeafSet009) 使用 [CC0](https://docs.ambientcg.com/license/) 授权，作者标注 Approximation。使用同一套六个叶片样本配合各树种的网格和轮廓。原图保存在 E 盘 `temp/Pineveil/LivingEstate/OrchardLeaf/8`，游戏分发加工后的无损 WebP。详见[庄园林木和采摘](庄园林木和采摘.md)。
+
+用 `node tools/orchard-leaf-fetch.mjs --fine` 校验 8192 × 8192 的 NormalGL 源图压缩包条目。源图 SHA256 为 `98c507993365e5028225fcb25c196d2723eac80767bdd6cfdf882e4c40c64b7b`。执行 `node tools/orchard-leaf.mjs --fine` 生成果树图集，追加 `--forest` 生成林木图集。更新基础色图、透明度和远景法线时使用同一组命令并去掉 `--fine`。
+
+| 近景图集（2304 × 1536） | 字节 | SHA256 |
+| --- | ---: | --- |
+| `public/art/estate/orchard-leaf-veins.webp` | 3,987,242 | `553542a152179e359c1ee9b28c965b39cdf736cd6b01a9411a5c79e5a7f11e65` |
+| `public/art/estate/woodland-leaf-veins.webp` | 3,967,476 | `7d99bba145150a98e5401abcf73876fc044fe75f52695066b54976d6e94b382f` |
+
+`leaf-surface.js` 按材质组复用，`leaf-detail.js` 控制可见时加载与空闲回收。单组解码为 RGBA8 时约 13.5 MiB，包含完整 mip 链约 18 MiB。这是按像素计算的预算，显存实际占用另测。
+
 ## 正篇起居室 · 炉台、墙面与皮椅
 
 下列三组使用 Poly Haven [CC0 许可](https://polyhaven.com/license)。来源页和下载清单按原始编号对照。

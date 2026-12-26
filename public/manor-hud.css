@@ -1,0 +1,428 @@
+/* Campaign only. Keep the playfield interactive under the two edge fades.
+   Sizes follow the fitted 16:9 canvas, not the browser's letterbox. */
+body[data-run=true][data-view=room] #game {
+  --hud-edge: 1.8cqw;
+  --hud-paper: #f2e9d7;
+  --hud-brass: #d6b781;
+  --hud-fine: #cead745c;
+  --hud-bright: #ffe6af;
+  --hud-shadow: 0 1px 2px #070706, 0 1px .45em #070706e6;
+  --hud-serif: var(--heading, Georgia), var(--type);
+  --hud-label: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --hud-unit: max(11px, 1.02cqw);
+  --hud-button: max(25px, 2.65cqw);
+
+  & > header, & > footer {
+    padding-inline: var(--hud-edge);
+    color: var(--hud-paper);
+    filter: none;
+    text-shadow: var(--hud-shadow);
+  }
+  & > header {
+    height: 7cqw;
+    background:
+      radial-gradient(ellipse 24% 100% at 2% 0%, #080c0dbf, #080c0d75 52%, transparent),
+      radial-gradient(ellipse 28% 95% at 99% 0%, #080c0d85, transparent),
+      linear-gradient(#05090be0, #080c0d99 37%, transparent 92%);
+  }
+  & > footer {
+    height: 7.5cqw;
+    background:
+      radial-gradient(ellipse 56% 97% at 10% 110%, #080d0ec4, transparent),
+      linear-gradient(transparent, #080c0d8c 56%, #050909df);
+  }
+  & :is(#dock, #vitals, #lifeTools, #heatChip, #speed, #hud) {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--hud-paper);
+    font-variant-numeric: tabular-nums;
+    text-shadow: var(--hud-shadow);
+  }
+  & :is(#dock, #tools, #speed, #lifeTools, #action) button, & #heatChip {
+    text-shadow: inherit;
+    border-radius: 0;
+    min-height: var(--hud-button);
+    transition: color .16s, background-color .16s, box-shadow .16s;
+  }
+  & :is(#tools, #speed, #lifeTools, #action) button:is(:hover,:focus-visible),
+  & #heatChip:is(:hover,:focus-visible,[aria-expanded=true]) {
+    color: var(--hud-bright);
+    background: linear-gradient(transparent, #ccad7133);
+    box-shadow: inset 0 -1px var(--hud-brass);
+  }
+  & :is(#dock, #tools, #speed, #lifeTools, #action) button:focus-visible,
+  & #heatChip:focus-visible, & #fieldCamera:not(.open) [data-cam=open]:focus-visible {
+    outline: 2px solid var(--hud-bright);
+    outline-offset: 1px;
+    background-color: #1c1b16b3;
+  }
+  & :is(#lifeTools,#action) kbd {
+    min-width: 1.45em;
+    padding: .05em .3em;
+    font: .81em/1.26 var(--hud-serif);
+    border: 1px solid #dcbf8878;
+    border-radius: 2px;
+    color: var(--hud-brass);
+  }
+
+  /* The crest identifies the estate. Reserve the text for the live day and weather. */
+  & #brand {
+    position: relative;
+    padding: .86cqw .85cqw 0 0;
+    border: 0;
+  }
+  & #brand::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 1px;
+    height: 3.5cqw;
+    background: linear-gradient(transparent, #e4c7978a 35% 65%, transparent);
+  }
+  & #brand img {
+    width: 3.92cqw;
+    min-width: 0;
+    height: 3.5cqw;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 3px #000a);
+  }
+  & #brand b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & #phaseLabel, & #heatChip {
+    position: absolute;
+    left: 7.52cqw;
+    padding: 0;
+    letter-spacing: .065em;
+    white-space: nowrap;
+  }
+  & #phaseLabel { top: .84cqw; font: 500 1.32cqw/1.35 var(--hud-serif) }
+  &:lang(en) #phaseLabel { font-size: 1.16cqw; letter-spacing: .015em }
+  & #heatChip {
+    top: 2.72cqw;
+    min-height: 1.82cqw;
+    font: 1.02cqw/1.4 var(--hud-serif);
+    color: #e6d2af;
+  }
+  & #heatChip:empty { visibility: hidden }
+  & #heatChip::before {
+    width: .24em;
+    height: .75em;
+    border-color: currentColor;
+    margin-right: .52em;
+    background: linear-gradient(to top, var(--hud-brass) 55%, transparent 55%);
+  }
+  & #heatPanel { top: max(48px, 5.15cqw); left: var(--hud-edge) }
+
+  /* Read the value and the fill together. Keep the original low-state cue. */
+  & #vitals {
+    top: 1.36cqw;
+    left: 19.15cqw;
+    width: 36.4cqw;
+    padding: 0;
+    gap: 1.68cqw;
+    font: var(--hud-unit)/1.16 var(--hud-label);
+  }
+  & #vitals .meter { gap: .48em; min-width: 0; color: var(--hud-paper); --tone: #d2bc86 }
+  &:lang(en) #vitals .energy { flex: 1.13 }
+  & #vitals .health { --tone: #d99279 }
+  & #vitals .energy { --tone: #aec3a0 }
+  & #vitals .water { --tone: #92baca }
+  & #vitals .low { --tone: #ff916c; color: #ffc2a2 }
+  & #vitals svg {
+    width: 1.38em;
+    height: 1.38em;
+    stroke-width: 1.7;
+    filter: drop-shadow(0 1px 2px #060705cc);
+  }
+  & #vitals .meter span { white-space: nowrap; font-size: .94em }
+  & #vitals b { font: 500 1.07em/1.1 var(--hud-label); font-variant-numeric: tabular-nums }
+  & #vitals i {
+    height: max(2px, .2cqw);
+    margin-top: .38em;
+    box-shadow: 0 1px 2px #050809bf;
+    background: linear-gradient(90deg, var(--tone) var(--value), #ebe7d337 var(--value));
+  }
+  & #lifeTools {
+    left: 57.4cqw;
+    top: .84cqw;
+    font: .96cqw/1.3 var(--hud-label);
+  }
+  & #lifeTools:not(.washing) {
+    max-width: 16cqw;
+    flex-wrap: wrap;
+  }
+  & #lifeTools :is(button,span) { padding: .26em .68em; gap: .55em }
+  & #lifeTools button svg { color: var(--hud-brass) }
+  & #lifeTools.washing {
+    left: 50%;
+    top: 9%;
+    padding: .25em 1.2em;
+    background: linear-gradient(90deg, transparent, #060c0ddb 12% 88%, transparent);
+  }
+  & #lifeTools.washing button { position: static; background-color: transparent; border: 0 }
+  & #lifeTools.catchingBreath { top: auto; bottom: 11% }
+
+  /* Right edge. Clock ownership and weather visibility remain game-driven. */
+  & #tools {
+    padding: .84cqw 0 0;
+    font: 1.24cqw/1.25 var(--hud-serif);
+    font-variant-numeric: tabular-nums;
+  }
+  & #tools span {
+    gap: .46em;
+    padding-inline: 1.02cqw;
+    border-color: var(--hud-fine);
+  }
+  & #tools button {
+    width: var(--hud-button);
+    padding: 0;
+    font-size: .96em;
+    filter: none;
+  }
+  & #tools button:last-child { margin-left: .54cqw }
+  & #tools svg, & #time svg {
+    color: var(--hud-brass);
+    width: 1.13em;
+    height: 1.13em;
+    filter: drop-shadow(0 1px 2px #0009);
+  }
+  & #tools button:hover svg { color: var(--hud-bright) }
+  & #time {
+    top: 4.05cqw;
+    right: calc(var(--hud-edge) + .48cqw);
+    color: #efdec2;
+    font: 1.14cqw/1.75cqw var(--hud-serif);
+    font-variant-numeric: tabular-nums;
+  }
+  & #time i { margin-left: .15em }
+
+  /* Bottom edge. Real buttons stay separate from the camera's hit area. */
+  & #dock, & #speed, & #action {
+    bottom: 1.02cqw;
+    min-height: var(--hud-button);
+    font: var(--hud-unit)/1.3 var(--hud-label);
+  }
+  & #dock {
+    left: 1.15cqw;
+    bottom: .61cqw;
+    width: 43.4cqw;
+    height: 4.6cqw;
+    gap: 0;
+    padding: 0;
+    filter: none;
+    font: 500 1.02cqw/1.2 var(--hud-label);
+    background: none;
+  }
+  & #action button {
+    padding: .32em .53em;
+    gap: .49em;
+    color: var(--hud-bright);
+    font: inherit;
+    letter-spacing: .05em;
+    border-bottom: 0;
+  }
+  & #dock button {
+    position: relative;
+    font-family: var(--hud-serif);
+    flex-direction: column;
+    justify-content: center;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    gap: .36cqw;
+    padding: 0;
+    color: #e5e8e4;
+    background: none;
+    letter-spacing: .14em;
+    text-indent: .14em;
+    text-shadow: 0 .09em .08em #000, 0 .1em .36em #05100d;
+    transition: color .16s, text-shadow .16s, box-shadow .15s, transform .11s;
+  }
+  &:lang(en) #dock button { letter-spacing: .03em; text-indent: .03em }
+  & #dock button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(90deg, transparent, #ffde9f, transparent) center bottom / 82% 1px no-repeat,
+      radial-gradient(ellipse at 50% 76%, #edb66930, transparent 68%);
+    opacity: 0;
+    transform: scaleX(.65);
+    transition: transform .17s ease-out, opacity .15s;
+  }
+  & #dock button:is(:hover,:focus-visible) {
+    isolation: isolate;
+    color: #fff1ce;
+    text-shadow: 0 1px 1px #160f05, 0 0 .5em #fab65c55;
+  }
+  & #dock button:is(:hover,:focus-visible)::before { transform: scaleX(1); opacity: 1 }
+  & #dock button:active {
+    transform: translateY(max(1px, .1cqw));
+    color: white;
+    transition-duration: .045s;
+  }
+  & #dock button:active::before { opacity: .48; transition-duration: .045s }
+  & #dock button kbd {
+    position: absolute;
+    top: .15cqw;
+    left: calc(50% + 1.1cqw);
+    min-width: 1.18em;
+    padding: .03em .17em;
+    font: max(10px, .82cqw)/1.2 var(--hud-serif);
+    letter-spacing: normal;
+    text-indent: 0;
+    color: var(--hud-bright);
+    border: 1px solid #d6b78188;
+    border-radius: 2px;
+    background: #101611dd;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .16s;
+  }
+  & #dock button:is(:hover,:focus-visible) kbd { opacity: 1 }
+  & #dock button[aria-keyshortcuts]:is(:hover,:focus-visible)::after { opacity: 0 }
+  & #dock svg, & #action svg {
+    color: var(--hud-brass);
+    width: 1.16em;
+    height: 1.16em;
+    filter: drop-shadow(0 1px 2px #000a);
+  }
+  & #dock svg {
+    color: #ede4d4;
+    width: 1.62cqw;
+    height: 1.62cqw;
+    stroke-width: 1.72;
+    filter: drop-shadow(0 .09em .04em #040806);
+    transition: color .15s, transform .16s;
+  }
+  & #dock button:is(:hover,:focus-visible) svg { color: #ffdd94; transform: translateY(-.22em) scale(1.12) }
+  & #dock button:active svg { color: #f1c97d; transform: none; transition-duration: .045s }
+  & #dock :is(.available,.storm)::after { position: absolute; left: calc(50% + 1.22cqw); top: .31cqw }
+  & #dock .available::after {
+    width: .34em;
+    height: .34em;
+    background: #e2be7a;
+    box-shadow: none;
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+  & #dock .storm, & #dock .storm::after { color: #ffb18a }
+  & #action { right: 12.25cqw }
+  &:has(#fieldCamera:not([hidden])) #action { right: 18.4cqw }
+  & #speed {
+    right: var(--hud-edge);
+    gap: .18cqw;
+    filter: none;
+  }
+  &:has(#fieldCamera:not([hidden])) #speed { right: 7.8cqw }
+  & #speed button {
+    position: relative;
+    width: 2.94cqw;
+    padding: 0;
+    color: #d4cebf;
+    font-size: 0;
+    text-shadow: var(--hud-shadow);
+  }
+  & #speed button::before {
+    content: attr(data-speed) "×";
+    font: 500 1.12cqw/1 var(--hud-label);
+  }
+  & #speed button[aria-pressed=true] {
+    color: var(--hud-bright);
+    background: linear-gradient(transparent, #c8a35f29);
+    box-shadow: inset 0 -2px var(--hud-brass);
+  }
+  & #fieldCamera:not(.open) {
+    right: 1.36cqw;
+    width: 5.53cqw;
+    bottom: .48cqw;
+    filter: drop-shadow(0 .16cqw .26cqw #000d);
+  }
+  & #fieldCamera:not(.open):hover { filter: brightness(1.17) drop-shadow(0 .15cqw .2cqw #000c) }
+  & #fieldCamera.lit:not(.open) [data-cam=open]::after { background: #f8ebc8; box-shadow: 0 0 .28em #e3c388 }
+
+  /* Limit dimming to the first movement cue. Dialogue uses the same subtitle node. */
+  & #line:has(> .manorGuide) {
+    bottom: 5.93cqw;
+    color: #f0e7d7;
+    font: max(11px, .92cqw)/1.5 var(--hud-label);
+    letter-spacing: .035em;
+    animation: manorCueDim 1.6s ease 3.8s forwards;
+  }
+  & #line:has(> .manorGuide)::before { inset: -2.1em -8cqw -2em }
+  & #line:not([hidden]):has(> .manorGuide) ~ #toast { bottom: max(94px, 10.7cqw) }
+
+  /* Compact, letterboxed windows. Keep the four meters, time and cash readable. */
+  @container (max-width: 1050px) {
+    & #vitals { width: 37cqw; gap: 1.12cqw; font-size: 1.18cqw }
+    & #vitals svg { width: 1.2em; height: 1.2em }
+    &:lang(en) #vitals .meter { gap: .28em }
+    & #phaseLabel { font-size: 1.36cqw; letter-spacing: .04em }
+    & #heatChip { font-size: 1.18cqw; letter-spacing: .03em }
+    & #lifeTools, & #dock, & #action { font-size: 1.18cqw }
+    & #dock { width: 50.31cqw }
+    & #dock svg { width: 1.78cqw; height: 1.78cqw }
+    & #line:has(> .manorGuide) { bottom: 6.33cqw }
+    & #speed button::before { font-size: 1.28cqw }
+    & #tools { font-size: 1.37cqw }
+    & #tools span { padding-inline: .77cqw }
+  }
+  @container (max-width: 760px) {
+    & #vitals { font-size: 1.37cqw; gap: .96cqw }
+    & #vitals .meter { gap: .28em }
+    & #vitals svg { width: 1.07em; height: 1.07em }
+    &:lang(en) #vitals { font-size: 1.14cqw }
+    & #time, & #cash { display: flex }
+    & #time { top: 4.86cqw; font-size: 1.43cqw }
+    & #tools { font-size: 1.48cqw }
+    & #tools span { padding-inline: .61cqw }
+    & #lifeTools { font-size: 1.3cqw }
+    & #lifeTools.washing { top: 12% }
+    & #lifeTools.catchingBreath { top: auto; bottom: 14% }
+    & #action, & #dock { font-size: 1.39cqw }
+    & #dock { width: 54.18cqw }
+    & #line:has(> .manorGuide) { bottom: max(35px, 6.65cqw) }
+    & #dock svg { width: 2.06cqw; height: 2.06cqw }
+    & #speed button::before { font-size: 1.48cqw }
+  }
+  body.still & #dock button::before { transition: none }
+  body.still & #dock button:active, body.still & #dock button:is(:hover,:focus-visible) svg { transform: none }
+  @media (prefers-reduced-motion: reduce) {
+    & :is(#dock, #tools, #speed, #lifeTools, #action) button, & #heatChip,
+    & #dock button::before, & #dock button svg { transition: none }
+    & #dock button:active, & #dock button:is(:hover,:focus-visible) svg { transform: none }
+    & #line:has(> .manorGuide) { animation: none }
+  }
+}
+@keyframes manorCueDim { to { opacity: .72 } }
+/* Each icon is a separate cut of the same isometric object sheet. */
+body[data-run=true][data-view=room] #game #dock,#folio .folioBody .tabbar{
+  & [data-cmd="page map"]{--tool:0}
+  & [data-cmd="page warehouse"]{--tool:1}
+  & [data-cmd="page jobs"]{--tool:2}
+  & [data-cmd="page plots"]{--tool:3}
+  & [data-cmd="page trade"]{--tool:4}
+  & [data-cmd="page log"]{--tool:5}
+  & [data-cmd="page night"]{--tool:6}
+  & button[data-cmd^="page "] svg{
+    display:block;width:2.32cqw;height:2.32cqw;
+    background:url("/lodge-tools.svg") calc(var(--tool) * 100% / 6) center / 700% 100% no-repeat;
+    filter:drop-shadow(0 .13cqw .16cqw #010506bb);
+  }
+  & button[data-cmd^="page "] svg>*{display:none}
+  & button[data-cmd^="page "]:is(:hover,:focus-visible) svg{
+    transform:translateY(-.13em) scale(1.11);
+    filter:brightness(1.19) drop-shadow(0 .2cqw .27cqw #000a);
+  }
+}
+#folio .tabbar button[data-cmd^="page "] svg {width:1.92cqw;height:1.92cqw}
+#folio .tabbar {gap:1.65cqw}
+#folio:lang(en) .tabbar {gap:1.11cqw}

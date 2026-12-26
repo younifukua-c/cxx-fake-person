@@ -64,6 +64,26 @@ test('projected movement walks through the door, saves yard coordinates and retu
   assert.deepEqual(point(drinking),stops.map)
 })
 
+test('Dusk keeps its baked farm boundary on exit and after a yard checkpoint',()=>{
+  const send=dailySession()
+  function walk(u,v){
+    const [x,y]=onEstate('yard',u,v)
+    assert.equal(send({op:'move',x,y}).issue,null)
+    const end=until(send,f=>!f.walking)
+    assert.equal(end.zone,'yard')
+    return point(end)
+  }
+  const eastCorner=onEstate('yard',1316,392)
+  assert.deepEqual(walk(1350,267),eastCorner) // inside the original pen
+  const barn=onEstate('yard',955,284)
+  assert.deepEqual(walk(955,284),barn)
+  send(save)
+  send(home)
+  until(send,f=>!f.walking)
+  assert.deepEqual(point(send(load)),barn)
+  assert.deepEqual(walk(1900,147),eastCorner) // beyond the original wall
+})
+
 test('after drinking, ordinary clicks reach the porch, well, gate and home through the same doorway',()=>{
   const route=[
     ['hall',[1010,604]],['hall',[1300,715]],['yard',[1470,887]],

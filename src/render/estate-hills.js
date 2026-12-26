@@ -2,30 +2,17 @@ import * as T from '/three/three.module.js'
 import {depth,group} from './estate-craft.js'
 import {noise} from './garden-craft.js'
 import {surface} from './estate-surfaces.js'
+import {ridgePlants} from '../core/valley-plants.js'
+import {attachPlant} from './plant-stands.js'
 
-const {cos,sin,abs,exp,PI}=Math
+import {elevation,valley,peak,ridgeGrid} from '../core/terrain.js'
+
+const {cos,sin,abs,PI}=Math
 const {smoothstep}=T.MathUtils
-const left=1800,right=4950,far=-500,near=665
-const valley=y=>3390+sin(.0051*y)*194-71*cos(.012*y)
-const peak=(v,w)=>exp(-((v/w)**2))
-
-// Two folded ridges, separated by a gully that opens onto the trail at
-// the river. Everything uses the same continuous height function, including
-// roots and outcrops. The bank and the path share their original grade.
-function elevation(x,y){
-  const apron=smoothstep(613-y,0,297)
-  const edge=smoothstep(Math.min(x-left,right-x),0,337)
-  const range=smoothstep(615-y,30,955)
-  const ridge=peak(x-2380-95*sin(y*.009),530)+peak(x-4270+175*sin(y*.006),655)
-  const gully=peak(x-valley(y),166)
-  const shelves=31*cos(x*.009+y*.025)+26*sin(x*.017-y*.023)
-  const scree=11*cos(x*.045+y*.021)+7*sin(x*.029-y*.057)+5*sin(x*.092+y*.081)
-  return -5.5+.865*edge*apron*Math.max(0,range*(316+194*ridge-174*gully)+
-    (1-.69*gully)*(42+53*sin(.0041*x-.008*y)+shelves+scree))
-}
+const {west:left,east:right,north:far,south:near,cols,rows}=ridgeGrid
 
 function relief(a,p){
-  const mesh=new T.PlaneGeometry(right-left,(near-far)/depth,128,98)
+  const mesh=new T.PlaneGeometry(right-left,(near-far)/depth,cols,rows)
   mesh.rotateX(-PI/2)
   mesh.translate((left+right)/2,0,(near+far)/depth/2)
   const {position:pos,uv}=mesh.attributes
@@ -53,13 +40,13 @@ function relief(a,p){
   // Bake the soft penumbra into the hill itself. It follows the actual
   // gradient and is present even outside the camera's shadow frustum.
   return (x,z,radius,strength)=>{
-    const dx=(right-left)/128,dz=(near-far)/depth/98
+    const dx=(right-left)/cols,dz=(near-far)/depth/rows
     const col=(x-left)/dx,row=(z-far/depth)/dz
-    for(let j=Math.max(0,Math.floor(row-radius/dz));j<=Math.min(98,row+radius/dz);j++){
-      for(let i=Math.max(0,Math.floor(col-radius/dx));i<=Math.min(128,col+radius/dx);i++){
+    for(let j=Math.max(0,Math.floor(row-radius/dz));j<=Math.min(rows,row+radius/dz);j++){
+      for(let i=Math.max(0,Math.floor(col-radius/dx));i<=Math.min(cols,col+radius/dx);i++){
         const d=Math.hypot((col-i)*dx,(row-j)*dz)/radius
         const factor=1-strength*(1-smoothstep(d,0,1))
-        const n=3*(j*129+i)
+        const n=3*(j*(cols+1)+i)
         rgb[n]*=factor;rgb[n+1]*=factor;rgb[n+2]*=factor
       }
     }
@@ -137,15 +124,11 @@ function spray(rng,birch){
   return g
 }
 
-function woodland(a,p,occlude){
-  const r=noise(9331),tau=2*PI
+function woodland(a,p,occlude,estate){
+  const r=noise(9331)
   const sprays=[spray(r,false),spray(r,true)]
-  const bark=new T.CylinderGeometry(.68,1,1,7,1,true)
   const twig=new T.CylinderGeometry(.27,1,1,4,1,true)
   const log=new T.CylinderGeometry(.8,1,1,10)
-  const scar=new T.SphereGeometry(1,6,3)
-  a.surfaces.paperBark=a.surfaces.bark.clone()
-  a.surfaces.paperBark.color.setRGB(3.2,3.9,4.12)
   const canopy=a.surfaces.foliage.clone()
   canopy.vertexColors=true
   a.surfaces.autumn=canopy
@@ -158,66 +141,6 @@ function woodland(a,p,occlude){
     const q=new T.Quaternion().setFromUnitVectors(up,axis.normalize())
     a.piece(p,geo,material,tint,0,0,0,1,1,1).compose(b.clone().lerp(c,.5),q,scale)
   }
-  function leaves(at,t,size,birch,hue,shade){
-    const color=new T.Color(hue).multiplyScalar(shade*(.7+r()*.56))
-    a.piece(p,sprays[+birch],'autumn',color,at.x,at.y,at.z,
-      size,size*(.67+r()*.5),size*(.8+r()*.4),r()*.8-.36,t,r()*.64-.31)
-  }
-  function grow(x,y,h,birch){
-    const origin=base(x,y/depth),yaw=tau*r()
-    p.userData.windBase=origin.y
-    const spread=birch?.24:.32
-    const hue=birch?(r()<.7?0xffcf54:0xb1bd66):
-      [0xe27736,0xcc4830,0xe69648,0x66a875,0x93b560][Math.floor(r()*5)]
-    const paint=new T.Color(birch?0xb6b4a2:0xc9b399).multiplyScalar(birch?1:2.38)
-    const width=h*(birch?.019:.031)
-    occlude(x,y/depth,h*.48,.32)
-    occlude(x,y/depth,6*width,.76)
-    const knee=shift(origin,yaw,h*.011,h*.073)
-    for(let j=0;j<5;j++){
-      const t=yaw+j*1.257+r()*.45
-      const root=shift(origin,t,width*1.82,0),toe=shift(root,t+.41,width*(1.8+r()*2.4),0)
-      root.y=elevation(root.x,root.z*depth)+width*.09
-      toe.y=elevation(toe.x,toe.z*depth)-3.8
-      limb(knee,root,.58*width,paint,bark)
-      limb(root,toe,.37*width,paint)
-    }
-    const line=[origin.clone().addScaledVector(up,-width),knee]
-    for(let j=0;j<5;j++)line.push(shift(line.at(-1),yaw+sin(j*2.8)*1.8,h*(.025+r()*.04),h*.154))
-    for(let j=0;j<6;j++){
-      const w=width*[1.43,1,.85,.66,.5,.29][j]
-      limb(line[j],line[j+1],w,paint,bark,birch&&j?'paperBark':'bark')
-      if(birch&&j&&j<=4)for(let m=0;m<4;m++){
-        const t=(m+sin(yaw+j+m)*.31+.52)/4,angle=sin(yaw+j*7+m*3)
-        const point=line[j].clone().lerp(line[j+1],t)
-        const mark=shift(point,PI/2-angle,w*(.97-.32*t),0)
-        a.piece(p,scar,'matte',0x524c43,mark.x,mark.y,mark.z,w*(.48+.26*angle),.73,w*.19,.1,angle,.19*angle)
-      }
-    }
-    for(let j=0;j<9;j++){
-      const k=j/8,angle=yaw+2.4*j+r()*.38
-      const start=line[2+Math.floor(j/2)]
-      const span=(.73+.38*r())*h*spread*(1-.75*k**3)
-      const fork=shift(start,angle,span*.56,h*(.08+.08*r()))
-      const tip=shift(fork,angle+.57*r()-.31,span*.47,h*(r()*.15-.02))
-      limb(start,fork,width*(.49-.34*k),paint,bark)
-      limb(fork,tip,width*(.3-.2*k),paint)
-      const radius=h*(.138+.054*r())*(1-.27*k)
-      leaves(tip,angle,radius,birch,hue,.77+.73*k)
-      const side=shift(fork,angle+(j%2?-1:1)*1.16,radius*.78,radius*(.99*r()-.22))
-      limb(fork,side,width*.19,paint)
-      leaves(side,angle+1,radius*.89,birch,hue,.6+.93*k)
-    }
-  }
-  for(let row=0;row<7;row++)for(let col=0;col<15;col++){
-    const x=left+93+col*209+(r()-.5)*131,y=far+58+row*154+r()*105
-    if(abs(x-valley(y))<(y<140?130:208))continue
-    const birch=sin(x*.008+y*.01)+r()>.8
-    grow(x,y,205+r()*235,birch)
-    if(birch&&r()<.29)grow(x+35,y+13,175+r()*109,true)
-  }
-  delete p.userData.windBase
-
   // Broken timber, scrub and tussocks gather around the outcrops and the
   // feet of the trees. Keep the route from the bridge free of props.
   const grass=new T.BufferGeometry(),blades=[],rgb=[],uv=[]
@@ -235,36 +158,34 @@ function woodland(a,p,occlude){
   grass.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   grass.computeVertexNormals()
   const chips=ledge(.43)
-  for(let i=0;i<215;i++){
-    const x=left+85+2950*r(),z=(r()*786-191)/depth
-    if(abs(x-valley(z*depth))<145)continue
-    const o=base(x,z)
-    if(i%9===0){
-      const t=tau*r(),s=8+8*r(),end=shift(o,t,118+97*r(),0)
-      o.y+=s*.68;end.y=elevation(end.x,end.z*depth)+s*.53
-      limb(o,end,s,0xb59672,log)
-      for(let k=1;k<4;k++){
-        const joint=o.clone().lerp(end,k/4)
-        limb(joint,shift(joint,t+k*1.91,21+r()*22,16+r()*27),s*.39,0x997753)
-      }
-    }
-    if(i%3===0)for(let j=0;j<4;j++){
-      const q=base(x+65*r(),z+57*r()),s=8+r()*26
-      a.piece(p,chips,'outcrop',0xa7af9a,q.x,q.y,q.z,s,s*.67,s*.93,.4,tau*r(),.14)
-      occlude(q.x,q.z,s*2.4,.55)
-    }
-    for(let j=0;j<7;j++){
-      const q=base(x+136*r()-68,z+115*r()-58),s=13+r()*26
-      a.piece(p,grass,'bentGrass',i%3?0x788044:0xb7a262,q.x,q.y,q.z,s,s,s,0,r()*tau)
-      if(j<2)leaves(q.addScaledVector(up,s*.35),r()*tau,s*1.51,true,i%4?0x81a756:0xd69442,.89)
-    }
-  }
+  ridgePlants((site,i,x,z,h,s,yaw,shrub)=>{
+    const m=a.piece(p,grass,'bentGrass',i%3?0x788044:0xb7a262,x,h,z,s,s,s,0,yaw)
+    attachPlant(estate,site,m)
+    if(!shrub)return
+    const [turn,value,l,w,tilt,roll]=shrub
+    const size=s*1.51
+    const color=new T.Color(i%4?0x81a756:0xd69442).multiplyScalar(.89*(.7+value*.56))
+    a.piece(p,sprays[1],'autumn',color,x,h+s*.35,z,
+      size,size*(.67+l*.5),size*(.8+w*.4),tilt*.8-.36,turn,roll*.64-.31)
+  },(x,z,t,s,length,branches)=>{
+    const o=base(x,z),end=shift(o,t,length,0)
+    o.y+=s*.68;end.y=elevation(end.x,end.z*depth)+s*.53
+    limb(o,end,s,0xb59672,log)
+    branches.forEach(([d,h],index)=>{
+      const k=index+1,joint=o.clone().lerp(end,k/4)
+      limb(joint,shift(joint,t+k*1.91,d,h),s*.39,0x997753)
+    })
+  },(x,z,s,yaw)=>{
+    const q=base(x,z)
+    a.piece(p,chips,'outcrop',0xa7af9a,q.x,q.y,q.z,s,s*.67,s*.93,.4,yaw,.14)
+    occlude(q.x,q.z,s*2.4,.55)
+  })
 }
 
-export function hills(a,yard){
+export function hills(a,yard,estate=yard){
   const p=group(yard)
   p.name='Wooded hills'
   const occlude=relief(a,p)
   cliffs(a,p)
-  woodland(a,p,occlude)
+  woodland(a,p,occlude,estate)
 }

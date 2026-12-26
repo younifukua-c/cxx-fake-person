@@ -6,10 +6,37 @@ import {climate} from '../src/core/temperature.js'
 import {fillSight,estateSight,lightLevel} from '../src/render/sight.js'
 
 registerHooks({resolve:(id,context,next)=>next(id==='/three/three.module.js'?'three':id,context)})
-const {solePressure,trackSampler}=await import('../src/render/estate-tread.js')
+const {solePressure,trackSampler,growVerge}=await import('../src/render/estate-tread.js')
 const {rainfall}=await import('../src/render/estate-rain.js')
 const {intersectsView,roomSections}=await import('../src/render/estate-section.js')
 const {ground}=await import('../src/render/estate-craft.js')
+
+test('门前草地分区共享原有叶片和受风材质，顶点在本区范围内，空地不预留实例',()=>{
+  const yard=new T.Group()
+  const material=growVerge(yard,()=>({path:0,y:2}))
+  assert.ok(yard.children.length>1)
+  const unique=new Set()
+  const origin=new T.Vector3(),matrix=new T.Matrix4()
+  for(const grass of yard.children){
+    assert.equal(grass.material,material)
+    assert.equal(grass.geometry,yard.children[0].geometry)
+    assert.equal(grass.instanceMatrix.count,grass.count)
+    assert.equal(grass.instanceColor.count,grass.count)
+    assert.ok(grass.receiveShadow&&grass.frustumCulled)
+    assert.ok(grass.boundingSphere.radius<500)
+    for(let i=0;i<grass.count;i++){
+      grass.getMatrixAt(i,matrix)
+      origin.setFromMatrixPosition(matrix)
+      assert.ok(grass.boundingSphere.containsPoint(origin))
+      unique.add(origin.x+','+origin.z)
+    }
+  }
+  assert.equal(unique.size,yard.children.reduce((n,m)=>n+m.count,0))
+  assert.ok(unique.size>6000)
+  const track=new T.Group()
+  growVerge(track,()=>({path:1,y:2}))
+  assert.equal(track.children.length,0)
+})
 
 test('脚跟和前掌同次着地只溅水一次，双脚各自回弹，停着不重复触发',()=>{
   const left={},right={}
@@ -47,8 +74,9 @@ test('天气只读温度模拟已有的降水条件，停雨同时关闭线和�
   for(let i=0;i<array(rays).length;i+=4)seeds.add(array(rays).slice(i,i+4).join())
   assert.ok(pools.geometry.instanceCount>0)
   for(let i=0;i<array(pools).length;i+=4)assert.ok(seeds.has(array(pools).slice(i,i+4).join()))
-  for(const [day,id,expected] of [[1,null,true],[2,'frost',false],[3,'leak',true],[4,'flood',true]]){
-    wet.value=+climate({day,minute:780,weather:{id}}).rain
+  for(const [day,id,minute,expected] of [[1,null,780,false],[1,null,1247,true],[1,null,1300,false],
+      [2,'frost',780,false],[3,'leak',780,true],[4,'flood',780,true]]){
+    wet.value=climate({day,minute,weather:{id}}).intensity
     update(1400,701,true)
     assert.equal(rays.visible,expected)
     assert.equal(pools.visible,expected)

@@ -1,5 +1,11 @@
 import {shoulderOffset,skeleton} from '../core/actor-spec.js'
 
+// Hand-local Z runs from the little finger towards the thumb. Mirror this
+// axis at the wrist; the elbow, used arm, gaze and hand count stay intact.
+export function handAnatomy(hand,effect){
+  hand.scale.z=Math.abs(hand.scale.z)*(effect.swappedHands?-1:1)
+}
+
 // Validate the neutral rig at assembly time. A later explicit trait may mirror
 // a wrist or reveal the reserved finger, without changing the binding.
 export function checkRig(rig,{hands=false,phone=false}={}){

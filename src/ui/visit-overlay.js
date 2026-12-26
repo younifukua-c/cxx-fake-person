@@ -3,7 +3,6 @@ import {pranks} from '../core/conversation.js'
 import {identityCard} from './identity-card.js'
 import {time} from './paper.js'
 import {describeVisit} from './rounds.js'
-import {icon} from '../icons.js'
 import {stops} from '../core/room.js'
 import {msg} from '../languages.js'
 import {$,btn} from './controls.js'
@@ -46,7 +45,7 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
   function hud(){
     const {view,rounds,gesture}=focus
     if(view==='patrol'){
-      describeVisit(rounds.current(),run?.day>1?null:rounds.next,run?(run.clock?time(run.minute):''):undefined)
+      describeVisit(rounds.current(),rounds.next,run?(run.clock?time(run.minute):''):undefined)
       orbit.decorate()
     }else{
       if(view==='room'){
@@ -55,7 +54,8 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
         // first animation frame after entering or returning to the lodge.
         position(room.frame())
       }
-      describeView(view,rounds)
+      const canDecide=!run||run.guest==='waiting'&&(view==='room'||focus.subject==='gu')
+      describeView(view,rounds,canDecide)
       if(view==='close')orbit.decorate()
     }
     if(view!=='room'){
@@ -63,10 +63,6 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
       else if(!gesture&&orbit.offered)$('#action').insertAdjacentHTML('afterbegin',btn('show-again',msg('inspect.again')))
     }
     if(view==='patrol')return
-    if(run&&(world.people.gu.person.absent||rounds&&!rounds.next||rounds&&run.day>1)){
-      const decide=$('#action [data-do=decide]')
-      if(decide)decide.innerHTML=icon('moon')+' 过夜 <kbd>Q</kbd>'
-    }
     align()
   }
   function update(life){

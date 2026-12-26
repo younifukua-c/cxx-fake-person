@@ -1,8 +1,10 @@
-import {usePlace,clickArt} from './place-input.mjs'
+import {usePlace} from './place-input.mjs'
+import {groundPixel} from './ground-input.mjs'
+import {placePoint,placeZone} from '../src/core/interaction-range.js'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/style'
 
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
@@ -21,6 +23,17 @@ const mode=id=>p.waitForSelector('body[data-view='+id+']')
 const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 const position=()=>p.locator('[data-person=zhou]').evaluate(el=>[parseFloat(el.style.left),parseFloat(el.style.top)])
 
+// The camera can follow the keeper. Screen percentages alone do not say
+// whether the actor crossed the door or reached the work site.
+async function atSite(id){
+  const zone=placeZone(id)
+  await p.waitForSelector('body[data-zone='+zone+']')
+  const [u,v]=await groundPixel(p,zone,placePoint(id))
+  const [x,y]=await position(),rect=await p.locator('#stage').boundingBox()
+  const error=Math.hypot(rect.x+x*rect.width/100-u,rect.y+y*rect.height/100-v)
+  assert.ok(error<3,id+' footpoint drift '+error+'px')
+}
+
 async function switchView(print){
   await key('v')
   await p.waitForURL(url=>(url.searchParams.get('style')==='woodcut')===print)
@@ -29,7 +42,7 @@ async function switchView(print){
 
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=686347844&style=woodcut')
-  await click('new');await click('enter');await mode('room')
+  await click('new');await mode('room')
   await p.locator('[data-cue=bell]').dblclick()
   await p.locator('#verbs:visible').waitFor()
   await p.waitForTimeout(520)
@@ -57,17 +70,15 @@ try{
   await p.locator('#folio[data-page=warehouse]:visible').waitFor()
   assert.equal((await saved()).stock.food,9)
   await key('Escape')
-  const atBox=await position()
-  assert.ok(atBox[0]<30)
+  await atSite('store')
 
-  // Reaching the beds now opens the garden directly, after the walk.
-  await clickArt(p,'garden')
+  // Choose to work after approaching the bed.
+  await usePlace(p,'garden','tend')
   await p.locator('#garden canvas').waitFor({timeout:45000})
   await key('Escape')
   await p.locator('#garden').waitFor({state:'detached'})
-  assert.ok((await position())[0]>51)
+  await atSite('garden')
   const after=await position()
-  assert.ok(atBox[0]+17<after[0])
   await snap('after')
   await switchView(false)
   assert.deepEqual(await position(),after)

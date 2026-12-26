@@ -1,8 +1,9 @@
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
+import {presentedPhone,selectResident} from './inspection-actions.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-const output=process.env.INSPECTION_OUTPUT||'.work'
+const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/variants'
 const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
   await mkdir(output,{recursive:true})
@@ -21,11 +22,7 @@ try{
   }
   for(const [seed,id] of [[11,'gu'],[2,'mom'],[5,'dad']]){
     await load(seed)
-    if(id!=='gu'){
-      const box=await p.locator('[data-person="'+id+'"]').boundingBox()
-      await p.mouse.click(box.x+box.width/2,box.y+box.height*.55)
-      await p.locator('#verbs strong').getByText(id==='dad'?'父亲':'母亲').waitFor()
-    }
+    if(id!=='gu')await selectResident(p,id)
     await action('watch')
     await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
     await p.mouse.move(720,404);await p.mouse.wheel(0,710);await p.waitForTimeout(400)
@@ -35,12 +32,8 @@ try{
   await load(1)
   await key('e');await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')
   await key('r');await p.waitForTimeout(360)
-  await p.mouse.click(683,540);await action('kit')
-  const kit=p.locator('.inspect-print.kit')
-  await kit.waitFor()
-  const box=await kit.boundingBox()
-  await p.mouse.click(box.x+.65*box.width,box.y+.71*box.height)
-  await action('ask-screen');await action('dress');await p.waitForTimeout(2000)
+  await presentedPhone(p)
+  await action('ask-screen');await action('lower');await p.waitForTimeout(2000)
   await key('t');await action('ask-family')
   await key('t');await action('ask-contact')
   assert.equal(await p.getAttribute('body','data-gesture'),'phone')

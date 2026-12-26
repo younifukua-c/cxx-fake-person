@@ -11,8 +11,25 @@ const takes={
   clean:{file:'polish',gain:.84,wait:.62},
   rummage:{file:'polish',gain:.55,wait:.25},
   tap:{file:'tap',gain:.41,wait:0},
+  hood:{gain:.29,loop:true,wait:0},
   steps:{gain:.86},
   run:{gain:.81}
+}
+
+// A mono air stream in the duct, modulated by the passing blades. Build
+// it on first use and let one motor coast between speeds without restarting.
+function fanAir(ctx){
+  const buffer=ctx.createBuffer(1,3*ctx.sampleRate,ctx.sampleRate)
+  const data=buffer.getChannelData(0)
+  const phase=2*Math.PI/ctx.sampleRate
+  let turbulence=0
+  for(let i=0;i<data.length;i++){
+    const t=i*phase
+    const air=(2*Math.random()-1)*(.86+.12*Math.sin(t*94+.4*Math.sin(t*16)))
+    turbulence+=.075*(air-turbulence)
+    data[i]=air*.5+turbulence*1.32
+  }
+  return buffer
 }
 
 // Weight belongs to a particular landing, while distance and transmission
@@ -29,6 +46,7 @@ export function stepMix({pressure,proximity,level,foot,type,muffled,own}){
 
 export function householdAudio(ctx,output){
   const clips=new Map(),playing=new Map(),struck=new WeakSet()
+  let air
   function clip(file){
     if(!clips.has(file)){
       const entry={}
@@ -68,7 +86,7 @@ export function householdAudio(ctx,output){
       // A flush or a single foot strike cannot start again after a pause,
       // a change of hearing range, or leaving and re-entering the room.
       if(!take||take.wait==null&&!playing.has(key)&&struck.has(key))continue
-      const buffer=clip(take.file||(foot?'heel':'toe'))
+      const buffer=take.loop?(air??=fanAir(ctx)):clip(take.file||(foot?'heel':'toe'))
       if(!buffer)continue
       let voice=playing.get(key)
       if(!voice){
@@ -79,7 +97,10 @@ export function householdAudio(ctx,output){
       }
       const step=foot!=null?stepMix(signal):null
       const gain=step?.gain??take.gain*Math.sqrt(level)*(muffled?.78:1)
-      const cutoff=step?.cutoff??(muffled?2550:15500)
+      const fast=signal.speed===2
+      const rate=fast?1.22:.78
+      const cutoff=take.loop?(muffled?360:470+(fast?1240:510)*signal.proximity):
+        step?.cutoff??(muffled?2550:15500)
       if(step&&signal.age<.32)focus=Math.max(focus,step.focus)
       // Only the disposable frame sample gets the playhead. A resting tool
       // stays still between takes, even if the game is sped up.
@@ -87,6 +108,10 @@ export function householdAudio(ctx,output){
       if(voice.source){
         if(now-voice.last<.055)continue
         voice.last=now
+        if(take.loop&&voice.speed!==signal.speed){
+          voice.speed=signal.speed
+          voice.source.playbackRate.setTargetAtTime(rate,now,.28)
+        }
         voice.stereo.pan.setTargetAtTime(pan,now,.06)
         voice.filter.frequency.setTargetAtTime(cutoff,now,.08)
         voice.level.gain.setTargetAtTime(gain,now,.06)
@@ -98,6 +123,14 @@ export function householdAudio(ctx,output){
         stereo.pan.value=pan
         volume.gain.value=gain
         let shelf
+        if(take.loop){
+          voice.speed=signal.speed
+          source.loop=true
+          source.playbackRate.value=.48
+          source.playbackRate.setTargetAtTime(rate,now,.28)
+          volume.gain.value=0
+          volume.gain.setTargetAtTime(gain,now,.13)
+        }
         if(step){
           source.playbackRate.value=step.rate
           shelf=ctx.createBiquadFilter()

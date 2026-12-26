@@ -73,16 +73,17 @@ function loft(steps,sections,sample){
 
 // A thin bent lamination. The lower edge scoops down between the rear
 // stiles. At either end the wings sweep forward to meet the shoulder.
-function backrest(offset){
+function backrest(offset,lumbar=false){
   return loft(64,[
     [.12,1.38],[.36,1.41],[.54,1.42],[.72,1.4],[.87,1.38],[.95,1.35],
     [.984,1.16],[1,.74],[1,-.74],[.984,-1.16],[.95,-1.35],[.87,-1.38],
     [.72,-1.4],[.54,-1.42],[.36,-1.41],[.12,-1.38]
   ],([r,d],c,s)=>{
     const u=r*rounded(c,.79),v=r*rounded(s,.79)
-    const x=u*21.45*(1+.066*v),y=95.2+4.8*u*u+11.7*v*(1-.4*u*u)
-    const z=-24+5.7*u*u-.14*(y-95)+d
-    return [x,y,z,offset+(y-94)/133,x/156+offset*.77]
+    const x=u*(lumbar?17.35:21.7)*(1+.045*v)
+    const y=(lumbar?88:119)+3.5*u*u+(lumbar?7.2:13.5)*v*(1-.35*u*u)
+    const z=(lumbar?-22.8+3.5*u*u:-26.5+5.7*u*u)-.105*(y-(lumbar?88:119))+d
+    return [x,y,z,offset+(y-(lumbar?88:119))/133,x/156+offset*.77]
   })
 }
 
@@ -92,7 +93,7 @@ function leg(side,rear){
     [0,19,-20.4,1.2,1.45],[.4,19,-20.4,1.5,1.68],[13,18.1,-18.7,1.68,1.84],
     [34,16.9,-17,1.99,2.18],[47,16.45,-16.9,2.15,2.42],[53,16.35,-17,2.12,2.34],
     [65,16,-17.65,1.78,2.17],[78,15.9,-18.9,1.68,2.03],[89,15.8,-20.35,1.78,1.9],
-    [95,15.8,-20.9,1.68,1.63]
+    [99,15.85,-21,1.74,1.98],[111,16.15,-22.4,1.82,2.06],[120,16.5,-23.4,1.75,1.92]
   ]:[
     [0,19.2,19.9,1.22,1.34],[.4,19.2,19.9,1.46,1.5],
     [42,16.95,16.95,2.16,2.18],[50.7,16.5,16.4,2.22,2.25],[51.6,16.5,16.4,2,2]
@@ -146,18 +147,19 @@ function workshop(){
   piping.name='linen welt'
   piping.color.setHex(0xab9476)
   const wood=finishedWood(0x875a3e,1.78)
-  return {wood,cloth,piping,seat:pad(),edge:welt(),shell:[.18,.42,.66,.82].map(backrest),
-    apron:stretcher(33,3.4,7.9,.72),rail:stretcher(36,2.35,3.1,.37),
+  return {wood,cloth,piping,seat:pad(),edge:welt(),shell:[.18,.42,.66,.82].map(offset=>backrest(offset)),
+    lumbar:backrest(.61,true),apron:stretcher(33,3.4,7.9,.72),rail:stretcher(36,2.35,3.1,.37),
     front:sides.map(s=>leg(s,false)),rear:sides.map(s=>leg(s,true))}
 }
 
 export function diningChair(parent,id,seat){
   const base=joint(parent)
   base.rotation.y=PI/2-seat.face
-  base.scale.set(1.18,1,1.14)
+  base.scale.set(1.29,1,1.14)
   const back=joint(base)
   const {wood,apron,rail,cloth,piping,seat:cushion,edge,shell,front,rear}=parts??=workshop()
   mesh(back,shell[Math.floor(Math.abs(seat.face)*7)%shell.length],wood)
+  mesh(back,parts.lumbar,wood)
   mesh(base,cushion,cloth)
   mesh(base,edge,piping)
   for(const [i,s] of sides.entries()){

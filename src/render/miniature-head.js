@@ -170,7 +170,7 @@ export function headSculpt(head,id,atlas){
   // Scale around the base of the skull. Keep the jaw in front of the
   // collar during turns and leave the shoulders and hand contacts alone.
   const root=joint(head,0,1,13)
-  const size=id==='mom'?.875:.855
+  const size=id==='mom'?.814:.795
   root.scale.set(size,size*1.023,size)
   const pixel=swatch(atlas[config.atlas],config)
   const animate=cranium(root,id,pixel)

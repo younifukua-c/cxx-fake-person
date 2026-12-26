@@ -6,9 +6,10 @@ import {wardrobe} from './miniature-fabric.js'
 import {legClothes,sleeves,dress} from './miniature-costume.js'
 import {levelAnkle,fitBoot,standingHip} from './footwear.js'
 import {inspectionHead} from './inspection-head.js'
+import {liveExpression} from './inspection-person-expression.js'
 import {shearling,rainShell} from './inspection-coat.js'
 import {detailHand} from './inspection-hands.js'
-import {fieldPack,satchel} from './inspection-pack.js'
+import {fieldPack,satchel,satchelBelt} from './inspection-pack.js'
 import {fitShoulders,sleeveFit} from './inspection-fit.js'
 import {shirtFront,shirtRows} from './inspection-shirt.js'
 import {hairClothing} from './inspection-hair-motion.js'
@@ -141,7 +142,11 @@ export async function inspectionPerson(id,amber){
   if(throat)outer.remove(throat)
   const tunic=outer.getObjectByName('body')
   if(!tunic)throw Error(id+' · 缺少外套主体')
-  if(pack&&!w.amber)satchel(pack,tunic.material.map)
+  if(pack&&!w.amber){
+    const atlas=tunic.material.map
+    satchel(pack,atlas)
+    tunic.userData.beltHit=uv=>pack.visible&&!outer.userData.noBag&&tunic.material.map===atlas&&satchelBelt(uv)
+  }
   const pos=tunic.geometry.attributes.position
   // Cut a natural scoop in the collar. Exclude the old collar photograph's
   // fragment of chin and let the new continuous neck show through.
@@ -191,12 +196,12 @@ export async function inspectionPerson(id,amber){
   const hairFit=hairClothing(head,outer,shirt[0],w.amber?pack:null)
   const changeClothes=dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hairFit)
   let undress=0,holdingSide=1
-  function settle(){
-    changeClothes(undress,holdingSide,!!pack&&!outer.userData.noBag)
+  function settle(side=holdingSide){
+    changeClothes(undress,side,!!pack&&!outer.userData.noBag)
   }
-  let speech=0
+  let speech=0,expression
   function glanceDown(down,side){
-    face.animate(head.userData.poseTime,speech,down,side)
+    face.animate(head.userData.poseTime,speech,down,side,expression)
   }
   const pose=(p,t,talking,removed,progress,attention)=>{
     const tired=Math.min(1,p.memory.state.seconds/100+p.memory.state.patience*.07)
@@ -209,6 +214,7 @@ export async function inspectionPerson(id,amber){
     const fit=id==='gu'
     head.userData.poseTime=t
     speech=talking
+    expression=liveExpression(p,id)
     // 呼吸与重心摆动从腰以上传递，脚底固定在原地。
     pelvis.position.set(0,standingHip,0)
     spine.position.x=shift*4
@@ -219,7 +225,7 @@ export async function inspectionPerson(id,amber){
     if(fit)head.position.z=12+2.6*gesture+.6*breath
     head.rotation.set((fit?.136:.035)+.019*Math.sin(t*1.18)+gesture*(fit?.193:.28)+.08*tired+.026*talking,
       (fit?.052:.102)*glance+.09*tired*shift+attention*.082,.03*Math.sin(.7*t)+.018*talking,'YXZ')
-    face.animate(t,talking,fit?gesture*.71:0)
+    face.animate(t,talking,fit?gesture*.71:0,0,expression)
     for(const {arm,elbow,hand,sign,fingers} of limbs){
       const hold=sign===holdingSide&&!outer.userData.fittingRoom?T.MathUtils.smoothstep(u,.45,.94):0
       const slip=Math.sin(Math.PI*T.MathUtils.smoothstep(u,0,sign===holdingSide?1:.83))**2

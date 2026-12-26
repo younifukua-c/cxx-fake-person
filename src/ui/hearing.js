@@ -1,7 +1,10 @@
 import {listening} from '../core/hearing.js'
+import {kitchenStations} from '../core/kitchen-layout.js'
+import {visiblePlace} from '../core/interaction-range.js'
 import {mixHousehold} from '../ambience.js'
 import {householdMark,moveTool} from './household-marks.js'
 import {msg} from '../languages.js'
+import {spoken} from './spoken.js'
 import {W,H,clamp} from '../render/lens.js'
 
 // Knowing a sound is not enough to identify the person behind a wall.
@@ -9,8 +12,8 @@ function caption(s){
   switch(s.recognised){
     case 'bell':return msg('hearing.bell')
     case 'flush':return msg(s.zone==='hall'?'yard.indoor':'yard.flush')
-    case 'meal':return msg('hearing.meal').replace('{meal}',s.text)
-    case 'call':return s.level<.24?msg('hearing.voices'):msg('hearing.call.'+s.text,s.text)
+    case 'meal':return spoken(s.text)
+    case 'call':return s.level<.24?msg('hearing.voices'):msg('hearing.call.'+s.text,spoken(s.text))
     default:return ''
   }
 }
@@ -30,7 +33,10 @@ function mark(s,label,button){
   const el=document.createElement(button?'button':'div')
   el.className='soundMark'
   el.dataset.sound=s.recognised
-  if(label)el.dataset.cue=s.type
+  if(label){
+    el.dataset.cue=s.type
+    el.lang=document.documentElement.lang
+  }
   else el.setAttribute('aria-hidden','true')
   el.innerHTML=householdMark(s.recognised)??wave(bell)
   if(label){
@@ -106,6 +112,14 @@ export function soundField(root,s,w){
       let u=f.x+(bell?1498:x)*f.scale
       const lift=['cut','serve','eat','dishes'].includes(type)?18:type==='stir'?44:signal.foot!=null?0:95
       let v=f.y+(bell?416:y-lift)*f.scale
+      // Keep the audible fan running even when its switch is in view. Only
+      // the off-screen or out-of-sight appliance needs another mark.
+      if(type==='hood'){
+        const [,,sx,sy]=kitchenStations.hood.icon
+        u=f.x+sx*f.scale
+        v=f.y+sy*f.scale
+        if(u>=0&&u<=W&&v>=0&&v<=H&&visiblePlace(w.player.person,'hood'))continue
+      }
       const label=caption(signal),tagged=!!label
       // Zooming in can hide a nearby room without changing what we hear.
       // Keep familiar chores on the edge without exposing a name or action.
@@ -114,7 +128,9 @@ export function soundField(root,s,w){
       live.add(key)
       const button=bell||type==='meal'||type==='flush'&&zone==='yard'&&s.life.plan.queue[0]===w.player.person.id
       let el=shown.get(key)
-      if(el&&(el.kind!==type||button!==(el.tagName==='BUTTON'))){el.remove();shown.delete(key);el=null}
+      if(el&&(el.kind!==type||button!==(el.tagName==='BUTTON')||tagged&&el.lang!==document.documentElement.lang)){
+        el.remove();shown.delete(key);el=null
+      }
       if(!el){
         el=mark(signal,label,button)
         el.kind=type

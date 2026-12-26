@@ -80,6 +80,6 @@ export async function portrait(amber=false,studio=false,resident=false){
    person.glanceDown(down,side)
    lashes.pose()
  }
- return {...person,apply,face,head,pose,glanceDown,hand:outfit.hand,bodyMaps:assets,origins:shape.origins,
+ return {...person,apply,face,head,pose,glanceDown,fitMotion:outfit.pose,hand:outfit.hand,bodyMaps:assets,origins:shape.origins,
    fitSource:studio?shape.source:undefined}
 }

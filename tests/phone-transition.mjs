@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {presentedPhone} from './inspection-actions.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/Studio/inspection'
 await mkdir(out,{recursive:true})
@@ -18,14 +19,9 @@ try{
   await key('e')
   await see('body[data-orbit=true] #stage[data-sculpt]')
   await key('r')
-  await page.mouse.click(683,540)
-  await click('kit')
-  const kit=page.locator('.inspect-print.kit')
-  await kit.waitFor()
-  const box=await kit.boundingBox()
-  await page.mouse.click(box.x+.65*box.width,box.y+.71*box.height)
+  await presentedPhone(page)
   await click('ask-screen')
-  await click('dress')
+  await click('lower')
   await page.waitForTimeout(2100)
   await key('e')
   await see('body[data-view=room]')

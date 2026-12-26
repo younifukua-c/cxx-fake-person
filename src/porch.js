@@ -32,7 +32,7 @@ function priceTag(){
     c.textAlign='center'
     c.strokeStyle='#c7a271'
     c.strokeRect(22,22,696,436)
-    text(c,'雾 松 庄 园',370,79,31,'#d9b580')
+    text(c,'共 生',370,79,31,'#d9b580')
     text(c,'住 宿 收 费 标 准',370,169,61,'#fff1c7')
     text(c,'标准间　　60  /  晚',370,253,47,'#f6ddb1')
     text(c,'谷仓房　　90  /  晚',370,329,47,'#f6ddb1')
@@ -45,7 +45,7 @@ function form(g,signed){
     for(let i=0;i<=1;i++){
       c.save();c.translate(i*620,0)
       paper(c,620,780,'#d7bc88')
-      text(c,i?'来 客 登 记 簿':'雾 松 庄 园',124,108,48)
+      text(c,i?'来 客 登 记 簿':'共 生',i?124:250,108,48)
       text(c,i?'GUEST  REGISTER':'2050   /   10   /   17',175,164,24,'#634734','Georgia')
       const rows=i?['姓名','年龄','职业','住址','夜数','签字']:['01  周野　　　 管理员','02  周建山　　 巡夜','03  沈兰　　　 厨房']
       rows.forEach((label,j)=>{

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="192" viewBox="0 0 168 192">
+  <defs>
+    <linearGradient id="brass" x2=".4" y2="1">
+      <stop stop-color="#b98646"/><stop offset=".36" stop-color="#ffe3a5"/><stop offset=".7" stop-color="#deb275"/><stop offset="1" stop-color="#a16b35"/>
+    </linearGradient>
+    <g id="tree">
+      <path fill="url(#brass)" stroke="none" d="M63 29c-2 13-5 16-12 23l8-2-10 10-5 1 10 1-16 12 13-2-13 10-10 3q8 1 19-1l-10 8-12 5 11-1-10 7 17-5-7 7q18-5 25-14l-3 19q3 3 7 1l-1-29q2 5 10 9l-2-6 10 3-7-7 4-1-11-13 8 2-10-13 7 3-6-10 3 1z"/>
+      <path d="M63 44v51m0-36-9 8m9 5-11 8m11 1-17 12m17-20 7 7" fill="none" stroke="#362b1a" opacity=".62" stroke-width="1.2"/>
+    </g>
+    <path id="strand" d="M60 85c0 18 11 25 34 31 20 6 21 15 19 24m-35-30Q46 109 34 124m32-12-20 20m16-16c3 14 13 22 21 24m-13-14-2 16m10-9 16 17m-7-10 16 1M57 106l-13 1-7 5m19 10-13 4"/>
+  </defs>
+  <g stroke="url(#brass)" fill="none" stroke-linecap="round">
+    <path d="M84 14A72 72 0 1 0 156 86 72 72 0 0 0 84 14Z" stroke-width="2.5"/>
+    <path d="M74 19A67.5 67.5 0 0 0 16.5 86M94 19A67.5 67.5 0 0 1 151.5 86M21 110Q34 145 72 153M147 110Q134 145 96 153" stroke-width="1.1"/>
+    <path d="M84 2V31m-6-16 6-9 6 9-6 9zM84 149v35m0-22 5 8-5 8-5-8zM1 86h20m126 0h20" stroke-width="1.5"/>
+    <path d="m73 48 9-15 3 14 7-4-9 13-7-7z" fill="url(#brass)" stroke="none"/>
+    <use href="#tree"/>
+    <use href="#tree" transform="translate(166 18) scale(-.93 .82)"/>
+    <path d="M63 88q0 11 20 20t23 26M107 88q0 11-22 21t-24 25" stroke-width="4"/>
+    <g stroke-width="1.8"><use href="#strand"/><use href="#strand" transform="translate(168 0) scale(-1 1)"/></g>
+  </g>
+</svg>

@@ -2,7 +2,9 @@ import {sedges} from './estate-sedge.js'
 import {forestTrail,trackSurface} from './estate-trail.js'
 import {meadowPoint,meadow} from './estate-soil.js'
 import {valleyOffset} from '../core/valley-space.js'
-import {pineStand} from './estate-grove.js'
+import {privyTrail} from '../core/outhouse.js'
+import {bend,width,bed,bankSpots,riparianSedges,riparianGrass} from '../core/valley-plants.js'
+import {attachPlant} from './plant-stands.js'
 import * as T from '/three/three.module.js'
 import {group,depth,v} from './estate-craft.js'
 import {footbridge} from './estate-bridge.js'
@@ -10,22 +12,6 @@ import {noise} from './garden-craft.js'
 import {loadSet,surface} from './estate-surfaces.js'
 
 const {sin,cos,PI}=Math
-const away=x=>T.MathUtils.smoothstep(Math.abs(x-2690),260,780)
-const bend=x=>859+29*sin((x-2000)/270)+9*cos(x*.012)-away(x)*(94+77*cos((x-1890)*.006))
-const width=x=>89+8*sin(x*.021)+4*cos(x*.034)+away(x)*(11+21*sin(x*.009))
-const bed=(x,y)=>{
-  const reach=T.MathUtils.smoothstep(x,1680,1940)
-  const d=width(x)*Math.sqrt(reach)-Math.abs(y-bend(x))
-  if(x<1680)return -3
-  const bank=-3+T.MathUtils.smoothstep(d,-68,-5)*7-T.MathUtils.smoothstep(d,-5,26)*37
-  // Leave a deep pocket between the two arms of the landing. Its edge
-  // falls under the solid planks, never beneath the standing position.
-  const pocket=(1-T.MathUtils.smoothstep(Math.abs(x-2508),35,65))*
-    T.MathUtils.smoothstep(y,914,938)*(1-T.MathUtils.smoothstep(y,981,995))
-  const run=(1-T.MathUtils.smoothstep(Math.abs(x-2852),58,105))*
-    T.MathUtils.smoothstep(y,871,905)*(1-T.MathUtils.smoothstep(y,936,949))
-  return T.MathUtils.lerp(bank,-44,pocket)-run*13
-}
 
 // Keep a continuous bank profile, including shared normals at the seam.
 function splitShingle(floor){
@@ -202,55 +188,26 @@ function stream(a,parent){
   }
 }
 
-function banks(a,p){
-  const tuft=sedges(a),cluster=noise(1834)
-  for(let i=0;i<156;i++){
-    const side=i%2?1:-1
-    const center=1770+cluster()*2800
-    if(Math.abs(center-3100)<145||side>0&&center>2380&&center<2960)continue
-    const verge=cluster()*74
-    for(let j=0;j<11;j++){
-      const x=center+cluster()*109-55
-      const y=bend(x)+side*(width(x)+verge+cluster()*48)
-      if(side>0&&y>980||side<0&&y<698&&x>2800)continue
-      tuft(p,x,y,bed(x,y),15+cluster()**2*58,.72+cluster()*.39)
-    }
-  }
-  for(let i=0;i<81;i++){
-    const x=1730+cluster()*2730,y=1390+cluster()*152+68*cos(x*.004)
-    for(let k=0;k<8;k++)tuft(p,x+cluster()*108,y+cluster()*37,-3,17+cluster()*49)
-  }
-  const rng=noise(173)
-  const spots=[]
-  // Upstream the channel narrows to a spring in the moss-covered boulders.
-  for(let i=0;i<23;i++){
-    const x=1710+rng()*147
-    const y=bend(x)+(rng()-.5)*136
-    spots.push([x,y,45+rng()*59])
-  }
-  pineStand(a,p,[[1722,bend(1722)+85,280],[1856,bend(1856)-58,341],[1788,bend(1788)-21,217]])
-  for(let i=0;i<117;i++){
-    const x=1810+rng()*2850,s=i%2?1:-1
-    if(Math.abs(x-3100)<130||s===1&&x>2390&&x<2910)continue
-    const y=bend(x)+s*(width(x)+rng()*50-27)
-    spots.push([x,y,rng()*34+14])
-  }
+function banks(a,p,estate){
+  const tuft=sedges(a)
+  riparianSedges((site,x,y,h,spread)=>{
+    const {stem,shadow}=tuft(p,x,y,h,site.height,spread)
+    attachPlant(estate,site,stem)
+    attachPlant(estate,site,shadow)
+  })
   loadSet('rocks',set=>{
     const r=noise(8113)
-    for(const [x,y,w] of spots){
+    for(const [x,y,w] of bankSpots){
       const n=w*.8
       a.piece(p,set[Math.floor(r()*set.length)],'rocks',0xe6e6d6,x,-7,y/depth,n*1.64,n*1.26,n*1.55,0,r()*6)
     }
     a.flush()
   })
   loadSet('grass',set=>{
-    const r=noise(7113)
-    for(const [x,y] of spots){
-      for(let i=0;i<3;i++){
-        const n=r()*174+113
-        a.piece(p,set[i],'grass',i?0xb4c589:0xe1b45e,x+r()*64-32,-6,y/depth,n,n,n,0,r()*6)
-      }
-    }
+    riparianGrass((site,shape,size,yaw,tint,h)=>{
+      const m=a.piece(p,set[shape],'grass',tint,site.x-valleyOffset,h-3,site.y/depth,size,size,size,0,yaw)
+      attachPlant(estate,site,m)
+    })
     a.flush()
   })
 }
@@ -284,37 +241,13 @@ export function valley(a,yard,estate){
   river.name='Mill creek'
   const flow=stream(a,river)
   footbridge(a,river)
-  banks(a,river)
+  banks(a,river,estate)
   a.surfaces.trail=trackSurface()
-  const rng=noise(32005)
-  const margin=[]
-  for(let i=0;i<212;i++){
-    const x=1720+rng()*2720
-    const y=1390+rng()*325+74*sin(x*.005)
-    if(x>1910&&x<2450&&y<1390)continue
-    margin.push([x,y,rng()])
-  }
-  loadSet('grass',set=>{
-    for(const [x,y,r] of margin){
-      const size=84+140*r
-      a.piece(river,set[Math.floor(r*set.length)],'grass',r<.44?0xc2a469:0x98ab70,
-        x,-4,y/depth,size,size,size,0,r*6.28)
-    }
-    a.flush()
-  })
   footpath(a,estate,[[224,587],[-115,597],[-369,632],[-430,768],[-415,940]],71)
+  footpath(a,estate,privyTrail,49)
   footpath(a,estate,[...forestTrail(a,estate),[valleyOffset+1919,1082]],139)
   footpath(a,river,[[1748,1054],[1919,1082],[2274,1092],[2492,1060],[2830,1069],[3100,994]],106)
   footpath(a,river,[[1860,1068],[2010,1160],[2110,1258],[2332,1320]],72)
   footpath(a,river,[[3096,739],[3110,701],[3247,679],[3633,702]],67)
-  for(let i=0;i<5;i++){
-    const trees=[]
-    for(let k=0;k<40;k++){
-      const x=1730+i*610+rng()*629,y=1590+143*cos(x*.0036)+rng()*465
-      const h=125+rng()*Math.min(303,(y-1320)*.89)
-      trees.push([x,y,h])
-    }
-    pineStand(a,river,trees)
-  }
   return flow
 }

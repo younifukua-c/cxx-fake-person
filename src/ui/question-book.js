@@ -5,8 +5,10 @@ import {identityCard} from './identity-card.js'
 import {icon} from '../icons.js'
 
 export const word=k=>msg('book.'+k)
+export const questionKey=row=>'book.'+(row.task?'seen.'+row.task:row.key)
 export function label(p,row){
-  return row.topic?promptFor(p,row.topic):word(row.task?'seen.'+row.task:row.key)
+  if(row.topic)return msg('house.prompt.'+p.profileId+'.'+row.topic,promptFor(p,row.topic))
+  return msg(questionKey(row))
 }
 function tokens(p,row){
   const hints=[...row.tags,row.key]

@@ -1,9 +1,11 @@
 import {perception,sightDepth,sightRange,peripheralRange} from '../core/senses.js'
 import {W,H} from './lens.js'
+import {preview,sceneClock} from '../core/environment-preview.js'
 
 export function lightLevel(s){
   if(!s)return .57
-  const dusk=Math.min(1,Math.max(0,(s.minute-1050)/255,(430-s.minute)/135))
+  const minute=sceneClock(s),light=preview(s)?.light
+  const dusk=light==null?Math.min(1,Math.max(0,(minute-1050)/255,(430-minute)/135)):1-light
   return .41+.53*dusk
 }
 

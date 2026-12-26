@@ -1,3 +1,4 @@
+import {m} from './paper.js'
 import {discover} from '../core/estate.js'
 
 export function learn(s,p,topic){
@@ -21,8 +22,8 @@ export function lookAt(s,p,topic,shot,grippingThumb=false){
   if(grippingThumb&&p.effect.crookedThumb)discover(s,'crookedThumb')
 }
 export function examineScene(c){
-  if(c.outcome==='damage')return '货架没倒，绳子从屋内一侧被割断。门外的泥地没有新脚印。'
-  if(c.noise==='gun')return '角落里有一枚弹壳，旁边的泥点被蹭开了。'
-  if(c.heard.some(e=>e.type==='help'))return '捡到了一颗扯落的纽扣。有人在这里挣扎过。'
-  return '角落里散落着一把松针，还有几块半干的泥。'
+  if(c.outcome==='damage')return m('sceneDamage','货架没倒，绳子从屋内一侧被割断。门外的泥地没有新脚印。')
+  if(c.noise==='gun')return m('sceneGun','角落里有一枚弹壳，旁边的泥点被蹭开了。')
+  if(c.heard.some(e=>e.type==='help'))return m('sceneHelp','捡到了一颗扯落的纽扣。有人在这里挣扎过。')
+  return m('sceneNeedles','角落里散落着一把松针，还有几块半干的泥。')
 }

@@ -1,4 +1,5 @@
-import {clickArt,openPlace,choose,group,usePlace,waitWash} from './place-input.mjs'
+import {enterBarn,useFarm,usePlace,openPlace,waitWash} from './place-input.mjs'
+import {kernels} from '../src/core/livestock.js'
 import {monitorRoom} from './room-audio.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -38,9 +39,14 @@ try{
   await p.keyboard.down('Shift')
   await p.mouse.move(574,545,{steps:6})
   await p.keyboard.up('Shift')
-  await see('[data-site=shed]')
-  await usePlace(p,'shed')
-  await act('cancel')
+  // The unmarked door now brings us to the threshold before offering a
+  // choice. Dismiss there. Once inside, there is no longer a queue to quit.
+  await openPlace(p,'shed')
+  await act('dismiss')
+  await p.locator('#placeMenu').waitFor({state:'hidden'})
+  assert.equal((await state()).life.plan.using?.id==='zhou',false)
+  assert.equal((await state()).life.plan.queue.includes('zhou'),false)
+  assert.equal(await p.evaluate(()=>window.played.filter(a=>a.name==='flush').length),1)
   await usePlace(p,'shed')
   await see('.washProgress')
   await snap('outside')
@@ -50,18 +56,13 @@ try{
   await snap('flush')
   assert.equal((await state()).life.cues.filter(e=>e.type==='flush').length,2)
   await p.locator('.washProgress').waitFor({state:'hidden'})
-  const leave=async()=>{
-    await p.keyboard.press('Escape')
-    await p.keyboard.press('Escape')
-    await p.locator('#placeMenu').waitFor({state:'hidden'})
-  }
   const initial=(await state()).stock
   const finish=async(id)=>{
-    await choose(p,'work-'+id)
-    await p.waitForFunction(id=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.chores?.[id],id)
+    await useFarm(p,id==='feed'?'manger':id)
+    await p.waitForFunction(id=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.chores?.[id],id,{timeout:45000})
     await snap(id)
   }
-  await clickArt(p,'garden')
+  await usePlace(p,'garden','tend')
   await p.waitForSelector('#garden canvas')
   const swipe=async (x,y,dx,dy)=>{
     await p.mouse.move(x,y);await p.mouse.down()
@@ -75,31 +76,35 @@ try{
   await snap('water')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#garden',{state:'hidden'})
-  await openPlace(p,'pen')
-  await group(p)
-  assert.equal(await p.locator('[data-do="life-choose-work-feed"]').getAttribute('aria-disabled'),'true')
+  await useFarm(p,'manger')
+  await p.locator('#toast',{hasText:'干草'}).waitFor({timeout:45000})
   assert.equal((await state()).life.plan.chores?.feed,undefined)
-  await leave()
-  await openPlace(p,'barn')
-  await group(p)
-  await finish('straw')
+  await enterBarn(p)
   await finish('wood')
-  await leave()
-  await openPlace(p,'pen')
-  await group(p)
+  await finish('straw')
+  assert.equal((await state()).life.livestock.held,'hay')
   await finish('feed')
+  assert.equal((await state()).life.livestock.held,null)
+  await enterBarn(p)
+  await finish('grain')
+  assert.equal((await state()).life.livestock.held,'grain')
+  await finish('scatter')
+  assert.equal((await state()).life.livestock.held,null)
+  await p.waitForFunction(first=>{
+    const {grainTime}=JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.livestock
+    return grainTime===null||grainTime>=first
+  },kernels.at(-1).time)
   await finish('eggs')
   const after=(await state()).stock
   assert.equal(after.food,initial.food+2)
   assert.equal(after.water,initial.water-1)
   assert.equal(after.wood,initial.wood+1)
-  await leave()
   await p.locator('[data-cue=bell]').dblclick()
   await see('#verbs')
   await p.keyboard.press('q')
   await see('[data-do=refuse]')
   assert.deepEqual(faults,[])
-  console.log('PASS toilets before registration, cancellation, two audible flushes, harvest, watering, fodder, chopped wood, livestock, eggs and gate')
+  console.log('PASS toilets before registration, cancellation, two audible flushes, harvest, watering, chopped wood, hay, grain, pecking, eggs and gate')
 }catch(e){
   await snap('failed')
   console.log(faults,await p.evaluate(()=>window.played),(await p.locator('body').innerText()).slice(0,300))

@@ -76,7 +76,7 @@ try{
   const steps=await p.evaluate(()=>window.steps)
   await writeFile(out+'/steps.json',JSON.stringify(steps))
   assert.deepEqual(faults,[])
-  if(!classic)for(const key of ['limewash','saddle','hearthrock'])for(const slot of ['diff','nor_gl','rough']){
+  if(!classic)for(const key of ['limewash','saddle','hearthrock','casement'])for(const slot of ['diff','nor_gl','rough']){
     const file='/art/estate/'+key+'-'+slot+'.webp'
     assert.ok(loaded.has(file),file+' missing')
   }

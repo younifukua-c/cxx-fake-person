@@ -1,4 +1,4 @@
-import {usePlace,waitWash,joinTable} from './place-input.mjs'
+import {bedside,usePlace,waitWash,joinTable} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -138,6 +138,7 @@ async function routine(){
   await show('body[data-zone=yard][data-view=room]')
   await key('q')
   await act('refuse')
+  await usePlace(p,'home')
   await show('body[data-zone=hall]')
   await visit('dad')
   await act('life-idle')
@@ -151,7 +152,7 @@ async function routine(){
   await act('life-promise-dad-nod')
   await act('life-test')
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.agreements['dad/zhou']?.status==='passed')
-  await key('n')
+  await bedside(p)
   await p.locator('[data-cmd=sleep]').click()
   await show('#folio[data-page=morning]')
   await key('Escape')

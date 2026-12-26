@@ -1,3 +1,4 @@
+import {bedside,usePlace} from './place-input.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
@@ -34,8 +35,9 @@ try{
   await key('Escape')
   await key('q')
   await click('[data-do=admit]')
+  await usePlace(page,'home')
   await see('body[data-admitted=true][data-zone=hall]')
-  await key('n')
+  await bedside(page)
   await click('[data-cmd=sleep]')
   await see('#folio[data-page=morning]')
   await key('Escape')

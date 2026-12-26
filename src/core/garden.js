@@ -4,13 +4,14 @@ import {handsBusy} from './drinking.js'
 import {witness,remember} from './recollections.js'
 import {adjust,recordChange} from './relationships.js'
 import {sites} from './grounds.js'
+import {rainfallAt} from './rain-cycle.js'
 
 export const tools=['hoe','greens','tomato','can','tongs']
 export const work=['till','seed','cover','water','weed','pest','harvest']
 const effort={till:2,seed:.25,cover:.5,water:.5,weed:1,pest:.25,harvest:1}
 const now=s=>(s.day-1)*1440+s.minute
-const earth=()=>({grains:[],trusses:0,tilled:false,seed:'',buried:false,moisture:0,growth:0,weed:false,pest:false,eggs:false,wiped:[]})
-const planted=(seed,growth,weed=false,pest=false)=>({
+export const earth=()=>({grains:[],trusses:0,tilled:false,seed:'',buried:false,moisture:0,growth:0,weed:false,pest:false,eggs:false,wiped:[]})
+export const planted=(seed,growth,weed=false,pest=false)=>({
   ...earth(),tilled:true,seed,buried:true,growth,moisture:78,weed,pest,eggs:pest
 })
 export function gardenState(s){
@@ -170,11 +171,11 @@ export function stepGarden(s,w){
   if(!g)return
   const t=now(s),dt=t-g.last
   if(dt>=1){
-    const rain=['leak','flood'].includes(s.weather?.id)
+    const rain=rainfallAt(s)
     for(const [index,b] of g.beds.entries()){
       if(!b.tilled)continue
       const wet=rain?dt:Math.min(dt,b.moisture*28)
-      b.moisture=rain?100:Math.max(0,b.moisture-dt/28)
+      b.moisture=rain?Math.min(100,b.moisture+dt*rain):Math.max(0,b.moisture-dt/28)
       if(!b.buried||b.growth>=100)continue
       const prior=b.growth
       const spacing=1/(1+.09*Math.max(0,b.grains.length-3))

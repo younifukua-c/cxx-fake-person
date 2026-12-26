@@ -1,10 +1,14 @@
 import * as T from '/three/three.module.js'
-import {ground,depth,vertical,locate,group} from './estate-craft.js'
+import {ground,depth,vertical,group} from './estate-craft.js'
 import {portico} from './estate-portico.js'
+import {porchDoor} from './porch-door.js'
 import {modeledRooms} from './estate-rooms.js'
 import {kitchenAndBath} from './estate-kitchen.js'
+import {hoodState} from '../core/range-hood.js'
+import {bedroomDoors} from './estate-bedroom-doors.js'
 import {parlourTV} from './parlour-tv.js'
 import {hearth} from '../core/hearth.js'
+import {wallHeight} from '../core/home-scale.js'
 
 // Fit to the same wall axes as the room. Measurements along the wall use
 // unprojected depth, and the original interaction pins refer to case centres.
@@ -27,8 +31,6 @@ function appliances(a){
     return [p,(base-y)/vertical]
   }
 
-  parlourTV(a)
-
   // Shortwave set on a wall bracket, just under the front desk window.
   // Bring the front edge beyond the loose lower folds of the muslin.
   const [radio,r]=cabinet('ReceptionRadio',1337,514,[1171,483,1494,600],49)
@@ -49,6 +51,7 @@ function appliances(a){
   for(let i=0;i<10;i++)beam(radio,'iron',black,8+i*1.7,r+7,11.8,.46,i%3?1.5:3,.5)
   beam(radio,'iron',0xc64126,18,r+6,12,.8,5,.45)
   for(const x of [11,22])dial(radio,x,r-5,11,3.4)
+  return parlourTV(a)
 }
 
 export function house(a){
@@ -57,23 +60,24 @@ export function house(a){
   const foundation=ground(scene,0,0)
   foundation.name='Lodge'
   const flicker=modeledRooms(a),kitchen=kitchenAndBath(a)
-  appliances(a)
+  const updateDoors=bedroomDoors(a)
+  const updateTV=appliances(a)
 
   // Physical timber caps, masonry, uprights and lintels at cut edges.
   function beamBetween([x,y],[u,w],h,size,colour=wood){
     const dz=(w-y)/depth
     beam(foundation,'wood',colour,(x+u)/2,h,(y+w)/2/depth,Math.hypot(u-x,dz),size,size*1.3,0,-Math.atan2(dz,u-x))
   }
-  for(const [p,q] of [[[40,285],[500,221]],[[500,221],[947,164]],[[1010,208],[1190,182]],[[1190,182],[1559,389]]]){
-    beamBetween(p,q,171,9,dark)
-    for(const [x,y] of [p,q])beam(foundation,'wood',dark,x,85.5,y/depth,14,171,16)
+  for(const [p,q] of [[[20,217],[504,150]],[[504,150],[947,92]],[[920,121],[1380,57]],[[1380,57],[1559,389]]]){
+    beamBetween(p,q,wallHeight,9,dark)
+    for(const [x,y] of [p,q])beam(foundation,'wood',dark,x,wallHeight/2,y/depth,14,wallHeight,16)
   }
   // Uprights and caps must follow the section of wall they belong to.
-  for(const [name,h,[x,y,u,w]] of [['Hearth room',251,hearth.wall],['Store shelves',224,[55,793,406,732]]]){
+  for(const [name,[x,y,u,w]] of [['Hearth room',hearth.wall],['Store shelves',[55,793,406,732]]]){
     const parent=scene.getObjectByName(name)
     const span=Math.hypot(u-x,(w-y)/depth)
-    beam(parent,'wood',dark,span/2,h,0,span,9,12)
-    for(const edge of [0,span])beam(parent,'wood',dark,edge,h/2,0,14,h,16)
+    beam(parent,'wood',dark,span/2,wallHeight,0,span,9,12)
+    for(const edge of [0,span])beam(parent,'wood',dark,edge,wallHeight/2,0,14,wallHeight,16)
   }
   for(let i=0;i<4;i++)beamBetween([150,938+i*4],[1236,729+i*4],-9+i*7,8,i===3?wood:dark)
   for(let i=0;i<28;i++){
@@ -94,10 +98,6 @@ export function house(a){
   const flame=glow(fire,0,2,16,168,0xff7e26,.32)
   const ember=new T.PointLight(0xff963c,21400,320)
   ember.position.set(0,1,36);fire.add(ember)
-  for(const [x,y] of [[639,366],[779,109],[186,440],[1296,404],[175,726],[343,358],[1130,139]]){
-    const o=locate(group(scene),x,y,100)
-    glow(o,0,3,6,145,0xff9c3f,.33)
-  }
   const deck=ground(scene,1470,793)
   beam(deck,'wood',dark,0,-15,-1,265,15,221)
   deck.name='Entry porch'
@@ -138,15 +138,19 @@ export function house(a){
     rod(canopy,'iron',iron,[x,205,-109],[s*139,177,-109],7)
     rod(porch,'iron',iron,[s*139,281,-109],[s*139,-1,-109],7)
   }
-  // The path from the counter crosses the left half of the threshold.
-  // Park the door against the right wall, clear of that approach.
+  // The right return is fixed panelling. The actual door swings on
+  // the shared hall / yard sill and is animated by the walking motor.
+  const front=porchDoor(a)
   for(let i=0;i<7;i++)beam(porch,'wood',dark,i*15+23,149,-113,14.8,298,9)
   for(const y of [25,269])beam(porch,'wood',wood,68,y,-104,105,12,9)
   beam(porch,'wood',wood,0,305,-112,253,15,16)
-  return (t,cooking,exterior=true)=>{
+  return (t,cooking,exterior=true,tvOn=false,darkness=0,people=[],life)=>{
+    updateDoors(t,people)
+    front(life,exterior)
+    updateTV(t,tvOn,darkness)
     porch.visible=exterior
     fire.visible=hearthWall.visible
-    flicker(t);kitchen(cooking)
+    flicker(t,life,people);kitchen(cooking,life?.pantry?.held,people,hoodState(life,cooking),life)
     const f=Math.sin(t*8)*.09+Math.sin(t*17)*.06+Math.sin(t*3.7)*.12
     flame.material.opacity=.31+f*.52
     ember.intensity=21400*(1+f)

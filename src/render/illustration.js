@@ -32,7 +32,8 @@ const paintedLamps=[...lamps.lodge,[1128,504,54]]
 
 export async function picture(canvas,campaign=false){
   const c=canvas.getContext('2d',{alpha:false})
-  const style=new URLSearchParams(location.search).get('style')
+  const params=new URLSearchParams(location.search)
+  const style=params.get('style')
   const lodge=await prepareLodge(c,load,style,campaign)
   let grounds
   async function prepareBackdrop(){
@@ -48,9 +49,16 @@ export async function picture(canvas,campaign=false){
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
     const rect=canvas.getBoundingClientRect()
+    if(lodge.current.world&&(params.get('resolution')==='8k'||rect.width*devicePixelRatio>=7680)){
+      if(canvas.width!==7680)canvas.width=7680
+      if(canvas.height!==4320)canvas.height=4320
+      c.imageSmoothingQuality='high'
+      return
+    }
     const scale=clamp(rect.width*devicePixelRatio/W,1,1.85)
-    canvas.width=Math.round(W*scale)
-    canvas.height=Math.round(H*scale)
+    const width=Math.round(W*scale),height=Math.round(H*scale)
+    if(canvas.width!==width)canvas.width=width
+    if(canvas.height!==height)canvas.height=height
     c.imageSmoothingQuality='high'
   }
   size()
@@ -209,10 +217,36 @@ export async function picture(canvas,campaign=false){
       coverNight(c,{...observer,x,y},darkness,mapWidth,mapHeight)
     }else coverNight(c,observer,darkness)
   }
+  // A second projection of the current frame. Never tick the simulation,
+  // change the room camera or expose anything outside the keeper's sight.
+  render.inset=(target,subject,t,people,facts,props,darkness)=>{
+    const h=height(subject),scale=H/(h*1.55)
+    const [x,y]=campaign?onEstate(subject.zone,subject.x,feet(subject)):[subject.x,feet(subject)]
+    const view={scale,x:W/2-x*scale,y:H/2-(y-h*.45)*scale}
+    const output=target.getContext('2d',{alpha:false})
+    if(!lodge.current.world){
+      render(campaign?{hall:view}:view,t,people,facts,props,darkness)
+      output.drawImage(canvas,0,0,target.width,target.height)
+      return
+    }
+    output.setTransform(target.width/W,0,0,target.height/H,0,0)
+    output.translate(view.x,view.y)
+    output.scale(scale,scale)
+    lodge.current.world()(view,t,people,facts,{...props},darkness,output)
+    const keeper=people.find(p=>p.id==='zhou')
+    const [u,v]=onEstate(keeper.zone,keeper.x,keeper.y)
+    const left=-view.x/scale,top=-view.y/scale
+    output.translate(left,top)
+    coverNight(output,{...keeper,x:u-left,y:v-top},estateSight(darkness,W/scale),W/scale,H/scale)
+  }
+  render.hiddenPlaces=observer=>lodge.current.world?.().hiddenPlaces(observer)
   render.prepare=(people,progress)=>lodge.current.world?.().prepare(people,progress)
   render.switchStyle=async people=>{
     if(lodge.current.world)await prepareBackdrop()
-    return lodge.switchStyle(people)
+    const next=await lodge.switchStyle(people)
+    // A style change can swap the backing resolution without a CSS resize.
+    if(next)size()
+    return next
   }
   render.portrait=p=>lodge.current.actors.portrait?.(p)
   return render

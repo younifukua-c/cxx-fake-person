@@ -1,7 +1,13 @@
-import {draw} from './random.js'
+import {dayPlan,roll,residents} from './household-plan.js'
+export {dayPlan} from './household-plan.js'
 import {initDrinking,stepCups,tidyCups} from './drinking.js'
+import {housekeeping} from './housekeeping.js'
 import {stepGarden} from './garden.js'
 import {stepShoal} from './river.js'
+import {advanceFeed} from './livestock.js'
+import {stepPlants} from './foot-plants.js'
+import {noteExperience} from './self-knowledge.js'
+import {updateDoors} from './doorways.js'
 import {serveMeal,stopService,pot} from './hot-dishes.js'
 import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
 import {foodTemperature,climate} from './temperature.js'
@@ -9,56 +15,34 @@ import {flawOf,habit,matters} from './temperament.js'
 import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
 import {hearthMarks} from './hearth.js'
-import {members,clamp} from './provisions.js'
+import {clamp} from './provisions.js'
 import {applyNature,nameOf} from './nature.js'
-import {exertion} from './exertion.js'
+import {exertion,restBreak} from './exertion.js'
+import {bedtime,endBedNight} from './bedroom-life.js'
+import {kitchenLayout} from './kitchen-layout.js'
 export {hurry} from './exertion.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
 import {door,gate,visitor,sites,moveZone,enterZone,atGate,samePlace} from './grounds.js'
 import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
-import {washroom,requestWash} from './washroom.js'
+import {washroom,personalCare,queued,washing} from './washroom.js'
+import {initNeeds,advanceNeeds,digest} from './body-needs.js'
 export {requestWash,deodorize} from './washroom.js'
-
 const seat=furniture.fireside.seat
-const kitchen=[765,232],sink=[853,216]
-// The only lane to the drying board passes the left side of the basin.
-// Stand to either side of the tap so a diner can still leave the kitchen.
-const washSide=[884,229],drySide=[793,232]
+const {cut:kitchen,sink,wash:washSide,dry:drySide}=kitchenLayout
 const washMinutes=19
 const diningSeats=Object.keys(furniture.dining.seats).map(id=>'dining-'+id)
-const mealNames=['早饭','午饭','晚饭']
-const recipes=[
-  [{dish:'小米粥和煎蛋',moisture:1},{dish:'葱油面',moisture:.86}],
-  [{dish:'土豆炖肉',moisture:.96},{dish:'野菜饺子',moisture:.78}],
-  [{dish:'杂粮焖饭',moisture:.64},{dish:'萝卜炖鸡',moisture:1}]
-]
-const roll=(s,...keys)=>draw(s.seed,'house-life',s.day,...keys)
-const residents=(s,world)=>members(s).map(id=>world.people[id].person).filter(p=>!p.absent)
 const bySkill=(people,key)=>people.filter(p=>p.nature.skills[key]).sort((a,b)=>b.nature.skills[key]-a.nature.skills[key])[0]
 const within=(p,xy,r=3)=>Math.hypot(p.x-xy[0],p.y-xy[1])<r
 const areaPoint=(xy,zone='yard')=>({x:xy[0],y:xy[1],zone})
-
-export function dayPlan(s,world){
-  const people=residents(s,world),wake={}
-  for(const p of people){
-    const start=p.nature.age>=55?330:353
-    wake[p.id]=start+Math.floor(roll(s,p.id,'rise')*49)
-  }
-  const meals=mealNames.map((name,i)=>{
-    const dish=Math.floor(roll(s,'recipe',i)*2)
-    const minutes=Math.min(120,[40,67,58][i]+dish*21+Math.floor(roll(s,'cook',i)*34))
-    return {name,...recipes[i][dish],minutes,start:[368,655,995][i]+Math.floor(roll(s,'start',i)*16),ate:[]}
-  })
-  return {day:s.day,wake,meals,washed:[],queue:[],outing:420+Math.floor(roll(s,'return')*46),
-    helped:[],visits:{},breaks:{},airUntil:0}
-}
 
 export function initLife(s,world,restored=false){
   const fresh=!s.life
   s.life??={memories:{},cues:[],agreements:{},gate:s.guest==='waiting'&&!world.people.gu.person.memory.state.started}
   const life=s.life
+  life.bodyMinute=s.minute
   for(const p of world.all){
     applyNature(p,s.people[p.id])
+    initNeeds(s,p)
     const stats=s.people[p.id]
     p.recovery=stats.recovery
     stats.flaw=flawOf(s.seed,p.id,p.profile,p.nature,stats.flaw)
@@ -74,12 +58,19 @@ export function initLife(s,world,restored=false){
   }
   if(!life.plan)life.plan=dayPlan(s,world)
   initDrinking(s,world)
+  world.player.person.feedCarry=life.livestock?.held??null
+  updateDoors(s,world)
   if(life.gate&&s.guest==='waiting')world.people.gu.person.daily=true
   return life
 }
 export function newMorning(s,world){
+  const player=world.player.person
+  const bedside=player.bed&&[player.x,player.y]
+  endBedNight(s,world)
   const life=s.life
+  life.bodyMinute=s.minute
   for(const meal of life.plan.meals)stopService(world,meal)
+  delete world.player.person.onLoft
   life.cues=[]
   if(['leak','flood'].includes(s.weather?.id))life.gardenDry=false
   world.player.person.inviter=null
@@ -93,11 +84,12 @@ export function newMorning(s,world){
     delete s.people[p.id].recovery
     delete p.recovery
     delete p.arriving
-    p.private=false;p.daily=p!==world.player.person;p.dailyLabel=''
+    p.private=!!p.bed;p.daily=p!==player;p.dailyLabel=p.bed?'睡觉':''
     p.signal=null;p.reaction?.cancel('morning');p.reaction=null
     p.reactionLabel='';p.reserved=false
-    const slot=world.all.indexOf(p)
-    moveZone(h,'hall',[[988,548],[561,552],[766,235],[744,460]][slot]||[794,465],1.6)
+    if(p.bed)continue
+    const start=p===player&&bedside||[[988,548],[561,552],[766,235],[744,460]][world.all.indexOf(p)]
+    moveZone(h,'hall',start||[794,465],1.6)
   }
 }
 export function ring(s,world){
@@ -114,8 +106,7 @@ export function ring(s,world){
   }
 }
 
-// Each errand goes through the actual doors. Do not change a route in the
-// middle of a player conversation, a serving action, or a seat transition.
+// Keep the active route during conversations, serving or seat transitions.
 function go(w,h,zone,key,point,action,face,label,seatId){
   const p=h.person
   p.daily=true
@@ -124,8 +115,7 @@ function go(w,h,zone,key,point,action,face,label,seatId){
   if(p.zone!==zone){
     const origin=p.zone
     if(!door[origin])return false
-    // At the single-width threshold the exiting resident has priority.
-    // Wait off the approach rather than blocking both directions forever.
+    // Give the exiting resident priority at the one-person threshold.
     if(zone==='hall'&&w.all.some(q=>q!==p&&!q.absent&&!q.private&&q.zone==='hall'&&
       q.dailyTarget==='door-yard'&&within(q,door.hall,60))){
       h.guide('yield-hall',[489,451],'idle',-2)
@@ -147,7 +137,7 @@ function noticeFamily(s,w,p,spouse){
 }
 function checkBell(s,w){
   const l=s.life,h=w.people[l.guard]
-  if(!h||h.person.absent)return
+  if(!h||h.person.absent||h.person.bed||h.person.private||queued(l.plan,l.guard)||l.bedrooms?.plans?.[l.guard])return
   const p=h.person
   if(s.minute>l.checkUntil||s.guest!=='waiting'){
     if(p.daily&&!p.rising){p.daily=false;p.dailyLabel='';h.stop();h.resume()}
@@ -185,7 +175,8 @@ function mealTime(s,w,team,free){
     if(!meal.ready||meal.service){
       const server=w.people[meal.service?.who]?.person
       if(!meal.ready&&cook&&server&&server!==cook&&free.includes(cook)){
-        go(w,w.people[cook.id],'hall','clear-'+meal.name,[993,261],'rest',2.6,'腾出灶台')
+        // Keep the east aisle open for someone carrying a hot bowl.
+        go(w,w.people[cook.id],'hall','clear-'+meal.name,sink,'rest',2.6,'腾出灶台')
       }
       return [cook,server,helper].filter(Boolean)
     }
@@ -196,7 +187,7 @@ function mealTime(s,w,team,free){
   if(!meal.ready){
     const progress=meal.began==null?0:(now-meal.began)/meal.minutes
     const cutting=progress<.3
-    if(go(w,h,'hall',(cutting?'cut-':'stir-')+meal.name,cutting?kitchen:pot,cutting?'cut':'stir',cutting?1.48:-1.75,'做'+meal.dish)){
+    if(go(w,h,'hall',(cutting?'cut-':'stir-')+meal.name,cutting?kitchen:pot,cutting?'cut':'stir',cutting?2.95:-1.75,'做'+meal.dish)){
       meal.cook=cook.id
       if(meal.began==null){
         meal.began=now
@@ -281,6 +272,7 @@ export function takeMeal(s,w,p,meal){
   const portions=meal.portions??={}
   portions[p.id]={time:s.minute,value:room+.74*(foodTemperature(s,meal)-room)}
   stats.full=clamp(stats.full+14)
+  digest(stats,'food',14)
   adjust(s,p,'meal',{mood:3,strain:-2})
   remember(s,p.id,p.id,'我吃了'+meal.dish+'。','self')
   return true
@@ -296,6 +288,7 @@ export const tablePlace=(s,p)=>seats[tableSeat(s,p)].at
 
 function downtime(s,w,p,free){
   const h=w.people[p.id],now=s.minute,l=s.life,plan=l.plan
+  if(restBreak(w,p,s.people[p.id],tableSeat(s,p),go))return
   const spouse=free.find(q=>p.nature.ties[q.id]==='spouse')
   const period=Math.floor((now-330)/140)
   const visiting=spouse&&now>=505&&roll(s,'visit',period)<(Math.max(p.nature.family,spouse.nature.family)+affinity(s,p,spouse)*.22)/130
@@ -338,8 +331,14 @@ function downtime(s,w,p,free){
 
 export function advanceLife(s,w,dt){
   const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
-  for(const p of home)exertion(s,w,p,dt)
-  const team=home.filter(p=>!p.absent&&!p.recovery)
+  updateDoors(s,w)
+  advanceFeed(l,dt)
+  stepPlants(s,w.all,dt)
+  noteExperience(s,hero)
+  advanceNeeds(s,home,dt)
+  bedtime(s,w,go)
+  for(const p of home)if(!p.bed)exertion(s,w,p,dt)
+  const team=home.filter(p=>!p.absent&&!p.recovery&&!p.bed&&!l.bedrooms?.plans?.[p.id])
   stepShoal(plan.chores?.spear,dt)
   stepCups(s,w,team)
   stepGarden(s,w)
@@ -347,25 +346,26 @@ export function advanceLife(s,w,dt){
     if(team.some(p=>p.task==='stir'&&!p.walking&&within(p,pot,27)))l.simmer=s.minute
     if(l.gate&&s.guest==='waiting'&&!atGate(hero)&&l.rang==null)ring(s,w)
     checkBell(s,w)
+    for(const p of team)personalCare(s,w,p)
     washroom(s,w,team,go,dt)
-    for(const p of team)if(p!==hero&&!p.private&&!plan.queue.includes(p.id)&&!plan.indoorQueue?.includes(p.id))tidyCups(s,w,p,go,sink)
+    housekeeping(s,w,team.filter(p=>p!==hero&&!p.private&&!queued(plan,p.id)),go,sink,dt)
   }else{
     const free=[]
     for(const p of team){
       if(p===hero)continue
       p.daily=true
       if(s.minute<plan.wake[p.id]){p.private=true;p.dailyLabel='还在睡';continue}
-      if(p.private&&plan.using?.id!==p.id){
+      if(p.private&&!washing(plan,p.id)){
         p.private=false
         sceneFact(s,w,p,'起床了。')
       }
-      if(!plan.washed.includes(p.id)&&plan.using?.id!==p.id)requestWash(s,p.id)
-      if(plan.washed.includes(p.id)&&!plan.queue.includes(p.id)&&plan.using?.id!==p.id)free.push(p)
+      personalCare(s,w,p)
+      if(plan.washed.includes(p.id)&&!queued(plan,p.id)&&!washing(plan,p.id))free.push(p)
     }
     washroom(s,w,team,go,dt)
     const available=free.filter(p=>!p.cupId||!tidyCups(s,w,p,go,sink))
     const busy=mealTime(s,w,team,available)||[]
-    const idle=available.filter(p=>!busy.includes(p)&&!tidyCups(s,w,p,go,sink))
+    const idle=housekeeping(s,w,available.filter(p=>!busy.includes(p)),go,sink,dt)
     for(const p of idle)downtime(s,w,p,idle)
   }
   const conversation=stepTalk(s,w,dt)

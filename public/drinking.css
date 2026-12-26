@@ -1,16 +1,3 @@
-#waterAccess {
-  position:absolute;top:4.65cqw;right:44.7%;display:flex;align-items:center;gap:.3em;
-  pointer-events:auto;font:1.01cqw/1.3 var(--type)
-}
-#waterAccess button {
-  display:flex;align-items:center;gap:.38em;background:#0d1516e6;color:#f5dfb3;
-  border:1px solid #bd955c63;border-radius:.2em;padding:.38em .64em;box-shadow:0 2px 9px #0005
-}
-#waterAccess svg{color:#98c5cc}
-#waterAccess button:disabled{opacity:.48;cursor:default}
-#waterAccess button:enabled:hover{color:#fff4da;border-color:#e3bc7c;background:#3e3023}
-#waterAccess[hidden],body:not([data-view=room]) #waterAccess{display:none}
-@container (max-width:1100px){#waterAccess{right:42.7%;top:5cqw;font-size:1.24cqw}}
 #cupTray{
   position:absolute;right:2.2cqw;bottom:6.2cqw;z-index:4;
   display:flex;flex-direction:column;align-items:end;gap:.4em;color:#f9dfb1

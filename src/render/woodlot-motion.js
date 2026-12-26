@@ -1,4 +1,5 @@
 import {riverX} from '../core/valley-space.js'
+import {groundDepth} from '../core/terrain.js'
 import * as T from '/three/three.module.js'
 import {actorScale,depth,smooth} from '../core/gait.js'
 
@@ -26,7 +27,26 @@ export function woodlotGrip(progress){
   return {x,y,z:across,angle,lift,split,stroke,u}
 }
 
+// For a standing tree the strike is aimed into the bark on the near side.
+// Both hands and the metal edge use this one frame, including off-axis stances.
+function fieldPose(person,progress,tree){
+  const stroke=woodlotGrip(progress),scale=actorScale(person)
+  const dx=tree.x-person.x,dz=groundDepth(tree)-groundDepth(person)
+  const yaw=Math.atan2(dz,dx),c=cos(yaw),s=sin(yaw)
+  // The second and third blows spread across the same notch. They must
+  // still strike bark on a young, narrow stem, even on a sloping bank.
+  const radius=tree.radius??15
+  const lateral=stroke.z*Math.min(1,radius*.55/12)
+  const reach=Math.hypot(dx,dz)-Math.sqrt(radius*radius-lateral*lateral)
+  const forward=reach+stroke.x-8*stroke.lift
+  const right=[forward*c-lateral*s,stroke.y,forward*s+lateral*c]
+  const axis=[c*cos(stroke.angle),sin(stroke.angle),s*cos(stroke.angle)]
+  const left=right.map((v,i)=>v+axis[i]*(14+stroke.lift*6))
+  return {...stroke,chore:'split',right,left,axis,scale,yaw,drop:0,lean:.31-.24*stroke.lift}
+}
+
 export function splitPose(person,progress){
+  if(person.active?.tree)return fieldPose(person,progress,person.active.tree)
   const frame=woodlotGrip(progress)
   const scale=actorScale(person)
   const bend=1-frame.lift

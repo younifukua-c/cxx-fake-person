@@ -1,9 +1,10 @@
 import * as T from '/three/three.module.js'
+import {hudRenderer} from './hud-renderer.js'
 
 // Orthographic backplate in 180 × 116 units. The LCD and controls in the HUD
 // lie in the same coordinates. Only a turn of the device costs 3D frames.
 export function fieldCamera(canvas){
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,canvas,powerPreference:'low-power'})
+  const renderer=hudRenderer(canvas)
   renderer.setSize(900,580,false)
   const scene=new T.Scene(),eye=new T.OrthographicCamera(-90,90,58,-58,.1,640)
   eye.position.z=300

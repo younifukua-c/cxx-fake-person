@@ -41,7 +41,7 @@ function hud() {
   const atDesk = game.stage==='desk'
   const t = atDesk ? guest().time : game.stage==='dusk' ? '21:08' : '21:17'
   const stat = (shape, n, tip) => `<div class="stat" title="${tip}">${icon(shape)}${n}</div>`
-  $('header').innerHTML = `<div class="brand"><img src="/mark.svg" alt=""><div>雾松庄园<small>PINEVEIL MANOR</small></div></div>
+  $('header').innerHTML = `<div class="brand"><img src="/mark.svg" alt=""><div>共生<small lang="en">Symbiosis</small></div></div>
     <div class="date"><div>第 1 天</div><small>2050.10.17</small></div>
     <div class="hour">${icon(atDesk?'rain':'moon')}${t}</div>
     <div class="stats">${stat('coin',game.cash,'庄园资金')}${stat('rice',game.food,'剩余口粮')}${stat('group',residents(game)+'<em>/ 6</em>','登记人数 / 床位')}</div>
@@ -290,7 +290,7 @@ function meeting() {
 }
 
 function menu(){
-  modal('雾松庄园 · 第一夜',`<p>2050 年，病毒让一些人变得善于模仿。你是管理员周野，和父母守着六张床位。辨认来客，别把危险留在家里。</p>
+  modal('共生 · 第一夜',`<p>2050 年，病毒让一些人变得善于模仿。你是管理员周野，和父母守着六张床位。辨认来客，别把危险留在家里。</p>
   <p class="goldText">十月五日，北桥被冲毁。镇上的人只能从水厂绕行。</p>
   <p>W S 靠近或后退，A D 绕行，C 蹲下，拖动转头，滚轮放大，R 回正。<br>点旅客身上的细节、桌上的收费牌和登记簿。右键请旅客站定，T 聊天，E 答复入住。<br>G 图鉴，B 手提电话，M 名册，F 举枪，夜巡按 L 切换手电。</p>
   <div class="decisions">${button('close','继续游戏','navBtn')}${button('again','重新开始','navBtn')}</div>`)

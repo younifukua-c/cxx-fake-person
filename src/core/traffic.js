@@ -1,11 +1,13 @@
 import {depth,stageHeight,height,smooth} from './gait.js'
+import {willingness,passingArcs,waitsForOther,deferRetreat,rememberPass,previousPass} from './right-of-way.js'
 import {shoulderOffset,skeleton} from './actor-spec.js'
 import {actions} from './actions.js'
 import {seats} from './furniture.js'
 import {feet,walkY,stepHeading} from './walk-plane.js'
 
-const sharesFloor=(a,b)=>a!==b&&!b.absent&&!b.private&&(a.zone||'hall')===(b.zone||'hall')
+const sharesFloor=(a,b)=>a!==b&&!b.absent&&!b.private&&!b.bed&&(a.zone||'hall')===(b.zone||'hall')
 const gap=([x,y],p)=>Math.hypot(x-p.x,(feet({x,y,zone:p.zone})-feet(p))/depth)
+const span=([x,y],to,zone)=>gap(to,{x,y,zone})
 const tolerance=.001
 const entries=new Set(Object.values(seats).map(s=>s.entry))
 const relaxed=new Set(['idle','wait','watch','listen','look','rest'])
@@ -24,7 +26,8 @@ function reach(a,b){
   if(b.seat&&b.gait?.seat>.9)return (projected+aisleSpan(b))*.136
   // 两人同时迈步时，双方的上臂都有前后摆幅。起坐由座位接触点约束。
   const moving=a.walking&&b.walking&&!a.yielding&&!b.yielding&&!a.seatGoal&&!b.seatGoal&&!a.rising&&!b.rising
-  return (projected*width(a)+aisleSpan(b)*width(b)+(moving?(projected+aisleSpan(b))*50:0))/skeleton.units
+  const clearance=(projected*width(a)+aisleSpan(b)*width(b)+(moving?(projected+aisleSpan(b))*50:0))/skeleton.units
+  return a.zone==='hall'&&b.y<285&&!a.seatGoal&&!b.seatGoal?Math.max(67,clearance):clearance
 }
 
 // 走动时两臂摆动，预留转身范围。站定的听者沿肩线较宽，正面较窄。
@@ -110,27 +113,20 @@ export function walkPast(area,walker,people,from,to){
     detour(area,walker,occupied,from,route.at(-1),route)??route
 }
 
-// 每对行人在同一段行程只提前改道一次，第三人经过不会覆盖已有的决定。
-const passing=new WeakMap()
 function sees(p,x,z,d){
   const angle=p.gaze??p.heading
   return (Math.cos(angle)*x+Math.sin(angle)*z)/d>.26-((p.nature?.field??50)-50)*.004
 }
 
-// 性格只影响谁先多走几步。负重者优先通行，亲和与谨慎影响让步幅度。
-function willingness(p){
-  const n=p.nature??p.profile?.life
-  const laziness=n?.laziness??p.profile?.life?.laziness
-  const lazy=Math.min(1,Math.max(0,laziness==null?p.profile?.personality?.drives?.laziness??0:laziness/100))
-  const burden=p.holding||p.serving==='table'||p.task==='carry'
-  return (.6+((n?.warmth??50)+(n?.caution??50))*.004)*(1-.94*lazy)*(burden?.18:1)
-}
-
 // 用双方当前步速求最近相遇时刻，排除背后、已经错开和同向等速的行人。
 function encounter(a,b,goal){
   if(!(a.speed>=20)||a.yielding||b.yielding||b.rising||b.seat||a.seatContact||entries.has(goal))return
-  const last=passing.get(a)?.get(b)
-  if(last&&last.to===a.goal&&last.theirs===b.goal&&last.moving===b.walking)return
+  const last=previousPass(a,b)
+  if(last){
+    // 有中间拐点时丢弃直线的建议，避免在远处才回头走旧路点。
+    if(goal!==a.goal)last.arc=null
+    return last.arc?.length?last:undefined
+  }
   const x=b.x-a.x,z=(feet(b)-feet(a))/depth,d=Math.hypot(x,z)
   const r=reach(a,b)
   if(d<r*1.45||d>r*4.5||!sees(a,x,z,d))return
@@ -151,47 +147,46 @@ function encounter(a,b,goal){
   // 交叉路口只需一人绕到来者身后，双方都有余地时让右边的人先过。
   const crossing=speed>20&&Math.abs(along)<.72
   if(crossing&&both&&(effort+.2<theirs||Math.abs(effort-theirs)<=.2&&across>0))return
-  const share=both&&along<-.72?effort/(effort+theirs):1
+  const opposite=speed>20&&along<-.72
+  const share=both&&opposite?effort/(effort+theirs):1
   const side=u*z-v*x
   const dir=crossing?-Math.sign(across):Math.abs(side)<r*.2?1:-Math.sign(side)
-  return {r,u,v,length,ahead,share,dir,side,crossing,moving:speed>20}
+  return {r,u,v,length,ahead,share,dir,side,crossing,opposite,moving:speed>20}
 }
 
-// 迎面时各向自己的右侧走一小段，原来已有错位则顺势走。不能横穿墙或挤开第三人。
-function sidestep(area,walker,other,occupied,route,meet){
-  const {r,u,v,length,ahead,share,dir,side,crossing}=meet
-  const from=[walker.x,walker.y],zone=walker.zone,y=feet(walker)
-  const others=occupied.filter(p=>p!==other).map(p=>body(walker,p))
-  const across=crossing?r*1.28:Math.max(0,r+14+side*dir)*share
-  if(across<5||ahead<r*.65||length-ahead<r*.55)return false
-  const point=(along,lateral)=>{
-    const x=walker.x+u*along-v*lateral
-    return [x,walkY(x,y+depth*(v*along+u*lateral),zone)]
+// 两人的目标和直线路段都已知时同步选择侧移量，避免墙边两人同时挤进唯一的空位。
+// 各自的行走器在采用路点之前仍会检查墙、家具和旁人。
+function sidestep(area,a,b,occupied,route,meet){
+  const others=occupied.filter(p=>p!==b)
+  const clear=(walker,arc)=>{
+    const from=[walker.x,walker.y]
+    const obstacles=others.map(p=>body(walker,p))
+    return [...arc,walker===a?route[0]:b.goal].every((end,i)=>{
+      const start=i?arc[i-1]:from
+      return area.clear(start,end)&&obstacles.every(o=>clearOf(start,end,o,o.r))
+    })
   }
-  const flank=dir*across
-  // 横穿时先留足纵向距离，再从行人背后切回，避免对着来人的肩膀折返。
-  const lead=crossing?Math.min(r*1.1,ahead*.64,(length-ahead)*.75):
-    Math.min(r*.45,ahead*.3,(length-ahead)*.4)
-  const arc=[point(ahead-lead,flank),point(ahead+lead,flank)]
-  if(length-ahead>r*2.2)arc.push(point(ahead+r*1.9,0))
-  if(![...arc,route[0]].every((b,i)=>{
-    const a=i?arc[i-1]:from
-    return area.clear(a,b)&&others.every(o=>clearOf(a,b,o,o.r))
-  }))return false
-  route.unshift(...arc)
+  if(meet.arc){
+    if(clear(a,meet.arc))route.unshift(...meet.arc)
+    return true
+  }
+  const mirror=meet.opposite&&meet.share<1&&b.goal&&encounter(b,a,b.goal)
+  const plan=passingArcs(a,b,meet,mirror?.opposite?mirror:null,clear)
+  if(!plan)return false
+  if(plan.other||meet.crossing)rememberPass(b,a,plan.other)
+  route.unshift(...plan.arc)
   return true
 }
 
 function lookAhead(area,walker,occupied,route,p,meet){
-  const from=[walker.x,walker.y]
-  if(!area.clear(from,[p.x,p.y]))return
-  if(!passing.has(walker))passing.set(walker,new WeakMap())
-  passing.get(walker).set(p,{to:walker.goal,theirs:p.goal,moving:p.walking})
+  if(!area.clear([walker.x,walker.y],[p.x,p.y]))return
+  rememberPass(walker,p)
   if(meet.moving&&sidestep(area,walker,p,occupied,route,meet))return
+  if(meet.opposite)return
   // 前面的通道被占时允许改走另一条路，必须保留座位入口和最终到达回调。
   const entry=route.findIndex(pt=>entries.has(pt))
   const end=entry<0?route.length-1:entry
-  const path=detour(area,walker,occupied,from,route[end],route.slice(0,end+1),true)
+  const path=detour(area,walker,occupied,[walker.x,walker.y],route[end],route.slice(0,end+1),true)
   if(path)route.splice(0,end+1,...path)
 }
 
@@ -263,21 +258,28 @@ export function passBy(area,walker,people,route){
     lookAhead(area,walker,occupied,route,other,meet)
     return !turnBeforeStep(walker,route[0])
   }
+  if(waitsForOther(walker,other))return false
   const end=route.findIndex(point=>occupied.every(p=>{
     const o=body(walker,p)
     const stop=point===walker.goal||entries.has(point)?approach(walker,o,point):o.r
     return distance(point,o)>=stop-tolerance
   }))
   if(end<0)return false
-  const path=detour(area,walker,occupied,[walker.x,walker.y],route[end],route.slice(0,end+1))
+  const from=[walker.x,walker.y]
+  const path=detour(area,walker,occupied,from,route[end],route.slice(0,end+1))
   if(!path)return false
+  // 迎面时绕整排家具追赶旧拐点会让双方反复掉头。长绕路交给原有的等候和错身逻辑。
+  if(other?.walking&&!walker.yielding){
+    const cost=path.reduce((sum,pt,i)=>sum+span(i?path[i-1]:from,pt,walker.zone),0)
+    if(cost>gap(route[end],walker)+2*reach(walker,other))return false
+  }
   route.splice(0,end+1,...path)
   return !turnBeforeStep(walker,route[0])
 }
 
 // 迎面相遇时在对方来路侧面找等待点。保持原目的地、座位入口与到达回调。
 export function stepAside(area,walker,people,route,other){
-  if(turns.has(walker)||!other.walking||!other.goal||other.yielding||other.blocker!==walker.id)return
+  if(turns.has(walker)||!other.walking||!other.goal||other.yielding||other.blocker!==walker.id||waitsForOther(walker,other))return
   const occupied=people.filter(p=>sharesFloor(walker,p))
   const start=[walker.x,walker.y]
   const lane=[[other.x,other.y],...area.route([other.x,other.y],other.goal)]
@@ -312,11 +314,13 @@ export function stepAside(area,walker,people,route,other){
     }
   }
   // 直线最近的位置可能隔着整张桌子。先按行走距离的下界排序，再比较可走路线。
-  const length=(a,b)=>gap(b,{x:a[0],y:a[1],zone})
-  bays.sort((a,b)=>length(start,a)-length(start,b))
+  const length=(a,b)=>span(a,b,zone)
+  const dx=other.x-walker.x,dz=(feet(other)-feet(walker))/depth
+  const left=([x,y])=>dx*(feet({x,y,zone})-feet(walker))/depth<dz*(x-walker.x)?12:0
+  bays.sort((a,b)=>(length(start,a)+left(a))-(length(start,b)+left(b)))
   let best
   for(const xy of bays){
-    if(best&&length(start,xy)>=best.cost)break
+    if(best&&length(start,xy)+left(xy)>=best.cost)break
     const nearStop=distance(xy,stop)<stop.r*3
     if(nearStop&&!area.clear(xy,route.at(-1))&&!clearOf(xy,start,stop,Math.min(distance(start,stop),stop.r))){
       const exit=area.route(xy,route.at(-1))
@@ -324,10 +328,10 @@ export function stepAside(area,walker,people,route,other){
     }
     const retreat=detour(area,walker,occupied,start,xy)
     if(!retreat)continue
-    const cost=retreat.reduce((sum,point,i)=>sum+length(i?retreat[i-1]:start,point),0)
+    const cost=retreat.reduce((sum,point,i)=>sum+length(i?retreat[i-1]:start,point),left(xy))
     if(!best||cost<best.cost)best={retreat,nearStop,cost}
   }
-  if(!best)return
+  if(deferRetreat(walker,other,best?.cost,2*reach(walker,other)))return
   const pause=best.retreat.at(-1)
   // 让完后接回可直达的下一个路点，不能跳过原本预留的进出座位点。
   let next=0

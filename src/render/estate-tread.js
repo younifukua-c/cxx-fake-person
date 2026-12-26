@@ -1,6 +1,9 @@
 import * as T from '/three/three.module.js'
 import {depth} from './estate-craft.js'
 import {noise} from './garden-craft.js'
+import {lawnSites} from '../core/plant-sites.js'
+import {preparePlants} from '../core/plant-index.js'
+import {attachLawn} from './plant-stands.js'
 
 // Sample the same raised track mesh as the wet road shader. Work in the
 // yard frame, before the isometric projection and without a gameplay seed.
@@ -54,7 +57,7 @@ export function solePressure(sample){
       info.slot=i
       const ground=sample(x,z)
       Object.assign(slots[i],{owner:boot,land:now,x,z,y:ground.y,
-        spray:wet&&info.air?Math.max(0,ground.pool*.86+ground.path*.14):0})
+        spray:wet&&info.air?Math.max(0,ground.pool*.86+ground.path*.14)*Math.sqrt(wet):0})
       info.air=false
     }
     const slot=slots[i]
@@ -124,13 +127,15 @@ function blades(rand){
     const a=rand()*6.28,c=Math.cos(a),s=Math.sin(a),r=rand()*9
     const h=8+rand()*13,w=.54+rand()*.59,bend=rand()*7+1
     const base=positions.length/3
-    for(const [t,l] of [[0,-1],[0,1],[.54,-.7],[.54,.7],[1,0]]){
-      const d=r+bend*t*t
-      positions.push(c*d-s*w*l,t*h,s*d+c*w*l)
-      const k=.27+.76*t
-      rgb.push(k,k,k*(1-.33*t))
+    // A folded blade has a curved spine, a brighter lip and a tapering tip.
+    for(const [t,l] of [[0,-1],[0,1],[.42,-.81],[.42,.81],[.76,-.47],[.76,.47],[1,0]]){
+      const d=r+bend*t*t,lip=w*l,lean=t**3*bend*.16
+      positions.push(c*d-s*lip,t*h+.33*lip-lean,s*d+c*lip)
+      const k=.26+.74*t+.085*l
+      rgb.push(k*(.79+.28*t),k,k*(1-.35*t))
     }
-    index.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4)
+    index.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4,
+      base+4,base+3,base+5,base+4,base+5,base+6)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -141,26 +146,34 @@ function blades(rand){
 }
 
 export function growVerge(yard,sample){
+  preparePlants()
   const rand=noise(7703),geo=blades(rand),matrix=new T.Matrix4()
-  const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+  const material=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.78})
   const mat=new T.Color(),scale=new T.Vector3()
-  const grass=new T.InstancedMesh(geo,material,8900)
-  grass.name='Rain meadow'
-  grass.receiveShadow=true
-  grass.count=0
-  for(let i=0;i<47000&&grass.count<8900;i++){
-    const x=32+rand()*1340,z=(232+rand()*587)/depth,y=z*depth
-    if((x<543&&y<514)||(x<508&&y>603)||(x>865&&y<309)||
-       (x>605&&x<756&&y<260)||(x>1070&&y<451))continue
-    const {path,y:base}=sample(x,z)
-    const patch=.52+.23*Math.sin(x*.037+z*.016)+.21*Math.cos(z*.058-x*.031)
-    if(path>.56||rand()>patch*(1-path))continue
-    const size=(.47+.53*rand())*(.8+.58*patch)*(1-.73*path)
-    matrix.makeRotationY(rand()*6.28).scale(scale.set(1,size,1)).setPosition(x,base-.6,z)
-    grass.setMatrixAt(grass.count,matrix)
-    mat.setHSL(.17+.068*patch-.084*rand(),.21+rand()*.25,.32+rand()*.26,T.SRGBColorSpace)
-    grass.setColorAt(grass.count++,mat)
+  // Preserve the seed stream across cell boundaries. Build exactly the
+  // required number of instances and let the camera cull each patch.
+  const patches=new Map()
+  lawnSites((site,size,yaw,hue,sat,lum,base)=>{
+    const {x,y}=site,z=y/depth
+    matrix.makeRotationY(yaw).scale(scale.set(1,size,1)).setPosition(x,base-.6,z)
+    mat.setHSL(hue,sat,lum,T.SRGBColorSpace)
+    const key=Math.floor(x/360)+','+Math.floor(z/360)
+    if(!patches.has(key))patches.set(key,{poses:[],colours:[],ids:[]})
+    const {poses,colours,ids}=patches.get(key)
+    ids.push(site.id)
+    matrix.toArray(poses,poses.length)
+    mat.toArray(colours,colours.length)
+  },sample)
+  for(const {poses,colours,ids} of patches.values()){
+    const grass=new T.InstancedMesh(geo,material,poses.length/16)
+    grass.name='Rain meadow'
+    grass.receiveShadow=true
+    grass.instanceMatrix.array.set(poses)
+    grass.instanceColor=new T.InstancedBufferAttribute(new Float32Array(colours),3)
+    grass.computeBoundingSphere()
+    grass.boundingSphere.radius+=28
+    attachLawn(yard,grass,ids)
+    yard.add(grass)
   }
-  yard.add(grass)
   return material
 }

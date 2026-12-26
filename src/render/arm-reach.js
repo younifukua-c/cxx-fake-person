@@ -38,8 +38,21 @@ export function reach({arm,elbow,hand},target,end=socket){
   return end(hand)
 }
 
-// The palms share one shaft unless a separate blade is held. Find the natural elbow plane, then
-// roll the thumb towards the shaft without folding the wrist back against it.
+// Keep the long axis of the hand aligned with the forearm. The thumb
+// rolls towards the shaft whether it is carried or fixed to a door.
+export function shaftFrame(elbow,target,shaft,axial=false){
+  const forward=target.clone().sub(origin(elbow)).normalize()
+  if(axial&&Math.abs(forward.dot(shaft))<.999)forward.projectOnPlane(shaft).normalize()
+  const across=shaft.clone().projectOnPlane(forward)
+  if(across.lengthSq()<.0001){
+    const fallback=Math.abs(forward.y)<.95?v(0,1,0):v(1,0,0)
+    across.copy(fallback).projectOnPlane(forward)
+  }
+  across.normalize()
+  const x=across.clone().cross(forward).normalize()
+  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,forward.negate(),across))
+}
+
 export function gripTool({root,limbs},{right,left,scale,axis,leftAxis=axis}){
   const space=root.parent
   root.updateWorldMatrix(true,true)
@@ -50,15 +63,7 @@ export function gripTool({root,limbs},{right,left,scale,axis,leftAxis=axis}){
     const target=space.localToWorld(v(...(i===0?right:left)).divideScalar(scale))
     const pad=v(-sign*grip[0],grip[1],grip[2])
     reach(limb,target,node=>pad.clone().applyMatrix4(node.matrixWorld))
-    const forward=target.clone().sub(origin(elbow)).normalize()
-    const across=shaft.clone().projectOnPlane(forward)
-    if(across.lengthSq()<.0001){
-      const fallback=Math.abs(forward.y)<.95?v(0,1,0):v(1,0,0)
-      across.copy(fallback).projectOnPlane(forward)
-    }
-    across.normalize()
-    const x=across.clone().cross(forward).normalize()
-    const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,forward.negate(),across))
+    const q=shaftFrame(elbow,target,shaft)
     const wrist=target.clone().sub(pad.applyQuaternion(q))
     reach(limb,wrist,origin)
     hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert().multiply(q)

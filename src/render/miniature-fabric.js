@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {form} from './sculpt.js'
 import {sheet} from './surface.js'
+import {threadMap,tailoredPanel,registerWeave} from './garment-surface.js'
 
 // Orthographic tailoring guides in a 627-unit square. Each row describes
 // height on the bone, image row, centre offset, half width, profile centre
@@ -39,8 +40,10 @@ function houseGuide(id){
     bootColor:mother?0x593532:0x58372c
   }
 }
-function weave(map){
-  const material=new T.MeshPhongMaterial({map,side:T.DoubleSide,specular:0x171516,shininess:28})
+function weave(map,threads,keeper){
+  const material=threads?tailoredPanel(map,threads,keeper):
+    new T.MeshPhongMaterial({map,side:T.DoubleSide,specular:0x171516,shininess:28})
+  const finish=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute vec3 tailoring; varying vec3 vCut;\n'+shader.vertexShader
       .replace('#include <uv_vertex>','#include <uv_vertex>\nvCut=tailoring;')
@@ -68,12 +71,14 @@ function weave(map){
         clothSample.rgb=mix(clothSample.rgb,leather,lower*smoothstep(.004,.04,trouserSpill));
         diffuseColor*=clothSample;
       `)
+    if(threads)finish(shader)
   }
   return material
 }
 
-export async function wardrobe(ids,amber){
+export async function wardrobe(ids,amber,daily=false){
   const outfits={}
+  const weaveMap=daily?threadMap():null
   await Promise.all(ids.map(async id=>{
     const guide=guides[id==='gu'&&amber?'amber':id]??houseGuide(id)
     const texture=sheet(guide.art)
@@ -84,7 +89,9 @@ export async function wardrobe(ids,amber){
     if(!texture.image)await new Promise(resolve=>image.addEventListener('load',resolve,{once:true}))
     if(!texture.image)throw Error('衣料图集未完成 '+guide.art)
     texture.anisotropy=4
-    const fabric=weave(texture)
+    const threads=await weaveMap,keeper=guide===guides.zhou
+    const fabric=weave(texture,threads,keeper)
+    const indigo=threads&&keeper
     outfits[id]={amber:id==='gu'&&amber,bootColor:guide.bootColor,cut:(parent,key,rings,sign=0,fold=.036)=>{
       const garment=form(parent,fabric,rings,fold)
       const uv=[],projection=[]
@@ -98,17 +105,22 @@ export async function wardrobe(ids,amber){
         const [,row,offset,width,side,depth]=end.map((v,i)=>T.MathUtils.lerp(start[i],v,t))
         for(let i=0;i<steps;i++){
           const a=i*Math.PI*2/steps,b=Math.cos(a)
-          const u=sign*offset+width*Math.sin(a)
+          // The rolled forearm and the edge of the thigh are narrower
+          // than the full side view, which also contains the tool pouch.
+          const forearm=indigo&&key==='sleeve'
+          const margin=indigo&&key==='thigh'?.76:forearm?.6:1
+          const u=sign*offset+width*margin*Math.sin(a)
           uv.push(((key==='pack'?back:front)+u)/627,1-row/627)
           // The side photograph also contains the actor's arm. Continue
           // the adjacent cloth around the ribs and over the hip instead.
-          const cover=key==='body'||key==='thigh'&&level>-160
+          const cover=key==='body'||key==='thigh'&&(indigo||level>-160)
           const flank=key==='pack'?side+depth*b:cover?front+u*(.76+b*.24):side+guide.direction*depth*b
-          projection.push((back-u)/627,flank/627,b)
+          projection.push((forearm?front+u:back-u)/627,(forearm?front+u:flank)/627,b)
         }
       }
       garment.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       garment.geometry.setAttribute('tailoring',new T.Float32BufferAttribute(projection,3))
+      if(threads)registerWeave(garment.geometry,keeper,key)
       return garment
     }}
   }))

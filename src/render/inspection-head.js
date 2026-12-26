@@ -5,6 +5,7 @@ import * as T from '/three/three.module.js'
 import {faceMesh,eyes} from './inspection-mesh.js'
 import {mesh,topology,joint,seam,form} from './sculpt.js'
 import {groom} from './inspection-hair.js'
+import {focusExpression} from './inspection-person-expression.js'
 
 // Columns in the authored 1774 x 887 front/profile plates. The two
 // projections are registered to the mesh once, never to camera heading.
@@ -204,7 +205,13 @@ export async function inspectionHead(parent,id){
   const gaze=eyes(head,face,id)
   if(id==='dad')glasses(head)
   groom(head,id,surface)
-  function animate(t,talking,down=0,side=0){
+  function animate(t,talking,down=0,side=0,daily){
+    if(daily){
+      const focus=focusExpression(daily,down,side)
+      surface.morphTargetInfluences.splice(0,3,focus.blink,talking,daily.brow+talking*.45)
+      gaze(daily.t,focus.blink,focus.down,focus.side)
+      return
+    }
     const cycle=(t+.33*Math.sin(.82*t))%5.1
     const closed=bell((cycle-1.82)/.082)+.74*bell((cycle-4.18)/.061)
     const blink=closed+(1-closed)*down*.19

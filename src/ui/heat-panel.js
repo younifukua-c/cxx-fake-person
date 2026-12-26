@@ -1,4 +1,6 @@
 import {msg} from '../languages.js'
+import {localized} from './localized-view.js'
+import {preview,setEnvironment} from '../core/environment-preview.js'
 import {fixtures} from '../core/room.js'
 import {sites} from '../core/grounds.js'
 import {seasons,setSeason,climate,surface,currentMeal,foodTemperature,portionTemperature} from '../core/temperature.js'
@@ -9,23 +11,27 @@ import {icon} from '../icons.js'
 
 const text=id=>msg('heat.'+id)
 const degrees=v=>v.toFixed(1)+'°'
-const label=id=>({well:'cup.well',tv:'book.device.tv',radio:'book.device.radio',store:'supplyBox',exit:'latch',ledger:'ledger',drawer:'drawer',stove:'stove',kitchen:'kitchen'}[id]||'heat.'+id)
+const label=id=>({
+  well:'cup.well',tv:'book.device.tv',radio:'book.device.radio',store:'supplyBox',exit:'latch',
+  ledger:'ledger',drawer:'drawer',stove:'stove',kitchen:'kitchen',pantry:'spice.rack',
+  basin:'cook.sink',board:'cook.board',fridge:'cook.fridge',hood:'hood.name',
+  river:'yard.river',fishing:'yard.fishing',woodlot:'yard.woodlot'
+}[id]||'heat.'+id)
 const objects=[...new Set([...fixtures.map(row=>row[0]),'desk','fire','sofa','tea','table','clock',...Object.keys(sites)])]
 const stageName={rack:'rack',pot:'lift',table:'carry',return:'return'}
 
 export function heatPanel(s,w,save,soup){
   const hero=w.player.person,root=$('#heatPanel'),chip=$('#heatChip')
-  const buttons=seasons.map(k=>btn('life-season-'+k,text(k))).join('')
-  root.innerHTML='<div class="heatTitle">'+text('title')+btn('life-heat','×')+'</div>'+
-    '<div class="seasons" title="'+text('season')+'">'+buttons+'</div>'+
+  root.innerHTML='<div class="heatTitle"><span></span>'+btn('life-heat','×')+'</div>'+
+    '<div class="seasons"></div>'+
     '<div class="weatherLine"></div><div class="mealReading"></div><div class="serveOptions"></div>'+
-    '<div class="kitReading"></div><div class="heatObjects"><h4>'+text('surface')+'</h4><div></div></div>'
+    '<div class="kitReading"></div><div class="heatObjects"><h4></h4><div></div></div>'
   const targets=root.querySelector('.heatObjects div')
   const atmosphere=root.querySelector('.weatherLine'),dish=root.querySelector('.mealReading')
   const kit=root.querySelector('.kitReading'),choices=root.querySelector('.serveOptions')
   const rows=objects.map(id=>{
     const row=document.createElement('div')
-    row.innerHTML='<span>'+msg(label(id))+'</span><b></b>'
+    row.innerHTML='<span></span><b></b>'
     targets.append(row)
     return [id,row]
   })
@@ -46,7 +52,10 @@ export function heatPanel(s,w,save,soup){
     if(key==='heat')root.hidden=!root.hidden
     else if(key==='kitchen')root.hidden=false
     else if(key.startsWith('season-')){
-      if(setSeason(s,key.slice(7)))save()
+      const season=key.slice(7)
+      if(!seasons.includes(season))return false
+      if(preview(s)?.season)setEnvironment(s,'season',null)
+      if(setSeason(s,season))save()
     }else if(key.startsWith('serve-')){
       const how=key.slice(6)
       if(how==='cancel'&&m?.service?.who===hero.id&&['rack','pot'].includes(m.service.phase))stopService(w,m)
@@ -59,7 +68,9 @@ export function heatPanel(s,w,save,soup){
   }
   function update(){
     const m=currentMeal(s),job=m?.service
+    const edit=preview(s)
     const now=[Math.floor(s.minute*4),s.day,hero.zone,hero.private,s.life.fire,s.clock,root.hidden,
+      edit?.season,edit?.minute,edit?.yard,edit?.hall,edit?.weather,edit?.rain,edit?.humidity,
       m?.began,m?.volunteer,job?.phase,job?.gear,m?.ready,m?.ate.length,hero.serving,hero.heatGear,soup?.owner].join()
     if(now===last)return
     last=now
@@ -102,5 +113,16 @@ export function heatPanel(s,w,save,soup){
       row.classList.toggle('hot',value>=48)
     }
   }
+  localized(root,()=>{
+    root.querySelector('.heatTitle span').textContent=text('title')
+    root.querySelector('.heatTitle button').setAttribute('aria-label',msg('place.close'))
+    const picker=root.querySelector('.seasons')
+    picker.title=text('season')
+    picker.innerHTML=seasons.map(k=>btn('life-season-'+k,text(k))).join('')
+    root.querySelector('.heatObjects h4').textContent=text('surface')
+    for(const [id,row] of rows)row.firstChild.textContent=msg(label(id))
+    last=''
+    update()
+  })
   return {command,update,serviceOptions}
 }

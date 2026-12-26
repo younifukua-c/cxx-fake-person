@@ -1,7 +1,6 @@
 /* Dossier lists share the typography and ink, but not the binding. */
 :is(#verbs,#choices[data-book]){
   --ink:#f2e6cb;--line:#b69a665c;--grain:url(/book-grain.svg);--gold:#f6d99e;
-  --tear:polygon(.6% 3%,7% .6%,11% 2%,14% 0,45% 1%,65% 0,69% 2%,73% 0,83% 2%,95% 0,99.3% 3%,100% 18%,99.3% 34%,99.8% 58%,99.1% 87%,98% 97%,88% 99%,84% 97%,66% 100%,49% 98%,23% 100%,18% 96%,9% 99%,.8% 96%,0 83%,.6% 68%,0 41%,1% 25%,0 11%);
 }
 #choices[data-book]{
   position:absolute;isolation:isolate;bottom:12.3cqw;right:6%;width:25.8cqw;max-height:none;
@@ -33,7 +32,6 @@ body[data-view=room]:has(#choices[data-book]:not([hidden])) #line{left:50%;max-w
 .bookTabs{display:flex;gap:.24em;padding:.19em .3em 0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
 #choices .bookTabs button{position:relative;flex:1 0 auto;white-space:nowrap;font:600 .94em/1.3 var(--type);text-align:center;padding:.39em .56em .43em;background:var(--grain),linear-gradient(163deg,#5c4932,#342e24 80%);background-blend-mode:soft-light;border:1px solid #a18357;border-bottom:none;border-radius:.28em .28em 0 0;color:#edd8b4;box-shadow:inset 0 0 .38em #2717089e}
 #choices .bookTabs button:not([aria-pressed=true]):hover{color:#fff4c7;filter:brightness(1.12)}
-#choices .bookTabs button{transition:none}
 #choices .bookTabs [aria-pressed=true]{background:var(--grain),linear-gradient(154deg,#ffe4b3,#c49c67);color:#362416;text-shadow:0 1px #ecd4a6;box-shadow:inset 0 0 .34em #977446}
 .bookTabs .unread:after{content:'';position:absolute;background:#ffd991;right:.12em;top:.13em;width:.32em;height:.32em;box-shadow:0 0 .4em #ffbf53;border-radius:50%}
 .bookList{max-height:20cqw;min-height:2em;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ac8c57aa transparent;overflow-anchor:none}
@@ -47,16 +45,45 @@ body[data-view=room]:has(#choices[data-book]:not([hidden])) #line{left:50%;max-w
 .bookTail{display:flex;justify-content:center;align-items:center;height:1.14em;pointer-events:none}
 .bookTail i{display:none;width:.46em;height:.46em;transform:rotate(45deg);border:solid #e6cb91;border-width:0 .08em .08em 0;box-shadow:3px 3px 0 -2px #614b29,4px 4px 0 -2px #ead098}
 .bookSheet[data-below] .bookTail i{display:block}
-#choices[data-book=room] .bookSheet{padding:.32em}
-#choices[data-book=room] .bookHead{position:absolute;right:.85em;top:.68em;font-size:1em}
+#choices[data-book=room] .bookSheet{
+  padding:.42em .7em .22em;
+  background:var(--grain),linear-gradient(110deg,#0a1518f7,#121c1df5 54%,#0b1416eb);
+  background-blend-mode:soft-light;box-shadow:0 1px 0 #c0995947,0 -1px 0 #dbbb7c99,0 .6em 2em #03080866;
+}
+#choices[data-book=room] .bookHead{position:absolute;right:.84em;top:.78em;font-size:1em}
 #choices[data-book=room] .bookHead strong{display:none}
-#choices[data-book=room] .bookSearch{margin:.08em 0 .55em;padding-right:7.25em;background:#191711f7}
-#choices[data-book=room] .bookList{height:10.8em;display:flex;flex-direction:column;gap:.4em}
-#choices[data-book=room] .bookTabs{padding-inline:0;gap:.12em;flex-wrap:wrap}
-#choices[data-book=room] .bookTabs button{padding:.42em .21em;font-size:.85em;flex:1 1 auto}
+#choices[data-book=room] .bookSearch{
+  margin:.08em 0 .28em;padding-inline:.35em 7.25em;background:none;border:none;
+  border-bottom:1px solid #dbc79e38;border-radius:0;box-shadow:none;
+}
+#choices[data-book=room] .bookSearch:focus-within{border-color:#d8b574}
+#choices[data-book=room] .bookList{height:10.8em}
+#choices[data-book=room] .bookTabs{padding:0;gap:.1em;flex-wrap:wrap;border-bottom:1px solid #dbbd854d}
+#choices[data-book=room] .bookTabs button{
+  padding:.48em .17em .56em;flex:1 1 auto;font:400 .87em/1.35 var(--heading);
+  background:none;border:none;box-shadow:none;color:#cdc5b5;text-shadow:inherit;
+}
+#choices[data-book=room] .bookTabs button::before{
+  content:"";position:absolute;inset:auto 0 0;height:2px;scale:0 1;
+  background:linear-gradient(90deg,transparent,#f6d49c,transparent);
+}
+#choices[data-book=room] .bookTabs button:is([aria-pressed=true],:hover,:focus-visible){
+  color:#ffe1a4;text-shadow:0 0 .6em #edab4770;
+}
+#choices[data-book=room] .bookTabs button:is([aria-pressed=true],:hover,:focus-visible)::before{scale:1}
 html:lang(zh) #choices[data-book=room] .bookTabs:has(button:nth-child(8 of :not([hidden]))) button{font-size:.77em;padding-inline:0;letter-spacing:0}
-#choices[data-book=room] .question{clip-path:var(--tear);background:var(--grain),linear-gradient(98deg,#282520fa,#302d28fa 52%,#26241ffa);background-blend-mode:soft-light;flex:none;box-shadow:inset 0 0 0 1px #b99b6757,inset 0 0 1em #16100c}
-#choices[data-book=room] .question:nth-child(even){margin-left:.13em;width:99%}
+#choices[data-book=room] .question{
+  background:none;box-shadow:none;border-bottom:1px solid #c4b08524;
+  padding:.65em .42em .65em 1.55em;line-height:1.36;font-size:.96em;text-wrap:pretty;
+}
+#choices[data-book=room] .question::before{
+  clip-path:none;inset:0;transform-origin:left;
+  background:linear-gradient(95deg,#cc9b503d,#c18b351b 50%,transparent);box-shadow:inset 2px 0 #f9d694;
+}
+#choices[data-book=room] .question:not(.lead)::after{
+  border:1px solid #f9d694;width:.35em;height:.35em;left:.63em;top:1.34em;
+  transform:translateY(-50%) rotate(45deg);box-shadow:0 0 .47em #e8b4506b;
+}
 .identityCard{position:absolute;width:9.1cqw;top:3.6cqw;right:calc(100% - .22em);transform:rotate(-7deg);transform-origin:right top;z-index:2;
   padding:.4em .4em .2em;background:var(--grain),linear-gradient(115deg,#594730,#211f1a 90%);background-blend-mode:soft-light;
   border:1px solid #ae926e8c;box-shadow:0 .17em .3em #0008;transition:transform .17s}
@@ -80,13 +107,26 @@ html:lang(zh) #choices[data-book=room] .bookTabs:has(button:nth-child(8 of :not(
 #verbs{display:flex;align-items:flex-start;left:var(--menu-x);top:var(--menu-y);transform:translate(0,-50%);z-index:3;
   color:#f5e4bf;font:600 clamp(12px,1.41cqw,29px)/1.4 var(--type);filter:drop-shadow(0 3px 4px #130a05ba)}
 #verbs.atLeft{transform:translate(-100%,-50%)}
-.personCommands{width:max(7.75em,10.8cqw);display:grid;gap:.32em;padding-top:.25em}
+.personCommands{
+  width:max(7.75em,10.8cqw);display:grid;align-self:center;padding:.18em .35em;
+  background:linear-gradient(105deg,#142123fb,#0b1416ef);box-shadow:0 1px 0 #c8ac714d,0 -1px 0 #dbbb7c94;
+}
 #verbs .personCommands button{
-  position:relative;justify-content:flex-start;font:inherit;gap:.68em;padding:.44em .82em .46em 1em;clip-path:var(--tear);border-radius:0;
-  background:var(--grain),linear-gradient(95deg,#383229,#231f1bf7);background-blend-mode:soft-light;
-  border:1px solid #86705389;box-shadow:inset 0 0 .62em #1e1711;text-shadow:0 1px 3px #0009}
-#verbs .personCommands button:nth-child(even){transform:rotate(.55deg)}
-#verbs .personCommands button:is(:hover,:focus-visible){background:var(--grain),linear-gradient(93deg,#856234,#493623);color:#fff0c8;border-color:#c39e62}
+  position:relative;justify-content:flex-start;font:400 1em/1.45 var(--heading);gap:.68em;padding:.56em .65em;border-radius:0;
+  background:none;border:0;box-shadow:none;text-shadow:0 1px 3px #0009;color:#f1e5cf;filter:none;
+}
+#verbs .personCommands button+button{border-top:1px solid #e8d09229}
+#verbs .personCommands button:is(:hover,:focus-visible){
+  background:linear-gradient(95deg,#d6a56340,transparent);color:#ffe0a8;box-shadow:inset 2px 0 #f7d294;
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) :is(#verbs .personCommands,#choices[data-book] .bookSheet){animation:inkReveal .24s ease-out}
+  body:not(.still) #choices[data-book] :is(.bookTabs button,.bookTabs button::before,.question::before,.question::after),
+  body:not(.still) #verbs .personCommands :is(button,svg){transition:opacity .18s,color .18s,scale .2s,translate .22s}
+  body:not(.still) #verbs .personCommands button:is(:hover,:focus-visible) svg{translate:.13em 0;scale:1.09}
+  body:not(.still) #verbs .personCommands button:active svg{scale:.91}
+}
+@keyframes inkReveal{from{opacity:0;translate:0 .27em}}
 .personCommands svg{width:1.18em;height:1.18em;stroke-width:1.5;color:#f0d29f}
 .personCommands button:is([data-do=talk],[data-do=actions]):after{content:'';margin-left:auto;width:.31em;height:.31em;border:solid #b39969;border-width:1px 1px 0 0;transform:rotate(45deg)}
 #verbs[data-scare] [data-do=actions]:before{content:'';position:absolute;right:1.68em;width:.31em;height:.31em;background:#ffda8b;border-radius:50%;box-shadow:0 0 .4em #ffc569}

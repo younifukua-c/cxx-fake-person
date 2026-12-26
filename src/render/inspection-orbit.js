@@ -20,15 +20,28 @@ export function detailOrbit(camera,cast){
   const pivot=new T.Vector3()
   const face=new T.Vector3(0,1042,0)
   const plane=new T.Plane(),ray=new T.Raycaster()
-  let includeArms=false,standingEye=1109,space
-  function cut(rear=false,offset,roomForArms=includeArms,eye=standingEye,room=space){
+  let includeArms=false,standingEye=1109,bearing,follow
+  const last=new T.Vector3(),local=new T.Vector3(),nextPoint=new T.Vector3()
+  const fullTarget=standing.clone()
+  let closeGrip=false
+  function track(next){
+    bearing=next
+    if(!next)return
+    yaw=next.min<=-Math.PI&&next.max>=Math.PI?Math.atan2(Math.sin(yaw),Math.cos(yaw)):clamp(yaw,next.min,next.max)
+  }
+  function cut(rear=false,offset,roomForArms=includeArms,eye=standingEye){
     standingEye=eye
-    space=room
+    follow=null
+    fullTarget.copy(standing)
     includeArms=roomForArms
     if(offset!=null)face.y=1042+offset
     yaw=rear===true?Math.PI:.055;pitch=0;zoom=1;dx=dy=0;tween=null
     pivot.copy(face)
-    if(roomForArms){
+    if(bearing){
+      yaw=0
+      zoom=full
+      pivot.copy(standing)
+    }else if(roomForArms){
       pivot.y-=66
       zoom=.8
     }
@@ -43,8 +56,11 @@ export function detailOrbit(camera,cast){
     // close range brings the viewer down into a crouch.
     const crouch=smoothstep(zoom,.52,1.15)*(1-smoothstep(pivot.y,530,880))
     const eye=lerp(standingEye,clamp(pivot.y+125,200,standingEye),crouch)
-    camera.position.set(pivot.x+Math.sin(yaw)*radius,eye,pivot.z+Math.cos(yaw)*radius)
-    space?.constrain(camera.position)
+    const azimuth=(bearing?.yaw??0)+yaw
+    // A pan changes framing only. Sliding over to an arm cannot move
+    // the viewer through the gate or around the back of a chair.
+    camera.position.set((bearing?0:pivot.x)+Math.sin(azimuth)*radius,eye,
+      (bearing?0:pivot.z)+Math.cos(azimuth)*radius)
     const distance=camera.position.distanceTo(pivot)
     camera.lookAt(pivot)
     camera.rotateX(pitch)
@@ -54,7 +70,45 @@ export function detailOrbit(camera,cast){
     camera.updateMatrixWorld()
   }
   function apply(){
+    closeGrip=false
     tween?.()
+    track(bearing)
+    place()
+  }
+  // Optical framing only. Do not move the observer, overwrite the user's
+  // orbit or make a wrist target depend on zoom.
+  const aim=new T.Vector3(),before=camera.quaternion.clone()
+  function exchangeFocus(spine,exchange){
+    if(!exchange||exchange.part!=='pack'&&!exchange.remove)return
+    const {progress,side,still,focus=1}=exchange
+    if(still)return
+    const amount=T.MathUtils.smoothstep(progress,.29,.68)*T.MathUtils.smoothstep(focus,0,1)
+    if(!amount)return
+    closeGrip=true
+    spine.localToWorld(aim.set(side*63,149,238))
+    before.copy(camera.quaternion)
+    camera.lookAt(aim)
+    camera.quaternion.slerp(before,1-amount)
+    const span=435
+    const fov=2*Math.atan(span/(2*camera.position.distanceTo(aim)))*180/Math.PI
+    camera.fov=T.MathUtils.lerp(camera.fov,fov,amount)
+    camera.setViewOffset(W,H,-dx*(1-amount),-dy*(1-amount),W,H)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+  }
+  // Hold the chosen patch on its moving joint, even through a change of
+  // posture. Pan releases it. At full length keep the feet in frame.
+  function followPose(pelvis){
+    if(!bearing)return
+    if(zoom===full&&!tween){
+      nextPoint.set(0,standing.y+.42*Math.min(0,pelvis.position.y-620),pelvis.position.z*.5)
+      pivot.add(nextPoint).sub(fullTarget)
+      fullTarget.copy(nextPoint)
+    }else if(follow){
+      follow.localToWorld(nextPoint.copy(local))
+      if(!tween)pivot.add(nextPoint).sub(last)
+      last.copy(nextPoint)
+    }else return
     place()
   }
   function animate(end){
@@ -70,6 +124,11 @@ export function detailOrbit(camera,cast){
   function measure(x,y){
     place()
     const hit=cast(x,y)
+    follow=bearing&&hit?.anchor
+    if(follow){
+      last.copy(hit.point)
+      follow.worldToLocal(local.copy(last))
+    }
     if(!hit){
       ray.setFromCamera(new T.Vector2(2*x/W-1,1-2*y/H),camera)
       plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()),pivot)
@@ -83,6 +142,9 @@ export function detailOrbit(camera,cast){
       axis.x=0;axis.z=part==='shoe'?30:0
       if(bone.userData.cuff)axis.z=-32*T.MathUtils.smoothstep(-axis.y,268,543)
       bone.localToWorld(axis)
+    }else if(follow&&part==='face'){
+      follow.getWorldPosition(axis)
+      axis.y=point.y
     }else{
       axis.x=0;axis.z=0
     }
@@ -93,7 +155,8 @@ export function detailOrbit(camera,cast){
     const next=clamp(zoom*factor,full,limit)
     if(next===zoom)return
     if(next===full){
-      pivot.copy(standing);zoom=full;dx=dy=pitch=0
+      follow=null
+      pivot.copy(fullTarget);zoom=full;dx=dy=pitch=0
       return
     }
     const {point,axis}=measure(u,v)
@@ -115,6 +178,7 @@ export function detailOrbit(camera,cast){
   }
   function pan(x,y){
     tween=null
+    follow=null
     place()
     // Move the orbit axis with the image, including at oblique angles.
     const units=2*camera.position.distanceTo(pivot)*Math.tan(camera.fov*Math.PI/360)/H
@@ -126,6 +190,7 @@ export function detailOrbit(camera,cast){
   function rotate(x,y){
     tween=null
     yaw+=x*.005
+    track(bearing)
     pitch=clamp(pitch+y*.00063/zoom,-.96,.48)
   }
   function turn(id){
@@ -133,6 +198,21 @@ export function detailOrbit(camera,cast){
     const b=({up:1,down:-1}[id]||0)*Math.PI/10
     animate([yaw+a,clamp(pitch+b,-.96,.48),zoom,dx,dy,...pivot.toArray()])
   }
-  return {cut,apply,zoom:dolly,rotate,pan,focus,turn,point:(u,v)=>[u,v],
-    frame:()=>({shot:'orbit',scale:zoom,x:dx,y:dy,yaw,pitch,standingEye,eye:camera.position.y})}
+  // Project the top and bottom of the view onto a vertical plane through
+  // the inspection pivot. Use the actual pitch and off-centre lens shift.
+  const normal=new T.Vector3(),edge=new T.Vector3()
+  function framing(){
+    if(zoom===full&&!closeGrip)return [0,1]
+    normal.subVectors(closeGrip?aim:pivot,camera.position).setY(0)
+    const depth=normal.lengthSq(),height=face.y+156
+    function edgeAt(y){
+      edge.set(0,y,0).unproject(camera).sub(camera.position)
+      const towards=normal.dot(edge)
+      if(towards<=0)return edge.y>0?0:1
+      return clamp(1-(camera.position.y+edge.y*depth/towards)/height,0,1)
+    }
+    return [edgeAt(1),edgeAt(-1)]
+  }
+  return {cut,track,apply,followPose,exchangeFocus,zoom:dolly,rotate,pan,focus,turn,framing,point:(u,v)=>[u,v],
+    frame:()=>({shot:'orbit',scale:zoom,x:dx,y:dy,yaw:yaw+(bearing?.yaw??0),pitch,standingEye,eye:camera.position.y})}
 }

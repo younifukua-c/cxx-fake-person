@@ -8,7 +8,7 @@ import {estate} from '../src/core/estate.js'
 import {initLife,advanceLife,hurry} from '../src/core/daily-life.js'
 import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {cupSize,handleWater} from '../src/core/drinking.js'
-import {door,enterZone,moveZone} from '../src/core/grounds.js'
+import {door,enterZone,farmGrounds,moveZone} from '../src/core/grounds.js'
 import {onEstate,groundPoint,worldLimits} from '../src/core/property-space.js'
 import {feet,walkY} from '../src/core/walk-plane.js'
 import {facing,stops} from '../src/core/room.js'
@@ -17,6 +17,8 @@ import {depth,settled} from '../src/core/gait.js'
 const standard=JSON.parse(await readFile(new URL('../Unreal/Content/Python/daily_standard.json',import.meta.url),'utf8'))
 const {unitCm}=standard.camera
 const projection={hall:{x:0,y:0,scale:1}}
+// Dusk's baked barn, pen and east wall still border the original apron.
+const duskYard=farmGrounds([[922,266],[1097,298],[1190,358],[1316,392]])
 const stand=stops.map
 const step=1/90
 // These are clip markers, not simulation deadlines. The household decides
@@ -54,12 +56,16 @@ export function dailySession(){
     stop()
     issue=reason
   }
+  // Let enterZone carry the planted foot across the sill in one relocation.
+  function relocate(area,zone,at,heading){
+    dad.relocate(zone==='yard'?duskYard:area,zone,at,heading)
+  }
   function go(zone,point,run){
     const crossing=person.zone!==zone
     const destination=crossing?door[person.zone]:point
     const goal=dad.go(destination,()=>{
       if(crossing){
-        if(!enterZone(world,dad,zone))return fail('blocked')
+        if(!enterZone(world,{person,relocate},zone))return fail('blocked')
         go(zone,point,run)
       }else if(stage==='approach')person.target=facing.map
     })
@@ -146,6 +152,10 @@ export function dailySession(){
         s=snapshot.estate
         world=restoreWorld(snapshot)
         isolate()
+        if(person.zone==='yard'){
+          const {x,y,heading}=snapshot.activities.dad
+          dad.relocate(duskYard,'yard',[x,y],heading)
+        }
         stop()
         travelCm=0
         break

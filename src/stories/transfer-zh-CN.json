@@ -1,0 +1,19 @@
+{
+  "transfer.title": "迁移存档",
+  "transfer.back": "← 返回庄园",
+  "transfer.intro": "先在原来的游戏里保存并返回标题页。导出后，在另一端选择同一个文件。照片和录像留在原相册。只导入你信任的本机存档。",
+  "transfer.export": "导出本机存档",
+  "transfer.choose": "选择存档文件",
+  "transfer.import": "导入选中内容",
+  "transfer.readError": "无法读取本机存档。",
+  "transfer.merge": "合并收藏册",
+  "transfer.conflict": "已有记录，选中将替换",
+  "transfer.noData": "这个文件没有可导入的记录。",
+  "transfer.invalid": "文件无效或版本不兼容。未修改本机记录。",
+  "transfer.select": "请先勾选要导入的内容。",
+  "transfer.confirm": "已勾选替换现有存档。导入前将保留一份本机备份。是否继续？",
+  "transfer.changed": "存档刚有变动。请重新选择文件。",
+  "transfer.success": "导入成功。请返回庄园查看。",
+  "transfer.writeError": "写入失败。请检查本地存储空间。",
+  "transfer.backup": "导出替换前备份 {date}"
+}

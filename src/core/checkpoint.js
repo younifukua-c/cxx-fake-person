@@ -3,6 +3,10 @@ import {condition} from './provisions.js'
 import {level,standingPoint} from './room.js'
 import {areas,moveZone,entryLane} from './grounds.js'
 import {initLife} from './daily-life.js'
+import {restoreBeds} from './bedroom-life.js'
+import {restoreLoft} from './barn-ladder.js'
+import {restoreHouseItems} from './house-items.js'
+import {restoreCleaner} from './floor-care.js'
 
 export function syncPeople(s,world){
   for(const p of world.all){
@@ -15,7 +19,8 @@ export function syncPeople(s,world){
 // Snapshot settled costs and testimony, never resume an animation callback.
 export function checkpoint(s,world,props,flags){
   const {x,y,heading}=world.player.person
-  return {version:1,energyReserve:1,estate:s,hero:{x,y,heading,zone:world.player.person.zone},flags,
+  const {zone,onLoft}=world.player.person
+  return {version:1,energyReserve:1,woodland:1,estate:s,hero:{x,y,heading,zone,onLoft},flags,
     activities:Object.fromEntries(world.all.filter(p=>p!==world.player.person).map(p=>[p.id,world.people[p.id].activity()])),
     people:Object.fromEntries(world.all.map(p=>[p.id,p.memory.snapshot()])),
     events:world.events.snapshot(),box:props.box.taken,soup:props.soup.delivered||props.soup.owner==='gu'}
@@ -32,6 +37,8 @@ export function restoreWorld(saved){
   const gu=world.people.gu
   if(s.guest==='admit'&&!saved.activities?.gu?.arriving)gu.changeRoutine(gu.person.profile.afterAdmission,level)
   if(s.life)initLife(s,world)
+  restoreHouseItems(s.life,world.all)
+  restoreCleaner(s.life,world.player.person)
   for(const [id,data] of Object.entries(saved.activities||{})){
     const h=world.people[id]
     if(!h)continue
@@ -45,12 +52,13 @@ export function restoreWorld(saved){
       h.person.daily=true
       if(data.tidying)h.person.tidying=true
       const zone=areas[data.zone]?data.zone:'hall'
-      const point=[data.x,data.y]
+      const point=zone==='yard'?areas.yard.restoredPoint([data.x,data.y],!saved.woodland):[data.x,data.y]
       moveZone(h,zone,zone==='hall'?standingPoint(point):point,data.heading)
     }else h.restoreActivity(data)
   }
   const {x,y,heading}=saved.hero
-  if(saved.hero.zone==='yard')moveZone(world.player,'yard',[x,y],heading)
+  if(saved.hero.zone==='yard'&&saved.hero.onLoft)restoreLoft(world.player,[x,y],heading)
+  else if(saved.hero.zone==='yard')moveZone(world.player,'yard',areas.yard.restoredPoint([x,y],!saved.woodland),heading)
   else{
     const [u,v]=standingPoint([x,y])
     Object.assign(world.player.person,{x:u,y:v,heading,target:heading})
@@ -61,5 +69,6 @@ export function restoreWorld(saved){
   }
   world.events.restore(saved.events)
   syncPeople(s,world)
+  restoreBeds(s,world)
   return world
 }

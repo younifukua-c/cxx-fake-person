@@ -1,24 +1,25 @@
-import {msg,promptFor} from '../languages.js'
+import {msg} from '../languages.js'
 import {phoneSide} from '../core/actor-spec.js'
-import {belongings,searchPocket} from '../core/search.js'
-import {$,heading,btn} from './controls.js'
-import {displayName} from './dialogue.js'
-import {fx} from '../ambience.js'
+import {$,btn} from './controls.js'
+import {inspectionItems} from './inspection-items.js'
+import {inspectionBearing} from '../core/inspection-bearing.js'
+import {bearingGuide,detailCrops} from './inspection-guide.js'
 
 const label=id=>msg('inspect.'+id)
-const duration=1.36
-const tile=(id,n)=>'<div class="inspect-print '+id+'" style="background-position:'+(n%2*100)+'% '+(n>>1)*100+'%"></div>'
+const transitionsEnabled=()=>!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // A change of clothes lasts for one inspection. Evidence lives on the
 // original person and is checkpointed immediately, even if we leave early.
 export function inspection(canvas,controls){
   const choices=$('#choices')
+  const guide=bearingGuide(controls.inset),studio=location.pathname==='/play'
   let loading,renderer,session,revision=0
   const live=()=>!!session?.live
-  const gear=()=>belongings(session.person.profile,session.part)
   function stop(){
     revision++
     renderer?.cancel()
+    guide(null)
+    delete canvas.dataset.full
     session=null
     delete document.body.dataset.orbit
     delete canvas.dataset.sculpt
@@ -31,24 +32,35 @@ export function inspection(canvas,controls){
     else delete canvas.dataset.sculpt
     $('#help').innerHTML=label('orbitHelp')
     const wait=s.busy?'<span>'+label('loading')+'</span>':''
-    const dress=s.removed&&s.live&&s.changing==null?btn('dress',label('putOn')):''
-    $('#action').insertAdjacentHTML('afterbegin',dress+wait)
+    const dress=s.items?.actions()??''
+    const details=s.live&&s.crops.available?btn('surroundings',label('objects')):''
+    $('#action').insertAdjacentHTML('afterbegin',details+dress+wait)
   }
   function prepare(){
     loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas))
       .catch(error=>{loading=null;throw error})
     return loading
   }
-  async function begin(person,rear,place){
+  function direction(s){
+    if(studio)return
+    return inspectionBearing(controls.viewer(),s.person)
+  }
+  async function begin(person,visit){
+    const place=visit?.portrait.shot
     stop()
     const token=revision,model=person.profile.appearance.model
-    session={person,place,live:false,busy:true,part:null,removed:false,changing:null}
+    session={person,place,crops:detailCrops(visit),first:true,live:false,busy:true}
     controls.refresh()
     try{
       const stage=await prepare()
-      const observer={height:controls.viewerHeight(),subjectHeight:person.height,hand:phoneSide(person)}
-      if(revision!==token||!await stage.show(model,rear,place,observer)||revision!==token)return
+      if(revision!==token)return
+      const bearing=direction(session)
+      const outdoor=person.zone?person.zone!=='hall':!place&&!person.memory?.state.admitted&&person.profile.visits?.length>0
+      const observer={height:controls.viewer().height,subjectHeight:person.height,hand:phoneSide(person),bearing,outdoor}
+      // Esc must invalidate the stage's own pending model, even on first entry.
       renderer=stage
+      if(!await stage.show(model,false,place,observer)||revision!==token)return
+      session.items=inspectionItems(person,stage,choices,controls,open,studio)
       session.busy=false
       session.live=true
       controls.refresh()
@@ -65,43 +77,11 @@ export function inspection(canvas,controls){
     choices.hidden=false
     choices.scrollTop=0
   }
-  function showKit(){
-    const kit=gear()
-    open(heading(label(kit.id))+tile('kit',kit.tile)+'<p aria-live="polite">'+label('pockets')+'</p>'+
-      (session.removed?btn('dress',label('putOn')):''))
-    const image=choices.querySelector('.kit')
-    image.onclick=event=>{
-      if(controls.blocked()||!live())return
-      const r=image.getBoundingClientRect()
-      const result=searchPocket(session.person,session.part,(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height)
-      fx('page')
-      if(!result?.topic){
-        choices.querySelector('p').textContent=label(result?.id||'nothing')
-        return
-      }
-      controls.save()
-      const p=session.person
-      const questions=p.memory.relatedTopics(result.topic).filter(controls.allowed).map(t=>btn('ask-'+t,promptFor(p,t),'next')).join('')
-      if(result.id==='phone')controls.showPhone()
-      open(heading(label(result.id))+(result.id==='phone'?'':tile('find',result.tile))+questions+btn('kit',label('search')))
-    }
-  }
-  function change(){
-    controls.lower()
-    session.changing=controls.now()
-    controls.clear()
-    fx('page')
-    controls.refresh()
-  }
   function point(x,y){
-    if(!live()||session.changing!=null)return
+    if(!live()||session.items.busy)return
     const part=renderer.hit(x,y)
     const p=session.person
-    if(session.place&&!part){
-      const xy=renderer.roomPoint(x,y)
-      if(xy)controls.roomClue(...xy)
-      return
-    }
+    if(!part)return
     if(part==='strap'&&session.place&&controls.strap())return
     if(['face','hand','shoe','leg','phone'].includes(part)){
       renderer.lens.focus(x,y,part)
@@ -114,12 +94,7 @@ export function inspection(canvas,controls){
     }
     if(part==='shoe'&&p.profile.dialogue.shoe){controls.detail('shoe');return}
     if(part==='face')return
-    session.part=part==='shirt'?'coat':part==='strap'?'pack':part
-    const kit=gear()
-    if(!kit)return
-    if(kit.remove&&session.removed){showKit();return}
-    const text=kit.remove?'remove':session.part==='pack'?'unpack':'pocket'
-    open(heading(displayName(p))+btn('kit',label(text),'next')+btn('close',label('cancel')))
+    session.items.point(part==='shirt'?'coat':part==='strap'?'pack':part)
   }
   function command(id){
     if(!session)return false
@@ -129,34 +104,37 @@ export function inspection(canvas,controls){
       return false
     }
     if(!live())return false
-    if(id==='dress'){
-      if(session.removed&&session.changing==null)change()
+    if(id==='surroundings'&&session.crops.available){
+      open(session.crops.open())
       return true
     }
-    if(id==='kit'){
-      if(!gear()||session.changing!=null)return true
-      if(gear().remove&&!session.removed)change()
-      else showKit()
+    if(id.startsWith('trace-')&&choices.querySelector('.inspectionObjects')){
+      session.crops.choose(Number(id.slice(6)),controls.roomClue)
       return true
     }
-    return false
+    return session.items.command(id)
   }
-  function paint(t,talking,lit){
+  function paint(t,talking,lit,props){
     const s=session
-    let progress=0
-    if(s.changing!=null){
-      progress=(t-s.changing)/duration
-      if(progress>=1){
-        s.removed=!s.removed
-        progress=0
-        s.changing=null
-        controls.refresh()
-        if(s.removed&&!controls.occupied())showKit()
+    const sight=direction(s)
+    if(sight&&!sight.visible){controls.unavailable(label('lost'));return}
+    renderer.lens.track(sight)
+    const exchange=s.items.step(t,sight)
+    if(exchange)exchange.still=!transitionsEnabled()
+    const progress=exchange?.remove?Math.min(1,exchange.progress/.67):0
+    s.items.preview(guide,sight,t)
+    renderer.paint(s.person,t,talking,progress===1,progress===1?0:progress,s.display,lit,props,exchange)
+    const frame=renderer.lens.frame()
+    guide(sight,frame.yaw,sight&&renderer.lens.framing())
+    canvas.toggleAttribute('data-full',frame.scale<.66)
+    if(s.first){
+      s.first=false
+      if(transitionsEnabled()){
+        canvas.animate([{filter:'blur(5px) brightness(.66)'},{filter:'none'}],{duration:250,easing:'ease-out'})
       }
     }
-    renderer.paint(s.person,t,talking,s.removed,progress,s.display,lit)
   }
-  return {begin,stop,decorate,command,point,paint,live,prepare,
+  return {begin,stop,decorate,command,point,paint,live,prepare,transitionsEnabled,
     get phoneView(){return live()?renderer.phoneView():null},
     get offered(){return !!session?.offered},
     get display(){return session?.display},

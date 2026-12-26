@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {oval} from './sculpt.js'
+import {keeperHair} from './keeper-fit.js'
 
 const {lerp}=T.MathUtils,bell=x=>Math.exp(-x*x)
 // Hair curves in skull space, with independent roots, curl and tapered ends.
@@ -8,7 +9,7 @@ export function dailyHair(head,id){
   let hash=71803
   const noise=()=>((hash=(Math.imul(hash,1664525)+1013904223)>>>0)/4294967296)
   const rand=()=>noise()*2-1
-  const positions=[],colors=[],indices=[]
+  const positions=[],colors=[],indices=[],normals=[]
   const V=(x,y,z)=>new T.Vector3(x,y,z)
   function bunch(points,width,count,steps=16,amount=1,grey=0){
     // The daily camera only resolves a few pixels per lock. Thin the
@@ -52,6 +53,7 @@ export function dailyHair(head,id){
         for(const sign of [-1,1]){
           const vertex=p.clone().addScaledVector(a,sign*w).addScaledVector(n,sign*w*roll)
           positions.push(...vertex.toArray())
+          normals.push(n.x+a.x*roll,n.y+a.y*roll,n.z+a.z*roll)
           const attenuation=.42+.29*light+.12*s+.29*shine*gloss
           const base=pinned?.076+.31*light+.093*s:.044+.25*light+.075*s
           const value=val*attenuation*(pinned?.82:1)+frost*base*luster,edge=glint*.81
@@ -258,10 +260,12 @@ export function dailyHair(head,id){
         [95+6*b,122+13*a,51+8*b]],6,9,22,.6)
     }
   }
+  // The close camera splits these exact locks into individual fibres.
+  if(!head)return {positions,colors,indices}
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
-  head.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
+  head.add(keeperHair(geometry,normals))
 }
 
 // Grow short whiskers from points on the actual deformed triangles. Skip
@@ -386,7 +390,7 @@ function looseBun(head,bunch,rand){
       [-38+d,138+7*f,88],[-48-d,123+6*f,82],[-52+d,111+5*f,78],
       [-65+d,94+9*f,62],[-68+d,86+3*d,55]],3,7,25,.32,i%3?.18:.61)
   }
-  oval(head,0x524c48,0,61,-114,44,43,43)
+  if(head)oval(head,0x524c48,0,61,-114,44,43,43)
   for(let j=0;j<39;j++){
     const a=2.4*j,c=Math.cos(a),s=Math.sin(a),r=rand()*4
     bunch([[14*c,74+22*s,-95],[46*c,62+45*s,-108],[46*c-13*s,60+46*s+15*c,-139],

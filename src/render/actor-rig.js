@@ -9,16 +9,17 @@ import {clamp} from './lens.js'
 import {mountPhone,phoneMotion} from './phone-motion.js'
 import {socialPose} from './social-pose.js'
 import {handIndex,phoneSide as carryingHand,skeleton} from '../core/actor-spec.js'
-import {checkRig} from './rig-binding.js'
+import {checkRig,handAnatomy} from './rig-binding.js'
 import {splitPose} from './woodlot-motion.js'
 import {fishingPose} from './fishing-motion.js'
 import {gripTool} from './arm-reach.js'
+import {harvestPose} from './harvest-motion.js'
+import {homeBend,touchFixture} from './house-reach.js'
+import {farmPose,farmBend} from './farm-motion.js'
+import {workingArm} from './worktop-pose.js'
+import {cleaningPose} from './housekeeping-motion.js'
 
-// Hand-local Z runs from the little finger towards the thumb. Mirror this
-// axis at the wrist; the elbow, used arm, gaze and hand count stay intact.
-export function handAnatomy(hand,effect){
-  hand.scale.z=Math.abs(hand.scale.z)*(effect.swappedHands?-1:1)
-}
+export {handAnatomy}
 
 const {sin,cos}=Math
 // Roll the ankle about the contact patch of the boot. Keep the footprint
@@ -36,8 +37,6 @@ function ankleTarget(leg,weight,setback,floorSit){
     lift:lift+pivot*s-ankle*(1-c),tilt:leg.tilt+rock
   }
 }
-// Shared contacts, movement and expression timing for both the sculpted
-// figures and cut-paper silhouettes. Local units are 1100 per actor.
 export function actorRig(scene,id){
   const root=group(scene),pelvis=group(root,0,654),spine=group(pelvis)
   const head=group(spine,0,412)
@@ -116,13 +115,15 @@ export function actorRig(scene,id){
     // to the shoulders while the pelvis drops into each heel strike.
     const {back,drop}=seatOffset(p)
     // After the cup stops moving, come back up on the planted feet.
-    floorReach=cup?.bend?cup.bend:Math.max(0,floorReach-dt/.44)
-    const bend=cup?.bend||smooth(0,1,floorReach)
+    const stoop=cup?.bend||p.housework?.bend||homeBend(p,stage)||farmBend(p,stage)
+    floorReach=stoop||Math.max(0,floorReach-dt/.44)
+    const bend=stoop||smooth(0,1,floorReach)
     const rise=step*(1-jog)*(1-.6*tired)*(1-sitting)*(1-floorSit)*(1-narrow)
     const hip=strideHeight(g)+rise*(4+4*g.roll)-4*relaxed+2*breath-drop-188*crouch-362*bend-toolDrop
       -tired*(9+8*step)-floorSit*(528-13*tired)
     lean=mix(lean,cup ? .08+.17*cup.extend-.08*cup.tip : rummaging?.48*crouch:eating?.14+.06*lift:working?(isSeated?.32:.29):motion==='wait'?.095:.036)
     root.rotation.y=Math.PI/2-p.heading
+    root.scale.x=p.frameWidth??1
     const setback=112*crouch+back+165*bend+toolDrop*(tool?.chore==='split' ? .22 : .055)+floorSit*154+36*frontLoad
     pelvis.position.set(shift,hip,-setback)
     pelvis.rotation.y=hipYaw
@@ -143,7 +144,7 @@ export function actorRig(scene,id){
     head.rotation.set(nod-.145+.031*sin(t*2.1)-.067*step-.09*jog-.046*compression-.27*rising+.16*tired+.18*floorSit+.026*pant,
       turn+(eating?.12*(1-lift):cleaning?-.13+.056*sin(3.8*t):(study?.69:motion==='listen'?.09:.32)*glance*relaxed)-shoulderYaw*(.52+.26*step),
       .039*sin(t*1.38)+.041*g.weight+.016*relaxed-.106*sideLoad)
-    if(free)head.rotation.x+=.105*step+.026*jog
+    if(free)head.rotation.x+=.105*step+.026*jog+(p.drowsiness||0)*(.055+.21*Math.max(0,sin(t*1.24))**4)*(1-step)
     if(p.signal){
       const u=p.signal.elapsed/1.65
       const wave=Math.sin(Math.PI*u)
@@ -271,13 +272,7 @@ export function actorRig(scene,id){
           inward=.32+contact*(motion==='radio'?.11*sin(stage*26):.09)
         }else{shoulder-=.27*contact;flex+=.64*contact}
       }else if(working){
-        shoulder=-.61;flex=.66;inward=.13
-        if(sign<0){
-          const stroke=sin(t*(motion==='cut'?11:4.1))
-          shoulder+=stroke*(motion==='stir'?.15:.11)
-          flex+=stroke*(motion==='cut'?.34:.14)
-          inward+=motion==='stir'?.36*cos(t*4.1):.1*sin(t*3)
-        }
+        ({shoulder,flex,inward}=workingArm(motion,t,sign))
       }else if(!device&&motion==='phone'&&index===phoneSide){shoulder=-.54;flex=1.98;inward=.35}
       else if(motion==='listen'&&sign<0){flex=.57+.33*sin(t*3);shoulder=-.15}
       else if(motion==='rest'){inward=.35;flex=1.42;shoulder=.12}
@@ -323,6 +318,11 @@ export function actorRig(scene,id){
     }
     initialized=true
     if(tool)gripTool(rig,tool)
+    if(p.active?.treePick||rig.harvest)harvestPose(rig,p)
+    if(p.active?.homeReach||rig.returnGrip)touchFixture(rig,p,stage,dt)
+    farmPose(rig,p,stage)
+    if(p.housework||p.active?.floorTool||rig.cleaners)cleaningPose(rig,p,t,dt)
+    if(knife.visible||ladle.visible)rig.worktop?.(p,t)
     if(device){
       if(!showHandset||carryingSide!==phoneSide){
         carryingSide=phoneSide

@@ -1,7 +1,7 @@
-import {chores,duties,obstacle,finishChore,today} from '../core/yard-work.js'
+import {treeWork} from './tree-work.js'
+import {chores,duties,obstacle,finishChore,today,choreSpot,latchBlock,hayGripHeight} from '../core/yard-work.js'
 import {msg} from '../languages.js'
 import {toast} from './paper.js'
-import {inReach} from '../core/interaction-range.js'
 import {canSpear,immersion,limitAim,riverTools,spearImpact,toolHit} from '../core/river.js'
 import {fx} from '../ambience.js'
 import {aimAtWater,waterPoint} from '../render/river-camera.js'
@@ -9,9 +9,10 @@ import {branchStroke,canShape,facets,shapeBranch} from '../core/branch-craft.js'
 import {cutStart,touchesBranch} from '../render/branch-motion.js'
 
 const t=k=>msg('yard.'+k)
-export function yardWork(s,w,hooks,parcel){
+export function yardWork(s,w,hooks){
   const hero=w.player.person
-  const shapes={straw:'leaf',wood:'axe',feed:'rice',eggs:'egg',latch:'lock',boil:'pot'}
+  const trees=treeWork(s,w.player,hooks)
+  const shapes={latch:'lock',boil:'pot'}
   const guide=document.createElement('div')
   guide.className='riverHint'
   guide.hidden=true
@@ -63,7 +64,7 @@ export function yardWork(s,w,hooks,parcel){
     if(!canSpear(tool)||armed)return
     const prompt=document.getElementById('toast')
     if(prompt?.textContent===t('rack'))prompt.hidden=true
-    start('spear',null,tool)
+    start('spear',tool)
   }
   function release(){
     if(!hero.fishing)return
@@ -120,7 +121,7 @@ export function yardWork(s,w,hooks,parcel){
   }
   function swing(start,end,time,angle){
     if(!valid())return
-    const {id,show}=armed
+    const {id}=armed
     if(id==='carve'){
       const held=hero.fishing
       if(held.returning)return
@@ -146,53 +147,44 @@ export function yardWork(s,w,hooks,parcel){
       const pull=Math.max(held.pull,Math.min(1,(end[1]-start[1])/74))
       release()
       if(elapsed<.43||pull<.18)return
-      startJob(id,show,{tool,pull,hit:held.aim.slice(),caught:false})
+      startJob(id,{tool,pull,hit:held.aim.slice(),caught:false})
       return
     }
     const [from,to]=aimAtWater(id,hero,time,angle,start,end)
     if(!toolHit(id,from,to,time))return toast(t('aim'+id))
     cancel()
-    startJob(id,show)
+    startJob(id)
   }
   function options(site){
     const jobs=duties(site).map(key=>{
-      const reason=obstacle(s,hero,key)
-      const done=key!=='spear'&&today(s)[key]
-      const hint=done?t('already')+' · '+w.people[done.by].person.name:
+      const reason=key==='latch'?latchBlock(s,hero):obstacle(s,hero,key)
+      const done=(key==='latch'?reason==='done':key!=='spear')&&today(s)[key]
+      const worker=done&&w.people[done.by]?.person
+      const hint=done?t('already')+(worker?' · '+msg('person.'+worker.profileId,worker.name):''):
         reason&&reason!=='away'?t(reason):'−'+chores[key].effort+' '+t('energy')
       return {id:'work-'+key,label:t(key),shape:riverTools[key]?.icon||shapes[key],hint,done:!!done,blocked:!!reason&&reason!=='away'}
     })
-    const manage=(id,shape)=>({id:'open-'+id,label:t(id),shape})
-    if(site==='gate')return [...jobs,{id:'trail',label:t('trail'),shape:'walk'},manage('map','map')]
-    if(site==='kitchen')return jobs
-    const result=[
-      {id:'chores',shape:site==='pen'?'feather':'hand',label:msg('place.'+site),children:jobs},
-      {id:'manage',shape:'book',label:msg(site==='barn'?'place.supplies':'place.manage'),
-        children:[site==='barn'?manage('warehouse','crate'):manage('plots','expand'),manage('jobs','group')]}
-    ]
-    if(site==='barn'&&s.life.parcel){
-      const post=parcel()
-      result.push(post||{id:'post',shape:'mail',label:msg('place.post')})
-    }
-    return result
+    if(site==='gate')jobs.push({id:'open-map',label:t('map'),shape:'map'})
+    return jobs
   }
-  function start(id,show,tool){
+  function start(id,tool){
+    if(id==='fieldaxe')return trees({rack:true})
     if(id==='spear'&&!canSpear(tool))return
-    if(!Object.hasOwn(riverTools,id))return startJob(id,show)
+    if(!Object.hasOwn(riverTools,id))return startJob(id)
     const reason=obstacle(s,hero,id)
     if(reason)return toast(t(reason))
     if(!hooks.stowCamera())return toast(msg('cup.recording'))
     hooks.clear()
     hero.target=riverTools[id].face
     hooks.focusWork(id)
-    armed={id,show,day:s.day}
+    armed={id,day:s.day}
     if(id==='spear')hero.fishing={tool,aim:limitAim(),pull:0,elapsed:0}
     guide.textContent=(tool?t(tool==='spear'?'gig':'branch')+' · ':'')+t('aim'+id)+'　·　Esc'
     guide.hidden=false
   }
-  function startJob(id,show,strike){
+  function startJob(id,strike){
     const reason=obstacle(s,hero,id)
-    if(reason)return toast(t(reason))
+    if(reason)return toast(t(reason==='done'?'already':reason))
     const day=s.day,job=chores[id]
     if(hero.active||hero.holding||hero.rising)return toast(t('away'))
     hooks.clear()
@@ -202,12 +194,12 @@ export function yardWork(s,w,hooks,parcel){
       if(strike)cancel()
       if(!finishChore(s,w,hero,id,day,action))return toast(t('away'))
       hooks.save()
-      if(!riverTools[id]&&id!=='boil'&&inReach(hero,job.site))show(job.site,'chores')
       toast(t('result'+id))
     }
     if(w.player.perform(job.task,job.seconds,onDone)===false)return toast(t('away'))
     action=Object.assign(hero.active,{chore:id},strike)
-    hero.target=riverTools[id]?.face??{barn:-1.62,pen:-.74,gate:.39,kitchen:-1.6}[job.site]
+    if(id==='straw'||id==='returnHay')action.rackHeight=hayGripHeight(s,hero,id)
+    hero.target=riverTools[id]?.face??choreSpot(id,hero).face??{gate:.39,kitchen:-1.6}[job.site]
   }
-  return {options,start,equip,carve,aim,release,step,cancel,valid,swing,current:()=>armed?.id??hero.active?.chore}
+  return {options,start,trees,equip,carve,aim,release,step,cancel,valid,swing,current:()=>armed?.id??hero.active?.chore}
 }

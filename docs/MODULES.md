@@ -1,5 +1,15 @@
 # 雾松庄园模块索引
 
+牛棚水槽在 `src/core/pen-water.js` 管储量、开关与过夜结算，`src/render/pen-water.js` 管水柱、水位和阀柄。井周铺石与植物共用 `src/core/well-site.js`，`src/render/well-apron.js` 管网格和潮湿表面。地毯转换见 `tools/estate-carpet.mjs`。使用 `tests/farmstead.mjs` 的 `--sweep --valve` 复测栏外开关，`--timed` 记录原生画幅帧时间。`tools/estate-frame-audit.mjs` 核对原图和绘制记录，`tools/estate-frame-review.mjs` 生成可切换机位的本地对照页。
+
+正篇 8K 近景、庭院实物与分区核验见[正篇画质与交互核验](正篇画质与交互核验.md)。`src/render/estate-detail.js` 选择当前视野内的材质并回收位图，`leaf-master.js` 管理叶面原图采样。雨水、柴架和筒仓的状态与站位在 `src/core/farm-fixtures.js`，操作从 `src/ui/home-actions.js` 进入，`estate-verge.js` 和 `estate-farm-silo.js` 更新实物与握点。
+
+卧室收纳、就寝与过夜、厨具、烟机、餐椅和日照的入口与验证见[卧室与餐厨](卧室与餐厨.md)。
+窗扇、帘、书、药箱和打火机的操作与归位见[家中物件与窗帘](家中物件与窗帘.md)。卫浴和清扫见[室内尺度、清洁与洗浴](卧室与餐厨.md#室内尺度清洁与洗浴)。
+独立第一人称室内试玩保留在 `preview/first-person` 分支，入口是该分支的 `public/eye.html`，说明见同一分支的 `docs/requests/first-person.md`。
+工具架位置在 `src/core/house-stations.js`。玩家和日程共用 `src/core/floor-care.js` 的扫拖记录，玩家操作入口为 `src/ui/cleaning.js`。
+卫浴托架和泵瓶定位在 `src/core/wash-layout.js`，装配和卷巾分别在 `src/render/washroom-fittings.js`、`src/render/bath-linen.js`。
+
 以下代码和命令均从仓库根目录定位。先查一项，再读相关函数和直接调用处。
 
 - `node tools/code-map.mjs 喝水` 按关键词查最多五条记录。搜索时也可用文件名，如 `drinking.js`。
@@ -10,7 +20,11 @@
 
 | 要改的内容 | 从这里开始 |
 | --- | --- |
-| 正篇启动、存读与帧循环 | `src/vigil.js` 组装当前一局，推进模拟与渲染。`src/ui/game-start.js` 负责语言、入口、种子、资源加载和单夜预览，`play-commands.js` 处理菜单优先级和全局快捷键。验证 `npm run campaign` 和 `npm run smoke`。 |
+| 正篇启动、存读与帧循环 | `src/vigil.js` 组装当前一局，推进模拟与渲染。`src/ui/game-start.js` 负责语言、入口、种子和单夜预览，`threshold.js` 管加载状态和首帧交接，`play-commands.js` 处理菜单优先级和全局快捷键。验证 `npm run campaign` 和 `npm run smoke`。 |
+| 正篇并行载入 | `src/render/lodge-style.js`、`cast.js` 准备人物与场景，`estate-stock.js` 预取畜栏模型，`estate-surfaces.js` 共享扫描图与叶片图源，`estate-upload.js` 分批上传，`estate-programs.js` 预编译树影、蒙皮与轮廓，`estate-warmup.js` 核验首次实绘。运行 `node --test tests/estate-loading.test.mjs tests/estate-warmup.test.mjs`。 |
+| 入口偏好与观察中断 | `src/ui/display-settings.js` 按设备记忆语言、声音和动效。`inspection.js` 处理加载中退出，`inspection-guide.js` 显示日常小图、身体取景范围与方位。用 `node tests/entry-continuity.mjs` 验证跨画风、回标题及换人。 |
+| 观察与物品交接 | `src/core/inspection-bearing.js` 计算位置和视角，`inspection-handoff.js` 校验可递接条件。`src/ui/inspection-items.js` 处理出示、拉链和物证。`src/render/pack-handle.js` 与 `inspection-transfer.js` 共用提手握点，`inspection-handoff.js` 驱动近景，`inspection-preview.js` 和 `inspection-receive.js` 同步小图中的两人和包，`inspection-pockets.js` 绘制隔层。验证用 `node --test tests/inspection-pack.test.mjs` 和 `node tests/inspection.mjs`。 |
+| 床边与住户分工 | `src/ui/bedroom.js` 处理床边休息和过夜，`resident-chat.js` 提供当面分工，`reports.js` 绘制夜间安排。用 `node tests/bedside.mjs` 验证未回应门铃时连续过夜，用 `npm run campaign` 检查读档和多日流程。 |
 | 选人、对话、观察与复查 | `src/ui/visit-session.js` 维护当前人物、视角、动作与复查会话，`visitor-dialogue.js` 处理话题与口供，`visit-panels.js` 管字幕、问题和提示时钟，`visit-overlay.js` 管相卡、操作区和定位。验证 `node tests/person-menu.mjs`、`node tests/inspection.mjs` 和 `npm run rounds`。 |
 | 点击走路、场景物件与到达动作 | `src/ui/room-pointer.js` 处理点击、悬停、座位与双击升级。`room-objects.js` 统一登记簿、厨房、收音机、送汤等物件的到达与后续操作。验证 `npm run furniture`、`node tests/run-manor.mjs` 和 `npm run smoke`。 |
 | 日常交互与住户闲聊 | `src/ui/life.js` 负责日常移动和动作分发，`place-options.js` 组装地点选项，`life-status.js` 刷新洗漱与疲劳提示，`resident-chat.js` 负责邀请、闲聊、回忆和约定。验证 `node tests/life.mjs`、`node tests/water-life.mjs` 和 `node tests/place-menu.mjs`。 |
@@ -28,13 +42,15 @@
 | 读剧本、组装人物、随机抽取及伪人偏移 | `src/core/` 下的 `catalog.js`、`characters.js`、`random.js`、`traits.js`、`trait-contracts.js` |
 | 单人行为、多人协调、事件因果、追问条件 | `src/core/` 下的 `humans.js`、`household.js`、`events.js`、`encounter.js` |
 | 人物点数、起居、院落、闲聊和记忆 | [人物与日常](人物与日常.md)。`src/core/` 下的 `nature.js`、`daily-life.js`、`grounds.js`、`small-talk.js`、`recollections.js`。话题在 `src/stories/small-talk.json`。人物浮窗与场景交互在 `src/ui/nature-panel.js`、`src/ui/life.js` 和 `public/life.css`。验证用 `tests/life.test.mjs` 和 `tests/life.mjs` |
-| 人物数值可见性 | `src/core/skills.js` 的 `canReadStats` 检查主角的洞察能力，`src/ui/nature-panel.js` 控制人物窗与只读状态，`relationship-panel.js` 展示关系和变化明细。场景不自动显示人物心情与关系点数。仅本机显式使用 `?stats=edit` 进入调试。用 `tests/water-life.mjs` 检查三个入口，用 `tests/relationships.mjs` 检查关系记录 |
+| 人物数值可见性 | 正篇 P 默认只读本人。`src/ui/nature-panel.js` 管人物窗，`relationship-panel.js` 管主观评价。显式 `?stats=edit` 保留本机旧编辑入口。验证 `tests/person-controls.test.mjs` 与 `tests/water-life.mjs` |
+| [左侧参数板](日常参数与谷仓.md) | `src/ui/estate-parameters.js` 与 `public/estate-parameters.css` 管显示和输入，`src/core/estate-controls.js` 分派到 environment、person、scenery 对应的 controls 模块。环境覆盖在 `environment-preview.js`，库存和门扇受原规则约束。验证 `tests/parameters.mjs` 与 `tests/estate-controls.test.mjs` |
+| 身体需求与体型 | `src/core/body-needs.js` 管困意、身体疲劳、清洁与如厕，`exertion.js` 管跑步和休息，`washroom.js` 管排队。`src/render/keeper-fit.js` 按杯沿口点校准头模。验证 `tests/body-needs.test.mjs`、`tests/keeper-fit.test.mjs` |
 | 正篇连续庄园与门廊 | `src/core/property-space.js` 统一脚下坐标，`grounds.js` 与 `household.js` 处理穿门和来客到达，`src/render/property.js`、`iron-gate.js`、`manor-camera.js` 与 `illustration.js` 共用地图和镜头。用 `tests/property.test.mjs`、`node tests/continuous.mjs` 检查行走、存读和过门，追加 `--record` 可在 E 盘录制 |
 | 庄园围栏与铁门 | `src/core/property-line.js` 定义闭合院界、门扇尺寸和开启范围。`src/render/estate-perimeter.js` 构建石基、立柱和铁栏，`estate-yard.js` 驱动门扇。通行与门扇间距见 `tests/valley.test.mjs`，全景见 `node tests/estate.mjs`。 |
 | 外围范围验证 | `src/core/country-space.js` 定义尺度与分区，`country-path.js` 接院外道路，`src/render/estate-country.js` 是外围验证原型。用 `node --test tests/perimeter.test.mjs tests/estate-reach.test.mjs` 核对辖区及往返，`node tests/estate-reach.mjs` 抽查四向实机。当前仅验证范围，视觉未通过。 |
 | 正篇庭院地面 | `src/render/estate-yard.js` 管土路走向、路肩和碎石，`estate-weather.js` 混合泥土、落叶与局部积水反光。用 `node tests/courtyard-earth.mjs` 复看出门后的昼夜和近景。 |
 | 跑步、疲劳与休息 | `src/ui/input.js` 将双击升级为跑步。`src/core/room.js` 累计里程，`exertion.js` 处理耐力、喘息及强制休息，`provisions.js` 管精力保底和归零判定。`src/core/run-cycle.js` 插值脚踝和骨盆轨迹，`gait.js` 处理落脚和改向，`src/render/actor-rig.js` 处理摆臂、疲惫步态和坐地。验证用 `node --test tests/run-cycle.test.mjs tests/exertion.test.mjs`、`node tests/estate-pace.mjs` 和 `node tests/run-manor.mjs --steps`。 |
-| 正篇物件视野与菜单 | `src/core/interaction-range.js` 复用 `senses.js` 判断视野和操作距离，`src/ui/place-menu.js` 与 `public/place-menu.css` 管图标、锚点和两级选择。`src/ui/life.js` 分发意图，`yard-work.js` 与 `heat-panel.js` 提供家务及端菜选项。测试见 `tests/interaction-range.test.mjs`、`node tests/place-menu.mjs`、`tests/courtyard.mjs` 和 `tests/hot-meal.mjs`。 |
+| 正篇物件视野与菜单 | `src/core/interaction-range.js` 复用 `senses.js` 判断视野和操作距离，`src/ui/place-menu.js` 与 `public/place-menu.css` 管图标、锚点和两级选择。`src/ui/place-options.js` 生成现场选项，`src/ui/life.js` 分发意图，`yard-work.js` 与 `heat-panel.js` 提供家务及端菜选项。拖动找路见 `tests/ground-input.mjs` 和 `node tests/valley.mjs`。放行后原地等候见 `tests/free-choice.test.mjs`。其他测试见 `tests/interaction-range.test.mjs`、`node tests/place-menu.mjs`、`tests/courtyard.mjs` 和 `tests/hot-meal.mjs`。 |
 | 声源、听距与声音辨认 | `src/core/hearing.js` 从步态、家务和事件采集声音，依据听距与熟悉程度辨认。`recollections.js` 与 `senses.js` 共用听距。人物落脚轻重在各自剧本的 `animation.tread`。混音见 `src/household-audio.js`、`src/ambience.js`。脚印、字幕及避让见 `src/ui/hearing.js`，动作图案与节拍见 `src/ui/household-marks.js` 和 `public/hearing.css`。验证用 `tests/hearing.test.mjs`、`tests/footfalls.mjs`、`tests/hearing.mjs` 和 `tests/courtyard.mjs`。 |
 | 洗漱、家务与镇民电话 | `src/core/washroom.js` 管两处排队和使用，`yard-work.js` 管家务结算，`neighbours.js` 与 `src/stories/neighbours.json` 管来电和包裹。操作见 `src/ui/life.js`、`yard-work.js` 与 `directory.js`。用 `tests/courtyard.mjs`、`tests/neighbours.mjs` 验收 |
 | 观察穿脱与造型衔接 | `src/render/inspection-dressing.js` 与 `inspection-coat.js` 处理穿脱和手部握点。验证用 `node portrait-studio/actor-detail-test.mjs lodge geometry close wear` |
@@ -46,7 +62,8 @@
 | 行走、碰撞、站稳、开箱和递物 | `src/core/room.js` 推进路线和餐椅绕行，`navigation.js` 管地面和家具，`walk-plane.js` 换算脚点，`traffic.js` 管人物避让，`seat-actions.js` 管起坐，`gait.js` 管脚步，`handling.js` 管开箱和交接。验证见 `tests/walk-plane.test.mjs` |
 | 壁炉与取暖 | `src/core/hearth.js` 提供炉台尺寸、禁行范围和炉前站位。`estate-rooms.js` 据此建模，`room.js` 处理通行与落点，日程用 `hearth` 指定站位。运行 `node --test tests/hearth.test.mjs` 和 `node tests/hearth.mjs`，单夜另加 `--classic`。 |
 | 起居室近景 | `src/render/hearth-masonry.js` 管砌石与拱券，`hearth-mantel.js` 管炉架、挂饰和烛台，`hearth-fire.js` 管柴架、炉火和火星，`hearth-ivy.js` 管垂植。`hearth-chair.js` 供单人椅装配皮面，`parlour-tv.js` 按原电视机位装配木柜、显像管与旋钮。扫描出处见[资产登记](ASSET_REGISTRY.md)。 |
-| 正篇建筑比例和动线 | `src/core/estate-layout.js` 统一电视、卫生间入口和谷仓定位，`src/render/estate-barn.js` 生成仓体、侧间和推拉门。验证 `tests/estate-layout.test.mjs` 和 `node tests/continuous.mjs` |
+| 正篇建筑比例和动线 | `src/core/estate-layout.js` 管电视、卫生间入口和谷仓定位。`door-space.js`、`doorways.js` 管前门、铁门和仓门的通过、让行与关门。`src/ui/farm-use.js` 接点击。验证 `tests/doorways.test.mjs` 和 `tests/estate-layout.test.mjs` |
+| 谷仓与喂养 | `src/core/barn-space.js`、`barn-ladder.js`、`livestock.js` 管站位、攀爬、取料与进食。`src/render/estate-barn.js`、`estate-barn-interior.js`、`farm-motion.js`、`feed-portions.js` 负责表现。实机步骤见[日常参数与谷仓](日常参数与谷仓.md) |
 | 院内奶牛 | `src/render/estate-animals.js` 放置牛和草料，`dairy-cow.js` 在网页模型载入时调整体形、抬头及啃草姿态。用 `node --test tests/dairy-cow.test.mjs` 检查一轮动作的蹄底和鼻端。 |
 | 俯视骨骼、画风和画面合成 | `src/render/actor-rig.js` 共用姿态，`actor-contacts.js` 管握点和座位，`long-prop.js` 管长道具，`lodge-style.js` 切换，`illustration.js` 合成，`lodge-occlusion.js` 管前后遮挡，`props.js` 道具，`lens.js` 镜头。接口和验证见[动作与建模](动作与建模.md) |
 | 室内家具与餐具 | `src/render/interior-models.js` 建家具网格，`interior-craft.js` 管工艺和材质，`interior-pass.js` 管家具投影及遮挡，`tableware.js` 管餐具。空房底图为 `public/art/interior-shell.png`。用 `tests/interior-models.mjs` 检查平移和遮挡 |
@@ -74,9 +91,16 @@
 | 造型室配饰 | `portrait-studio/ornaments.js` 管款式与套组，`jewelry.js` 与 `eyewear.js` 生成几何，`accessories.js` 绑定头模，`jewel-fit.js` 校验尺寸与塑形，`accessory-panel.js` 管分侧编辑。缩略图用 `jewel-cards.mjs`，验收用 `accessory-test.mjs`、`jewel-audit.mjs`、`piece-audit.mjs`。运行全部逐项测试后用 `audit-report.mjs` 汇总到 E 盘。 |
 | 顾卫东观察细节 | `src/render/inspection-mesh.js` 读取网格与眼球，`inspection-skin.js` 管近景皮肤，`inspection-locks.js` 和 `inspection-stubble.js` 管发绺、眉毛和胡须。`inspection-hands.js`、`inspection-coat.js`、`inspection-pack.js` 分管手部、衣领和背包。顾卫东对照 `gu.webp`、`gu-barn.webp`、`gu-turn.webp` 检查侧脸和全身比例 |
 | 登记和复查 | `src/stories/scenes.json`、人物的 `visits` / `afterAdmission`、`src/core/rounds.js`、`src/ui/rounds.js` |
-| 标题、收藏、管理页、远行与调查界面 | `src/ui/` 下的 `title.js`、`archive.js`、`campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`ledger.css` |
+| 标题与收藏册 | `src/ui/title.js`、`title-art.js`、`display-settings.js`、`archive.js` 和 `src/render/title-keepsakes.js`。进入正篇后由 `hud-renderer.js` 将菜单的绘图上下文交给手持相机。运行 `node tests/manor-opening.mjs`，英文另加 `--english`。 |
+| 管理页、远行与调查界面 | `src/ui/` 下的 `campaign-pages.js`、`operations.js`、`travel.js`、`fieldwork.js`、`reports.js` 和 `public/manor.css`、`manor-hud.css`、`ledger.css` |
 | 生存、物价、岗位、地区和解锁 | `src/stories/survival.json`、`archive.json`，`src/core/estate.js`、`provisions.js`、`expeditions.js`、`fieldwork.js` 和 `src/ui/findings.js` |
+| 日常镜头、走跑、雨具、采花、开灯与卧室 | [庭院风雨与居家操作](庭院风雨与居家操作.md) 说明按键、状态、动线与正篇验收。入口见 `src/ui/walking-keys.js`、`src/ui/home-actions.js`，规则见 `src/core/home-gear.js`、`rain-cycle.js` 与 `bedroom-passages.js`。 |
+| 雨压和叶面 | [庄园林木和采摘](庄园林木和采摘.md) 记录树种与图集。`src/core/home-gear.js`、`canopy-weather.js` 保留水量与脱落。`src/render/rain-strikes.js`、`plant-bending.js`、`leaf-surface.js` 处理命中、形变和可见水珠。`src/render/leaf-detail.js` 按需加载、混合和释放近景叶脉。 |
+| 草地和花 | `src/core/plant-index.js` 分区查询，`foot-plants.js` 处理鞋底接触、拔取和恢复，`src/render/plant-stands.js` 同步实例。`src/ui/field-intent.js` 管右键和点自己，`home-actions.js` 管走近及伸手。实测入口 `tests/field-study.mjs`。 |
+| 自我认识和礼让 | `src/core/self-knowledge.js`、`self-opinion.js`、`reflection.js` 管体验、说法与思考，`src/ui/self-talk.js`、`self-radar.js` 管交互和六维图。`traffic.js` 调用 `right-of-way.js` 协调迎面避让。 |
 | 天气预报、应对代价与结算 | `src/stories/hazards.json` 和 `src/core/weather.js`，界面见 `src/ui/weather.js` |
 | 夜间案件、视野、声音衰减 | `src/core/inquiry.js`、`senses.js` 与 `src/render/sight.js`、`clock.js` |
 | 跨天操作、存档、跨局图鉴 | `src/ui/campaign.js` 调度，`src/core/checkpoint.js` 序列化和恢复，`src/ui/library.js` 本地读写 |
-| 文字与环境音效 | `src/stories/locale-*.json`、`src/languages.js`、`src/ambience.js` |
+| [多语言与交付检查](多语言.md) | `src/stories/locales.json` 登记主包与分包，`src/languages.js` 负责加载与回退，`src/ui/localized-view.js` 刷新常驻界面，`tools/check-locales.mjs` 负责发行校验。 |
+| 日常问答与来电翻译 | `src/ui/spoken.js` 显示交谈和回忆，`src/ui/contact-words.js` 将通讯录、来电、包裹和回信与 `village` 语言分包对应。换语言保留原来的名字、请求和剧情。 |
+| 加载与环境音效 | `src/ui/loading-scene.js` 依据加载阶段切换提示与背景，`src/ui/threshold.js` 控制首帧交接，`src/ambience.js` 管环境声。用 `node tests/loading-motion.mjs` 模拟慢加载，验证扫光进度边界、切景与减少动效。实机进场另用 `node tests/manor-opening.mjs`。 |

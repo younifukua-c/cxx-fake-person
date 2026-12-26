@@ -19,6 +19,11 @@ export function patrol(person,completed=0){
   const at=location=>itinerary.find(item=>item.location===location)
   let index=completed-1,visit
   const current=()=>visit
+  // A scheduled encounter is optional. Browsing a place never advances it.
+  function availableAt(site){
+    const next=stops[index+1]
+    if(next?.site===site&&!person.arriving&&!person.absent&&!memory.state.over)return next
+  }
   const topics=()=>current().topics.filter(topic=>memory.mayAsk(topic))
   function enter(destination){
     if(!destination||!itinerary.includes(destination))return
@@ -37,5 +42,5 @@ export function patrol(person,completed=0){
     memory.notice(clue)
     return topics().filter(t=>profile.dialogue[t].seen?.includes(clue))
   }
-  return {at,current,enter,topics,examine,observe,get completed(){return index+1},get next(){return stops[index+1]}}
+  return {at,current,availableAt,enter,topics,examine,observe,get completed(){return index+1},get next(){return stops[index+1]}}
 }

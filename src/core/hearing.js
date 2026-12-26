@@ -1,6 +1,10 @@
 import {audible,hearingThreshold} from './recollections.js'
 import {affinity} from './relationships.js'
 import {atGate,gate,sites,onEstate} from './grounds.js'
+import {hoodState} from './range-hood.js'
+import {kitchenStations} from './kitchen-layout.js'
+import {bathroom} from './wash-layout.js'
+import {bathing} from './bath-care.js'
 
 // Intensity is evaluated at the listener. Cadence is independent: a distant
 // alarm is smaller, but it doesn't slow down as you walk away.
@@ -13,6 +17,7 @@ const sounds={
   serve:   {power:.48,period:1.76},
   dishes:  {power:.44,period:1.66},
   stir:    {power:.38,period:1.85},
+  hood:    {power:.24,period:2.15},
   tap:     {power:.32,period:2.05},
   eat:     {power:.16,period:2.58},
   clean:   {power:.19,period:2.36},
@@ -41,7 +46,7 @@ export function atEar(listener,point,type,pressure=.5){
 // an occupant, creates an eyewitness memory or extends audible range.
 function recognise(s,listener,source,signal){
   const {type,proximity,muffled}=signal
-  if(type==='bell'||type==='meal'||type==='call'||type==='flush')return type
+  if(type==='bell'||type==='meal'||type==='call'||type==='flush'||type==='hood')return type
   const ties=p=>p.nature?.ties??p.profile?.life?.ties
   const family=ties(listener)?.[source.id]||ties(source)?.[listener.id]
   const housemate=s?.people?.[source.id]?.home&&s.people[listener.id]?.home
@@ -98,11 +103,17 @@ export function listening(life){
       if(p.private||p.absent)continue
       const own=p===listener
       if(p.walking||p.rising||p.focus||p.exchange)continue
+      if(p.active?.washing&&p.active.started)add(p,p,'tap',{own})
       if(['cut','stir','serve','dishes','clean','eat','rummage'].includes(p.task)){
         add(p,p,p.task,{own})
       }
     }
     if(!life)return result
+    const speed=hoodState(life).speed
+    if(speed){
+      const [x,y]=kitchenStations.hood.at
+      add('hood',{x,y,zone:'hall'},'hood',{speed,pressure:speed===2?.84:.26})
+    }
     if(life.gate&&s.guest==='waiting'&&life.rang!=null&&!life.answered&&!atGate(listener)){
       add('bell',{zone:'yard',x:gate[0],y:gate[1]},'bell')
     }
@@ -116,8 +127,9 @@ export function listening(life){
       add(cue,cue,cue.type,{text:cue.text})
     }
     for(const [site,active] of [['shed',life.plan.using],['indoor',life.plan.indoor]]){
-      if(!active||active.mode!=='wash'&&s.minute<active.started+(active.until-active.started)*.76)continue
-      const [x,y]=sites[site].at,zone=site==='shed'?'yard':'hall'
+      if(!active||(!active.mode||active.mode==='toilet')&&s.minute<active.started+(active.until-active.started)*.76)continue
+      const water=bathing(active.mode)?bathroom.tub:bathroom.basin
+      const [x,y]=site==='shed'?sites.shed.at:water.origin,zone=site==='shed'?'yard':'hall'
       const own=active.id===listener.id
       // Water is heard at the basin. Never expose a private occupant or their task.
       add(active,{x,y,zone},'tap',{own})

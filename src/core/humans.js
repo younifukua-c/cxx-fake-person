@@ -187,6 +187,8 @@ export function human(id,options={},routine){
     }
   }
   function tick(dt,footstep){
+    if(p.bed){p.bedPose=Math.min(1,(p.bedPose||0)+dt/1.4);return}
+    p.bedPose=0
     p.elapsed+=dt
     if(p.recovery||p.reserved){motor.tick(dt,footstep);return}
     if(p.rising){motor.tick(dt,footstep);return}

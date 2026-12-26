@@ -1,10 +1,17 @@
 import {W,H,clamp,lens} from './lens.js'
-import {onEstate,yardOrigin,worldLimits} from '../core/property-space.js'
+import {onEstate,worldLimits} from '../core/property-space.js'
+import {barnOffset} from '../core/barn-ladder.js'
+import {depth} from '../core/country-space.js'
 
-const [east,south]=yardOrigin
-const homeScale=Math.min(W/(W+east),H/(H+south))
-const minScale=.27
-const dailyScale=1.54
+function focus(p){
+  if(!p.onLoft&&!p.active?.ladder)return onEstate(p.zone,p.x,p.y)
+  const [dx,h,dz]=barnOffset(p)
+  return onEstate(p.zone,p.x+dx,p.y+dz*depth-h*Math.sqrt(1-depth*depth))
+}
+
+// Keep the distant view local. Panning still covers the full property.
+export const minEstateScale=1.56
+const dailyScale=minEstateScale
 const shift=(zone,x,y,scale)=>{
   const [u,v]=onEstate(zone,0,0)
   return {x:x+u*scale,y:y+v*scale,scale}
@@ -35,20 +42,34 @@ export function manorCamera(){
   }
   function zoom(factor,u,v){
     if(!hero)return classic.zoom(factor,u,v)
-    const next=clamp(scale*factor,minScale,5)
+    const next=clamp(scale*factor,minEstateScale,5)
+    if(next===scale)return
     x=u-(u-x)*next/scale
     y=v-(v-y)*next/scale
     scale=next;follow=false;constrain()
   }
   function step(dt){
     if(!hero)return
-    if(hero.walking&&!walking){
+    const moving=hero.walking||!!hero.active?.ladder
+    if(moving&&!walking){
       returning=!follow
       follow=true
     }
-    walking=hero.walking
+    walking=moving
+    // Keep the picker above the upper HUD even when the walking anchor
+    // stays on the ground. Manual panning immediately releases the camera.
+    const climb=hero.active?.treePick?.lift
+    if(follow&&climb&&!walking){
+      const [,v]=onEstate(hero.zone,hero.x,hero.y)
+      const top=H*.145+(climb+(hero.height||220))*.9*scale
+      const foot=H*.87+Math.max(0,climb*scale*.9-H*.23)
+      const delta=Math.min(top,foot)-(y+v*scale)
+      if(delta>0)y+=delta*(1-Math.exp(-dt*6))
+      constrain()
+      return
+    }
     if(!follow||!walking)return
-    const [u,v]=onEstate(hero.zone,hero.x,hero.y)
+    const [u,v]=focus(hero)
     // Follow the body only at the edge of the frame. Turning, stopping or
     // redirecting a walk inside the frame must not yank the view around.
     const px=x+u*scale,py=y+v*scale
@@ -70,7 +91,7 @@ export function manorCamera(){
   function cut(id){
     if(!hero)return classic.cut(id)
     scale=id==='carve'?2.9:id==='spear'?2.15:dailyScale;follow=true;returning=false
-    const [u,v]=onEstate(hero.zone,hero.x,hero.y)
+    const [u,v]=focus(hero)
     // Leave room under the top-left weather readout in the sitting room.
     // Keep the hand/tool frame centred on the bank.
     const indoor=hero.zone==='hall'
@@ -79,8 +100,7 @@ export function manorCamera(){
     constrain()
   }
   function homestead(){
-    if(!hero)return
-    x=y=0;scale=homeScale;follow=false
+    if(hero)cut('lodge')
   }
   function connect(p){
     hero=p;walking=false;cut('lodge')

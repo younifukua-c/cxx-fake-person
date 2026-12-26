@@ -61,6 +61,25 @@ test('the cook warns, delegates and keeps serving while the other resident walks
   assert.deepEqual(w.all.map(p=>[p.profileId,p.traits,p.phoneHand]),initial)
 })
 
+test('only a listener already coming to this meal can accept the errand mid-walk',()=>{
+  const {s,w,m}=setup()
+  const [,dad,cook,guest]=w.all
+  s.people[cook.id].full=24
+  moveZone(w.people.mom,'hall',[694,217],0)
+  moveZone(w.people.dad,'hall',[766,235],0)
+  moveZone(w.people.gu,'hall',[825,210],0)
+  Object.assign(dad,{walking:true,dailyTarget:'door-yard'})
+  m.calls={near:{},waiting:dad.id}
+  m.began=s.minute-m.minutes
+  const available=[dad,cook]
+  const ask=()=>watchPot(s,w,m,cook,[dad,cook,guest],available)
+  ask()
+  assert.ok(!m.calls.helper)
+  dad.dailyTarget='wait-'+m.name
+  ask()
+  assert.equal(m.calls.helper.id,dad.id)
+})
+
 test('a hungry cook can hand off the call, with a fallback if the helper gets busy',()=>{
   const {s,w,m}=setup(0)
   const [player,dad,cook,guest]=w.all

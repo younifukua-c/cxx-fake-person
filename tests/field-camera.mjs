@@ -65,7 +65,7 @@ try{
   await snap('pocket')
   await click('open')
   await snap('active')
-  assert.equal(await p.locator('.camClock').innerText(),'20:47')
+  assert.equal(await p.locator('.camClock').innerText(),'09:00')
   const hall=await photo()
   assert.equal(hall.view,'room')
   assert.equal(hall.light,false)

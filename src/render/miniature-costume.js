@@ -2,6 +2,8 @@ import * as T from '/three/three.module.js'
 import {skeleton} from '../core/actor-spec.js'
 import {form,oval,panel,paint,seam,joint} from './sculpt.js'
 import {fieldBoot,soleHeight} from './footwear.js'
+import {keeperCollar} from './keeper-collar.js'
+import {packHandle} from './pack-handle.js'
 
 const leather=paint(0x45271a,1),strap=paint(0x322118,1),brass=paint(0xc89048,2)
 const lining=0x392820
@@ -25,6 +27,7 @@ function pack(spine,cut){
   const blanket=joint(bag,0,140,-9)
   blanket.rotation.z=Math.PI/2
   form(blanket,0x635130,[[-143,44],[-138,52],[-86,50],[0,54],[98,50],[141,53],[146,45]],.045)
+  packHandle(bag,true)
   for(const s of [-1,1]){
     for(const r of [13,26,39]){
       const a=joint(blanket,0,146*s,0)
@@ -44,26 +47,31 @@ function pack(spine,cut){
 export function dress(spine,pelvis,id,{cut,amber}){
   const traveler=id==='gu',keeper=id==='zhou',mother=id==='mom'
   const coat=joint(spine)
-  coat.scale.x=traveler?1.13:mother?.95:1.02
+  coat.scale.x=traveler?1.06:mother?.91:keeper?.958:.99
   const hem=traveler?-92:mother?-145:keeper?11:-55
   const flare=mother?174:keeper?123:140
   const depth=mother?142:keeper?94:120
   const tunic=cut(coat,'body',[
     [hem,flare-3,depth-1],[hem+8,flare,depth],[hem+15,flare-3,depth-3],
     [35,keeper?122:135,keeper?93:109],[58,120,96],[74,127,103,-2,0,4,6],
-    [89,122,98,-2,0,6,-7],[110,129,101,-4,0,-6,8],[162,123,93,-4],[215,130,101],
-    [268,138,104],[312,147,90,-6],[335,144,81,-4],[350,119,74,-2],[364,86,67],
+    [89,121,96,-2,0,6,-7],[110,keeper?117:126,96,-4,0,-6,8],[162,keeper?112:121,89,-4],[215,keeper?123:129,94],
+    [268,134,98],[312,140,86,-6],[335,136,77,-4],[350,115,72,-2],[364,86,67],
     [375,74,63,-5],[393,65,59,-11],[396,49,51,-10]
   ],0,.029)
   tunic.name='body'
   // The nape widens into the trapezius, while the front stays inside
   // the collar when the head looks over a shoulder.
   const throat=traveler?0x965737:mother?0xb97957:keeper?0xb5704b:0x9d6044
-  form(spine,throat,[[344,59,48,-10],[376,48,44,-8],[397,40,40,-3],
-    [419,37,40,1],[449,42,43,4],[462,45,44,5]],.018)
+  const dailyKeeper=keeper&&tunic.material.userData.dailyTailoring
+  if(dailyKeeper)keeperCollar(coat,tunic.material)
+  const neck=dailyKeeper?[[344,57,47,-10],[376,46,41,-6],[397,37,36,-1],
+    [419,33,34,5],[443,35,36,12],[461,38,36,16]]:
+    [[344,59,48,-10],[376,48,44,-8],[397,40,40,-3],[419,37,40,1],[449,42,43,4],[462,45,44,5]]
+  form(spine,throat,neck,.018)
   if(amber){
     const harness=joint(spine)
     harness.userData.part='pack'
+    harness.userData.harness=true
     pack(harness,cut)
   }
   if(traveler&&!amber){
@@ -71,6 +79,7 @@ export function dress(spine,pelvis,id,{cut,amber}){
     bag.userData.part='pack'
     bag.rotation.y=2.54
     pouch(bag,0,0,0,0,114,121)
+    packHandle(bag,false)
   }
   if(keeper){
     form(pelvis,leather,[[25,126,97],[27,131,101],[60,131,101],[64,126,97]],.014)
@@ -235,7 +244,7 @@ export function sleeves(limb,id,{cut}){
   const {arm,elbow,hand,sign:s,fingers}=limb
   const rolled=id==='zhou'
   const upper=joint(arm)
-  upper.scale.x=upper.scale.z=id==='gu'?1.14:id==='mom'?.91:1
+  upper.scale.x=upper.scale.z=id==='gu'?1.04:id==='mom'?.86:rolled?.88:.94
   const top=cut(upper,'arm',[[-192,40,44,0,20*s],[-180,49,54,0,20*s],[-168,50,55,0,19*s,4,4],[-154,47,52,0,18*s,5,-2],
     [-146,49,54,0,18*s,6,6],[-133,45,53,0,14*s,-4,-6],[-118,44,47,0,13*s],[-74,47,56,0,8*s],
     [-38,51,60,0,4*s],[-15,52,59,0,0],[7,49,53,0,-5*s],[22,40,42,0,-17*s],[30,27,33,0,-24*s],[33,15,18,0,-31*s]],s,.044)
@@ -257,6 +266,7 @@ export function sleeves(limb,id,{cut}){
       [0,45,46],[26,36,42],[35,20,22]],s,.049)
     form(elbow,skin,[[-194,18,22,8,7*s],[-185,22,28,7,6*s],[-158,23,29,7,5*s]])
   }
+  if(daily&&!rolled)lower.scale.x=lower.scale.z=id==='gu'?.97:id==='mom'?.84:.91
   const palm=form(hand,skin,[[-55,10,26],[-47,15,30],[-36,18,32],[-20,19,29],[-8,19,25],[6,18,22],[19,17,20]])
   const digits=[]
   const nail=paint(id==='gu'?0xd69370:0xe5a279)

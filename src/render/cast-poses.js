@@ -1,3 +1,4 @@
+import {posePreviewPack} from './inspection-preview.js'
 // Solve contacts in native rig units before moving the figures to the estate.
 // Each cached costume keeps its own clock. Coming back into view must settle
 // a previous reach or grip without replaying the missed simulation ticks.
@@ -15,6 +16,7 @@ export function castPoses(variant,placeSoup){
       actor.poseFrame=frame
       actor.poseTime=t
       const meal=actor.update(p,dt,cups)
+      posePreviewPack(p,actor.rig)
       if(meal)carriers.push(meal)
       return actor.node
     }

@@ -1,8 +1,8 @@
-import {riverX} from '../core/valley-space.js'
 import {canShape,craftSpot,whittledTool} from '../core/branch-craft.js'
 import {$} from './controls.js'
 import {toast} from './paper.js'
 import {naturePanel} from './nature-panel.js'
+import {visitMirror} from './self-talk.js'
 import {heatPanel} from './heat-panel.js'
 import {msg} from '../languages.js'
 import {atGate,gate,door,sites,enterZone} from '../core/grounds.js'
@@ -11,15 +11,22 @@ import {remember} from '../core/recollections.js'
 import {endTalk} from '../core/small-talk.js'
 import {seats} from '../core/furniture.js'
 import {queued,leaveQueue} from '../core/washroom.js'
+import {useCare,browsingPoint} from './bath.js'
 import {yardWork} from './yard-work.js'
 import {directory} from './directory.js'
 import {placeMenu} from './place-menu.js'
 import {waterUI} from './drinking.js'
+import {handsBusy} from '../core/drinking.js'
 import {canGarden,gardenState} from '../core/garden.js'
 import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/interaction-range.js'
 import {lifeButton,lifeStatus} from './life-status.js'
 import {residentChat} from './resident-chat.js'
 import {placeOptions} from './place-options.js'
+import {bedroomMenu} from './bedroom.js'
+import {seasoningMenu} from './seasoning.js'
+import {hoodOptions,operateHood} from './range-hood.js'
+import {farmUse} from './farm-use.js'
+import {latchStand} from '../core/door-space.js'
 
 export function lifeUI(s,w,hooks){
   gardenState(s)
@@ -29,16 +36,21 @@ export function lifeUI(s,w,hooks){
   const heat=heatPanel(s,w,hooks.save,hooks.soup)
   const l=s.life
   const town=directory(s,w,hooks)
-  const work=yardWork(s,w,hooks,town.parcel)
+  const work=yardWork(s,w,hooks)
   const meal=()=>l.plan.meals.find(m=>m.ready&&!m.ate.includes(hero.id)&&s.minute<m.ready+52)
   const gatePending=()=>l.gate&&s.guest==='waiting'
   const addressed=()=>gatePending()&&!atGate(hero)
-  const free=()=>!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
+  const free=()=>!hero.bed&&!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
   let delay
   const status=lifeStatus(s,hero,root,hooks,panel,free,gatePending)
   const chat=residentChat(s,w,root,hooks)
   const water=waterUI(s,w,hooks,reach,move)
-  const menu=placeMenu(s,w,id=>placeOptions(id,l,hero,{meal,gatePending,work,water,heat}),choose)
+  const bedroom=bedroomMenu(s,w,hooks,move)
+  const spices=seasoningMenu(s,w,move,hooks.save)
+  const controls={meal,gatePending,work,water,heat,patrolAt:hooks.patrolAt}
+  const menu=placeMenu(s,w,id=>id==='hood'?hoodOptions(s):
+    bedroom.options(id)??spices.options(id,()=>placeOptions(id,l,hero,controls)),choose)
+  const farm=farmUse(s,w,hooks,work,town,cross,move,menu)
   let gardening=false
   async function enterGarden(){
     if(gardening||!free()||!canGarden(s,hero))return toast(msg('garden.away'))
@@ -71,9 +83,10 @@ export function lifeUI(s,w,hooks){
     return player.go(point,done)
   }
   function cross(dest,after){
+    if(hero.onLoft)return farm.descend(()=>cross(dest,after))
     if(hero.zone===dest){after?.();return}
     const threshold=move(door[hero.zone],()=>{
-      if(!enterZone(w,player,dest))return toast('门边有人，稍等一下。')
+      if(!enterZone(w,player,dest))return toast(msg('house.doorBusy','门边有人，稍等一下。'))
       hooks.arrivedAtDoor()
       after?.()
       if(threshold&&threshold===sprintGoal&&hero.walking)hurry(s,hero)
@@ -81,7 +94,7 @@ export function lifeUI(s,w,hooks){
   }
   function approachGate(run=false){
     if(!gatePending())return
-    if(!free())return toast('先结束洗漱或离开队伍')
+    if(!free())return toast(msg('house.finishWash','先结束洗漱或离开队伍'))
     cross('yard',()=>{
       move(gate,()=>{
         player.face(visitor)
@@ -106,7 +119,7 @@ export function lifeUI(s,w,hooks){
     else if(event==='flush'&&l.plan.queue[0]===hero.id)deodorize(s,hero.id)
   })
   function joinMeal(){
-    if(hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
+    if(hero.houseCarry||hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
     const m=meal()
     if(!m||!free()||hero.active||hero.holding)return
     endTalk(w,hero)
@@ -116,10 +129,10 @@ export function lifeUI(s,w,hooks){
       if(!player.takeSeat(chair,()=>{
         if(takeMeal(s,w,hero,m)){
           player.perform('eat',14,null,chair)
-          toast(m.dish+'　·　饱食 +14')
+          toast(msg('heat.'+m.dish,m.dish)+'　·　'+msg('house.full','饱食')+' +14')
           hooks.save()
-        }else toast('已用过这一餐，或没有可分配的口粮')
-      }))toast('这把椅子有人了，选一把空椅子')
+        }else toast(msg('house.noMeal','已用过这一餐，或没有可分配的口粮'))
+      }))toast(msg('house.seatBusy','这把椅子有人了，选一把空椅子'))
     })
   }
   function interactSite(key,mode='toilet'){
@@ -142,7 +155,7 @@ export function lifeUI(s,w,hooks){
     move(sites[key].at,()=>menu.open(key))
   }
   function reach(id,done){
-    const align=['river','fishing','woodlot'].includes(id)
+    const align=['river','fishing','woodlot','fridge'].includes(id)
     const [x,y]=placePoint(id)
     if(inReach(hero,id)&&(!align||Math.hypot(x-hero.x,y-hero.y)<1)){done();return}
     cross(placeZone(id),()=>move(placePoint(id),()=>{
@@ -153,29 +166,21 @@ export function lifeUI(s,w,hooks){
   // Clicking an unmarked physical prop only walks to it. Browsing its
   // actions never uses an item or commits the player to a queue.
   function inspect(id,tool){
-    if(!menu.known(id)||!free()||hero.active||hero.holding)return
-    if(['fishing','river','woodlot'].includes(id)){
-      if(hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
+    if(!free()||hero.active||hero.holding)return
+    if(['exit','home','barn','pen'].includes(id))return farm.crossing(id)
+    if(!menu.known(id))return
+    if(id==='fishing'&&tool){
+      if(hero.houseCarry||hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
       hooks.dismiss();menu.close()
       if(tool==='sapling'&&!whittledTool(l,hero)){
         if(canShape(l,hero))return work.carve()
         return cross('yard',()=>move(craftSpot,work.carve))
       }
-      reach(id,()=>{
-        if(id!=='fishing')return work.start(id==='river'?'draw':'split')
-        if(tool)return work.equip(tool==='sapling'?whittledTool(l,hero):tool)
-        hooks.focusWork()
-        toast(msg('yard.rack'))
-      })
-      return
-    }
-    if(id==='garden'){
-      if(hero.cupId||hero.cupMotion)return toast(msg('cup.hands'))
-      hooks.dismiss();menu.close()
-      reach(id,enterGarden)
+      reach(id,()=>work.equip(tool==='sapling'?whittledTool(l,hero):tool))
       return
     }
     if(id==='gate'&&gatePending()&&(atGate(hero)||!menu.shown(id))){approachGate();return}
+    if(!menu.shown(id))id=browsingPoint(id,l.plan)
     const marked=menu.shown(id)
     const toggle=menu.selected(id)
     hooks.dismiss()
@@ -194,21 +199,47 @@ export function lifeUI(s,w,hooks){
   }
   function choose(id,key){
     if(!free()||!visiblePlace(hero,id))return
+    if(key.startsWith('care-'))return useCare(s,w,id,key,hooks,move,interactSite)
+    if(id==='bathVanity')id='indoor'
+    if(id==='indoor'&&key==='mirror')return visitMirror(s,w,move,hooks)
+    if(bedroom.choose(id,key))return
+    if(id==='hood'&&key.startsWith('hood-')){
+      if(!hooks.stowCamera())return toast(msg('cup.recording'))
+      return operateHood(w,l,move,hooks.save,key.slice(5))
+    }
+    if(key.startsWith('spice-'))return spices.choose(key)
+    if(key==='check-stores'){
+      if(handsBusy(hero)||hero.active)return toast(msg('spice.hands'))
+      if(!hooks.stowCamera())return toast(msg('cup.recording'))
+      return reach('fridge',()=>{
+        if(handsBusy(hero)||hero.active)return toast(msg('spice.hands'))
+        player.face({x:946,y:121})
+        player.perform('handleItem',2.15,()=>command('open-warehouse'))
+        if(hero.active)Object.assign(hero.active,{fixture:'fridge',homeReach:{moving:true}})
+      })
+    }
     if(key.startsWith('cup-'))return water.command(key.slice(4))
     if(key==='seat'&&seats[id])return hooks.sit(id)
-    if(hero.cupId&&(['indoor','shed','drawer','store'].includes(id)||/^(serve-|work-)/.test(key)))return toast(msg('cup.hands'))
+    if((hero.houseCarry||hero.cupId)&&(['indoor','shed','drawer','store','garden','fishing'].includes(id)||/^(serve-|work-)/.test(key)))return toast(msg('cup.hands'))
     if(key==='eat'){joinMeal();return}
+    if(key==='patrol')return reach(id,()=>hooks.inspectStop(id))
     if(id==='indoor'||id==='shed'){
       command(key==='wash'?id==='indoor'?'wash':'wash-yard':id)
       return
     }
-    if(['home','exit'].includes(id)){command(id==='home'?'home':'yard');return}
     if(id==='gate'&&gatePending()){command(key);return}
+    if(id==='gate'&&key==='work-latch')return move(latchStand.at,()=>command(key))
     if(Object.hasOwn(roomPoints,id)&&(key==='use'||key==='directory')){
       hooks.useItem(id,key)
       return
     }
     reach(id,()=>{
+      if(key==='tend')return enterGarden()
+      if(key==='rack'){
+        hooks.focusWork()
+        toast(msg('yard.rack'))
+        return
+      }
       if(key.startsWith('serve-')){
         if(!heat.serviceOptions().some(row=>row.id===key))return
         if(heat.command(key))toast(msg(key==='serve-cancel'?'heat.cancel':'heat.you'))
@@ -217,15 +248,10 @@ export function lifeUI(s,w,hooks){
     })
   }
   function command(key,target){
+    if(hero.bed&&key!=='nature')return bedroom.rest(key)
     if(hero.recovery&&key!=='nature')return
-    if(key==='trail'){
-      menu.close()
-      cross('yard',()=>move([riverX(2430),1096],()=>{
-        if(!l.sapling)toast(msg('yard.fallen'))
-      }))
-      return
-    }
     if(key.startsWith('place-')){inspect(key.slice(6));return}
+    if(key.startsWith('farm-'))return free()&&farm.use(key.slice(5))
     if(/^(group-|choose-|up$|dismiss$)/.test(key)){menu.command(key);return}
     menu.close()
     if(key.startsWith('cup-')){
@@ -233,7 +259,7 @@ export function lifeUI(s,w,hooks){
       water.command(key.slice(4))
       return
     }
-    if(hero.cupId&&/^(serve-|work-|wash$|wash-yard$|indoor$|shed$)/.test(key))return toast(msg('cup.hands'))
+    if((hero.houseCarry||hero.cupId)&&/^(serve-|work-|wash$|wash-yard$|indoor$|shed$)/.test(key))return toast(msg('cup.hands'))
     if(heat.command(key))return
     if(key==='nature'){panel.toggle();return}
     if(key==='cancel'){
@@ -252,9 +278,8 @@ export function lifeUI(s,w,hooks){
       cross(inside?'hall':'yard',()=>interactSite(inside?'indoor':'shed','wash'))
       return
     }
-    if(key==='town-send'){command('barn');return}
     if(key.startsWith('town-')){town.handle(key.slice(5));return}
-    if(key.startsWith('work-')){work.start(key.slice(5),menu.open);return}
+    if(key.startsWith('work-')){work.start(key.slice(5));return}
     if(key==='answer'&&addressed()&&!l.answered&&sounds.querySelector('[data-cue=bell]')){
       l.answered=true
       hooks.note(msg('yard.iron'),msg('place.replied'),lifeButton('gate',msg('place.approach'),'walk'))
@@ -263,6 +288,7 @@ export function lifeUI(s,w,hooks){
     }
     if(key==='eat'){joinMeal();return}
     if(key==='run'){approachGate(true);return}
+    if(key==='barn'||key==='pen')return farm.crossing(key)
     if(key==='yard'){cross('yard',()=>move([687,528]));return}
     if(Object.hasOwn(sites,key)){
       if(key==='home'||key==='gate'&&gatePending())interactSite(key)
@@ -280,11 +306,14 @@ export function lifeUI(s,w,hooks){
     status(frame)
     menu.setMeal(!!meal())
     const occupiedMarks=menu.update(frame,free()&&!work.valid(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
-      atGate(hero)&&gatePending()||visitor.arriving==='gate')
+      atGate(hero)&&gatePending()||visitor.arriving==='gate',hooks.hiddenPlaces?.(hero))
     water.update(frame,blocked||!free()||menu.showing()||!sheet.hidden||!$('#heatPanel').hidden,occupiedMarks)
+    farm.update(frame,free()&&!hero.active&&!hero.holding&&!blocked&&!menu.showing()&&sheet.hidden&&
+      $('#heatPanel').hidden&&!work.valid(),occupiedMarks)
     chat.update(frame,blocked||menu.showing())
     panel.update(frame,t)
     return occupiedMarks
   }
-  return {update,command,menu,work,water,inspect,panel,free,cross,sprint,gatePending,addressed,joinMeal,respond,reply:chat.reply,gardening:()=>gardening}
+  return {update,command,menu,work,farm,water,inspect,panel,free,cross,sprint,gatePending,addressed,joinMeal,respond,
+    note:hooks.note,stowCamera:hooks.stowCamera,reply:chat.reply,gardening:()=>gardening}
 }

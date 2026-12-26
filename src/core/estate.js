@@ -11,7 +11,7 @@ export function estate(world){
       job:'rest',home:p.id!=='gu',alive:true,rations:true}
   }
   const stock=Object.fromEntries(Object.entries(goods).map(([id,item])=>[id,item.start]))
-  const s={seed:world.seed,day:1,minute:1247,people,stock,guest:'waiting',land:[],cases:[],explored:[],
+  const s={seed:world.seed,day:1,minute:9*60,people,stock,guest:'waiting',land:[],cases:[],explored:[],
     clock:false,watch:'hall',ending:'',journal:[],discoveries:['prologue','ratio','keeper']}
   prepareTrader(s)
   return s
@@ -41,7 +41,14 @@ export function advance(s,minutes){
   for(const id of members(s))drain(s.people[id],hours*1.35,hours*.85,hours*1.15)
 }
 export function dawn(s){
-  if(s.ending||s.guest==='waiting')return
+  if(s.ending)return
+  // A visitor left outside departs overnight. No lodging fee, claim of a
+  // refusal, or discovery about the latch the player never examined.
+  if(s.guest==='waiting'){
+    s.guest='leave'
+    if(s.life)s.life.gate=false
+    record(s,{kind:'leave'})
+  }
   const before={...s.stock}
   const weather=weatherLoss(s)
   const detail=incident(s)

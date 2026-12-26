@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {usePlace} from './place-input.mjs'
+import {survey} from './ground-input.mjs'
 
 const output=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/PersonMenu'
 await mkdir(output,{recursive:true})
@@ -32,15 +33,25 @@ async function verifyLayout(){
   assert.ok(layout.photoClear&&layout.inView&&layout.overflow<=1,JSON.stringify(layout))
 }
 async function pick(id,name){
+  // The camera follows the keeper through the front door. Bring the
+  // occupied part of the room into view before reading a live hit target.
+  const target=await survey(p,'hall',id==='dad'?[545,552]:[765,235])
+  await p.keyboard.down('Shift')
+  try{
+    await p.mouse.move(...target,{steps:5})
+    await p.waitForTimeout(850)
+    await p.locator('[data-person='+id+']').waitFor({state:'visible',timeout:30000})
+  }finally{await p.keyboard.up('Shift')}
   const xy=await p.waitForFunction(id=>{
     const r=document.querySelector('[data-person="'+id+'"]').getBoundingClientRect()
+    if(!r.width||!r.height)return
     for(const h of [.45,.31,.65,.21,.72]){
       const x=r.x+r.width/2,y=r.y+r.height*h
       if(document.elementFromPoint(x,y)?.id==='stage')return [x,y]
     }
   },id)
   await p.mouse.click(...await xy.jsonValue())
-  await p.locator('#verbs strong').getByText(name).waitFor()
+  await p.locator('#verbs strong').getByText(name).waitFor({timeout:9000})
   await p.locator('#verbs .identityImage canvas').waitFor()
 }
 try{
@@ -56,11 +67,8 @@ try{
   await p.waitForSelector('#verbs')
   await p.keyboard.press('q')
   await act('refuse')
+  await usePlace(p,'home')
   await p.waitForSelector('body[data-zone=hall]')
-  await p.keyboard.down('Shift')
-  await p.mouse.move(550,390,{steps:5})
-  await p.waitForTimeout(850)
-  await p.keyboard.up('Shift')
   await pick('dad','父亲')
   await snap('dad')
   await act('actions')
@@ -83,10 +91,6 @@ try{
   await act('social-clap')
   await p.locator('#line').getByText(/吓我一跳|听见你靠近了/).waitFor()
   await snap('result')
-  await p.keyboard.down('Shift')
-  await p.mouse.move(412,115,{steps:7})
-  await p.waitForTimeout(800)
-  await p.keyboard.up('Shift')
   await pick('mom','母亲')
   await snap('mom')
   await act('watch')

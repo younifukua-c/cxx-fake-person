@@ -1,22 +1,51 @@
-body[data-orbit=pending] #stage{filter:brightness(.42);cursor:progress!important}
+body[data-orbit=pending] #stage{filter:blur(7px) brightness(.48);cursor:progress!important}
+#inspectionBearing:not([hidden]){position:absolute;left:var(--g);bottom:6.5cqw;display:flex;align-items:center;gap:.72cqw;color:var(--gold);pointer-events:none;text-shadow:0 1px 5px #08090b;font-size:clamp(12px,1.08cqw,23px)}
+#inspectionBearing svg{width:clamp(36px,3.65cqw,74px);height:auto;filter:drop-shadow(0 1px 4px #0a0b0ccc)}
+#inspectionBearing svg g{stroke:none}
+#inspectionBearing canvas{
+  position:absolute;bottom:calc(100% + .75cqw);left:0;width:17.2cqw;aspect-ratio:16/9;
+  border:1px solid #ddbf7c75;box-shadow:0 .45cqw 2cqw #01030382;mask-image:linear-gradient(180deg,#0009,#000 16%,#000 89%,#000b)
+}
+#inspectionBearing .outline{width:1.6cqw;stroke:#efd293;stroke-width:1;fill:#edcb8519;order:-1}
+#game:has(#inspectionBearing:not([hidden])):not(:has(#choices:not([hidden]))) #line,
+body:not([data-gesture=phone]) #game:has(#inspectionBearing:not([hidden])):has(#choices[data-kit]:not([hidden])) #line{
+  left:21%;bottom:calc(18.6cqw + max(36px,3.65cqw));max-width:32%;font-size:clamp(13px,1.24cqw,26px)
+}
+@media(max-width:820px){
+  #game:has(#inspectionBearing:not([hidden])):not(:has(#choices:not([hidden]))) #line{
+    left:60%;bottom:6.9cqw;max-width:60%;
+  }
+}
+#inspectionBearing b{font-weight:500;letter-spacing:.12em}
+#inspectionBearing small{display:block;color:#e3ded4;line-height:1.6;font-size:.8em}
+#game:has(#choices:not([hidden],[data-kit])) #inspectionBearing,
+body[data-gesture=phone] #game:has(#choices:not([hidden])) #inspectionBearing{visibility:hidden}
+.inspectionObjects{display:flex;gap:1em;justify-content:center;align-items:center;margin:.8em 0}
+#choices .inspectionObjects button{display:grid;flex:1;justify-items:center;gap:.5em;cursor:zoom-in}
+.inspectionObjects span{width:100%;max-height:22cqw;background-repeat:no-repeat;border-radius:3px;box-shadow:0 0 0 1px #dfbd7766}
 body[data-orbit=pending] #action span{color:#e7c490;letter-spacing:.08em}
 body[data-orbit=true][data-view=patrol] #help{font-size:clamp(11px,.95cqw,19px)}
 body[data-view=close] #action{gap:1.45cqw}
 body[data-orbit=true][data-gesture=phone] #choices[data-kit]{left:var(--g);right:auto}
 body[data-orbit=true][data-gesture=phone]:has(#choices[data-kit]:not([hidden])) #line{left:65%}
 body[data-view=close] #help{font-size:clamp(11px,.95cqw,19px)}
-body[data-view=close] #choices:not([data-book]) {
-  background:linear-gradient(126deg,#1e201ff5 0%,#101619f7 44%,#0c1013f7);
-  border:1px solid #cdae7740;border-top:2px solid #c79758;
-  box-shadow:0 18px 55px #02070980,inset 0 0 0 4px #09121755;
-  padding:1.1cqw 1.4cqw;border-radius:4px;
+body:is([data-view=close],[data-view=patrol]) #choices:not([data-book]) {
+  background:url(/book-grain.svg),linear-gradient(126deg,#1b2728f5 0%,#101a1df7 44%,#0a1316f7);
+  background-blend-mode:soft-light;border:none;border-block:1px solid #d5b47885;
+  box-shadow:0 1em 3em #02070980;padding:1.1cqw 1.4cqw;border-radius:0;
 }
 body[data-view=close] #choices>button{padding:.68em .35em;line-height:1.55}
-body[data-view=close] #choices>button:hover{background:linear-gradient(90deg,#c2914d29,transparent)}
+#game #choices[data-kit]>button:is(:hover,:focus-visible){background:linear-gradient(90deg,#c2914d35,transparent);box-shadow:inset 2px 0 #f9d694}
 body[data-view=close] #choices[data-kit]{width:clamp(260px,25.2cqw,560px);max-height:79%;bottom:7cqw}
 #choices[data-kit] p{color:#d2c7ae;letter-spacing:.06em;font-size:.93em;margin:.62em .1em .2em}
 .inspect-print{aspect-ratio:1;background-size:200% 200%;box-shadow:inset 0 0 0 1px #ffdc9329,inset 0 0 26px #0a090851;margin:.1em 0 .65em;animation:develop .25s ease-out}
-.inspect-print.kit{background-image:url('/art/search-kit.webp');cursor:zoom-in}
+.inspect-print.kit{display:block;width:100%;height:auto;touch-action:none;cursor:grab;background:#211910;animation:receiveKit .46s cubic-bezier(.19,.7,.27,1)}
+.inspect-print.kit:active{cursor:grabbing}
+.inspect-print.kit[data-open=true]{cursor:zoom-in}
+#choices[data-kit] button[hidden]{display:none}
+@keyframes receiveKit{from{opacity:.38;transform:perspective(64rem) translate(-16%,12%) rotateX(27deg) rotateZ(-3deg) scale(.83)}}
+.still .inspect-print.kit{animation:none}
+@media(prefers-reduced-motion:reduce){.inspect-print.kit{animation:none}}
 .inspect-print.find{background-image:url('/art/search-finds.webp')}
 @keyframes develop{from{opacity:.6;transform:translateY(3px)}}
 @media(max-aspect-ratio:4/3),(max-width:1024px){body[data-view=close] #choices[data-kit]{width:29cqw;min-width:210px}body[data-view=close] #action{gap:.75cqw}}

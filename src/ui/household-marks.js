@@ -6,6 +6,11 @@ const steam='<path class="drift" d="M24 18C30 12 19 11 26 4M35 17C41 11 31 11 37
 const spark='<path class="spark" d="M8 26l-6-5m5 10H1M8 17l-6-5"/>'
 const splash='<path class="spark" d="M15 22l-6-6m40 6 6-6M21 17l-2-7m24 7 3-7"/>'
 const pictures={
+  hood:`<path class="vessel" d="M23 4h18v6l18 21v8H5v-8l18-21Z M7 31h12m26 0h12"/>
+    <circle cx="32" cy="22" r="12"/>
+    <g class="tool" ${gold}>${[0,90,180,270].map(angle=>
+      '<path transform="rotate('+angle+' 32 22)" d="M32 22C24 16 31 10 35 15Q38 19 32 22Z"/>').join('')}</g>
+    <circle cx="32" cy="22" r="2" ${gold}/>`,
   cut:`
     <path class="vessel" d="M9 36H55Q59 36 59 39T55 42H9Q5 42 5 39T9 36Z"/>
     <path d="M42 33q3-9 7 0m1-7q5 1 6 6"/>
@@ -77,6 +82,7 @@ export function moveTool(el,signal,now){
   const swing=Math.sin(2*Math.PI*t)
   let motion
   switch(kind){
+    case 'hood':motion=`rotate(${t*360*(signal.speed===2?2:1)}deg)`;break
     case 'cut':motion=`translateY(${-7*t}px) rotate(${12*t}deg)`;break
     case 'dishes':motion=`translateY(${-8*t}px) rotate(${8*t}deg)`;break
     case 'stir':motion=`rotate(${swing*27}deg)`;break

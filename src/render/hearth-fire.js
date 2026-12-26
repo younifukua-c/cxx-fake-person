@@ -81,37 +81,108 @@ function coalBed(a,p,rng){
 // A split-log rack rests on the wall beside the jamb, below the window.
 function firewood(a,p){
   const {beam,piece,surfaces}=a,rng=noise(980)
-  const rings=paint(256,(ctx,n)=>{
-    ctx.fillStyle='#eac28c';ctx.fillRect(0,0,n,n)
-    ctx.translate(135,116)
-    for(let r=5;r<180;r+=3+rng()*7){
+  const rings=paint(768,(ctx,n)=>{
+    const dim=n/3
+    for(let i=0;i<9;i++){
+      ctx.save()
+      ctx.translate((i%3)*dim,Math.floor(i/3)*dim)
       ctx.beginPath()
-      for(let j=0;j<=64;j++){
-        const t=j*Math.PI/32,w=r+2*Math.sin(4*t+r*.06)+rng()*1.7
-        ctx.lineTo(w*Math.sin(t),w*Math.cos(t))
+      ctx.rect(0,0,dim,dim)
+      ctx.clip()
+      ctx.fillStyle=['#dcb583','#d5ab77','#e8c79c'][i%3]
+      ctx.fillRect(0,0,dim,dim)
+      ctx.translate(76+rng()*104,75+rng()*107)
+      const phase=6.28*rng(),squash=.68+.45*rng()
+      for(let r=3;r<355;r+=2+rng()*4.4){
+        ctx.beginPath()
+        for(let j=0;j<=100;j++){
+          const t=j*Math.PI/50,w=r+1.72*Math.sin(4*t+r*.041+phase)+rng()*1.28
+          ctx.lineTo(w*Math.sin(t),w*Math.cos(t)*squash)
+        }
+        ctx.lineWidth=.7+rng()*1.65;ctx.strokeStyle='#6e3d195a';ctx.stroke()
       }
-      ctx.lineWidth=.7+rng()*2;ctx.strokeStyle='#8752329a';ctx.stroke()
+      const cracks=1+Math.floor(rng()*3)
+      for(let j=0;j<cracks;j++){
+        ctx.rotate(1.5+1.77*rng())
+        ctx.beginPath()
+        const from=6+rng()*72
+        ctx.moveTo(from,0)
+        for(let d=from;d<160;d+=11)ctx.lineTo(d,rng()*4-2)
+        ctx.lineWidth=.85+rng()*1.9;ctx.strokeStyle='#502911b8';ctx.stroke()
+      }
+      ctx.restore()
     }
-    for(let j=0;j<5;j++){
-      ctx.rotate(1+rng())
-      ctx.beginPath();ctx.moveTo(18+rng()*76,0);ctx.lineTo(120,-5);ctx.lineTo(119,3)
-      ctx.fillStyle='#442a19';ctx.fill()
+    const grain=ctx.getImageData(0,0,n,n)
+    for(let k=0;k<grain.data.length;k+=4){
+      const speckle=(rng()+rng()-1)*28
+      for(let j=0;j<3;j++)grain.data[k+j]+=speckle
     }
+    ctx.putImageData(grain,0,0)
   })
-  surfaces.logEnds=new T.MeshStandardMaterial({map:rings,roughness:.95})
-  const bark=new T.CylinderGeometry(5.6,5.8,32,13)
-  const cut=new T.CircleGeometry(4.85,13)
-  for(const s of [-1,1]){
-    beam(p,'iron',0x46342c,-127,2,25+s*10,39,4,2)
-    beam(p,'iron',0x493934,-127+s*18,24,32,2,46,2)
-  }
-  for(let row=0;row<5;row++){
-    const n=row%2||row===4?2:3
-    for(let i=0;i<n;i++){
-      const x=-127+11.35*(i-(n-1)/2),y=9.8+row*9.9,z=38+rng()*7,roll=rng()*6
-      piece(p,bark,'bark',0x805637,x,y,z-16,1,1,1,Math.PI/2,0,roll)
-      piece(p,cut,'logEnds',row%2?0xd9ab80:0xe1c599,x,y,z+.02,1,1,1,0,0,roll)
+  surfaces.logEnds=new T.MeshStandardMaterial({map:rings,bumpMap:rings,bumpScale:.23,
+    roughness:.95,vertexColors:true})
+  surfaces.splitBark=surfaces.bark.clone()
+  surfaces.splitBark.vertexColors=true
+  const center=-127
+  a.shade(p,center,25,65,61,.43)
+  for(const side of [-1,1]){
+    const x=center+side*18
+    beam(p,'iron',0x493934,x,25,27,1.8,42,2)
+    for(const dz of [-11,11]){
+      beam(p,'iron',0x443632,x,2.4,25+dz,2.8,4.8,3.4)
+      beam(p,'iron',0x534036,x,22,25+dz,1.91,38,1.9)
     }
+    for(const y of [4.7,40.8])beam(p,'iron',0x473631,x,y,25,2.35,2.18,26)
+    a.oval(p,'brass',0x9d693f,x,46,27,1.96,2.07,1.96)
+    beam(p,'iron',0x523f32,center,4.37,25+side*11,39,2.88,3.5)
+  }
+  // Adjacent wedges share a split line. Chamfer the corners, leave bark
+  // on the outer edge and vary the pith and length with each billet.
+  const sides=[],ends=[]
+  function face(target,points,color){
+    for(const [x,y,z,u,v] of points)target.push(x,y,z,u,v,color.r,color.g,color.b)
+  }
+  function split(left,right,y,h,row,index,count){
+    const bevel=1.12+rng()*.74
+    const fx=rng()-.5,fy=rng()-.5
+    const z=40+6*rng(),w=right-left,lean=row%2?1.52:-1.89
+    const l=index?lean:.18,r=index<count-1?lean:-.14,shift=(l+r)*.5
+    const points=[[bevel,0],[w-bevel,0],[w-.21,bevel],[w+r-.31,h-bevel],
+      [w+r-bevel,h],[l+bevel,h],[l+.13,h-bevel],[.23,bevel]]
+    const side=new T.Color(0x986748).multiplyScalar(.8+rng()*.54)
+    const cut=new T.Color(0xf0d0ad).multiplyScalar(.68+rng()*.44)
+    const u=(row+index)%3+.5+fy*.18,v=(row+2*index)%3+.5+fx*.17
+    const tip=points.map(([x,t])=>[x+left,t+y,z+fx*x*.47+fy*t*.51,
+      (u+(x-w/2)*.047)/3,(v+(t-h/2)*.059)/3])
+    const middle=[left+(w+shift)*.5,y+h*.5,z+(fx*(w+shift)*.47+fy*h*.51)*.5,
+      (u+shift*.0235)/3,v/3]
+    const grainU=rng()*.48
+    for(let i=0;i<tip.length;i++){
+      const j=(i+1)%tip.length
+      face(ends,[middle,tip[i],tip[j]],cut)
+      const [x1,y1,z1]=tip[i],[x2,y2,z2]=tip[j]
+      const u=grainU+i*.064,v=.1
+      const a=[x1,y1,z1,u,v],b=[x2,y2,z2,u+.064,v]
+      const c=[x1,y1,9,u,v+.79],d=[x2,y2,9,u+.064,v+.79]
+      face(sides,[a,c,b,b,c,d],i===4&&index%2?cut:side)
+    }
+  }
+  let y=5.81
+  for(const [row,widths] of [[10,13,10],[13,9,11],[8,12,13],[11,12,10],[12,9]].entries()){
+    let x=center-(row===4?10.5:16.5)
+    const height=8.1+rng()*1.84
+    for(const [i,w] of widths.entries()){
+      split(x+.1,x+w-.1,y,row===4?height*(.67+rng()*.57):height,row,i,widths.length)
+      x+=w
+    }
+    y+=height
+  }
+  for(const [data,key] of [[ends,'logEnds'],[sides,'splitBark']]){
+    const geometry=new T.BufferGeometry(),packed=new T.InterleavedBuffer(new Float32Array(data),8)
+    for(const [attr,size,start] of [['position',3,0],['uv',2,3],['color',3,5]])
+      geometry.setAttribute(attr,new T.InterleavedBufferAttribute(packed,size,start))
+    geometry.computeVertexNormals()
+    piece(p,geometry,key,0xffffff,0,0,0,1,1,1)
   }
 }
 

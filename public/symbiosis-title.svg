@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="500" viewBox="0 0 570 250">
+  <defs>
+    <linearGradient id="frost" x2=".16" y2="1">
+      <stop stop-color="#fffdf4"/><stop offset=".5" stop-color="#f6efdd"/>
+      <stop offset=".8" stop-color="#d1c7ac"/><stop offset="1" stop-color="#9c9988"/>
+    </linearGradient>
+    <filter id="tooth" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="3" seed="27" result="dust"/>
+      <feColorMatrix in="dust" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 -.62" result="paper"/>
+      <feComposite in="SourceGraphic" in2="paper" operator="in"/>
+    </filter>
+    <path id="letters" d="M19 68l188-3 14-15 23 21-7 1-212 2Z
+    M72 20l28 7-8 8 1 104-17 2-1-110Z
+    M161 15l29 8-8 8-4 105-17 2 3-110Z
+    M3 140l225-5 15-15 24 21-258 5Z
+    M82 158l25 17-13 3Q58 212 8 231q49-34 74-73Z
+    M155 159q72 25 83 54 4 19-13 12-30-41-70-66Z
+    M362 28l28 13-10 4q-26 50-71 76 36-42 53-93Z
+    M355 76l155-4 15-15 22 20-196 5Z
+    M333 137l165-3 13-15 24 20-196 4Z
+    M424 12l29 8-8 8-1 183-20 1 3-183Z
+    M293 214l233-5 16-17 25 22-267 7Z"/>
+    <path id="fir" d="M0 0l-1.3-14-9 4 8-9-6 1 6-7-4 1 5-7-3 .2 4-10 4 10-3-.2 5 7-4-1 6 7-6-1 8 9-9-4Z"/>
+    <mask id="forest">
+      <path fill="white" d="M0 0h570v250H0z"/>
+      <g fill="black" opacity=".64">
+        <use href="#fir" transform="translate(43 215) scale(.7)"/><use href="#fir" transform="translate(50 214) scale(.94)"/>
+        <use href="#fir" transform="translate(207 215) scale(.65)"/>
+        <use href="#fir" transform="translate(225 235) scale(.98)"/>
+        <use href="#fir" transform="translate(432 226) scale(1.53)"/>
+        <use href="#fir" transform="translate(168 150) scale(1.21)"/>
+        <use href="#fir" transform="translate(84 152) scale(.91)"/>
+      </g>
+    </mask>
+  </defs>
+  <g fill="url(#frost)" mask="url(#forest)">
+    <use href="#letters" opacity=".76"/>
+    <use href="#letters" filter="url(#tooth)"/>
+  </g>
+  <g stroke="#dbccae" stroke-width="1" fill="none" opacity=".8">
+    <path d="M21 70L262 68M75 10l2 112M177 46l-3 105M8 145l261-5M57 206l26-29 4-9M17 226l35-24M167 165l29 24 12 13m18 15 18 21M421 214L427 3M443 56l-3 166M344 79l193-3M328 141l183-3M280 217l278-5"/>
+    <path d="M204 190l18 14 12 21 21 9m-31-26 13 8 14 2 11 8M58 203l-17 19-17 6m18-6-7 13M410 215l-27 7-9 6-23 3m68-14-32 13-11 10m139-26 14 5 22 3"/>
+  </g>
+</svg>

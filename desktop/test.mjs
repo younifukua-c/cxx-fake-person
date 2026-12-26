@@ -22,6 +22,7 @@ console.log('Checking',path,'in',out)
 
 async function play(check){
   const env={...process.env,PINEVEIL_TEST_ID:id,TEMP:out,TMP:out,TMPDIR:out}
+  env.PINEVEIL_OFFSCREEN_TEST=process.argv.includes('--offscreen')?'1':'0'
   delete env.ELECTRON_RUN_AS_NODE
   delete env.NODE_OPTIONS
   const args=['--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--force-device-scale-factor=1']
@@ -189,8 +190,14 @@ await play(async p=>{
   let exported
   for(let i=0;i<100&&!exported;i++){
     const name=(await readdir(out)).find(n=>/^Pineveil-\d+\.json$/.test(n))
-    if(name)exported=JSON.parse(await readFile(join(out,name),'utf8'))
-    else await delay(150)
+    // Windows can list the download before Electron releases its file handle.
+    if(name){
+      try{exported=JSON.parse(await readFile(join(out,name),'utf8'))}
+      catch(error){
+        if(error.code!=='EBUSY'||i===99)throw error
+      }
+    }
+    if(!exported)await delay(150)
   }
   assert.equal(exported?.auto?.estate.seed,existing.estate.seed)
   const choose=data=>p.locator('#file').setInputFiles({name:'Pineveil-test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})

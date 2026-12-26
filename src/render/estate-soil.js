@@ -3,7 +3,35 @@ import {surface} from './estate-surfaces.js'
 
 // Both meshes sample the same patch of leaf litter in yard coordinates,
 // including the sloping first section of the track and the moving outer grid.
-export const yardSoil={x:-18,z:1330,width:3470,length:6280}
+// Keep the original texel density when extending beyond the old farm pad.
+// The outer meadow samples the same UVs at the feathered edge.
+export const yardSoil={x:1410,z:320,width:8320,length:9680}
+
+// The path shader handles compacted earth separately. Damp duff absorbs
+// the water, whereas standing grass retains more of its dry colour.
+export function dampGarden(a,wet){
+  const litter=a.surfaces.litter
+  const furrows=a.scene.getObjectByName('Furrows')?.material
+  for(const mat of [litter,furrows]){
+    if(!mat)continue
+    const compile=mat.onBeforeCompile
+    mat.customProgramCacheKey=()=>mat===litter?'damp forest floor':'damp tilled earth'
+    mat.onBeforeCompile=function(shader,renderer){
+      compile.call(this,shader,renderer)
+      shader.uniforms.groundWet=wet
+      shader.fragmentShader='uniform float groundWet;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`
+          #include <color_fragment>
+          float soak=groundWet*(1.-smoothstep(.02,.44,diffuseColor.g));
+          diffuseColor.rgb*=1.-soak*${mat===litter?'(.19-.12*verge)':'.14'};
+        `)
+      if(mat===litter)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.61,soak*(1.-.62*verge));
+      `)
+    }
+  }
+}
 const scale=583,rotation=.18
 const dry=new T.Color(0xffe4ac),green=new T.Color(0x91a577),tint=new T.Color()
 const cell=(x,y)=>{
@@ -73,12 +101,14 @@ export function meadow(litter){
   if(!litter)return mat
   const {x,z,width,length}=yardSoil
   const step=scale/(1+rotation*rotation)
+  // A late shader compile must not retain a transient close-up bitmap.
+  const {map,normalMap,roughnessMap}=litter
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       groundOrigin:{value:new T.Vector4(x,z,width,length)},
       worldFromUV:{value:new T.Matrix2().set(step,-step*rotation,step*rotation,step)},
-      mulch:{value:litter.map},mulchTint:{value:litter.color},mulchRepeat:{value:litter.map.repeat},
-      mulchBump:{value:litter.normalMap},mulchRough:{value:litter.roughnessMap}
+      mulch:{value:map},mulchTint:{value:litter.color},mulchRepeat:{value:map.repeat},
+      mulchBump:{value:normalMap},mulchRough:{value:roughnessMap}
     })
     shader.fragmentShader=`
       uniform vec4 groundOrigin;

@@ -8,6 +8,40 @@ import {W,H} from '../src/render/lens.js'
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {sightLine,detailOrbit}=await import('../src/render/inspection-orbit.js')
 
+test('交接临时对准双手，保持观察位置且恢复玩家的原始取景',()=>{
+  const camera=new T.PerspectiveCamera(28,W/H,2,8000)
+  const lens=detailOrbit(camera,()=>null),spine=new T.Group()
+  spine.position.y=650
+  lens.track({yaw:0,min:0,max:0})
+  lens.cut()
+  lens.apply()
+  const pos=camera.position.clone(),before=camera.quaternion.clone(),fov=camera.fov
+  const exchange={side:-1,progress:.82,part:'pack'}
+  lens.exchangeFocus(spine,exchange)
+  assert.ok(camera.position.equals(pos)&&camera.fov<fov&&camera.quaternion.angleTo(before)>.05)
+  for(const option of [{focus:0,progress:1},{still:true},{progress:0}]){
+    lens.apply()
+    lens.exchangeFocus(spine,{...exchange,...option})
+    assert.ok(camera.position.equals(pos)&&camera.quaternion.angleTo(before)<1e-6)
+    assert.equal(camera.fov,fov)
+  }
+})
+
+test('观察小图的取景标记随上身、全身和向下放大改变',()=>{
+  const camera=new T.PerspectiveCamera(28,W/H,2,8000)
+  const lens=detailOrbit(camera,()=>null)
+  lens.apply()
+  const [top,base]=lens.framing()
+  assert.ok(top<=.05&&base<.45)
+  lens.zoom(.37,W/2,H/2)
+  lens.apply()
+  assert.deepEqual(lens.framing(),[0,1])
+  lens.zoom(5,W/2,H*.85)
+  lens.apply()
+  const [thigh,shoe]=lens.framing()
+  assert.ok(thigh>.5&&shoe>thigh&&shoe<=1)
+})
+
 test('standing eye follows the actual pair, vertical drag changes only the gaze',()=>{
   const {people}=household(1)
   const height=people.zhou.person.height

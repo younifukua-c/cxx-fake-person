@@ -3,33 +3,29 @@ import {meadowPoint,meadow} from './estate-soil.js'
 import * as T from '/three/three.module.js'
 import {depth,group,ground} from './estate-craft.js'
 import {surface,loadSet} from './estate-surfaces.js'
-import {pineStand} from './estate-grove.js'
+import {altitude,trailGrid} from '../core/terrain.js'
 import {noise} from './garden-craft.js'
-import {footTrail,trailHeight,riverX} from '../core/valley-space.js'
+import {footTrail,trailHeight} from '../core/valley-space.js'
+import {trailSections,trailSedges} from '../core/valley-plants.js'
+import {attachPlant} from './plant-stands.js'
 
-const {sin,cos,abs}=Math
-const {smoothstep}=T.MathUtils
-const first=1650,end=riverX(1710)
-const altitude=(x,y)=>{
-  const side=y-trailHeight(x)
-  const e=smoothstep(abs(side),90,544)*smoothstep(Math.min(x-first,end-x),0,357)
-  const lift=side<0?101+62*sin(x*.004)+50*cos(x*.007):21
-  return -2.7-5*smoothstep(x,end-65,end)+e*(lift+26*sin(.013*x+y*.022)+22*sin(.008*x-y*.034)+9*sin(x*.066+y*.043))
-}
+const {west:first,east:end,north,south,cols,rows}=trailGrid
 export function forestTrail(a,yard){
   const terrain=group(yard)
   terrain.name='Forest trail'
   const floor=meadow(a.surfaces.litter)
   const rng=noise(1920)
-  const tuft=sedges(a),shrubs=noise(9006)
+  const tuft=sedges(a)
   const rubble=[],thickets=[]
-  const count=14
+  const count=trailSections
+  const groups=Array.from({length:count},()=>[])
+  trailSedges((site,strip,y,h)=>groups[strip].push({site,y,h}))
   for(let strip=0;strip<count;strip++){
     const length=(end-first)/count
     const start=first+strip*length
     const segment=group(terrain)
-    const land=new T.PlaneGeometry(length,3060/depth,30,133).rotateX(-Math.PI/2)
-    land.translate(start+length/2,0,860/depth)
+    const land=new T.PlaneGeometry(length,(south-north)/depth,cols/count,rows).rotateX(-Math.PI/2)
+    land.translate(start+length/2,0,(north+south)/2/depth)
     const {position:p,uv}=land.attributes
     const color=[]
     for(let i=0;i<p.count;i++){
@@ -42,25 +38,11 @@ export function forestTrail(a,yard){
     land.computeVertexNormals()
     const slab=new T.Mesh(land,floor)
     slab.receiveShadow=true;segment.add(slab)
-    for(let n=0;n<24;n++){
-      const center=start+shrubs()*length,side=shrubs()<.5?-1:1
-      const offset=55+shrubs()**2*183
-      for(let j=0;j<5;j++){
-        const x=center+shrubs()*86-43
-        const y=trailHeight(x)+side*(offset+shrubs()*38)
-        tuft(segment,x,y,altitude(x,y),14+shrubs()*32)
-      }
+    for(const {site,y,h} of groups[strip]){
+      const {stem,shadow}=tuft(segment,site.x,y,h,site.height)
+      attachPlant(yard,site,stem)
+      attachPlant(yard,site,shadow)
     }
-    const trees=[]
-    for(let n=0;n<62;n++){
-      const x=start+rng()*length
-      const side=n%3?-1:1
-      const y=trailHeight(x)+side*((side<0?132:285)+rng()*768)
-      const h=135+rng()*390
-      if(side>0&&y-trailHeight(x)<h*.79+119||rng()<.3+.24*cos(x*.006+y*.01))continue
-      trees.push([x,y,h,altitude(x,y)])
-    }
-    pineStand(a,segment,trees)
     for(let i=0;i<42;i++){
       const x=start+rng()*length,s=i%2?1:-1
       const y=trailHeight(x)+s*(94+rng()*226)

@@ -1,4 +1,5 @@
 import {joint,mesh,oval,seam,batchParts} from './sculpt.js'
+import {simmeringStock} from './kitchen-broth.js'
 import {block,finish,ring,turned,drape,contact} from './interior-craft.js'
 import * as T from '/three/three.module.js'
 
@@ -65,10 +66,8 @@ export function kettle(root){
   ring(lid,iron,0,2,0,15,.4)
   ring(lid,brass,0,4,0,5,.6)
   turned(lid,iron,0,3,0,[[2,0],[2,2],[4,3],[3,5],[0,5]])
-  const food=joint(root)
-  oval(food,0xa04a18,0,19,0,16.6,1,16.6)
-  for(let i=0;i<11;i++)oval(food,i%3?0xefbb60:0x627c30,12*Math.cos(i*2.4),20,8*Math.sin(i*2.4),1.9,.6,.9)
-  return cooking=>{lid.visible=!cooking;food.visible=!!cooking}
+  const simmer=simmeringStock(root)
+  return (cooking,t)=>{lid.visible=!cooking;simmer(cooking,t)}
 }
 
 export function pantryTin(root){

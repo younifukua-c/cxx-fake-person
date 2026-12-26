@@ -1,5 +1,10 @@
 // Temperatures are simulated in °C and game minutes. Only thermal events
 // are stored; reading a value or switching cameras never advances the clock.
+import {rainfallAt} from './rain-cycle.js'
+import {localMinute,preview} from './environment-preview.js'
+import {daylight} from './sunlight.js'
+import {hoodState} from './range-hood.js'
+import {canopyWeather,changeCanopySeason} from './canopy-weather.js'
 const climates={
   spring:[12,6,.72],summer:[25,6,.66],autumn:[10,7,.77],winter:[-3,5,.83]
 }
@@ -12,17 +17,21 @@ const outside=new Set(['garden','barn','pen','shed','gate','home','well','river'
 const lag={stove:55,store:100,tea:42,desk:75,drawer:68,sofa:34,table:46,
   garden:180,barn:90,pen:60,shed:80,gate:12,exit:45,home:70,river:245,fishing:245,woodlot:90}
 export function climate(s,minute=s.minute){
-  const season=Object.hasOwn(climates,s.life?.season)?s.life.season:'autumn'
+  const edit=preview(s)
+  const season=edit?.season??(Object.hasOwn(climates,s.life?.season)?s.life.season:'autumn')
   const [base,range,moisture]=climates[season]
-  const sun=Math.cos((minute-870)*Math.PI/720)
-  const frost=s.weather?.id==='frost',rain=s.day===1||['leak','flood'].includes(s.weather?.id)
-  const yard=base+range*sun-(frost?9:rain?3:0)
-  const hall=18+.29*(yard-10)+(s.life?.fire||frost&&s.weather.prepared?4:0)
-  return {season,yard,hall,rain,humidity:clamp(moisture+(rain?.1:0)-.055*sun),sun}
+  const sun=Math.cos((localMinute(s,minute)-870)*Math.PI/720)
+  const frost=(edit?.weather??s.weather?.id)==='frost',intensity=rainfallAt(s,minute),rain=intensity>0
+  const yard=edit?.yard??(base+range*sun-(frost?9:Math.min(3,intensity*10)))
+  const fire=s.life?.fire||frost&&s.weather?.id==='frost'&&s.weather.prepared
+  const hall=edit?.hall??(18+.29*(yard-10)+(fire?4:0))
+  const humidity=edit?.humidity??clamp(moisture+Math.min(.1,intensity*.33)-.055*sun)
+  return {season,yard,hall,rain,intensity,humidity,sun}
 }
 export function setSeason(s,id){
-  if(!Object.hasOwn(climates,id)||!s.life||climate(s).season===id)return false
+  if(!Object.hasOwn(climates,id)||!s.life||(s.life.season??'autumn')===id)return false
   settleFood(s)
+  changeCanopySeason(s,id)
   s.life.season=id
   return true
 }
@@ -54,6 +63,11 @@ export function temperature(s,id,air=climate(s)){
     return s.day===1&&s.life?.simmer!=null?cooling(s,91,s.life.simmer,s.minute,26):room
   }
   if(id==='exit')return (air.yard+room)/2
+  if(id==='hood'){
+    const rise=Math.max(0,temperature(s,'pot',air)-room)
+    const {speed,light}=hoodState(s.life,rise>0)
+    return room+rise*(.12-.025*speed)+(light?1.5:0)
+  }
   if(id==='fire')return room+(temperature(s,'stove',air)-room)*.05
   if(id==='table'&&currentMeal(s)?.ready!=null)return room+.08*(foodTemperature(s,currentMeal(s))-room)
   if(id==='garden'||id==='barn'||id==='shed')return air.yard+2*Math.max(0,air.sun)
@@ -110,7 +124,8 @@ export function steamLevel(celsius,air,outdoors=false){
 
 export function kitchenHeat(s,people){
   const air=climate(s),m=currentMeal(s)
-  const result={air,pot:0,table:0,portions:{},served:m?.ready!=null,
+  const result={air,sun:daylight(s,air),canopy:canopyWeather(s),pot:0,table:0,portions:{},served:m?.ready!=null,
+    extraction:hoodState(s.life).speed,
     cooking:m&&m.ready==null&&m.service?.phase!=='table'&&s.minute>=m.began+m.minutes*.3}
   if(!m){
     if(s.day===1&&s.life?.simmer!=null){

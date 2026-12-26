@@ -2,6 +2,11 @@ import * as T from '/three/three.module.js'
 import {depth,ground,group} from './estate-craft.js'
 import {noise} from './garden-craft.js'
 import {surface,loadSet} from './estate-surfaces.js'
+import {byre} from '../core/estate-layout.js'
+import {casks,woodBundles,woodRack} from '../core/farm-fixtures.js'
+import {trackHandle} from './house-reach.js'
+import {islands,vergeGrass} from '../core/plant-swales.js'
+import {scanClumps} from './estate-woodgrass.js'
 
 export function verge(a,yard){
   const {piece,surfaces,shade,beam}=a
@@ -12,9 +17,6 @@ export function verge(a,yard){
   }
   // Separate deterministic placement streams so asynchronous loading cannot
   // move a rock, change a crop or consume a resident's story seed.
-  const islands=[[277,428,93],[313,413,62],[607,359,63],[171,562,64],[53,527,48],
-    [620,231,38],[726,228,32],[766,314,60],[1097,312,71],[1145,416,42],[1213,638,52],
-    [479,788,58],[100,668,44],[854,799,77],[756,697,51],[1425,474,43]]
   loadSet('rocks',geos=>{
     const rng=noise(286)
     for(const [x,y,w] of islands){
@@ -25,17 +27,7 @@ export function verge(a,yard){
     }
     a.flush()
   })
-  loadSet('grass',geos=>{
-    const rng=noise(154)
-    for(const [x,y,w] of islands){
-      for(let i=0;i<16;i++){
-        const size=73+rng()*87,u=rng()*6,r=w*(.3+rng()*.42)
-        piece(edge,geos[i%8],'grass',i%3?0xd4e4ab:0xffe0a2,
-          x+Math.sin(u)*r,-3,y/depth+Math.cos(u)*r,size,size,size,0,rng()*6)
-      }
-    }
-    a.flush()
-  })
+  scanClumps(a,yard,edge,vergeGrass)
   loadSet('shrub',geos=>{
     const rng=noise(134)
     for(const [x,y,w] of islands){
@@ -44,13 +36,28 @@ export function verge(a,yard){
     }
     a.flush()
   })
-  for(const [x,y,w,d] of [[446,394,534,201],[142,539,185,144],[930,274,505,194],
-      [688,248,229,120],[1292,307,460,163]])shade(edge,x,y/depth,w,d,2.5)
+  for(const [x,y,w,d] of [[446,394,534,201],[142,539,185,144],
+      [688,248,229,120],[byre.x,byre.y-26,582,432]])shade(edge,x,y/depth,w,d,2.5)
+  const taps=[]
+  const water=new T.MeshStandardMaterial({color:0xd1e9e7,roughness:.12,transparent:true,opacity:.57,depthWrite:false})
   loadSet('cask',geos=>{
-    for(const [x,y,scale,turn] of [[281,416,96,-.4],[800,233,91,1.7],[1098,236,96,.55]]){
+    for(const {id,x,y,scale,turn} of casks){
       const barrel=ground(yard,x,y)
       barrel.name='Rain cask '+x
       for(const g of geos)piece(barrel,g,'cask',0xffebd7,0,0,0,scale,scale,scale,0,turn)
+      const h=scale*.54
+      a.rod(barrel,'brass',0x98723d,[0,h,30],[0,h,49],5)
+      a.rod(barrel,'brass',0x97773f,[0,h,48],[0,h-7,48],4)
+      const handle=group(barrel,0,h,40)
+      a.rod(handle,'iron',0x50463a,[0,0,0],[0,6,0],2)
+      a.rod(handle,'brass',0xb18d4b,[-6,6,0],[6,6,0],2.5)
+      const flow=new T.Mesh(new T.CylinderGeometry(1.5,.82,h-8,10),water)
+      flow.position.set(0,(h-6)/2,48)
+      flow.visible=false
+      barrel.add(flow)
+      const grip=group(barrel,0,h+6,40)
+      grip.name=id+' tap grip'
+      taps.push({id,flow,handle,grip})
       shade(barrel,0,0,166,166,2.3)
     }
     a.flush()
@@ -72,14 +79,33 @@ export function verge(a,yard){
     a.flush()
   })
   // Split wood under the eaves.
-  const stack=ground(yard,623,315)
+  const stack=ground(yard,woodRack.x,woodRack.y)
+  stack.name='Porch wood rack'
+  const rows=Array.from({length:3},()=>group(stack))
   stack.rotation.y=-.3
   const rng=noise(82)
   for(let j=0;j<4;j++)for(let i=0;i<6-j;i++){
     const x=(i+j*.5-2.5)*13,h=6+j*11,f=rng()*12
-    a.rod(stack,'wood',0x97593a,[x,h,-27],[x,h,f],13)
-    a.rod(stack,'matte',0x98663c,[x,h,f],[x,h,f+1],11.8)
-    for(let j=0;j<3;j++)a.rod(stack,'wood',0xa88d6b,[x,h,f+1+j*.22],[x,h,f+1.22+j*.22],10-j*2.6)
+    const row=rows[Math.min(2,j)]
+    a.rod(row,'wood',0x97593a,[x,h,-27],[x,h,f],13)
+    a.rod(row,'matte',0x98663c,[x,h,f],[x,h,f+1],11.8)
+    for(let j=0;j<3;j++)a.rod(row,'wood',0xa88d6b,[x,h,f+1+j*.22],[x,h,f+1.22+j*.22],10-j*2.6)
   }
   beam(stack,'wood',0x67422e,0,49,-9,104,6,58,-.2)
+  for(const x of [-44,44])beam(stack,'wood',0x594528,x,24,-10,7,49,40)
+  return (life,action,amount)=>{
+    rows.forEach((row,i)=>{row.visible=i<woodBundles(life)})
+    for(const tap of taps){
+      const rotation=action?.farmFixture===tap.id?amount:0
+      tap.handle.rotation.y=rotation*1.48
+      tap.flow.visible=rotation>.1
+      tap.flow.scale.x=tap.flow.scale.z=rotation
+      if(action?.farmFixture===tap.id){
+        // Open the tap, lower the wrist into the stream, then shut it.
+        const rinse=T.MathUtils.smoothstep(rotation,.74,1)
+        tap.grip.position.set(0,tap.handle.position.y+6-24*rinse,40+8*rinse)
+        trackHandle(action.homeReach,tap.grip,yard)
+      }
+    }
+  }
 }

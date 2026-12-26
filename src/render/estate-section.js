@@ -2,12 +2,19 @@ import * as T from '/three/three.module.js'
 import {depth,vertical,group} from './estate-craft.js'
 import {perception} from '../core/senses.js'
 import {hearth} from '../core/hearth.js'
+import {entrySpan} from '../core/bedroom-passages.js'
+import {bathroomPassage} from '../core/wash-layout.js'
 
 // Only the fixed partitions facing the camera may be sectioned. Preserve
 // furniture depth, the floor, the navigation walls and the physical door.
 const walls=['Pantry wall','Landing','Washroom','Hearth room','Office','Wall by the stairs',
   'Store shelves','Store partition']
-const mounted={'Wall by the stairs':'ReceptionRadio','Hearth room':'ParlourTV'}
+const mounted={'Wall by the stairs':'ReceptionRadio','Hearth room':'ParlourTV',Washroom:'Vanity mirror'}
+const attachedPlaces={
+  Office:['drawer','firstAid'],
+  'Wall by the stairs':['radio','rates','landingWindow'],
+  'Hearth room':['stove','tv']
+}
 
 export function intersectsView(observer,span,alreadyCut=false){
   const {x,y,width,dy,top}=span
@@ -48,8 +55,13 @@ export function roomSections(a){
     base.position.copy(panel.position)
     base.rotation.copy(panel.rotation)
     base.visible=false
-    a.beam(base,'wood',0x63402c,length*.5,9,-5,length,18,18)
-    a.beam(base,'wood',0x96603b,length*.5,19,-5,length+2,4,22)
+    const {center,width}=bathroomPassage
+    const spans=name==='Wall by the stairs'?[[0,center-width/2],[center+width/2,length]]:
+      [[name==='Hearth room'?entrySpan:0,length]]
+    for(const [start,end] of spans){
+      a.beam(base,'wood',0x63402c,(end+start)*.5,9,-5,end-start,18,18)
+      a.beam(base,'wood',0x96603b,(end+start)*.5,19,-5,end-start+2,4,22)
+    }
     if(name==='Hearth room'){
       const {center,slab}=hearth
       a.beam(base,'stone',0x775343,center,4,slab.offset,slab.width,8,slab.depth)
@@ -61,10 +73,12 @@ export function roomSections(a){
     panels.push({panel,attachment,span,base})
   }
   a.flush()
-  return observer=>{
+  const intersects=(observer,{span,base})=>observer?.zone==='hall'&&intersectsView(observer,span,base.visible)
+  function clip(observer){
     let changed=false
-    for(const {panel,attachment,span,base} of panels){
-      const cut=observer?.zone==='hall'&&intersectsView(observer,span,base.visible)
+    for(const part of panels){
+      const {panel,attachment,base}=part
+      const cut=intersects(observer,part)
       if(base.visible===cut)continue
       base.visible=cut
       panel.visible=!cut
@@ -73,4 +87,16 @@ export function roomSections(a){
     }
     return changed
   }
+  // HUD layout precedes drawing. Predict from the same spans and hysteresis
+  // without changing the wall state or consuming the shadow invalidation.
+  const hidden=new Set()
+  clip.hiddenPlaces=observer=>{
+    hidden.clear()
+    for(const part of panels){
+      const ids=attachedPlaces[part.panel.name]
+      if(ids&&intersects(observer,part))for(const id of ids)hidden.add(id)
+    }
+    return hidden
+  }
+  return clip
 }

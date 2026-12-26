@@ -4,6 +4,9 @@ import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {W,H} from '../src/render/lens.js'
+import {minEstateScale} from '../src/render/manor-camera.js'
+import {perimeter} from '../src/core/property-line.js'
+import {survey} from './ground-input.mjs'
 import {onEstate} from '../src/core/property-space.js'
 import {riverX} from '../src/core/valley-space.js'
 
@@ -73,7 +76,7 @@ function summary(frames){
     draw:stat('draw'),blit:stat('blit'),calls:stat('calls'),triangles:stat('triangles'),width:stat('w'),height:stat('h')}
 }
 const views={daily:null,trail:onEstate('yard',6200,860),creek:onEstate('yard',riverX(2660),958),
-  wide:[1348,758],perimeter:onEstate('yard',202,316)}
+  wide:[1348,758],perimeter:onEstate('yard',...perimeter[1])}
 try{
   await page.addInitScript(()=>{
     const bench=window.bench={slow:[],inputs:[]}
@@ -104,21 +107,23 @@ try{
   await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+(title?'/':'/?campaign=0&new=1'))
   if(title){
     await page.click('[data-cmd=new]')
-    await page.click('[data-cmd=enter]')
   }
   await page.waitForFunction(()=>window.bench.last>0&&document.querySelector('#opening').hidden&&document.querySelector('#cover').hidden)
   console.log('GPU',await page.evaluate(()=>window.bench.gpu),'start',Date.now()-begin)
   await page.waitForLoadState('networkidle')
   for(const name of (process.env.VIEWS||'daily,trail,creek,wide').split(',')){
     if(name==='walk'){
-      await page.evaluate(()=>{Object.assign(window.bench,{frame:null,frames:[],from:window.bench.last})})
       await page.click('[data-speed="4"]')
-      await page.keyboard.press('k')
-      await page.waitForFunction(x=>window.bench.frames.at(-1)?.x>x,riverX(2150))
+      const landing=await survey(page,'yard',[riverX(2430),1096])
+      await page.mouse.click(...landing)
+      await page.keyboard.press('r')
+      await page.evaluate(()=>{Object.assign(window.bench,{frame:null,frames:[],from:window.bench.last})})
+      await page.waitForSelector('body[data-zone=yard]')
+      await page.waitForFunction(x=>window.bench.frames.at(-1)?.x>x,riverX(1740))
       const frames=await page.evaluate(()=>window.bench.frames)
       console.log(name,JSON.stringify(summary(frames)))
       const moving=frames.findIndex(f=>f.x>frames[0].x)
-      assert.ok(moving>0,'The camera followed the player out of the house')
+      assert.ok(moving>0,'The camera followed the player along the trail')
       console.log('moving',JSON.stringify(summary(frames.slice(moving))))
       const timing=await page.evaluate(()=>{
         const {from,inputs,slow}=window.bench
@@ -128,7 +133,7 @@ try{
       continue
     }
     const view=views[name.split('-')[0]]
-    const scale=name.startsWith('wide')?W/2696:name==='perimeter'?.27:1.54
+    const scale=minEstateScale
     const frame=view?{x:W/2-view[0]*scale,y:H/2-view[1]*scale,scale}:null
     await page.evaluate(frame=>Object.assign(window.bench,{frame,frames:[]}),frame)
     await page.waitForFunction(()=>window.bench.frames.length>=10)

@@ -12,12 +12,19 @@ export function prepareAudio(){
   }
 }
 let footFocus=0
+let rainfall=1
+export function rainSound(water){
+  const volume=Math.round(Math.sqrt(water)*50)/50
+  if(volume===rainfall)return
+  rainfall=volume
+  if(weather)weather.gain.setTargetAtTime(rainLevel(),ctx.currentTime,.38)
+}
 let room='room',sheltered=false
 const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
 // The roof attenuates rain indoors. Do not turn down the action tracks
 // or a separate scene's ambience when stepping between the house and yard.
 function rainLevel(){
-  return (interior[room]??1)*(room==='room'&&sheltered?.40:1)*(1-.14*footFocus)
+  return rainfall*(interior[room]??1)*(room==='room'&&sheltered?.40:1)*(1-.14*footFocus)
 }
 export function setAmbience(location){
   room=location
@@ -135,7 +142,7 @@ export function unlockAudio() {
     if(room==='washroom'&&Math.random()<.075)tone(840,1420,.052,.093,0)
     if(room==='dining'&&Math.random()<.025)tone(1520,1480,.018,.36,0)
     if(room==='grainStore'&&Math.random()<.026)noise(133,.21,.68)
-    if (Math.random() < .32)
+    if (Math.random() < .32*rainfall)
       noise(3200+Math.random()*4800,.025,.09,0,'bandpass')
   },135)
   return ctx

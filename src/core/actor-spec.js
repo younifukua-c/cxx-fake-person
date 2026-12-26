@@ -4,7 +4,7 @@ export const skeleton=Object.freeze({
   version:1,units:1100,hipHalfWidth:64,shoulderY:326,
   upperArm:184,forearm:186,thigh:279,shin:276,ankleHeight:108
 })
-const shoulders=Object.freeze({zhou:123,dad:126,mom:115,gu:141})
+const shoulders=Object.freeze({zhou:114,dad:119,mom:109,gu:125})
 export const modelIds=Object.freeze(Object.keys(shoulders))
 export function shoulderOffset(model){
   if(!Object.hasOwn(shoulders,model))throw Error('未登记人物模型 · '+model)

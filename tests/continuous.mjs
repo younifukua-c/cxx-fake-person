@@ -1,4 +1,4 @@
-import {openPlace,choose,waitWash} from './place-input.mjs'
+import {usePlace,openPlace,choose,waitWash,enterBarn} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -53,6 +53,13 @@ try{
   await p.mouse.wheel(0,650)
   await p.waitForTimeout(1500)
   await snap('passage')
+  await p.keyboard.press('q')
+  await p.waitForTimeout(400)
+  assert.equal(await p.locator('body').getAttribute('data-view'),'room')
+  assert.equal(await p.locator('#action [data-do=decide]').count(),0)
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).activities.gu.zone==='hall',null,{timeout:45000})
+  assert.equal(await p.locator('body').getAttribute('data-zone'),'yard','Admission must not walk the keeper home')
+  await usePlace(p,'home')
   await p.waitForSelector('body[data-zone=hall]')
   // Turn at the counter to watch the guest cross the threshold.
   if(record){
@@ -65,7 +72,6 @@ try{
     }
     await p.keyboard.up('Shift')
   }
-  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).activities.gu.zone==='hall',null,{timeout:32000})
   if(record){
     await p.keyboard.down('Shift')
     await p.mouse.move(485,312,{steps:14})
@@ -73,6 +79,19 @@ try{
     await p.waitForTimeout(3550)
   }
   await snap('returned')
+  if(!record){
+    await p.click('[data-speed="4"]')
+    await enterBarn(p)
+    const patrol=p.locator('[data-do=life-farm-patrol]')
+    await patrol.waitFor({state:'visible'})
+    assert.match(await patrol.getAttribute('title'),/21:36/)
+    await openPlace(p,'garden')
+    assert.ok(await p.locator('[data-do=life-choose-tend]').isVisible())
+    assert.equal(await p.locator('[data-do=life-choose-patrol]').count(),0)
+    assert.equal(await p.locator('#garden canvas').count(),0)
+    await p.keyboard.press('Escape')
+    assert.equal(await p.locator('body').getAttribute('data-view'),'room')
+  }
   assert.deepEqual(faults,[])
   console.log('PASS uninterrupted lodge to courtyard and back, direct room selection and run to gate')
 }catch(e){await snap('fault');throw e}finally{

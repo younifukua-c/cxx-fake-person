@@ -103,8 +103,15 @@ function stackedWood(a,p){
   shade(p,0,7,212,198,.4)
 }
 
-function axeModel(a,p){
-  const {piece,beam,rod}=a
+export function axeModel(a,p){
+  const {piece,beam,rod,surfaces}=a
+  // The tool can be built on the barn rack before the logging clearing.
+  // Reuse its steel across rack, belt and block regardless of build order.
+  if(!surfaces.axeSteel){
+    surfaces.axeSteel=surfaces.iron.clone()
+    surfaces.axeSteel.setValues({roughness:.44,metalness:.51,side:T.DoubleSide})
+    surfaces.axeSteel.normalScale.setScalar(.23)
+  }
   const shaft=new T.CatmullRomCurve3([v(-10,1,0),v(0,0,0),v(18,0,0),v(40,.45,0),v(handleLength+3,0,0)])
   piece(p,new T.TubeGeometry(shaft,24,2.75,10),'wood',0xe0a569,0,0,0,1,1,1)
   rod(p,'wood',0xb58050,[-11,1,0],[-9,1,0],7)
@@ -152,9 +159,6 @@ export function woodlot(a,yard){
   surfaces.sawRing=surfaces.endWood.clone()
   surfaces.sawRing.setValues({roughness:.88,side:T.DoubleSide})
   surfaces.sawRing.color.multiplyScalar(1.72)
-  surfaces.axeSteel=surfaces.iron.clone()
-  surfaces.axeSteel.setValues({roughness:.44,metalness:.51,side:T.DoubleSide})
-  surfaces.axeSteel.normalScale.setScalar(.23)
   const block=ground(yard,...blockCenter)
   block.name='Chopping block'
   const foot=group(block,0,-3,0)

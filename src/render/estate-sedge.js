@@ -49,7 +49,8 @@ export function sedges(a){
   return (parent,x,y,h,height,sprawl=1)=>{
     const tint=palette[Math.floor(random()*palette.length)]
     const size=height*sprawl
-    a.piece(parent,tufts[random()>.5?1:0],'sedge',tint,x,h-2,y/depth,size,height,size,0,random()*6)
-    a.shade(parent,x,y/depth,size*1.9,size*1.65,h+.75)
+    const stem=a.piece(parent,tufts[random()>.5?1:0],'sedge',tint,x,h-2,y/depth,size,height,size,0,random()*6)
+    const shadow=a.shade(parent,x,y/depth,size*1.9,size*1.65,h+.75)
+    return {stem,shadow}
   }
 }

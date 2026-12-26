@@ -29,6 +29,7 @@ try{
   await p.locator('[data-cue=bell]').dblclick()
   await show('#verbs')
   await key('q');await act('refuse')
+  await usePlace(p,'home')
   await show('body[data-zone=hall]')
   await p.keyboard.down('Shift')
   await p.mouse.move(550,390)

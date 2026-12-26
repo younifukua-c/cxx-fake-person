@@ -4,8 +4,13 @@
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {survey} from '../tests/ground-input.mjs'
+import {onEstate} from '../src/core/property-space.js'
+import {riverX} from '../src/core/valley-space.js'
 
-function install(){
+const landing=[riverX(2430),1096]
+const [bankX]=onEstate('yard',...landing)
+function install(bankX){
   const doc=document,at=selector=>doc.querySelector(selector)
   const stage=at('#stage'),opening=at('#opening'),cover=at('#cover')
   let player=at('#residents [data-person="zhou"]')
@@ -25,9 +30,11 @@ function install(){
     if(e.target.closest('[data-cmd=enter]'))record('enter')
     if(e.target.closest('[data-speed="4"]'))record('speed')
   }
-  const key=e=>{if(e.code==='KeyK')record('key')}
+  const point=e=>{
+    if(marks.speed&&!marks.point&&e.button===0&&e.target===stage)record('point')
+  }
   doc.addEventListener('click',click,true)
-  doc.addEventListener('keydown',key,true)
+  doc.addEventListener('pointerdown',point,true)
   record('title')
   const frame=t=>{
     const now=performance.now()
@@ -54,13 +61,14 @@ function install(){
     const x=radio&&player?1337+(parseFloat(player.style.left)-left)*82/parseFloat(player.style.width):NaN
     const yard=doc.body.dataset.zone==='yard'
     if(marks.room&&i===marks.room.index+120)ready(true)
-    if(marks.key){
-      const start=rows[marks.key.index-1]
+    if(marks.point){
+      const start=rows[marks.point.index-1]
       if(!marks.motion&&Math.abs(x-start[2])>.5)record('motion')
       if(!marks.camera&&Math.abs(left-start[3])>.01)record('camera')
       if(!marks.yard&&yard)record('yard')
-      // K ends at yard X=11830, i.e. X=12854 in the continuous world.
-      if(!arrived&&yard&&x>12849&&!toast.hidden&&toast.textContent.includes('长枝')){
+      // Pick an ordinary patch of riverbank, with no scripted arrival
+      // or language-dependent toast. Confirm a stop before sampling.
+      if(!arrived&&yard&&Math.abs(x-bankX)<12&&Math.abs(x-rows[i-1][2])<.01){
         record('bank')
         arrived=true
       }
@@ -78,7 +86,7 @@ function install(){
       data.seed=JSON.parse(localStorage.getItem('pineveil.v1.auto'))?.estate?.seed
       data.toast=toast.textContent
       doc.removeEventListener('click',click,true)
-      doc.removeEventListener('keydown',key,true)
+      doc.removeEventListener('pointerdown',point,true)
       ready(false)
       done(data)
       return
@@ -104,17 +112,33 @@ export async function measure(page,path,out){
   const cdp=await page.context().browser().newBrowserCDPSession()
   const {gpu}=await cdp.send('SystemInfo.getInfo')
   await cdp.detach()
-  await page.evaluate(install)
+  await page.evaluate(install,bankX)
   await page.click('[data-cmd=new]')
   await page.click('[data-cmd=enter]')
   const ready=await page.evaluate(()=>window.pineveilSample.room)
+  // Optional CPU trace of this test renderer only. Its timings are for
+  // diagnosis, not for the acceptance report.
+  let profiler
+  if(ready&&process.argv.includes('--profile-pan')){
+    profiler=await page.context().newCDPSession(page)
+    await profiler.send('Profiler.enable')
+    await profiler.send('Profiler.start')
+  }
   if(ready){
     await page.click('[data-speed="4"]')
-    await page.keyboard.press('k')
+    const pixel=await survey(page,'yard',landing)
+    assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id,pixel),'stage')
+    await page.mouse.click(...pixel)
+  }
+  if(profiler){
+    const {profile}=await profiler.send('Profiler.stop')
+    await profiler.detach()
+    await writeFile(join(out,'survey.cpuprofile'),JSON.stringify(profile))
   }
   const sample=await page.evaluate(()=>window.pineveilSample.finish)
   const {marks,rows,resolution}=sample
-  const graphics={renderer:gpu.auxAttributes.glRenderer,webGL:gpu.featureStatus.webgl}
+  const graphics={renderer:gpu.auxAttributes.glRenderer,webGL:gpu.featureStatus.webgl,
+    requestedMode:process.argv.includes('--offscreen')?'offscreen':'hidden'}
   await writeFile(join(out,'frames.json'),JSON.stringify({path,graphics,...sample}))
   console.log('Resolution',resolution,'GPU',graphics,'marks',marks,'last',rows.at(-1))
   console.log('End',sample.endReason,'visibility',sample.visibility,'disconnected samples',sample.detached.length)
@@ -122,10 +146,10 @@ export async function measure(page,path,out){
     console.log(intervals(rows,rows.length-9,rows.length-1))
     throw Error('Hidden window throttled to 1 Hz. Not a game performance result.')
   }
-  assert.ok(ready&&marks.key&&marks.motion&&marks.yard&&marks.camera&&marks.bank,'Full trip must complete')
+  assert.ok(ready&&marks.point&&marks.motion&&marks.yard&&marks.camera&&marks.bank,'Full trip must complete')
   assert.equal(sample.speed,'true')
   assert.deepEqual(resolution.canvas,resolution.end)
-  assert.ok(Math.abs(rows.at(-1)[2]-12854)<5)
+  assert.ok(Math.abs(rows.at(-1)[2]-bankX)<12)
   const result=summarize({path,graphics,...sample})
   await writeFile(join(out,'timing.json'),JSON.stringify(result,null,2))
   console.table(result.raf)
@@ -136,12 +160,12 @@ export async function measure(page,path,out){
 
 export function summarize(sample){
   const {path,graphics,resolution,marks,rows}=sample
-  const {room,speed,key,motion,camera,yard,bank}=marks
+  const {room,speed,point=marks.key,motion,camera,yard,bank}=marks
   const windows={
     indoor:[room.index,room.index+120],
     firstOperation:[speed.index-1,bank.index],
-    fromKey:[key.index-1,bank.index],
-    firstSecond:[key.index-1,rows.findIndex(row=>row[1]>=key.t+1000)],
+    fromInput:[point.index-1,bank.index],
+    firstSecond:[point.index-1,rows.findIndex(row=>row[1]>=point.t+1000)],
     moving:[motion.index,bank.index],
     cameraMoving:[camera.index,bank.index],
     yardToBank:[yard.index,bank.index],
@@ -152,6 +176,6 @@ export function summarize(sample){
   const throttled=intervals(rows,room.index,room.index+120).meanMs>=975
   return {path,graphics,resolution,seed:sample.seed,loadingMs:round(room.t-marks.enter.t),
     hiddenWindow:true,possibleThrottling:throttled,complete:rows.length>bank.index+120,
-    keyToMotionMs:round(motion.t-key.t),keyToCameraMs:round(camera.t-key.t),
-    keyToBankMs:round(bank.t-key.t),raf:stats(0),callback:stats(1)}
+    inputToMotionMs:round(motion.t-point.t),inputToCameraMs:round(camera.t-point.t),
+    inputToBankMs:round(bank.t-point.t),raf:stats(0),callback:stats(1)}
 }

@@ -157,7 +157,7 @@ export function reception({award,notify,decide,phone,weapon,active}){
     const el=$('#insert')
     $('#nearby').hidden=true
     el.hidden=false
-    el.innerHTML=src==='id'?`<div class="papers"><i style="background-image:url('/art/${guest.id}.webp')"></i>雾松庄园　/　临时通行证<h2>${guest.name}</h2>${guest.age} 岁　${guest.job}<br>${guest.from}<br><b>签字　${guest.name}　10 / ${guest.id==='gu'?'05':'17'}</b></div>`:
+    el.innerHTML=src==='id'?`<div class="papers"><i style="background-image:url('/art/${guest.id}.webp')"></i>共生　/　临时通行证<h2>${guest.name}</h2>${guest.age} 岁　${guest.job}<br>${guest.from}<br><b>签字　${guest.name}　10 / ${guest.id==='gu'?'05':'17'}</b></div>`:
       `<img src="/art/${src}.webp" alt="旅客正在展示物品">`
     el.innerHTML+=control('skip','返回现场　Esc','skip')
     el.animate([{opacity:0},{opacity:1}],{duration:350,delay,fill:'backwards'})

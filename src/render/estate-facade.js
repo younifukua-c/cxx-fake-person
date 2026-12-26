@@ -1,15 +1,18 @@
 import * as T from '/three/three.module.js'
-import {ground,depth} from './estate-craft.js'
+import {ground,depth,group} from './estate-craft.js'
+import {wallHeight,roofLift} from '../core/home-scale.js'
 import {timberForms,finishSurface} from './estate-surfaces.js'
 import {brickGable} from './estate-brickwork.js'
 import {slateRoof} from './estate-slate.js'
 import {wallIvy} from './estate-ivy.js'
 import {casement,dormer,ivory,green,sill,lintel} from './estate-casement.js'
+import {homeWindows} from '../core/home-windows.js'
 import {noise} from './garden-craft.js'
 
 const sides=[-1,1],brass=0xb48249
 const peak=551,half=177,rise=104
-const windows=[[164,113,1],[peak,191,2],[950,134,1]]
+const south=Object.values(homeWindows).filter(w=>w.facade)
+const windows=south.map(({x,width,count})=>[x,width,count])
 
 // Keep the brick gable, window recesses and both timber extensions on the
 // same local axes. Only the caller decides when to cut this wall away.
@@ -63,9 +66,10 @@ export function facade(a){
     g.computeVertexNormals()
     return g
   })
-  const board=(color,x,y,z,w,h,d,rx=0,rz=0,kind='enamel')=>{
-    piece(root,painted(w,h,d,Math.floor(rng()*7)),kind,color,x,y,z,w,h,d,rx,0,rz)
+  const boards=parent=>(color,x,y,z,w,h,d,rx=0,rz=0,kind='enamel')=>{
+    piece(parent,painted(w,h,d,Math.floor(rng()*7)),kind,color,x,y,z,w,h,d,rx,0,rz)
   }
+  const board=boards(root)
   const stone=(lo,hi,y,h,row,z)=>{
     const colors=[0xa49179,0x907d69,0x73685d,0x97866c,0x928371,0x7c7060]
     for(let u=lo;u<hi;){
@@ -90,7 +94,7 @@ export function facade(a){
         for(let u=lo;u<hi;){
           let width=126+rng()*156
           if(u+width>hi-58)width=hi-u
-          const sheltered=1-.43*Math.exp((y-236)/26)-.29*Math.exp((32-y)/24)
+          const sheltered=1-.43*Math.exp((y-wallHeight)/26)-.29*Math.exp((32-y)/24)
           const color=new T.Color(0x97a7a7).multiplyScalar(sheltered*(.91+.13*rng()))
           board(color,u+width/2,y,13,width-.37,step+.81,3.9,-.154,0,'clapboard')
           beam(root,'matte',0x44473e,u+width/2,y-step*.5,15.6,width-.5,.48,.45)
@@ -98,27 +102,26 @@ export function facade(a){
         }
       }
     }
-    span(left,cx-w/2,32,236)
-    span(cx+w/2,right,32,236)
+    span(left,cx-w/2,32,wallHeight)
+    span(cx+w/2,right,32,wallHeight)
     span(cx-w/2,cx+w/2,32,sill)
-    span(cx-w/2,cx+w/2,lintel,236)
+    span(cx-w/2,cx+w/2,lintel,wallHeight)
   }
   westReturn(a,root,painted,blocks)
   for(let row=0;row<3;row++)stone(0,length,row*18-13,18,row,25)
   brickGable(a,root,peak,half,rise,windows[1][1],sill,lintel)
   board(0xdcd0b4,length/2,36,25,length,9,21)
   for(const x of [4,peak-half,peak+half,length-4]){
-    board(0xded5b9,x,134,18,12,204,11)
-    for(const y of [47,116,200])beam(root,'iron',0x604634,x,y,24,2.3,2.3,1)
+    board(0xded5b9,x,(wallHeight+32)/2,18,12,wallHeight-32,11)
+    for(const y of [47,149,wallHeight-36])beam(root,'iron',0x604634,x,y,24,2.3,2.3,1)
   }
-  for(const [x,w,count] of windows){
-    casement(a,root,board,x,w,count,rng)
-  }
+  for(const window of south)casement(a,root,board,window,rng)
   porchLight(a,root,length-66)
-  wallIvy(a,root,windows)
-  roof(a,root,board,length)
+  wallIvy(a,root,windows,lintel)
+  const attic=group(root,0,roofLift,0)
+  roof(a,attic,boards(attic),length)
   entryReturn(a,root,board)
-  dormer(a,root,board)
+  dormer(a,attic,boards(attic))
   return root
 }
 
@@ -160,10 +163,11 @@ function entryReturn(a,p,board){
 function westReturn({piece,beam},p,painted,blocks){
   const yaw=-Math.PI/2
   const length=345
-  beam(p,'matte',0x433f32,9,105,-length/2,14,252,length)
-  for(let i=0;i<15;i++){
-    const y=32+(i+.5)*13.6
-    const tint=new T.Color(0x92a1a3).multiplyScalar(1-.35*Math.exp((y-236)/38))
+  beam(p,'matte',0x433f32,9,(wallHeight-26)/2,-length/2,14,wallHeight+16,length)
+  const rows=Math.round((wallHeight-32)/13.6),step=(wallHeight-32)/rows
+  for(let i=0;i<rows;i++){
+    const y=32+(i+.5)*step
+    const tint=new T.Color(0x92a1a3).multiplyScalar(1-.35*Math.exp((y-wallHeight)/38))
     piece(p,painted(length,14,4,i),'clapboard',tint,1,y,-length/2,length,14.1,4,-.154,yaw)
     beam(p,'matte',0x505653,-1.45,y-6.6,-length/2,.6,.62,length)
   }
@@ -171,8 +175,8 @@ function westReturn({piece,beam},p,painted,blocks){
     const z=(i+.5)*length/9
     piece(p,blocks[(i+j)%4],'fieldstone',0x837565,1,j*18-13,-z,length/9-.4,18,10,0,yaw)
   }
-  for(const y of [36,220])beam(p,'enamel',ivory,-5,y,-length/2,17,10,length+22)
-  for(const z of [3,175,length-8])beam(p,'enamel',ivory,-4,131,-z,7,196,15)
+  for(const y of [36,wallHeight-16])beam(p,'enamel',ivory,-5,y,-length/2,17,10,length+22)
+  for(const z of [3,175,length-8])beam(p,'enamel',ivory,-4,131+roofLift/2,-z,7,196+roofLift,15)
 }
 
 function porchLight(a,p,x){
@@ -218,9 +222,9 @@ function roof(a,p,board,length){
       board(0x9e9375,u,216,35,6,8,35)
       rod(p,'iron',metal,[u,214,49],[u,222,62],2)
     }
-    const path=[[x,220,58],[x,210,58],[x,196,30],[x,22,30],[x,3,52],[x,0,62]]
+    const path=[[x,220,58],[x,210,58],[x,196,30],[x,22-roofLift,30],[x,3-roofLift,52],[x,-roofLift,62]]
     for(let i=1;i<path.length;i++)rod(p,'iron',metal,path[i-1],path[i],8)
-    for(const y of [58,164,193]){
+    for(const y of [58-roofLift,164-roofLift/2,193]){
       rod(p,'iron',0x726d56,[x,y-2,30],[x,y+2,30],9.5)
       beam(p,'iron',metal,x,y,23,4,4,10)
     }

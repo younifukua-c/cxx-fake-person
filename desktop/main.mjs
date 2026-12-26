@@ -4,12 +4,13 @@ import {join} from 'node:path'
 
 const test=process.env.PINEVEIL_TEST_ID
 const checking=/^[a-f0-9-]{36}$/.test(test||'')
+const offscreen=checking&&process.env.PINEVEIL_OFFSCREEN_TEST==='1'
 const user=(process.env.USERDOMAIN+'-'+process.env.USERNAME).replace(/[^\p{L}\d_-]/gu,'_')
 const home=checking?'E:/temp/Pineveil/Win64/check-'+test:join('E:/Pineveil/Windows',user)
 
 function failure(message){
   if(checking)console.error(message)
-  else dialog.showErrorBox('雾松庄园',message)
+  else dialog.showErrorBox('共生',message)
   app.exit(1)
 }
 
@@ -66,10 +67,16 @@ async function launch(){
   })
   const window=new BrowserWindow({
     width:1440,height:810,useContentSize:true,minWidth:800,minHeight:500,show:false,
-    backgroundColor:'#070a0c',title:'雾松庄园',
+    backgroundColor:'#070a0c',title:'共生',
     webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,
-      webSecurity:true,devTools:checking,backgroundThrottling:!checking}
+      webSecurity:true,devTools:checking,backgroundThrottling:!checking,offscreen}
   })
+  if(offscreen){
+    // A hidden native window may be capped by the OS at 1 Hz. The test
+    // compositor has its own 60 Hz clock. Never show or capture a desktop.
+    window.webContents.setFrameRate(60)
+    console.log('Test compositor',window.webContents.getFrameRate())
+  }
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   window.webContents.on('will-navigate',(event,url)=>{
     if(new URL(url).origin!==origin)event.preventDefault()

@@ -1,32 +1,42 @@
 import {icon} from '../icons.js'
+import {kitchenLayout,kitchenStations,pantryIcon} from '../core/kitchen-layout.js'
+import {bedroomItems} from '../core/bedroom-layout.js'
+import {bathFixtures,familyBasinStation} from '../core/wash-layout.js'
 import {msg} from '../languages.js'
 import {visiblePlace,placeZone,roomPoints} from '../core/interaction-range.js'
 import {sites} from '../core/grounds.js'
 import {television} from '../core/estate-layout.js'
 import {seats} from '../core/furniture.js'
-import {shelfFoot} from '../render/cup-positions.js'
+import {shelfFoot,tableFoot} from '../render/cup-positions.js'
+import {cushionPoint} from '../render/actor-contacts.js'
 import {surface} from '../core/temperature.js'
 import {height} from '../core/gait.js'
 import {feet} from '../core/room.js'
 import {W,H,clamp} from '../render/lens.js'
 import {$} from './controls.js'
+import {localized} from './localized-view.js'
 
 // Selectable marks and the art below them have distinct lifetimes. The TV
 // and radio stay in the room even when the player's gaze moves away.
 const fixtures={
+  familyBasin:familyBasinStation.icon,
+  ...Object.fromEntries(Object.entries(bathFixtures).map(([id,item])=>[id,item.icon])),
+  pantry:pantryIcon,
+  ...Object.fromEntries(Object.entries(kitchenStations).map(([id,item])=>[id,item.icon])),
+  ...Object.fromEntries(Object.entries(bedroomItems).map(([id,item])=>[id,item.icon])),
   phone:['phone','heat.phone',1263,552],tv:['screen','place.tv',...television.screen],
-  radio:['radio','place.radio',1337,514],kitchen:['pot','kitchen',685,180],
+  radio:['radio','place.radio',1337,514],kitchen:['pot','kitchen',...kitchenLayout.pot],
   cups:['cup','cup.cups',...shelfFoot(1.5)],
   ledger:['book','ledger',1151,517],rates:['list','heat.rates',1362,432],
   drawer:['drawer','drawer',1005,399],store:['crate','supplyBox',357,712],
-  exit:['door','place.front',1370,626],stove:['stove','stove',350,411],
-  map:['dining','place.table',810,298],
+  stove:['stove','stove',350,411],
+  map:['dining','place.table',...tableFoot()],
   ...Object.fromEntries(Object.entries(seats).map(([id,seat])=>[id,['chair','place.seat',...seat.pad]]))
 }
 const buildings={
   river:['drop','yard.river'],fishing:['fish','yard.fishing'],woodlot:['axe','yard.woodlot'],
-  indoor:['toilet','place.indoor'],shed:['outhouse','heat.shed'],home:['door','yard.home'],
-  garden:['sprout','heat.garden'],pen:['feather','heat.pen'],barn:['barn','heat.barn'],
+  indoor:['toilet','place.indoor'],shed:['outhouse','heat.shed'],
+  garden:['sprout','heat.garden'],
   gate:['gate','heat.gate'],well:['well','cup.well']
 }
 const objects={...fixtures,...buildings}
@@ -41,11 +51,10 @@ export function placeMenu(s,w,actions,run){
   root.hidden=true
   places.replaceChildren()
   props.replaceChildren()
-  for(const [id,[shape,label,x,y]] of Object.entries(objects)){
+  for(const [id,[shape,,x,y]] of Object.entries(objects)){
     const el=document.createElement('button')
     el.hidden=true
     el.className='placeMark'
-    el.setAttribute('aria-label',msg(label))
     el.setAttribute('aria-controls','placeMenu')
     el.setAttribute('aria-expanded','false')
     el.innerHTML=icon(shape)
@@ -66,12 +75,26 @@ export function placeMenu(s,w,actions,run){
     markers.set(id,{el,appliance,at:fixtures[id]?[x,y]:sites[id].iconAt||sites[id].at})
   }
 
+  function caption(id,mark){
+    mark.el.setAttribute('aria-label',msg(mark.ready?'heat.table':objects[id][1]))
+  }
+  localized(places,()=>{
+    for(const [id,mark] of markers)caption(id,mark)
+    if(!current)return
+    const focus=root.contains(document.activeElement)&&document.activeElement.dataset.do
+    const scroll=root.querySelector('.placeRows').scrollTop
+    signature=''
+    fill()
+    position()
+    root.querySelector('.placeRows').scrollTop=scroll
+    if(focus)root.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true})
+  })
   function setMeal(ready){
     const table=markers.get('map')
     if(!!table.ready===ready)return
     table.ready=ready
     table.el.innerHTML=icon(ready?'bowl':fixtures.map[0])
-    table.el.setAttribute('aria-label',msg(ready?'heat.table':fixtures.map[1]))
+    caption('map',table)
     table.el.classList.toggle('mealReady',ready)
   }
   function close(){
@@ -145,7 +168,10 @@ export function placeMenu(s,w,actions,run){
     close()
     run(target,row.id)
   }
-  function update(frame,free,hideStore,blocked,atEntrance){
+  let clipped
+  const hiddenByWall=id=>!!clipped?.has(id)
+  function update(frame,free,hideStore,blocked,atEntrance,hiddenPlaces){
+    clipped=hiddenPlaces
     const idle=free&&!blocked&&!hero.active&&!hero.holding&&!hero.rising
     const fHero=frame[hero.zone]
     const px=fHero.x+hero.x*fHero.scale,py=fHero.y+feet(hero)*fHero.scale
@@ -158,17 +184,19 @@ export function placeMenu(s,w,actions,run){
     for(const [id,mark] of markers){
       const {el,at,appliance}=mark
       const f=frame[placeZone(id)]
-      const x=f.x+at[0]*f.scale,y=f.y+at[1]*f.scale
+      const ownSeat=seats[id]&&hero.seat===id
+      const pin=ownSeat&&hero.seatContact&&hero.gait?.seat?cushionPoint(hero):at
+      const x=f.x+pin[0]*f.scale,y=f.y+pin[1]*f.scale
       if(appliance){
         appliance.style.left=x/W*100+'%'
         appliance.style.top=y/H*100+'%'
         appliance.style.setProperty('--size',f.scale)
       }
       mark.x=x
-      const raised=appliance?40*f.scale+17:id==='cups'?12*f.scale+radius:0
+      const raised=id==='cups'?12*f.scale+radius:0
       const minY=x>W*.38&&x<W*.59?128:96
       mark.y=clamp(y-raised,minY+radius,H-85-radius)
-      const available=idle&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
+      const available=idle&&!hiddenByWall(id)&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
         (!seats[id]||w.player.available(id))&&
         visiblePlace(hero,id)&&x>0&&x<W&&y>0&&y<H
       el.hidden=!available
@@ -176,15 +204,26 @@ export function placeMenu(s,w,actions,run){
       // Keep the marker off the keeper's face and out of other hit areas.
       // Test sight BEFORE moving the UI, so moving a dot cannot reveal a prop.
       const shift=Math.max(margin,2*radius)
+      const seat=seats[id]
+      const body=seat&&py-y<height(hero)*f.scale*.55?20*f.scale:margin
       const safe=(cx,cy)=>cx>=radius&&cx<=W-radius&&cy>=minY+radius&&cy<=H-85-radius&&
-        (Math.abs(cx-px)>=margin-1||cy<top||cy>py+radius)&&
+        (ownSeat||Math.abs(cx-px)>=body-1||cy<top||cy>py+radius)&&
         faces.every(([u,v])=>Math.hypot(cx-u,cy-v)>radius+24*fHero.scale)&&
         used.every(([u,v])=>Math.hypot(cx-u,cy-v)>=radius*2)
       const center=clamp(x,radius,W-radius),gap=radius*2+3
-      const offsets=[[0,0],[0,-gap],[0,gap],[-shift,0],[shift,0],[-shift,-gap],[shift,-gap],
+      // Keep short moves within the cushion or tabletop, never on the aisle.
+      const edge=seat?Math.min(seat.hit[0]-4,17)*f.scale:0
+      const offsets=seat?[[0,0],[-edge,0],[edge,0]]:
+        id==='map'?[[0,-12*f.scale],[58*f.scale,-16*f.scale],[-45*f.scale,-7*f.scale]]:
+        [[0,0],[0,-gap],[0,gap],[-shift,0],[shift,0],[-shift,-gap],[shift,-gap],
         [-shift,gap],[shift,gap],[-2*shift,0],[2*shift,0]]
-      const [dx,dy]=offsets.find(([u,v])=>safe(center+u,mark.y+v))||[0,0]
-      mark.x=center+dx
+      const pinned=seat||id==='map'
+      if(pinned){mark.y=y;mark.x=x}
+      const start=pinned?x:center
+      const fit=offsets.find(([u,v])=>safe(start+u,mark.y+v))
+      if(pinned&&!fit&&!ownSeat&&current!==id){el.hidden=true;continue}
+      const [dx,dy]=fit||[0,0]
+      mark.x=start+dx
       mark.y+=dy
       used.push([mark.x,mark.y])
       el.style.left=mark.x/W*100+'%'
@@ -196,6 +235,6 @@ export function placeMenu(s,w,actions,run){
     }
     return used
   }
-  return {open,close,command,back,update,setMeal,showing:()=>!!current,
+  return {open,close,command,back,update,setMeal,hiddenByWall,showing:()=>!!current,
     selected:id=>id===current,known:id=>markers.has(id),shown:id=>markers.get(id)?.el.hidden===false}
 }

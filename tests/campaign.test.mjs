@@ -20,9 +20,9 @@ const go=(seed=0,answer='admit')=>{
   decision(s,answer)
   return s
 }
-test('the threshold gates settlement and admission only pays once',()=>{
+test('a new day begins at 09:00 and admission only pays once',()=>{
   const s=estate(house(0))
-  assert.equal(dawn(s),undefined)
+  assert.deepEqual([s.day,s.minute,s.guest],[1,540,'waiting'])
   assert.deepEqual(members(s),['zhou','dad','mom'])
   assert.equal(assign(s,'gu','watch'),false)
   assert.ok(decision(s,'admit'))
@@ -30,6 +30,18 @@ test('the threshold gates settlement and admission only pays once',()=>{
   assert.equal(decision(s,'leave'),false)
   assert.equal(s.stock.cash,350)
   assert.equal(members(s).length,4)
+})
+test('an unanswered visitor departs overnight without a fee, refusal or invented discovery',()=>{
+  const s=estate(house(0))
+  const {cash}=s.stock
+  const result=dawn(s)
+  assert.deepEqual([s.day,s.guest,s.people.gu.home,s.stock.cash],[2,'leave',false,cash])
+  assert.equal(s.discoveries.includes('shut'),false)
+  assert.equal(s.discoveries.includes('ranger'),false)
+  assert.equal(result.lines.some(r=>r.id==='gu'),false)
+  assert.equal(decision(s,'admit'),false)
+  dawn(s)
+  assert.equal(s.journal.filter(r=>r.kind==='leave').length,1)
 })
 test('plots and skills gate the roster, well supplies garden before daybreak',()=>{
   const s=go(1,'refuse')
@@ -81,9 +93,11 @@ test('one expedition per site, isolated or unfit companions cannot join, guards 
   assert.equal(assign(s,'zhou','isolate'),false)
   assert.equal(tripIssue(s,'pine','chop',['gu'],'assist'),'absent')
   assert.equal(travel(s,...args,'steady').amount.wood,7)
-  assert.equal(s.minute,1367)
+  assert.equal(s.minute,660)
   assert.equal(travel(s,...args,'steady'),undefined)
   assert.equal(s.stock.wood,12)
+  advance(s,707)
+  assert.equal(s.minute,1367)
   assert.equal(tripIssue(s,'lake','hunt',['dad'],'assist'),'late')
   dawn(s);s.stock.ammo=0
   assert.equal(tripIssue(s,'lake','hunt',['dad'],'assist'),'ammo')
@@ -103,7 +117,7 @@ test('fieldwork only awards completed actions, never twice or on the wrong route
   s.minute=420
   const crew=['zhou']
   assert.equal(practice(s,{crew:['mom'],region:'pine',task:'chop'}),null)
-  assert.equal(practice(s,{crew,region:'lake',task:'chop'}),null)
+  assert.equal(practice(s,{crew,region:'lake',task:'invalid'}),null)
   for(const [region,task] of [['pine','chop'],['lake','hunt'],['ford','search']]){
     const trial=practice(s,{region,task,crew})
     assert.equal(trial.reward(),undefined)

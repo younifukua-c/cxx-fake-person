@@ -591,6 +591,7 @@
   "visits": [
     {
       "location": "grainStore",
+      "site": "barn",
       "time": "21:36",
       "opening": "hayHello",
       "topics": [
@@ -605,6 +606,7 @@
     },
     {
       "location": "washroom",
+      "site": "indoor",
       "time": "22:08",
       "opening": "washHello",
       "topics": [

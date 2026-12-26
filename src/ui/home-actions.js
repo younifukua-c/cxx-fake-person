@@ -1,0 +1,125 @@
+import {gearHeight} from '../core/coat-hooks.js'
+import {handleGear,takeHomeItem} from '../core/home-gear.js'
+import {shelfItems} from '../core/house-items.js'
+import {wildflowers,flowerState} from '../core/wildflowers.js'
+import {pullPlant} from '../core/foot-plants.js'
+import {onEstate} from '../core/property-space.js'
+import {areas} from '../core/grounds.js'
+import {depth} from '../core/country-space.js'
+import {feet} from '../core/walk-plane.js'
+import {fixtureAt,fixtureAction,useFixture} from '../core/farm-fixtures.js'
+import {toast,m} from './paper.js'
+import {msg} from '../languages.js'
+
+const vertical=Math.sqrt(1-depth*depth)
+const slots={KeyF:'flashlight',KeyU:'umbrella',KeyY:'raincoat'}
+const names={flashlight:'手电筒',raincoat:'雨衣',umbrella:'雨伞'}
+export const gearName=id=>m('gear.'+id,names[id])
+const blooms={daisy:'雏菊',flax:'亚麻花',buttercup:'毛茛'}
+
+export function homeTarget(state,fixtures,frame,u,v){
+  if(!frame.hall||!state)return
+  const f=frame.hall,x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
+  let hit,best=1
+  function match(a,b,rx,ry,item){
+    const d=((x-a)/rx)**2+((y-b)/ry)**2
+    if(d>=best)return
+    best=d
+    hit=item
+  }
+  for(const item of Object.values(state.gear??{})){
+    if(item.held||item.carrier||item.storedIn)continue
+    const [a,b]=onEstate(item.zone,item.x,item.y)
+    const h=gearHeight(item.id,item.hanging)
+    const small=item.id==='flashlight'
+    match(a,b-vertical*h,small?17:25,item.hanging?(small?23:56):19,
+      {...item,hint:m('pickUp','拿起')+gearName(item.id)})
+  }
+  for(const id of shelfItems){
+    const item=state.houseItems?.[id]
+    if(!item?.zone||item.carrier)continue
+    const [a,b]=onEstate(item.zone,item.x,feet(item))
+    match(a,b-5,21,17,{...item,id,kind:'loose',height:6,hint:msg('house.take').replace('{item}',msg('house.'+id))})
+  }
+  for(const flower of wildflowers){
+    if(flowerState(state,flower.id)!=='fresh')continue
+    const [a,b]=onEstate('yard',flower.x,flower.y)
+    match(a,b-vertical*flower.height*.86,23,19,
+      {...flower,kind:'flower',zone:'yard',bloom:flower.kind,hint:m('pluck','采摘')+m('bloom.'+flower.kind,blooms[flower.kind])})
+  }
+  for(const lamp of fixtures??[]){
+    if(lamp.hidden&&!lamp.switchAt)continue
+    const hint=lamp.candle?(lamp.on?m('blow','吹灭蜡烛'):m('light','点燃蜡烛')):(lamp.on?m('switchOff','关灯'):m('switchOn','开灯'))
+    if(!lamp.hidden)match(lamp.u,lamp.v,21,23,{...lamp,hint})
+    if(lamp.switchAt)match(...lamp.switchAt,15,18,{...lamp,hint})
+  }
+  if(hit||!frame.yard)return hit
+  const yard=frame.yard
+  const fixture=fixtureAt((u-yard.x)/yard.scale,(v-yard.y)/yard.scale)
+  if(fixture){
+    const action=fixtureAction(state,fixture)
+    return {...fixture,fixture,action,hint:m('farm.'+action)}
+  }
+}
+export function homeActions(s,actor,life,props,visit,save){
+  const p=actor.person
+  function approach(item){
+    if(p.active||p.transfer)return
+    life.menu.close()
+    visit.showActions(false)
+    props.cancel()
+    life.cross(item.zone,()=>{
+      const h=item.height??gearHeight(item.id,item.hanging)
+      const angle=Math.atan2((item.y-p.y)/depth,item.x-p.x)
+      const stand=item.fixture?item.stand:item.hanging?[item.x-43,item.y+23]:item.kind==='light'?(item.stand??[item.x,item.y]):
+        [item.x-55*Math.cos(angle),item.y-depth*55*Math.sin(angle)]
+      const goal=areas[item.zone].nearest(stand)
+      actor.go(goal,()=>{
+        actor.face(item)
+        if(actor.perform('handleItem',item.fixture?1.42:h<55?1.04:.7,finish)===false)return
+        if(item.fixture&&['rinse','scoop','pour','stack','openValve','shutValve'].includes(item.action))p.active.farmFixture=item.id
+        p.active.homeReach={x:item.x,y:item.tap?.[1]??feet(item),h:Math.min(h,197)}
+        if(p.active.farmFixture&&item.kind!=='logs')p.active.homeReach.moving=true
+        if(item.candle&&!item.on&&p.houseCarry==='lighter')p.active.ignite=true
+      })
+      let finished=false
+      function finish(){
+        if(finished)return
+        finished=true
+        if(item.fixture){
+          const result=useFixture(s,p,item.fixture,item.action)
+          if(['washed','lifted','returned','scooped','flowing','stopped'].includes(result))save()
+          return toast(m('farm.'+result))
+        }
+        const plant=item.kind==='grass'||item.kind==='flower'
+        if(!(plant?pullPlant(s,p,item.id):takeHomeItem(s,p,item)))return toast(m('reach','够不到，或手上还拿着东西'))
+        save()
+        if(item.kind==='loose')return toast(msg('house.inHand').replace('{item}',msg('house.'+item.id)))
+        if(item.kind==='grass')return toast(msg('field.pulled')+item.species)
+        if(item.kind==='flower')return toast(m('plucked','摘下了')+m('bloom.'+item.bloom,item.species??blooms[item.bloom]))
+        if(item.kind==='light'){
+          const lit=s.life.switches[item.id]
+          return toast(item.candle?(lit?m('lit','点燃了蜡烛'):m('extinguished','吹灭了蜡烛')):(lit?m('lightOn','灯已打开'):m('lightOff','灯已关闭')))
+        }
+        const key=Object.keys(slots).find(k=>slots[k]===item.id).slice(-1)
+        const hint=item.id==='flashlight'?msg('house.torchKeys'):m('useKeys','{key} 使用 · Shift + {key} 放下').replaceAll('{key}',key)
+        toast(m('pickUp','拿起')+gearName(item.id)+' · '+hint)
+      }
+    })
+  }
+  function use(code,drop){
+    const id=slots[code]
+    if(!id||!life.free()||p.active||life.work.current()||life.menu.showing())return
+    const item=s.life.gear?.[id]
+    if(item?.storedIn)return toast(msg('bedroom.keptIn').replace('{gear}',gearName(id))
+      .replace('{place}',msg('bedroom.'+item.storedIn)))
+    if(!item?.held)return toast((item?.hanging?m('getRack','先从玄关挂架拿起{gear}'):m('findGear','要先找回{gear}')).replace('{gear}',gearName(id)))
+    const area=areas[p.zone]
+    const ground=drop&&area.nearest([p.x+50*Math.cos(p.heading+.72),p.y+depth*50*Math.sin(p.heading+.72)])
+    if(!handleGear(s.life,p,id,drop,ground))return toast(id==='umbrella'&&p.zone==='hall'?m('outside','出门再撑伞'):m('free','先腾出手来'))
+    save()
+    const action=drop?m('dropGear','放下'):item.on?m('on.'+id,id==='raincoat'?'穿上':'打开'):m('off.'+id,id==='raincoat'?'脱下':'收起')
+    toast(action+gearName(id))
+  }
+  return {approach,use}
+}

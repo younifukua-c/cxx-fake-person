@@ -7,9 +7,10 @@ import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {feet,level,standingPoint,stops,target} from '../src/core/room.js'
 import {seats} from '../src/core/furniture.js'
 import {depth,height} from '../src/core/gait.js'
-import {sites,siteAt,yard} from '../src/core/grounds.js'
+import {sites,siteAt,yard,door} from '../src/core/grounds.js'
 import {onEstate,groundPoint} from '../src/core/property-space.js'
-import {manorCamera} from '../src/render/manor-camera.js'
+import {manorCamera,minEstateScale} from '../src/render/manor-camera.js'
+import {W,H} from '../src/render/lens.js'
 import {hayBarn,television,bathroomEntry} from '../src/core/estate-layout.js'
 
 test('短距离步行与转身保留手动取景，走出画面才平移，过门不改倍率',()=>{
@@ -24,7 +25,7 @@ test('短距离步行与转身保留手动取景，走出画面才平移，过�
     lens.step(1/60)
   }
   assert.deepEqual(lens.frame().hall,before)
-  p.x=1410
+  p.x=(W*.82-before.x)/before.scale
   lens.step(1/60)
   assert.ok(before.x>lens.frame().hall.x&&before.x-lens.frame().hall.x<20)
   p.walking=false;lens.step(.1)
@@ -32,10 +33,14 @@ test('短距离步行与转身保留手动取景，走出画面才平移，过�
   const panned=lens.frame().hall
   p.walking=true;lens.step(1/60)
   assert.ok(lens.frame().hall.x>panned.x&&lens.frame().hall.x-panned.x<20)
+  ;[p.x,p.y]=door.hall
   lens.homestead()
   const wide=lens.frame().hall
+  assert.equal(wide.scale,1.56)
+  assert.ok(Math.abs(wide.x+p.x*wide.scale-W*.52)<1e-8)
+  assert.ok(Math.abs(wide.y+(p.y-72)*wide.scale-H*.59)<1e-8)
   p.walking=false;lens.step(.1)
-  Object.assign(p,{zone:'yard',x:431,y:385,walking:true})
+  Object.assign(p,{zone:'yard',x:door.yard[0],y:door.yard[1],walking:true})
   lens.step(.05)
   assert.deepEqual(lens.frame().hall,wide)
   p.x+=1300
@@ -59,9 +64,15 @@ test('电视、卫生间和谷仓均能从画面命中，电视不占操作位�
   lens.connect({x:1020,y:674,zone:'hall'})
   lens.homestead()
   const f=lens.frame()
-  for(const y of [-48,0,150]){
-    const point=onEstate('yard',hayBarn.x,y).map(v=>v*f.scale)
-    const hit=groundPoint(f,...point)
+  lens.zoom(minEstateScale/f.scale,0,0)
+  const [east,north]=onEstate('yard',...sites.barn.iconAt)
+  lens.pan(W/2-f.hall.x-east*minEstateScale,H/2-f.hall.y-north*minEstateScale)
+  const view=lens.frame().hall
+  for(const offset of [-241,-193,-43]){
+    const [x,y]=onEstate('yard',hayBarn.x,hayBarn.y+offset)
+    const point=[x*view.scale+view.x,y*view.scale+view.y]
+    assert.ok(point[0]>0&&point[0]<W&&point[1]>0&&point[1]<H)
+    const hit=groundPoint(lens.frame(),...point)
     assert.equal(hit.zone,'yard')
     assert.equal(siteAt(hit.zone,...hit.local),'barn')
   }
@@ -70,7 +81,7 @@ test('电视、卫生间和谷仓均能从画面命中，电视不占操作位�
     assert.equal(siteAt('yard',...site.iconAt),id)
     assert.deepEqual(yard.route(sites.home.at,site.at).at(-1),site.at)
   }
-  assert.ok(!yard.walkable([hayBarn.x,hayBarn.y]))
+  assert.ok(yard.walkable([hayBarn.x,hayBarn.y]))
   const p=human('gu',{start:sites.barn.at},[]).person
   assert.ok(hayBarn.clearance>1.2*height({...p,zone:'yard'}))
 })

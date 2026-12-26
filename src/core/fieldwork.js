@@ -1,11 +1,11 @@
 import {draw} from './random.js'
-import {places} from './provisions.js'
+import {places,pursuits} from './provisions.js'
 
-// Optional hands-on work is possible when the keeper visits a site's specialty.
+// The area's specialty affects its yield, not who can do the work.
 // Inputs are normalized positions. The browser supplies no resource quantities.
 export function practice(s,plan){
-  if(!plan.crew.includes('zhou')||places[plan.region]?.best!==plan.task)return null
-  const {task}=plan
+  const {region,task}=plan
+  if(!plan.crew.includes('zhou')||!Object.hasOwn(places,region)||!Object.hasOwn(pursuits,task))return null
   const {day,seed}=s
   const roll=(key,i)=>draw(seed,day,'fieldwork',task,key,i)
   const rounds=task==='chop'?3:task==='hunt'?1:2
@@ -36,5 +36,5 @@ export function practice(s,plan){
     }
     return found
   }
-  return {day,seed,task,rounds,spread,taps,target,mark,reward}
+  return {day,seed,region,task,rounds,spread,taps,target,mark,reward}
 }

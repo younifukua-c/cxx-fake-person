@@ -2,6 +2,7 @@ import {handleWater,heldCup,strokesLeft,besideCup,pumpCost,waterBlock,hydrated} 
 import {endTalk} from '../core/small-talk.js'
 import {perception} from '../core/senses.js'
 import {samePlace} from '../core/grounds.js'
+import {inReach} from '../core/interaction-range.js'
 import {W,H} from '../render/lens.js'
 import {tableFoot} from '../render/cup-positions.js'
 import {msg} from '../languages.js'
@@ -19,15 +20,9 @@ export function waterUI(s,w,hooks,reach,move){
   tray.id='cupTray'
   tray.hidden=true
   $('#lifeHud').append(tray)
-  const access=document.createElement('div')
-  access.id='waterAccess'
-  access.innerHTML=btn('life-cup-quick','')+btn('life-cup-pump',icon('well')+t('wellShort'))
-  access.lastElementChild.title=t('pump')
-  $('#lifeHud').append(access)
   const markers=new Map()
   let expanded=false,picked='',last=''
   const held=()=>heldCup(s,p)
-  const quick=c=>c?.dirty&&c.user!==p.id?'wash':c?.ml?'drink':'quench'
   function options(place){
     const c=held(),ready=cups.filter(k=>k.place==='kitchen').length
     const stock=t('water')+' × '+s.stock.water
@@ -51,8 +46,7 @@ export function waterUI(s,w,hooks,reach,move){
   }
   function amount(c){return c.ml?c.ml+' ml':t(c.dirty?'used':'emptyCup')}
   function command(key){
-    if(key==='quick')key=quick(held())
-    if(key==='toggle'){expanded=!expanded;return}
+    if(key==='toggle'||key==='show'){expanded=key==='show'||!expanded;return}
     if(key.startsWith('show-')){
       picked=key.slice(5)
       return
@@ -87,25 +81,17 @@ export function waterUI(s,w,hooks,reach,move){
   function update(frame,blocked,marks){
     const c=held()
     const busy=blocked||!!waterBlock(p)
-    access.hidden=busy
-    const shortcut=access.firstElementChild,action=quick(c)
-    if(shortcut.dataset.action!==action){
-      shortcut.dataset.action=action
-      shortcut.innerHTML=icon('cup')+t(action==='quench'?'kitchenShort':action==='wash'?'washShort':'drink')
-      shortcut.title=t(action)
-    }
-    shortcut.disabled=!!busy
-    access.lastElementChild.disabled=!!busy||!!c
     if(!c||busy)expanded=false
     tray.hidden=!c||busy
     if(c){
       const dirty=c.dirty&&c.user!==p.id
-      const state=[c.id,c.ml,dirty,expanded,!!busy,c.dirty].join()
+      const sink=expanded&&inReach(p,'cups'),table=expanded&&inReach(p,'map')
+      const state=[c.id,c.ml,dirty,expanded,!!busy,c.dirty,sink,table].join()
       if(last!==state){
         const item=(id,shape)=>btn('life-cup-'+id,icon(shape)+t(id))
         tray.innerHTML=(expanded?'<div class="cupChoices">'+
-          (dirty?'':c.ml?item('drink','drop'):item('fill','drop'))+item('table','cup')+
-          item('wash','soap')+item('floor','hand')+'</div>':'')+
+          (dirty?'':c.ml?item('drink','drop'):sink?item('fill','drop'):'')+
+          (table?item('table','cup'):'')+(sink?item('wash','soap'):'')+item('floor','hand')+'</div>':'')+
           btn('life-cup-toggle',icon('cup')+(dirty?t('soiled'):amount(c))+' <i></i>')
         const b=tray.lastElementChild
         b.setAttribute('aria-expanded',String(expanded))

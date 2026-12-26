@@ -2,39 +2,51 @@ import {titleScreen} from './title.js'
 import {night} from '../core/catalog.js'
 import {prepareAudio} from '../ambience.js'
 import {picture} from '../render/illustration.js'
-import {msg,loadLanguage} from '../languages.js'
+import {preloadEstate} from '../render/lodge-style.js'
+import {msg} from '../languages.js'
+import {applyLanguage,restorePreferences} from './display-settings.js'
+import {threshold} from './threshold.js'
 import {$} from './controls.js'
 import {mountOverlay} from './overlay.js'
 
 export const newSeed=()=>Math.floor(Math.random()*1e9)
 export async function gameStart(query,stage){
+  const muted=restorePreferences()
+  const entry=threshold()
   let seed=/^\d{1,9}$/.test(query.searchParams.get('seed'))?Number(query.searchParams.get('seed')):newSeed()
-  document.documentElement.lang=await loadLanguage(query.searchParams.get('lang'))
-  document.title=msg('title')
-  mountOverlay(Object.keys(night.cast))
+  await applyLanguage(query)
   prepareAudio()
   const classic=query.searchParams.has('seed')&&!query.searchParams.has('campaign')
-  const start=classic||query.searchParams.has('new')?{}:await titleScreen()
+  // Use time on the title for the shared portraits and outfits. Starting a
+  // story still owns the renderer, the save and the first simulation tick.
+  if(!classic&&query.searchParams.get('style')!=='woodcut'){
+    const hint=document.createElement('link')
+    hint.rel='modulepreload'
+    hint.href='/src/render/estate-view.js'
+    hint.fetchPriority='low'
+    document.head.append(hint)
+    if(!query.searchParams.has('new')){
+      import('../render/cast.js').then(m=>m.preloadCast()).catch(()=>{})
+      preloadEstate().catch(()=>{})
+    }
+  }
+  const start=classic||query.searchParams.has('new')?{muted}:await titleScreen(muted)
+  query.search=location.search
+  mountOverlay(Object.keys(night.cast))
   if(query.searchParams.has('new')){query.searchParams.delete('new');history.replaceState(null,'',query)}
   if(start.save)seed=start.save.estate.seed
   else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
-  // Announce actual stages, including cold starts from a saved game.
-  const loading=document.createElement('p')
-  loading.className='estateLoading'
-  loading.setAttribute('role','status')
-  const openingPanel=$('#cover').hidden?$('#opening'):$('.coverPanel')
-  openingPanel.append(loading)
-  function loadingStep(id){
-    loading.textContent=msg('loading.'+id)
-  }
+  const loadingStep=entry.loading(!start.save&&!classic)
   loadingStep('cast')
-  const draw=await picture(stage,!classic)
-  async function ready(people){
-    loadingStep('estate')
-    await draw.prepare(people,loadingStep)
-    loading.remove()
-    $('#cover').hidden=true
-    $('#opening').hidden=true
+  if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  const draw=await picture(stage,!classic).catch(entry.failure)
+  async function ready(people,paint){
+    try{
+      loadingStep('estate')
+      await draw.prepare(people,loadingStep)
+      paint()
+      await entry.reveal()
+    }catch(error){entry.failure(error)}
   }
   return {classic,start,seed,draw,ready}
 }

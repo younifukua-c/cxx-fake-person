@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {country,depth} from '../src/core/country-space.js'
 import {yard} from '../src/core/grounds.js'
+import {ironEntry,perimeter} from '../src/core/property-line.js'
+import {survey as surveyPoint} from './ground-input.mjs'
 import {W,H} from '../src/render/lens.js'
+import {minEstateScale} from '../src/render/manor-camera.js'
 import {instrumentMaterials,recordMaterials} from './estate-materials.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/EstateReach'
@@ -39,19 +42,16 @@ try{
       room.homestead()
       room.zoom(k/room.frame().scale,0,0)
       const f=room.frame().yard
-      room.pan(w/2-f.x-x*k,h/2-f.y-y*k)
+      room.pan(w/2-f.x-x*f.scale,h/2-f.y-y*f.scale)
     },[x,y,scale,W,H])
   }
-  await p.keyboard.press('Home')
-  await p.waitForTimeout(350)
-  const f=await p.evaluate(()=>survey.room.frame().hall)
-  await p.mouse.dblclick(f.x+1870*f.scale,f.y+925*f.scale)
+  await p.mouse.dblclick(...await surveyPoint(p,'hall',[1870,925]))
   await p.mouse.move(12,326)
   await p.waitForFunction(()=>survey.player().zone==='yard'&&!survey.player().walking,null,{timeout:60000})
   await p.evaluate(()=>survey.day())
-  for(const [name,x,y,k] of [['wall',202,316,.27],['west',-1110,-352,.82],
-    ['gate',1232,555,1.15],['fork',1550,1550,.73]]){
-    await frame(x,y,k)
+  for(const [name,x,y] of [['wall',...perimeter[1]],['west',...perimeter[3]],
+    ['gate',ironEntry.x,ironEntry.y],['fork',1550,1550]]){
+    await frame(x,y,minEstateScale)
     await shot(name)
   }
   // Sample a distant saved position without spending the game day in transit.
@@ -59,11 +59,11 @@ try{
   for(const [name,dx,dz] of [['north',0,-1],['westwood',-1,0],['south',0,1],['east',1,0]]){
     const [x,y]=yard.nearest([country.x+dx*314000,country.y+dz*314000*depth])
     await p.evaluate(([x,y])=>Object.assign(survey.player(),{x,y,gait:null})&&true,[x,y])
-    await frame(x,y,.93)
+    await frame(x,y,minEstateScale)
     await shot(name)
     const goal=yard.nearest([x+410,y+62])
     const start=await p.evaluate(()=>survey.player().pace)
-    await p.mouse.dblclick(W/2+(goal[0]-x)*.93,H/2+(goal[1]-y)*.93)
+    await p.mouse.dblclick(W/2+(goal[0]-x)*minEstateScale,H/2+(goal[1]-y)*minEstateScale)
     await p.waitForFunction(start=>survey.player().pace>start+75,start,{timeout:15000})
     await p.waitForFunction(()=>!survey.player().walking,null,{timeout:24000})
     const at=await p.evaluate(()=>[survey.player().x,survey.player().y])

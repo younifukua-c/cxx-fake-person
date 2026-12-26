@@ -2,6 +2,7 @@ import {snapshot,film,canFilm} from './camera-media.js'
 import {camText as t,dayText,lengthText,cameraRoll} from './camera-roll.js'
 import {time,toast} from './paper.js'
 import {msg} from '../languages.js'
+import {localized} from './localized-view.js'
 
 const glyph={
   photo:'M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
@@ -11,18 +12,16 @@ const glyph={
   video:'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0'
 }
 const keys={open:'G',photo:'F',video:'X',light:'H'}
-const hint=id=>t(id)+(keys[id]?'  ['+keys[id]+']':'')
-const button=id=>`<button data-cam="${id}" aria-label="${t(id)}" title="${hint(id)}">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[id]}"/></svg><span>${t(id)}</span></button>`
+const button=id=>`<button data-cam="${id}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[id]}"/></svg><span></span></button>`
 
 // The live screen is a view of the final game canvas. Its overlays, device
 // controls and clock are never drawn back into the source being recorded.
 export function handCamera(stage,occupied=()=>false){
   const root=document.createElement('section')
   root.id='fieldCamera'
-  root.setAttribute('aria-label',t('open'))
   root.innerHTML=`<canvas class="casework" aria-hidden="true"></canvas>
-    <button data-cam="open" title="${hint('open')}" aria-label="${t('open')}" aria-expanded="false"></button>
+    <button data-cam="open" aria-expanded="false"></button>
     <div class="camBack" hidden>
       <div class="camReadout"><span></span><b class="camClock"></b><i></i></div>
       <div class="camScreen"><canvas width="448" height="252"></canvas>
@@ -30,7 +29,7 @@ export function handCamera(stage,occupied=()=>false){
       </div>
       ${['photo','video','light','roll','close'].map(button).join('')}
     </div>
-    <button class="camMeter" data-cam="stop" title="${t('stop')}" hidden></button>`
+    <button class="camMeter" data-cam="stop" hidden></button>`
   document.querySelector('#game').append(root)
   const roll=cameraRoll()
   const find=selector=>root.querySelector(selector)
@@ -46,15 +45,29 @@ export function handCamera(stage,occupied=()=>false){
     stop()
     if(recording||shooting)return new Promise(resolve=>idle.push(resolve))
   }
+  function caption(id){
+    const el=control(id)
+    const label=t(id==='video'&&recording?'stop':id)
+    el.setAttribute('aria-label',label)
+    el.title=id==='open'&&root.hasAttribute('data-busy')?msg('cup.hands'):label+(keys[id]?'  ['+keys[id]+']':'')
+    const span=el.querySelector('span')
+    if(span)span.textContent=label
+  }
+  localized(root,()=>{
+    root.setAttribute('aria-label',t('open'))
+    screen.title=t('turn')
+    for(const button of root.querySelectorAll('[data-cam]'))caption(button.dataset.cam)
+    if(metadata)day.textContent=dayText(metadata.day)
+    const output=find('output')
+    if(!output.hidden&&output.dataset.notice)output.textContent=t(output.dataset.notice)
+  })
   function updateButtons(){
     if(!recording&&!shooting)for(const resolve of idle.splice(0))resolve()
     root.classList.toggle('lit',lit)
     root.classList.toggle('recording',!!recording)
     control('light').setAttribute('aria-pressed',String(lit))
     control('video').setAttribute('aria-pressed',String(!!recording))
-    control('video').title=recording?t('stop')+'  [X]':hint('video')
-    control('video').setAttribute('aria-label',recording?t('stop'):t('video'))
-    control('video').querySelector('span').textContent=recording?t('stop'):t('video')
+    caption('video')
     control('video').disabled=saving
     control('photo').disabled=shooting
     control('roll').disabled=!!recording||saving||shooting
@@ -82,7 +95,6 @@ export function handCamera(stage,occupied=()=>false){
   // Hold the display and drag to examine the lens or top deck. The buttons
   // return to the same projection when the spring-loaded view settles.
   let hand=null
-  screen.title=t('turn')
   screen.onpointerdown=e=>{
     if(e.button||!model)return
     hand={x:e.clientX,y:e.clientY,width:root.clientWidth}
@@ -102,11 +114,12 @@ export function handCamera(stage,occupied=()=>false){
     model?.(rotation)
   }
   let hideNotice
-  function notice(text){
-    if(!open){toast(text);return}
+  function notice(id){
+    if(!open){toast(t(id));return}
     const label=find('output')
     clearTimeout(hideNotice)
-    label.hidden=false;label.textContent=text
+    label.dataset.notice=id
+    label.hidden=false;label.textContent=t(id)
     hideNotice=setTimeout(()=>{label.hidden=true},1750)
   }
   import('../render/field-camera.js').then(({fieldCamera})=>{
@@ -123,7 +136,7 @@ export function handCamera(stage,occupied=()=>false){
   function done(ok){
     recording=null;saving=false
     updateButtons()
-    notice(t(ok?'recorded':'error'))
+    notice(ok?'recorded':'error')
   }
   function fold(){
     if(open)reveal(false)
@@ -151,7 +164,7 @@ export function handCamera(stage,occupied=()=>false){
     if(action==='photo'&&!shooting){
       shooting=true;updateButtons()
       screen.animate([{filter:'brightness(3.2)'},{filter:'brightness(1)'}],{duration:215})
-      try{await snapshot(stage,meta);notice(t('saved'))}
+      try{await snapshot(stage,meta);notice('saved')}
       catch{toast(t('error'))}
       finally{shooting=false;updateButtons()}
     }
@@ -177,7 +190,7 @@ export function handCamera(stage,occupied=()=>false){
     const busy=occupied()
     if(root.hasAttribute('data-busy')!==busy){
       root.toggleAttribute('data-busy',busy)
-      control('open').title=busy?msg('cup.hands'):hint('open')
+      caption('open')
       control('open').setAttribute('aria-disabled',String(busy))
     }
     if((busy||ended)&&recording)stop()

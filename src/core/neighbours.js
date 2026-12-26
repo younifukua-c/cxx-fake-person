@@ -3,7 +3,7 @@ import {draw} from './random.js'
 import {canPay,change,clamp} from './provisions.js'
 import {adjust} from './relationships.js'
 import {remember} from './recollections.js'
-import {sites} from './grounds.js'
+import {barnStops} from './barn-space.js'
 import {stops} from './room.js'
 
 export const village=new Map(villagers.map(p=>[p.id,p]))
@@ -62,7 +62,7 @@ export function answerCall(s,p,id,accept){
 export function parcelAction(s,p){
   const id=s.life.parcel,row=s.life.calls?.[id]
   if(!row||s.ending||p.zone!=='yard'||p.walking||p.private||p.absent||p.active||p.holding||p.serving||
-     Math.hypot(p.x-sites.barn.at[0],p.y-sites.barn.at[1])>36)return ''
+     p.feedCarry||p.cupId||p.onLoft||Math.hypot(p.x-barnStops.parcel.at[0],p.y-barnStops.parcel.at[1])>36)return ''
   const status=statusOf(s,id)
   if(status==='arrived')return 'collect'
   if(status!=='promised'||s.life.plan.sent)return 'transit'

@@ -20,8 +20,10 @@ function inspect(scene,nodes){
       const maps={}
       for(const channel of channels){
         const texture=m[channel]
-        if(texture)maps[channel]=texture.image?.src?.split('/').at(-1)?.slice(0,80)||
-          (texture.image?'generated':'loading')
+        if(texture){
+          const file=texture.image?.src||texture.name
+          maps[channel]=texture.image?.width?file?.split('/').at(-1)?.slice(0,80)||'generated':'loading'
+        }
       }
       const type=Object.keys(maps).length?'textured':m.vertexColors?'vertex':
         m.transparent||m.isMeshBasicMaterial?'unlitOrTransparent':'solid'

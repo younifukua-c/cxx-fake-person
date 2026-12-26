@@ -1,8 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
 import * as T from 'three'
-import {primeEstate} from '../src/render/estate-warmup.js'
 import {meshBuffer} from '../src/render/mesh-buffer.js'
+
+registerHooks({resolve:(id,context,next)=>next(id==='/three/three.module.js'?'three':id,context)})
+const {primeEstate,primeRoute}=await import('../src/render/estate-warmup.js')
+
+test('谷仓和河岸在载入阶段预热，异常退出也不改动游戏镜头或后续视口',()=>{
+  const camera=new T.OrthographicCamera(0,2696,0,-1516,1,11000)
+  const scene=new T.Scene(),leaves=new T.Mesh(),cow=new T.SkinnedMesh()
+  leaves.customDepthMaterial=new T.MeshDepthMaterial()
+  leaves.castShadow=cow.castShadow=true
+  scene.add(leaves,cow)
+  const projection=camera.projectionMatrix.clone(),calls=[]
+  const renderer={
+    setViewport(...args){calls.push(args)},
+    render(scene,view){
+      assert.ok(view.left<0&&view.right>12854&&view.bottom< -1534)
+      assert.notEqual(view,camera)
+      assert.ok(!leaves.frustumCulled&&!cow.frustumCulled)
+      throw Error('interrupted')
+    }
+  }
+  assert.throws(()=>primeRoute(renderer,scene,camera,{width:7680,height:4320}),/interrupted/)
+  assert.ok(leaves.frustumCulled&&cow.frustumCulled)
+  assert.deepEqual(camera.projectionMatrix,projection)
+  assert.deepEqual(calls,[[0,0,640,180],[0,0,7680,4320]])
+})
 
 test('头模、遮蔽图和地形的解码保留每个字节',()=>{
   for(const original of [new Int16Array([-32577,2871,32767]),new Float32Array([.25,-3.8,1e3]),

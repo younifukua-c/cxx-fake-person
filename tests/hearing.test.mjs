@@ -5,6 +5,7 @@ import {estate} from '../src/core/estate.js'
 import {initLife,ring,advanceLife} from '../src/core/daily-life.js'
 import {atEar,listening} from '../src/core/hearing.js'
 import {gate,sites} from '../src/core/grounds.js'
+import {bathroom} from '../src/core/wash-layout.js'
 import {sound} from '../src/core/recollections.js'
 import {perception} from '../src/core/senses.js'
 import {stepMix} from '../src/household-audio.js'
@@ -73,13 +74,17 @@ test('foot strikes, quiet cleaning and a change of task follow the live routine'
 })
 test('water is local to the fixture and old one-off cues do not replay',()=>{
   const {s,w,me,mom,collect}=start()
-  const [x,y]=sites.indoor.at
+  const [x,y]=bathroom.basin.origin
+  Object.assign(me,{x:1214,y:526,zone:'hall'})
   Object.assign(mom,{private:true,x,y})
   const active={id:mom.id,mode:'wash',started:s.minute,until:s.minute+1}
   s.life.plan.indoor=active
   const water=collect(0)
   assert.ok(water.some(e=>e.type==='tap'&&!e.own&&e.x===x&&e.y===y))
   assert.ok(!water.some(e=>e.type==='cut'))
+  active.mode='full'
+  const [tx,ty]=bathroom.tub.origin
+  assert.ok(collect(.5).some(e=>e.type==='tap'&&e.x===tx&&e.y===ty))
   s.life.plan.indoor=null
   sound(s,w,'flush',{x,y,zone:'hall'},'冲水声',mom.id)
   const flushed=collect(1)

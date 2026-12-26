@@ -1,6 +1,7 @@
 import rules from '../stories/survival.json' with {type:'json'}
 import {qualified} from './skills.js'
 import {draw} from './random.js'
+import {digest,exertBody,nightNeeds} from './body-needs.js'
 
 export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
 export const members=s=>Object.keys(s.people).filter(id=>s.people[id].alive&&s.people[id].home)
@@ -8,7 +9,10 @@ export const clamp=n=>Math.min(100,Math.max(0,n))
 export const energyReserve=1
 // Voluntary effort always leaves enough energy to stop and recover.
 export function spendEnergy(p,cost){
-  if(p.alive!==false&&p.energy>0)p.energy=clamp(Math.max(energyReserve,p.energy-cost))
+  if(p.alive!==false&&p.energy>0){
+    exertBody(p,cost)
+    p.energy=clamp(Math.max(energyReserve,p.energy-cost))
+  }
 }
 export function checkExhaustion(p){
   if(p.alive&&p.energy<=0){
@@ -43,6 +47,7 @@ export function feed(s,id,key){
   if(s.ending||!item||!members(s).includes(id)||s.stock[key]<1||p[item[0]]>=100)return false
   s.stock[key]--
   p[item[0]]=clamp(p[item[0]]+item[1])
+  digest(p,key,item[1])
   return true
 }
 export function prepareTrader(s){
@@ -111,6 +116,7 @@ export function overnight(s){
       if(p.water<91)feed(s,id,'water')
     }
     drain(p,rest?-68:p.job==='watch'?22:14,32,39)
+    if(p.alive)nightNeeds(p,rest)
     if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)
     if(!p.alive)lines.push({id,starved:true})
     if(p.energy<18&&p.job!=='isolate')p.job='rest'

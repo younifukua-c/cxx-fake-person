@@ -3,6 +3,9 @@ import {country,cellSize,depth,fork,survey,woodland} from './country-space.js'
 
 const {x,y,radius}=country
 const {west,east,north,south}=survey
+// The previous woodland was closer to the house. A save made on that
+// strip belongs outside the fence even if the new cart road is nearer.
+const formerSurvey={west:-1710,north:-966,south:2290}
 const outer=plan([[x-radius,y-radius*depth],[x+radius,y-radius*depth],
   [x+radius,y+radius*depth],[x-radius,y+radius*depth]],[
   [[west,north],[east,north],[east,south],[1630,south],[1610,fork[1]],
@@ -68,6 +71,11 @@ export function withCountry(farm){
     const distance=([u,v])=>Math.hypot(u-p[0],(v-p[1])/depth)
     return distance(f)<=distance(g)?f:g
   }
+  function restoredPoint(p,legacy=false){
+    const [u,v]=p
+    if(legacy&&(u<formerSurvey.west||v<formerSurvey.north||v>formerSurvey.south))return outsidePoint(p)
+    return nearest(p)
+  }
   function clear(a,b){
     return farm.clear(a,b)||outer.clear(a,b)&&segment(a,b)
   }
@@ -92,5 +100,5 @@ export function withCountry(farm){
     if(avoid&&path.some((p,i)=>!avoid.clear(i?path[i-1]:a,p)))return null
     return path
   }
-  return {walkable,nearest,clear,route}
+  return {walkable,nearest,restoredPoint,clear,route}
 }

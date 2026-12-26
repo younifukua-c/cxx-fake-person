@@ -1,13 +1,13 @@
 import {chat,voiceMode} from '../core/recollections.js'
 import {briefRemark,socialBeat} from '../core/conversation.js'
 import {socialEffect} from '../core/relationships.js'
-import {showBook,label,word} from './question-book.js'
+import {showBook,questionKey,word} from './question-book.js'
 import {endTalk} from '../core/small-talk.js'
 import {learn,lookAt} from './findings.js'
 import {toast} from './paper.js'
 import {fx} from '../ambience.js'
 import {W} from '../render/lens.js'
-import {caption,msg} from '../languages.js'
+import {caption,messageLine,msg} from '../languages.js'
 import {btn} from './controls.js'
 import {conversation,displayName,papers} from './dialogue.js'
 
@@ -74,11 +74,13 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
       if(row.id.startsWith('life-')){life.command(row.id.slice(5),p);return}
       const answer=socialBeat(run,hero,p,row)
       if(!answer)return toast(word('busy'))
-      const text=word(answer.startsWith('weather.')?answer:'answer.'+answer)
-      if(brief)return life.reply(p,label(p,row),text)
+      const key=answer.startsWith('weather.')?answer:'answer.'+answer
+      const text=word(key)
+      const question=messageLine(questionKey(row)),response=messageLine('book.'+key)
+      if(brief)return life.reply(p,question,response)
       if(run){
-        chat(run,hero,p,label(p,row))
-        chat(run,p,hero,text,true)
+        chat(run,hero,p,question)
+        chat(run,p,hero,response,true)
         camp.save()
       }
       panels.speak(text,displayName(p),{duration:5,voice:2.3})

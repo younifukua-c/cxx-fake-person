@@ -49,9 +49,9 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
     if(life&&id==='kitchen'&&currentMeal(run)){life.command('kitchen');return}
     if(life&&!life.free())return
     if(life?.gatePending()){
-      if(id==='exit'||id==='visitor'&&life.addressed()){life.command('gate');return}
+      if(id==='visitor'&&life.addressed()){life.command('gate');return}
       if(id==='ledger'||id==='rates'){
-        if(life.addressed()){note('铁门登记','登记簿在外院铁门边。',btn('life-gate','走去铁门'));return}
+        if(life.addressed()){note(msg('ledger'),msg('place.registration'));return}
         select('gu');awaken()
         if(id==='rates'){ask('price');return}
         openLedger()
@@ -108,8 +108,8 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
     fx('page')
     if(id==='drawer'){
       const clockReady=run&&!run.clock&&!run.foundClock
-      note(msg('drawer'),(flags.hasKey?msg('emptyDrawer'):msg('keyDetail'))+(clockReady?'<br>绒布底下还压着一座停摆的小钟。':''),
-        (flags.hasKey?'':btn('take',msg('takeKey')))+(clockReady?btn('clock','取出座钟，拧紧发条'):''))
+      note(msg('drawer'),(flags.hasKey?msg('emptyDrawer'):msg('keyDetail'))+(clockReady?'<br>'+msg('house.clockClue'):''),
+        (flags.hasKey?'':btn('take',msg('takeKey')))+(clockReady?btn('clock',msg('house.windClock')):''))
     }
     if(id==='stove'){
       flags.coals=!flags.coals
@@ -132,7 +132,8 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
       if(intent==='directory'){life.command('town-book');return}
       const dad=world.people.dad.person
       fx('radio')
-      const status=dad.absent?'听筒里只有电流声。':msg('dadDuty')+(dad.walking?msg('walkingIndoor'):tasks[dad.task])+'。'
+      const status=dad.absent?msg('house.lineNoise'):msg('dadDuty').replace('{action}',
+        dad.walking?msg('walkingIndoor'):msg('action.'+dad.task,tasks[dad.task]))
       note(msg('switchboard'),status,(dad.absent?'':btn('call',msg('call')))+(life?btn('life-town-book',msg('town.name')):''))
     }
     if(id==='exit'){
@@ -158,7 +159,7 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
       return
     }
     if(id==='take'){flags.hasKey=true;fx('accept');camp?.save()
-      note(msg('keyName'),msg('storedKey'),run&&!run.clock&&!run.foundClock?btn('clock','取出座钟，拧紧发条'):'');return}
+      note(msg('keyName'),msg('storedKey'),run&&!run.clock&&!run.foundClock?btn('clock',msg('house.windClock')):'');return}
     if(id==='soup'){
       if(actor.person.cupId||actor.person.cupMotion||world.people.mom.person.cupId||world.people.mom.person.cupMotion)return toast(msg('cup.hands'))
       if(run&&(!run.stock.food||world.people.gu.person.absent||world.people.mom.person.absent)){camp.show('warehouse');return}
@@ -171,8 +172,9 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
       fx('radio')
       const own=actor.person
       const reply=own.memory.say('duty',true)
-      if(reply)subtitle(caption(own,reply),own.name)
-      note(msg('attendance'),world.all.filter(p=>!p.absent&&(p.id!=='gu'||run?.guest==='admit')).map(p=>p.name+'　·　'+(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))).join('<br>'))
+      if(reply)subtitle(caption(own,reply),msg('person.'+own.profileId,own.name))
+      note(msg('attendance'),world.all.filter(p=>!p.absent&&(p.id!=='gu'||run?.guest==='admit')).map(p=>
+        msg('person.'+p.profileId,p.name)+'　·　'+(p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task]))).join('<br>'))
       return
     }
   }

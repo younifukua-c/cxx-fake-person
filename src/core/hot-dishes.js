@@ -1,12 +1,13 @@
 import {settled} from './gait.js'
+import {kitchenLayout} from './kitchen-layout.js'
 import {currentMeal,foodTemperature,surface} from './temperature.js'
 import {sceneFact,witness} from './recollections.js'
 
 // A unit is a pair. Towels are folded dry, never single wet tea towels.
 // Availability comes from what people have actually taken off the rail.
 export const protection=['amber','blue','towel']
-export const rack=[761,210]
-export const pot=[694,217]
+export const rack=kitchenLayout.mitts
+export const pot=kitchenLayout.stir
 const place=[972,312]
 export const needsProtection=temp=>temp>=48
 export function availableGear(w){

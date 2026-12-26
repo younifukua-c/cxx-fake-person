@@ -1,26 +1,43 @@
 import {msg} from '../languages.js'
 import {seats} from '../core/furniture.js'
+import {basinOptions,bathOptions} from './bath.js'
 
 // The menu is rebuilt on demand. Resolve the current seat, meal and tools
 // when the player opens a place, not once at the start of a game.
-export function placeOptions(id,l,hero,{meal,gatePending,work,water,heat}){
+export function placeOptions(id,l,hero,controls){
+  const options=siteActions(id,l,hero,controls)
+  if(id==='indoor'||id==='bathVanity')options.push({id:'mirror',shape:'eye',label:msg('self.mirror')})
+  const stop=controls.patrolAt?.(id)
+  if(stop)options.push({id:'patrol',shape:'eye',label:msg('rounds')+stop.time})
+  return options
+}
+
+function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
   const action=(key,shape,label)=>({id:key,shape,label:msg(label)})
   const use=(shape,label)=>action('use',shape,label)
   if(seats[id])return [action('seat','chair',hero.seat===id?'place.stand':'place.sit')]
   switch(id){
+    case 'basin':return [basinOptions()[0],...water.options('cups')]
+    case 'familyBasin':return basinOptions()
+    case 'bathVanity':return [action('wash','soap','yard.hands')]
+    case 'bathTub':case 'shampoo':case 'gel':return bathOptions(l,id).children
+    case 'board':return [action('kitchen','bowl','place.meals'),action('open-warehouse','crate','yard.warehouse')]
+    case 'fridge':return [action('check-stores','crate','cook.check')]
     case 'ledger':return [use('book','ledger')]
     case 'rates':return [use('list','heat.rates')]
     case 'shed':case 'indoor':{
       const busy=id==='shed'?l.plan.using:l.plan.indoor
-      return [{...use('toilet','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
+      const actions=[{...use('toilet','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
+      if(id==='indoor')actions.push(bathOptions(l))
+      return actions
     }
     case 'gate':
       if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint')]
       return work.options(id)
-    case 'pen':case 'barn':return work.options(id)
+    case 'garden':return [action('tend','sprout','place.garden')]
+    case 'fishing':return [action('rack','fish','place.rack')]
+    case 'river':case 'woodlot':return work.options(id)
     case 'cups':case 'well':return water.options(id)
-    case 'home':return [use('door','yard.home')]
-    case 'exit':return [action('yard','walk','place.yard')]
     case 'drawer':return [use('drawer','place.search')]
     case 'store':return [use('crate','place.store')]
     case 'tv':return [use('screen','book.device.tv')]

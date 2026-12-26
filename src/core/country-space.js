@@ -2,8 +2,10 @@
 // at the boundary with the existing yard, camera and saved positions.
 export const depth=2320/Math.hypot(2320,4500)
 export const country={x:-224,y:92,radius:320000}
-export const cellSize=640
-export const survey={west:-1710,north:-966,east:14750,south:2290}
+// A cell holds one physical obstacle. Trunks, including cut stumps, leave
+// enough space to approach with an axe on every side without a global graph.
+export const cellSize=320
+export const survey={west:-2800,north:-2180,east:14750,south:2440}
 export const fork=[1560,1008]
 const {sin,cos,abs,max,min}=Math
 const smooth=d=>{
@@ -24,21 +26,59 @@ export function countryHeight(x,z){
   return -8-186*bed+(relief+10)*edge
 }
 
-// One consistent survey for the renderer, collision and pathfinding.
-// The clear margin of every cell joins its neighbours, even at the edge.
+function mix(n){
+  n=Math.imul(n^(n>>>16),0x7feb352d)
+  n=Math.imul(n^(n>>>15),0x846ca68b)
+  return ((n^(n>>>16))>>>0)/4294967296
+}
+
+// White pine and cedar favour the ridges. Small groves of birch and
+// sugar maple break up the oak on the lower slopes.
+function species(x,z,draw){
+  const ridge=.5+.29*sin(x*.00087+z*.00112)+.18*cos(z*.0019)
+  if(draw<.12+.4*ridge)return 'pine'
+  if(draw<.23+.42*ridge)return 'cedar'
+  if(draw<.54+.19*ridge)return 'oak'
+  return draw<.8+.085*cos(x*.0026-z*.00141)?'maple':'birch'
+}
+export const forestGirth={pine:.023,cedar:.031,oak:.045,maple:.033,birch:.021}
+const heightScale={pine:1.18,cedar:.96,oak:1.07,maple:.94,birch:.9}
+
+// A cell's index, not a render order or a campaign random sequence,
+// determines its tree and its persistent harvest key.
 export function woodland(i,j){
-  const x=i*cellSize,z=j*cellSize
-  if(x<survey.east&&x+cellSize>survey.west&&z*depth<survey.south&&(z+cellSize)*depth>survey.north)return
+  const u=i*cellSize,v=j*cellSize
+  if(u<survey.east&&u+cellSize>survey.west&&v*depth<survey.south&&(v+cellSize)*depth>survey.north)return
   const seed=Math.imul(i+763,73856093)^Math.imul(j-431,19349663)
-  const mix=n=>{
-    n=Math.imul(n^(n>>>16),0x7feb352d)
-    n=Math.imul(n^(n>>>15),0x846ca68b)
-    return ((n^(n>>>16))>>>0)/4294967296
+  const gap=max(survey.west-u,u-survey.east,survey.north/depth-v,v-survey.south/depth)
+  const wild=1-1/(1+max(0,gap)/6500)
+  const glade=.5+.28*cos(u*.0012+v*.0009)+.22*sin(v*.0021-u*.0008)
+  const density=.08+.24*glade+wild*(.37+.39*glade)
+  const rock=mix(seed+4)<.047
+  if(!rock&&mix(seed)>density)return
+  const kind=species(u,v,mix(seed+5))
+  const height=Math.round((315+mix(seed+6)*302+wild*93)*heightScale[kind])
+  const radius=Math.round(height*forestGirth[kind])
+  const r=rock?68+mix(seed+1)*57:radius+27
+  const margin=r+(rock?20:26)
+  const x=u+margin+mix(seed+2)*(cellSize-2*margin),z=v+margin+mix(seed+3)*(cellSize-2*margin)
+  if(max(abs(x-country.x),abs(z-country.y/depth))>country.radius-margin)return
+  const tree=rock?null:{id:'wild:'+i+':'+j+':0',x,y:z*depth,height,radius,kind,
+    stump:mix(seed+7)<.28*(1-wild)**4}
+  return {x,z,r,seed,rock,density,tree}
+}
+
+// Yard coordinates, including the projected north/south axis. Only inspect
+// cells intersecting the requested window, even at remote saved positions.
+export function forestTrees(left,top,right,bottom){
+  const trees=[]
+  if(![left,top,right,bottom].every(Number.isFinite))return trees
+  const east=Math.floor(right/cellSize),south=Math.floor(bottom/depth/cellSize)
+  for(let i=Math.floor(left/cellSize);i<=east;i++){
+    for(let j=Math.floor(top/depth/cellSize);j<=south;j++){
+      const tree=woodland(i,j)?.tree
+      if(tree&&tree.x>=left&&tree.y>=top&&tree.x<=right&&tree.y<=bottom)trees.push(tree)
+    }
   }
-  const density=.52+.25*cos(x*.00064+z*.00037)+.22*sin(z*.00117-x*.00031)
-  if(mix(seed)>.41+.59*density)return
-  const r=82+76*density+mix(seed+1)*69
-  const margin=cellSize-2*(r+44)
-  return {x:x+r+44+mix(seed+2)*margin,z:z+r+44+mix(seed+3)*margin,
-    r,seed,rock:mix(seed+4)<.19,density}
+  return trees
 }

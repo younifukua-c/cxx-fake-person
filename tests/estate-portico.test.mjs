@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
+import {centimeters,wallHeight} from '../src/core/home-scale.js'
 
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {estateCraft,group}=await import('../src/render/estate-craft.js')
@@ -47,16 +48,20 @@ test('正篇外墙可整组剖开，砖面各通道配准且窗内没有砌体�
   const {position,uv}=wall.geometry.attributes
   for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i)
-    assert.ok(Math.abs(x-551)>=95.5||y<=73||y>=195)
+    assert.ok(Math.abs(x-551)>=95.5||y<=73||y>=245)
     assert.ok(Math.abs(uv.getX(i)*375-(x-369))<.001)
     assert.ok(Math.abs(uv.getY(i)*375-(y-32))<.001)
   }
   const pos=roof.geometry.attributes.position
+  const rise=roof.parent.position.y
+  let eaves=Infinity
   for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const x=pos.getX(i),y=pos.getY(i)+rise,z=pos.getZ(i)
     assert.ok(Number.isFinite(x+y+z))
-    assert.ok(z<18||Math.hypot(x-551,y-252)>24)
+    if(z>50&&x<1100)eaves=Math.min(eaves,y)
+    assert.ok(z<18||Math.hypot(x-551,y-wallHeight-16)>24)
   }
+  assert.ok(eaves>centimeters(225)&&eaves<=wallHeight)
   assert.equal(a.scene.children.length,1)
   house.visible=false
   a.scene.traverseVisible(o=>assert.ok(!o.isMesh))

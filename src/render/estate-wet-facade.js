@@ -17,11 +17,12 @@ function panes(mat,weather,needles){
       varying vec3 glassAt;
       uniform sampler2D needles;
       uniform float daylight,windTime,wet;
+      uniform vec2 windVector;
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 ray=inverseTransformDirection(reflect(vec3(0.,0.,-1.),normal),viewMatrix);
       float u=glassAt.x*.0053+glassAt.z*.0026;
       float phase=windTime*1.85-u*2.9;
-      vec2 uvTree=vec2(u+.32*ray.x+.012*sin(phase),.0036*glassAt.y+ray.y*.18);
+      vec2 uvTree=vec2(u+.32*ray.x,.0036*glassAt.y+ray.y*.18)+windVector*(.009+.005*sin(phase));
       vec4 sprig=texture2D(needles,fract(uvTree));
       float sky=smoothstep(39.,191.,glassAt.y+ray.y*39.+9.*sin(u*12.));
       vec3 cloud=mix(vec3(.037,.063,.059),vec3(.39,.53,.59),sky);
@@ -52,6 +53,31 @@ function porous(mat,weather,slate){
   mat.customProgramCacheKey=()=>slate?'wet slate':'wet kiln brick'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather)
+    if(slate){
+      shader.vertexShader='varying vec3 slateSite;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        slateSite=(modelMatrix*vec4(transformed,1.)).xyz;
+      `)
+      // The impact stays on its own tile as the camera moves. A drop
+      // flattens, loses its glint and tracks down a few centimetres.
+      shader.fragmentShader='varying vec3 slateSite; uniform float windTime;\n'+
+        shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          vec2 tilePoint=slateSite.xz*.039;
+          vec2 cell=floor(tilePoint);
+          vec3 pick=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+          pick+=dot(pick,pick.yzx+33.33);
+          pick=fract((pick.xxy+pick.yzz)*pick.zyx);
+          float life=fract(windTime*(.84+pick.y)+pick.x);
+          vec2 hit=fract(tilePoint)-.18-.64*pick.yz;
+          vec3 slateNormal=inverseTransformDirection(normal,viewMatrix);
+          hit-=.53*life*slateNormal.xz;
+          float radius=.039+life*.21;
+          float impact=(1.-smoothstep(.0,.22,life))*(1.-smoothstep(radius*.23,radius,length(hit)));
+          impact*=wet*smoothstep(.25,.63,slateNormal.y)*smoothstep(pick.z-.1,pick.z+.1,wet);
+          normal=normalize(normal+vec3(hit*impact*2.2,0.));
+        `)
+    }
     shader.fragmentShader=`
       uniform float wet,daylight;
     `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -61,6 +87,7 @@ function porous(mat,weather,slate){
       roughnessFactor=mix(roughnessFactor,${slate?'.34':'.57'},damp);
     `).replace('#include <opaque_fragment>',`
       float rim=pow(1.-abs(normal.z),2.);
+      ${slate?'outgoingLight+=vec3(.19,.26,.32)*impact*(.19+.81*daylight);':''}
       outgoingLight+=daylight*(diffuseColor.rgb*vec3(.39,.37,.33)+
         damp*vec3(.11,.15,.19)*(${slate?'.09+rim*.8':'.025+rim*.18'}));
       #include <opaque_fragment>
@@ -70,6 +97,7 @@ function porous(mat,weather,slate){
 
 export function facadeWeather(a,weather){
   const {casement,fir}=a.surfaces
+  a.bindHearthWindow?.(weather,fir.map)
   panes(casement,weather,fir.map)
   const handled=new Set()
   a.scene.traverse(o=>{

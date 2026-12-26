@@ -5,7 +5,14 @@ import {human} from './humans.js'
 import {night} from './catalog.js'
 import {atGate,yard,entryLane,samePlace,door,enterZone} from './grounds.js'
 import {canMeet} from './conversation.js'
+import {inspectionBearing} from './inspection-bearing.js'
+import {inspectionMeeting} from './inspection-meeting.js'
+import {conversationRange} from './recollections.js'
 import {endTalk} from './small-talk.js'
+
+// End of the entrance lane, on the yard side of the open gate. Clear of
+// the ledger and the keeper's standing position even after they sign.
+const yardEntry=[1210,535]
 
 // Human modelling pass. Apply at new-game creation only, before any
 // scatter. Keep authored probabilities, replay fixtures and saves intact.
@@ -25,14 +32,17 @@ export function household(seed=0,roles={}){
     all.push(people[slot].person)
   }
   const player=people.zhou
+  const meeting=inspectionMeeting(player,people.gu,all)
+  const guestActivity=people.gu.activity
+  people.gu.activity=()=>meeting.snapshot(guestActivity())
   const events=eventLoop(seed,people)
   for(const p of all)p.onComplete=effects=>events.apply(effects,p.id)
   function escort(){
     const guest=people.gu,p=guest.person
-    if(!p.arriving||p.absent||p.focus||p.walking)return
+    if(!p.arriving||p.absent||p.private||p.focus||p.walking||p.active||p.recovery)return
     if(p.arriving==='gate'){
-      if(Math.hypot(p.x-1200,p.y-458)>3){
-        guest.go([1200,458])
+      if(Math.hypot(p.x-yardEntry[0],p.y-yardEntry[1])>3){
+        guest.go(yardEntry)
         return
       }
       guest.relocate(yard,'yard',[p.x,p.y],p.heading)
@@ -46,13 +56,16 @@ export function household(seed=0,roles={}){
     p.daily=false
     delete p.arriving
     p.dailyLabel=''
-    guest.changeRoutine(p.profile.afterAdmission,level)
+    const job=guest.activity().job
+    if(p.profile.afterAdmission.some(entry=>entry.location===job))guest.resume()
+    else guest.changeRoutine(p.profile.afterAdmission,level)
   }
   function tick(dt,step,otherStep){
     const slices=Math.ceil(dt/(1/90))
     for(let i=0;i<slices;i++){
       if(people.gu.person.arriving)escort()
       for(const h of Object.values(people))if(!h.person.absent)h.tick(dt/slices,h===player?step:otherStep)
+      meeting.step(dt/slices)
     }
   }
   function pick(x,y){
@@ -69,19 +82,26 @@ export function household(seed=0,roles={}){
       people.gu.relocate(entryLane,'yard',[guest.x,guest.y],guest.heading)
       guest.arriving='gate'
       guest.daily=true
-      guest.dailyLabel='跟着进屋'
+      guest.dailyLabel='进屋'
       return true
     }
     if(guest.profile.afterAdmission?.length)people.gu.changeRoutine(guest.profile.afterAdmission,level)
     return true
   }
-  function approach(id,done,cancel=()=>{},speaking=false,retries=4){
+  function approach(id,done,cancel=()=>{},speaking=false,retries=4,watching=false){
     const other=people[id],who=other.person
     if(who.absent||who.private||player.person.private)return cancel()
+    // Looking at someone never reserves that person's arms, route or attention.
+    function inReach(){
+      if(!watching)return canMeet(player.person,who)
+      const sight=inspectionBearing(player.person,who)
+      return sight.visible&&sight.distance<=conversationRange
+    }
     if(who.zone==='outside'){
       if(atGate(player.person)){
         player.stop()
-        player.face(who);other.attend(player.person,6)
+        player.face(who)
+        if(!watching)other.attend(player.person,6)
         done()
       }else cancel()
       return
@@ -89,11 +109,12 @@ export function household(seed=0,roles={}){
     if(!samePlace(player.person,who))return cancel()
     if(speaking&&(who.serving||player.person.serving))return cancel('busy')
     const arrive=()=>{
-      if(!canMeet(player.person,who)){
-        if(retries)return approach(id,done,cancel,speaking,retries-1)
+      if(!inReach()){
+        if(retries)return approach(id,done,cancel,speaking,retries-1,watching)
         return cancel()
       }
       player.face(who)
+      if(watching)return done()
       // Even if the speaker needed to move into range, a short remark
       // doesn't take the listener off a route or an activity.
       if(speaking){
@@ -113,9 +134,7 @@ export function household(seed=0,roles={}){
     const distance=seat?Math.hypot(seat.approach[0]-player.person.x,seat.approach[1]-player.person.y):
       outside?Math.hypot(stops.visitor[0]-player.person.x,stops.visitor[1]-player.person.y):
       Math.hypot(who.x-player.person.x,who.y-player.person.y)
-    // A question already within earshot needs no second walk to a chair.
-    // Observation and hand-offs still use their original contact points.
-    if((speaking||distance<(outside||seat?26:165))&&canMeet(player.person,who)){
+    if((watching||speaking||distance<(outside||seat?26:165))&&inReach()){
       player.stop();arrive();return
     }
     const point=who.zone==='yard'?yard.nearest([who.x-76,who.y+18]):seat?seat.approach:outside?stops.visitor:
@@ -123,5 +142,6 @@ export function household(seed=0,roles={}){
       level.nearest([who.x+(who.x<850?81:-81),who.y+26])
     player.go(point,arrive)
   }
-  return {people,all,player,tick,pick,admit,approach,seed,events}
+  const watch=(id,done,cancel)=>approach(id,done,cancel,false,4,true)
+  return {people,all,player,tick,pick,admit,approach,watch,meetAt:meeting.meetAt,seed,events}
 }

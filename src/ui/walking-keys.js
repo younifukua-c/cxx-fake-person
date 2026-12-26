@@ -1,0 +1,63 @@
+import {manualWalk} from '../core/manual-walk.js'
+
+const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
+  ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]}
+const modifier=code=>code==='ShiftLeft'||code==='ShiftRight'
+
+function blocked({world,run,life,visit,props,panels,review}){
+  const p=world.player.person
+  return visit.focus.view!=='room'||visit.pending||visit.focus.gesture||panels.occupied||review||
+    run.ending||life.gardening()||life.menu.showing()||life.work.current()||!life.free()||
+    props.pass||p.active||p.transfer||p.cupMotion||p.reserved||p.absent||p.fishing
+}
+
+// Keep the physical key state outside the simulation and save file.
+// An interrupted hold cannot resume after a popup, focus change or reset.
+export function walkingKeys(walking,suspended){
+  const held=new Set()
+  let controller,owner,shift=false
+  function clear(){
+    held.clear()
+    controller?.stop()
+    controller=owner=null
+    shift=false
+  }
+  function down(e){
+    if(modifier(e.code)){shift=true;return false}
+    if(!directions[e.code])return false
+    const scene=walking?.()
+    // Classic mode and close-up inspection retain their original shortcuts.
+    if(scene?.visit.focus.view!=='room')return false
+    if(suspended()||blocked(scene))clear()
+    else{
+      held.add(e.code)
+      shift=e.shiftKey
+    }
+    return true
+  }
+  function up(e){
+    if(modifier(e.code))shift=e.shiftKey
+    if(held.delete(e.code)&&!held.size)clear()
+  }
+  function step(){
+    if(!held.size)return
+    const scene=walking()
+    if(!scene||suspended()||blocked(scene)||owner&&scene.world!==owner)return clear()
+    const {world,run,props,visit}=scene
+    let x=0,z=0
+    for(const key of held){
+      x+=directions[key][0]
+      z+=directions[key][1]
+    }
+    if(!controller){
+      visit.showActions(false)
+      props.cancel()
+      owner=world
+      controller=manualWalk(world,run)
+    }
+    const zone=world.player.person.zone
+    if(!controller.steer(Math.sign(x),Math.sign(z),shift))return clear()
+    if(zone!==world.player.person.zone)visit.overlay.hud()
+  }
+  return {down,up,step,clear}
+}

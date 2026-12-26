@@ -117,11 +117,14 @@ function provisionTin(c,models,x,y,s){
   c.restore()
 }
 
-export function carriedObjects(c,print,models){
+export function carriedObjects(c,print,source){
   function objects(props,all,time){
     const {box,soup,pass}=props
+    const lifting=box.phase>=.56&&box.phase<.8
+    if(!lifting&&!soup.owner)return
+    const models=typeof source==='function'?source():source
     const player=all.find(p=>p.id==='zhou')
-    if(box.phase>=.56&&box.phase<.8){
+    if(lifting){
       const lift=smooth(.56,.69,box.phase)
       const pos=between(models?.pickup?.length?models.pickup:[376,728],point(player,0),lift)
       pos[1]+=smooth(.68,.8,box.phase)*21

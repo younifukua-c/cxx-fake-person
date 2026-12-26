@@ -1,3 +1,5 @@
+@import url("./archive.css");
+@import url("./folio.css");
 /* The game shell stays in the 1672 × 941 projection at all zoom levels. */
 #folio,#album{background:radial-gradient(ellipse at center,#10191785,#010506d9);display:grid;place-items:center;backdrop-filter:blur(6px);z-index:21}
 #album{z-index:28}
@@ -16,26 +18,7 @@
 .closePage:hover{background:#453625}
 .photo{background-size:cover;background-position:center;width:100%;height:15.3cqw;box-shadow:0 3px 8px #0002,inset 0 0 46px #0003;flex:none}
 .atlas{background-image:url(/art/seasons.webp);background-size:302% 201%}
-.book{display:grid;grid-template-columns:25% 26% 49%;padding:.72cqw}
-.book>div{overflow-y:auto;padding:3.1cqw 1.65cqw}
-.book .bookTabs{padding-left:2.24cqw}
-.book .eyebrow{font-size:.76em}
-.book button:not(.closePage){width:100%;padding:.87em .56em .87em .76em;border-bottom:1px solid #d3bf9130;font:1.13em/1.4 var(--type)}
-.bookTabs button small{margin-left:auto;font:.78em Georgia}
-.book .chosen,.row.chosen{color:#ffd994;background:linear-gradient(90deg,#be8d4938,transparent);box-shadow:inset 2px 0 #d2ac6d}
-.bookTabs p{color:#b8b4a7}
-.index,.sheet{background-color:#e0cda8;color:#372d21;background-image:linear-gradient(110deg,#84572a27,transparent 56%),repeating-linear-gradient(10deg,#633c0810 0,transparent 1px,transparent 4px),url(/art/valley.webp);background-size:cover,auto,cover;background-blend-mode:normal,normal,soft-light}
-.book .index{box-shadow:inset -8px 0 40px #3b170a57;padding-inline:2cqw}
-.book .sheet{padding-inline:2.8cqw;box-shadow:inset 8px 0 28px #4e240c52;border-left:1px solid #7e6646}
-.index h3{margin:0 0 1.3em}
-.book .index button:not(.closePage){border-bottom:1px solid #5a311939}
-.book .index button:is(.chosen,:hover){background:#8241121c;color:#7c371f;box-shadow:inset 2px 0 #784224}
-.book .index small,.sheet small{color:#796248;font-family:Georgia,var(--type)}
-.book .sheet h2{color:#392a1d;margin-top:.86em}
-.book .sheet p{font:1.17em/2 var(--type);font-weight:600;margin-bottom:1.2em}
-.sheet .photo{border:5px solid #f7e8c5;transform:rotate(-1deg);height:17.3cqw;filter:sepia(.2)}
-.sheet .atlas{background-size:302% 250%}
-.sheet .blank{height:17.3cqw;display:grid;place-items:center;font-size:3em;border:1px solid #9572437a;color:#947645}
+.row.chosen{color:#ffd994;background:linear-gradient(90deg,#be8d4938,transparent);box-shadow:inset 2px 0 #d2ac6d}
 .pages{height:100%;display:grid;grid-template-rows:5.25cqw minmax(0,1fr)}
 .tabbar{display:flex;gap:.6em;align-items:flex-end;padding:0 5cqw .2cqw 2cqw;border-bottom:1px solid var(--hair)}
 .tabbar button{padding:.89em 1em;font:1.12em var(--type);color:#dfd8c7;white-space:nowrap}
@@ -142,7 +125,7 @@ body:not([data-view=room]) #phaseLabel{display:none}
 .working strong{font:1.4em var(--type);letter-spacing:.18em}
 .working i{position:absolute;height:3px;background:#f0c788;animation:work 1.27s linear both;bottom:0;left:0}
 @keyframes work{from{width:0}to{width:100%}}
-@container (max-width:1100px){#folio,#album,#vitals,#dock{font-size:1.14cqw}.tabbar button{padding:.75em .78em}.folioBody{width:90cqw;height:46cqw}.book .bookTabs{padding-left:1.75cqw}#vitals{width:37cqw}.pageSplit{gap:3.5cqw}.crew{gap:.41em}.content{padding:1.7cqw 2.5cqw}}
+@container (max-width:1100px){#folio,#album,#vitals,#dock{font-size:1.14cqw}.tabbar button{padding:.75em .78em}.folioBody{width:90cqw;height:46cqw}#vitals{width:37cqw}.pageSplit{gap:3.5cqw}.crew{gap:.41em}.content{padding:1.7cqw 2.5cqw}}
 
 #folio.refresh .folioBody{animation:none}
 .folioBody .daybreak{height:11cqw;margin-bottom:1.45em;background-position:center 46%;border:1px solid var(--hair)}
