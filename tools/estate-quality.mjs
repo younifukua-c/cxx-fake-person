@@ -1,6 +1,6 @@
 // Read dimensions from the original bytes, including GLB embedded images.
 // Dimension alone says nothing about the source, style or lighting.
-import {readFileSync,readdirSync,existsSync,writeFileSync} from 'node:fs'
+import {openSync,readSync,closeSync,readFileSync,readdirSync,existsSync,writeFileSync} from 'node:fs'
 import {join,extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {renderAsset} from '../portrait-studio/game-assets.mjs'
@@ -27,6 +27,25 @@ export function sizeOf(b){
   }
   throw Error('Unrecognized image')
 }
+// PNG and WebP store their dimensions in the first 30 bytes. JPEG may
+// have variable EXIF sections before the frame header.
+function header(file){
+  if(/\.jpe?g$/i.test(file))return readFileSync(file)
+  const fd=openSync(file,'r')
+  try{
+    const bytes=Buffer.alloc(32)
+    return bytes.subarray(0,readSync(fd,bytes,0,bytes.length,0))
+  }finally{closeSync(fd)}
+}
+export function pairMasters(rows){
+  const large=new Set(rows.filter(r=>r.tier==='8K-square').map(r=>r.file))
+  for(const row of rows){
+    if(row.tier!=='below'||!/^public\/art\/estate\/[^/]+\.webp$/.test(row.file))continue
+    const master=row.file.replace('/estate/','/estate/detail/')
+    if(large.has(master))row.master=master
+  }
+  return rows
+}
 export function inventory(){
   const rows=[]
   function record(file,bytes){
@@ -38,7 +57,7 @@ export function inventory(){
   for(const root of ['public','portrait-studio/wear']){
     for(const leaf of readdirSync(root,{recursive:true}).sort()){
       const file=join(root,leaf)
-      if(/\.(webp|png|jpe?g)$/i.test(leaf))record(file,readFileSync(file))
+      if(/\.(webp|png|jpe?g)$/i.test(leaf))record(file,header(file))
       if(extname(leaf)!=='.glb')continue
       const b=readFileSync(file),end=20+b.readUInt32LE(12)
       const gltf=JSON.parse(b.toString('utf8',20,end))
@@ -51,13 +70,14 @@ export function inventory(){
   }
   for(const id of ['head.webp','Body_Basecolor.png','Body_Normal.png','Body_SRMF.png']){
     const route='/cache/'+id,file=renderAsset(route)
-    if(existsSync(file))record(route,readFileSync(file))
+    if(existsSync(file))record(route,header(file))
     else rows.push({file:route,tier:'unavailable'})
   }
-  return rows
+  return pairMasters(rows)
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const rows=inventory()
   console.log(rows.length,Object.entries(Object.groupBy(rows,r=>r.tier)).map(([k,v])=>[k,v.length]))
+  console.log('Same-name square 8K detail files for smaller textures:',rows.filter(r=>r.master).length)
   if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(rows,null,2)+'\n')
 }

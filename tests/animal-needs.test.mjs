@@ -2,15 +2,60 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {animal,alive,herd,setAnimal,hasHens} from '../src/core/animal-needs.js'
 import {feedStatus,takeFeed,placeFeed,advanceFeed,scattered,kernels,flock} from '../src/core/livestock.js'
-import {advancePenWater,penCapacity,overnightUse} from '../src/core/pen-water.js'
+import {advancePenWater,penCapacity,overnightUse,settlePen} from '../src/core/pen-water.js'
 import {parameterRows,editParameter} from '../src/core/estate-controls.js'
+import {animalAt,penObservation} from '../src/core/pen-visit.js'
+import {poultryPose,dairyPen} from '../src/core/livestock.js'
+import {atPen} from '../src/core/estate-layout.js'
 
 const stable=tub=>({penWaterDay:1,penWater:{tub,tank:42,open:false}})
+test('animal interaction follows each moving breast, spares the trough and omits dead subjects',()=>{
+  const life=stable(0)
+  for(const grainTime of [null,3.2,8]){
+    life.livestock={grainTime}
+    for(const b of flock){
+      const pose=poultryPose(b,grainTime)
+      const [x,y]=atPen(pose.x,pose.z)
+      assert.equal(animalAt(life,x,y-b.h*.46).id,b.id)
+    }
+    const [x,y]=atPen(160,-24)
+    assert.equal(animalAt(life,x,y-24),undefined)
+  }
+  const [x,y]=atPen(dairyPen.x,dairyPen.z)
+  assert.equal(animalAt(life,x,y-90).food,'hay')
+  setAnimal(life,'cow','health',0)
+  assert.equal(animalAt(life,x,y-90),undefined)
+})
+test('player observations use symptoms and the feed kind, never private parameter values',()=>{
+  const life=stable(0)
+  assert.equal(penObservation(life,'hen1'),'settledAnimal')
+  setAnimal(life,'hen1','hunger',88)
+  assert.equal(penObservation(life,'hen1'),'needgrain')
+  setAnimal(life,'hen1','thirst',90)
+  assert.equal(penObservation(life,'hen1'),'needsWater')
+  setAnimal(life,'cow','hunger',88)
+  assert.equal(penObservation(life,'cow'),'needstraw')
+  serve(life,'hay')
+  assert.equal(penObservation(life,'cow'),'feedingNow')
+})
 const dawn=(life,day)=>advancePenWater(life,0,1,day)
 function serve(life,food){
   assert.ok(takeFeed(life,1,food))
   assert.ok(placeFeed(life,1,food))
 }
+
+test('three daytime rounds, reload and overnight debit exactly the same water as a skipped day',()=>{
+  const home=stable(38),away=stable(38)
+  settlePen(home,1,450)
+  assert.equal(home.penWater.tub,38-overnightUse/4)
+  assert.equal(animal(home,'cow').hunger,40)
+  const back=structuredClone(home)
+  for(const minute of [450,310,735,900,1050,1050,1300])settlePen(back,1,minute)
+  assert.equal(back.penWater.tub,38-overnightUse*.75)
+  settlePen(back,2,330)
+  settlePen(away,2,330)
+  assert.deepEqual(back,away)
+})
 
 test('the same shared trough rations all animals fairly and a late refill reaches them',()=>{
   const life=stable(overnightUse/2)

@@ -6,6 +6,7 @@ export const feedLimit=4
 export const feedPickupPhase=.5
 export const hayPortions=9
 export const manger={x:-96,z:90}
+export const dairyPen={x:-9,z:-16,yaw:-.69,units:106.5,length:1.04,hayX:manger.x,hayZ:manger.z}
 const vertical=Math.sqrt(1-depth*depth)
 function spot(x,z,height,at){
   const [u,v]=atPen(x,z)

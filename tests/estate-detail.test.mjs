@@ -4,7 +4,17 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import * as T from 'three'
 import {readFileSync} from 'node:fs'
-import {sizeOf} from '../tools/estate-quality.mjs'
+import {sizeOf,pairMasters} from '../tools/estate-quality.mjs'
+
+test('only an exact channel with a square master covers an estate preview',()=>{
+  const base='public/art/estate/',detail=base+'detail/'
+  const rows=pairMasters([
+    {file:base+'bark-diff.webp',tier:'below'},{file:base+'bark-rough.webp',tier:'below'},
+    {file:detail+'bark-diff.webp',tier:'8K-square'},{file:detail+'bark-rough.webp',tier:'8K-frame'},
+    {file:'public/art/other/bark-diff.webp',tier:'below'}
+  ])
+  assert.deepEqual(rows.filter(r=>r.master),[{file:base+'bark-diff.webp',tier:'below',master:detail+'bark-diff.webp'}])
+})
 
 registerHooks({resolve:(id,context,next)=>next(id==='/three/three.module.js'?'three':id,context)})
 const {detailCache}=await import('../src/render/estate-detail.js')
@@ -22,7 +32,7 @@ function material(id){
 }
 test('正篇近景扫描逐张检查 8192 方图，木桶维持 ARM 三通道',()=>{
   const models=['cask','rocks','grass','bark','thatch','lime','soil','forged','flax','pome-apple','pome-pear',
-    'white-pine','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash','oldbrick']
+    'white-pine','oak-bark','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash','oldbrick']
   for(const id of ['oak','tile','road','duff','hide','siding','masonry','broadleaf','orchard-bark-brown','orchard-bark-sakura',...models]){
     const maps=id==='oldbrick'?['diff','nor_gl','arm','disp']:
       ['cask','rocks','grass'].includes(id)?['diff','nor_gl','arm']:id==='broadleaf'?['diff','nor_gl']:channels
@@ -219,6 +229,23 @@ test('砖墙粗糙度、金属和环境遮蔽共享 ARM，位移只作用于原�
   cache.release()
   assert.equal(m.displacementMap,relief)
   assert.equal(m.roughnessMap,arm)
+})
+test('树冠短暂空隙保留原图，退回远景即使没有新焦点也释放原图',async t=>{
+  const oak=material('oak-bark'),base=oak.map
+  let closed=0
+  const cache=detailCache(async()=>({close:()=>closed++}))
+  t.after(()=>cache.release())
+  cache.update('oak-bark',8192,[oak],0)
+  cache.update('oak-bark',8192,[oak],400)
+  await wait(360)
+  cache.update('oak-bark',8192,[oak],800)
+  assert.notEqual(oak.map,base)
+  cache.update(null,0,[],850)
+  cache.update(null,0,[],1180)
+  assert.equal(closed,0)
+  cache.update(null,0,[],2100)
+  assert.equal(oak.map,base)
+  assert.equal(closed,3)
 })
 test('镜头离开后异步返回的图不得写回旧材质',async()=>{
   let finish,closed=false

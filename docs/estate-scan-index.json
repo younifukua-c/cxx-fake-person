@@ -503,5 +503,33 @@
         "md5": "b07375961ee1fe94de0e75b2ed30e70c"
       }
     }
+  },
+  {
+    "id": "jolcham_oak_bark_01",
+    "slot": "oak-bark",
+    "source": "https://polyhaven.com/a/jolcham_oak_bark_01",
+    "available": [
+      "8k",
+      "4k",
+      "2k",
+      "1k"
+    ],
+    "files": {
+      "Diffuse": {
+        "md5": "006924e2e01aa251d8cae08625fb228e",
+        "size": 100716167,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/jolcham_oak_bark_01/jolcham_oak_bark_01_diff_8k.jpg"
+      },
+      "nor_gl": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/jolcham_oak_bark_01/jolcham_oak_bark_01_nor_gl_8k.jpg",
+        "size": 125800084,
+        "md5": "1c2f40b781a250d322b796925f60910d"
+      },
+      "Rough": {
+        "md5": "557ddcaaa97c46ba51b27ad894ff38cd",
+        "size": 40127583,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/jolcham_oak_bark_01/jolcham_oak_bark_01_rough_8k.jpg"
+      }
+    }
   }
 ]

@@ -1,6 +1,7 @@
 import {barnCut,barnHit,barnStops,inBarn,loftLanding} from '../core/barn-space.js'
 import {climb,loftFloor,loftProjection} from '../core/barn-ladder.js'
 import {feedAt,feedSpots,feedStatus} from '../core/livestock.js'
+import {animalAt,penObservation} from '../core/pen-visit.js'
 import {sites,door,yard} from '../core/grounds.js'
 import {depth} from '../core/country-space.js'
 import {ironEntry} from '../core/property-line.js'
@@ -116,8 +117,9 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
       cross('yard',()=>move(sites.pen.at,()=>toast(t('penGuide'))))
     }
   }
+  const busy=()=>p.active||p.absent||p.doorAction||p.private||p.recovery||s.ending
   function use(id){
-    if(p.active||p.absent||p.doorAction||p.private||p.recovery||s.ending)return
+    if(busy())return
     menu.close()
     if(doors.includes(id)){
       if(!doorAmount(s.life,id))return
@@ -151,9 +153,23 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     if(p.onLoft)approach()
     else cross('yard',approach)
   }
+  function visitAnimal(target){
+    if(p.feedCarry===target.food)return use(target.food==='hay'?'manger':'scatter')
+    if(busy())return
+    menu.close()
+    if(p.onLoft)return descend(()=>visitAnimal(target))
+    const at=feedSpots[target.food].at
+    cross('yard',()=>move(at,()=>{
+      if(p.zone!=='yard'||proximity(p,at)>36)return
+      actor.face(target.focus)
+      toast(t(target.species)+' · '+t(penObservation(s.life,target.id)))
+    }))
+  }
   function point(x,y,zone,repeat){
     if(p.active?.ladder)return true
     if(zone==='yard'){
+      const target=animalAt(s.life,x,y)
+      if(target){visitAnimal(target);return true}
       const obj=hit(x,y)
       if(obj){use(obj);return true}
       if(p.onLoft&&loftFloor.walkable([x,y+loftProjection])){
@@ -171,5 +187,13 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     }
     return false
   }
-  return {update,crossing,use,point,descend,hint:(x,y)=>{const id=hit(x,y);return id?label(id):''}}
+  function hint(x,y){
+    const target=animalAt(s.life,x,y)
+    if(!target){
+      const id=hit(x,y)
+      return id?label(id):''
+    }
+    return t(target.species)+' · '+t(p.feedCarry===target.food?(target.food==='hay'?'feed':'scatter'):'lookAnimal')
+  }
+  return {update,crossing,use,point,descend,hint}
 }

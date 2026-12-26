@@ -1,5 +1,5 @@
 import {atPen} from './estate-layout.js'
-import {drink,overnightCare} from './animal-needs.js'
+import {drink,overnightCare,useReserves} from './animal-needs.js'
 export {overnightUse} from './animal-needs.js'
 import {depth} from './country-space.js'
 
@@ -31,16 +31,23 @@ export function turnValve(life,action){
   life.penWater={...penWater(life),open:action==='openValve'}
   return life.penWater.open?'flowing':'stopped'
 }
-export function advancePenWater(life,rain,elapsed,day){
-  if(!(elapsed>0))return
+// Three daytime rounds, plus the unspent portion at dawn. A skipped day
+// and a day spent on the map consume the same stock as a day spent at home.
+export function settlePen(life,day,minute=0){
+  if(!Number.isInteger(day)||day<life.penWaterDay)return
+  const round=Number(minute>=450)+Number(minute>=735)+Number(minute>=1050)
+  const nights=day-(life.penWaterDay??day)
+  life.penWaterDay=day
+  if(!nights&&round<=(life.penRound??0))return
   const state=life.penWater??={...initial}
-  // Only settle stock used by the herd during skipped nights. Resuming a
-  // manual save during the same day must not debit the trough again.
-  if(Number.isInteger(day)){
-    const nights=Math.max(0,day-(life.penWaterDay??day))
-    if(nights)state.tub=overnightCare(life,state.tub,nights)
-    life.penWaterDay=Math.max(day,life.penWaterDay??day)
-  }
+  if(nights)state.tub=overnightCare(life,state.tub,nights)
+  state.tub=useReserves(life,state.tub,round-(life.penRound??0))
+  life.penRound=round
+}
+export function advancePenWater(life,rain,elapsed,day){
+  if(!Number.isFinite(elapsed)||elapsed<=0)return
+  settlePen(life,day)
+  const state=life.penWater??={...initial}
   // The shelter roof drains into a covered cistern. Use elapsed simulation
   // time, never render ticks, so looking away doesn't suspend the flow.
   state.tank=Math.min(penCapacity.tank,state.tank+Math.max(0,rain)*elapsed*1.18)

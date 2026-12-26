@@ -3,6 +3,7 @@ import {smooth,actorScale,depth} from '../core/gait.js'
 import {feet} from '../core/room.js'
 import {vertical} from './actor-contacts.js'
 import {reach,origin} from './arm-reach.js'
+import {waterJet} from './water-jet.js'
 import {enamelCup,fraction,lip,radius} from './enamel-cup.js'
 import {crankContact,crankPhase,gripYaw} from './stone-well.js'
 
@@ -83,7 +84,7 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
   const last=joints.map(node=>node.quaternion.clone())
   let release=0
   return (pose,dt,p)=>{
-    if(stream)stream.visible=false
+    if(stream)stream.mesh.visible=false
     if(!pose){
       if(model)model.root.visible=false
       if(release>0){
@@ -133,21 +134,12 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
     // Very short forearms keep contact with the handle at full extension.
     root.position.add(spine.worldToLocal(reached).sub(spine.worldToLocal(wrist)))
     if(pour&&t>.37&&t<.78){
-      if(!stream){
-        stream=new T.Mesh(new T.CylinderGeometry(1.7,.85,1,8),
-          new T.MeshStandardMaterial({color:0xa1d2d9,roughness:.14,transparent:true,opacity:.58,depthWrite:false}))
-        body.add(stream)
-      }
+      stream??=waterJet(body,'Water from cup')
       const start=body.worldToLocal(root.localToWorld(v(0,lip,radius)))
-      const end=start.clone()
-      end.y=0
-      end.z+=75
-      const delta=end.sub(start)
-      const front=smooth(.37,.45,t),back=smooth(.7,.78,t)
-      stream.position.copy(start).addScaledVector(delta,(front+back)/2)
-      stream.scale.y=delta.length()*(front-back)
-      stream.quaternion.setFromUnitVectors(v(0,-1,0),delta.normalize())
-      stream.visible=true
+      const units=125/actorScale(p)
+      const travel=.3/p.active.duration
+      const front=smooth(.37,.37+travel,t),back=smooth(.68,.68+travel,t)
+      stream.update(start,start.y,units,units*.005,.54,.25,p.phase,front,back)
     }
     hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert()
       .multiply(root.getWorldQuaternion(new T.Quaternion()))

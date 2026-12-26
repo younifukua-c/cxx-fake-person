@@ -6,7 +6,7 @@ import {showLeaves} from './leaf-master.js'
 const packed=new Set(['cask','grass','rocks','oldbrick'])
 const sets=new Set(['oak','tile','road','duff','hide','masonry','siding','broadleaf','bark','thatch','rug',
   'orchard-bark-brown','orchard-bark-sakura','lime','soil','forged','flax','pome-apple','pome-pear',
-  'white-pine','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash',...packed])
+  'white-pine','oak-bark','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash',...packed])
 const fields=['map','normalMap','roughnessMap','aoMap','metalnessMap','bumpMap','emissiveMap','displacementMap']
 function channels(name){
   if(name==='oldbrick')return ['diff','nor_gl','arm','disp']
@@ -38,7 +38,7 @@ function flatHit(ray,object){
   if(Math.abs(local.x)>width/2||Math.abs(local.y)>height/2)return
   return {object,point:soilPoint,distance:ray.origin.distanceTo(soilPoint)}
 }
-const botanical=new Set(['pome-apple','pome-pear','orchard-bark-brown','orchard-bark-sakura','white-pine'])
+const botanical=new Set(['pome-apple','pome-pear','orchard-bark-brown','orchard-bark-sakura','white-pine','oak-bark'])
 const boundsVersions=new WeakMap()
 function currentBounds(object){
   if(!object.isInstancedMesh){
@@ -236,7 +236,12 @@ export function detailCache(read=decode){
   function update(name,size,materials,now){
     const key=name&&name+'@'+size
     if(pending!==key){pending=key;first=now}
-    if(!key)return
+    if(!key){
+      // Tolerate a gap in the canopy, but release full scans after a
+      // sustained zoom-out even if another material never takes focus.
+      if(live&&now-first>=1200)release()
+      return
+    }
     if(live?.key===key){
       clearTimeout(retirement)
       const complete=sources.size===channels(name).length
@@ -263,7 +268,7 @@ export function detailCache(read=decode){
     if(now-lastDraw<320)return
     lastDraw=now
     const width=renderer.domElement.width
-    if(scale<1.95&&width<6000){pending=null;return}
+    if(scale<1.95&&width<6000)return update(null,0,[],now)
     const {chosen,materials}=visibleSet(renderer,scene,camera,live?.name)
     const size=width>=6000||scale>=4.6?8192:4096
     const retained=live&&live.name===chosen?Math.max(live.size,size):size

@@ -19,7 +19,24 @@ const {locate}=await import('../src/render/estate-craft.js')
 const {buildSilo}=await import('../src/render/estate-farm-silo.js')
 const {verge}=await import('../src/render/estate-verge.js')
 const {troughSupply}=await import('../src/render/pen-water.js')
+const {waterJet}=await import('../src/render/water-jet.js')
 hook.deregister()
+
+test('cup and tap share an accelerating stream that narrows, clears the rim and stops at the chosen level',()=>{
+  const {mesh,update}=waterJet(new T.Group(),'jet')
+  const outlet=new T.Vector3(0,90,0)
+  update(outlet,70,125,1.65,1,.2,0)
+  const {position}=mesh.geometry.attributes
+  const point=i=>mesh.localToWorld(new T.Vector3().fromBufferAttribute(position,i))
+  const last=position.count-1,top=point(0),bottom=point(last),middle=point(last/2-5)
+  assert.ok(Math.abs(top.y-90)<.0001&&Math.abs(bottom.y-20)<.0001)
+  assert.ok(middle.y>55&&bottom.z>top.z)
+  assert.ok(Math.abs(point(last-5).z-bottom.z)<Math.abs(point(5).z-top.z))
+  update(outlet,70,125,1.65,1,.2,.1,.8,.2)
+  assert.ok(point(0).y<90&&point(last).y>20)
+  update(outlet,0,125,1.65,1,.2,.2)
+  assert.equal(mesh.visible,false)
+})
 
 test('水柱接到实际水位，关阀后水波衰减，平静后不再逐帧改顶点',()=>{
   const pen=new T.Group(),tub=new T.Group()

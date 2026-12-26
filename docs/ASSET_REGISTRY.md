@@ -4,6 +4,12 @@
 
 来源、通道、校验、复测命令和仍在使用的低清版本见[正篇画质与交互核验](正篇画质与交互核验.md)。[补充扫描清单](estate-scan-index.json)列出 Poly Haven 各组公开文件和可用分辨率，清单中也保留了缺少 8K 版本的物件。`public/art/estate/detail/` 只放已核对的转换成品，原件及下载片段留在 E 盘。保留原 UV 和物体比例，梨皮只取图集的一块。共用材质不能作为树种或品种鉴定。
 
+### 庭院和林地橡树
+
+外形核对采用[俄勒冈州立大学的黑橡资料](https://landscapeplants.oregonstate.edu/plants/quercus-velutina)及[新罕布什尔大学对树干基部与主根过渡的说明](https://extension.unh.edu/resource/planting-and-mulching-trees-and-shrubs-fact-sheet)。根部和干身沿用原树实例，调整了几何断面、分叉与光照接缝，未改变树冠随机序列。
+
+使用 Poly Haven 的 [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01)（CC0），作为橡属纹理参考。原件是栎树树皮，项目内黑橡的准确树种细节仍需另验。来源清单中 `oak-bark` 包含三个 JPG 文件的下载地址、字节数和 MD5。原图 8192 × 16384，核验后运行 `node tools/estate-masters.mjs E:/temp/Pineveil/PlayerRelease/Oak oak-bark`，输出 2048 方图常驻档和 8192 方图近景档。三通道沿纵轴各重复半次，保留扫描比例。取景 `care-01/oakwood.json` 中 `Estate oak` 的底色、OpenGL 法线、粗糙度均为 8192 × 8192。叶片与树干分开核对。
+
 ### 起居室地毯和井边铺石
 
 - [克利夫兰艺术博物馆 1961.383](https://www.clevelandart.org/art/1961.383) 是 1890 年阿塞拜疆羊毛棉织地毯，馆方按 [Open Access](https://www.clevelandart.org/open-access) 开放。使用 [馆藏 TIFF](https://openaccess-cdn.clevelandart.org/1961.383/1961.383_full.tif) 的 9955 × 12495 原片。校验值和裁边参数固定在 `tools/estate-carpet.mjs`。原片及转换日志保存在 E:/temp/Pineveil/LivingEstate/detail-audit。去外沿后 8800 × 10904，缩采样到 8192²，WebP 质量 92，文件 24,444,870 字节。模型按裁后比例铺设，保持起居室原布局，实际尺寸按房间调整。底色全图不平铺，表面凹凸、粗糙度借用 flax 织物扫描。常规距离从相同源文件解码 2048 预览，近看由 `estate-detail.js` 切换三通道。

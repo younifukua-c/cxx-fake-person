@@ -13,7 +13,7 @@ const {sin,cos,PI}=Math
 const radial=(p,a,r,h)=>v(p.x+r*sin(a),p.y+h,p.z+r*cos(a))
 
 function part(){
-  const positions=[],uv=[],colors=[],faces=[]
+  const positions=[],uv=[],colors=[],faces=[],seams=[]
   function add(p,u,t,c){
     positions.push(...p)
     uv.push(u,t)
@@ -30,9 +30,17 @@ function part(){
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geo.setIndex(faces)
     geo.computeVertexNormals()
+    // Duplicate the UV boundary, but keep the same surface normal on
+    // either side of the bark. Do this once per shared tree mesh.
+    const normal=geo.attributes.normal,a=v(),b=v()
+    for(const [start,end] of seams){
+      a.fromBufferAttribute(normal,start).add(b.fromBufferAttribute(normal,end)).normalize()
+      normal.setXYZ(start,a.x,a.y,a.z)
+      normal.setXYZ(end,a.x,a.y,a.z)
+    }
     return [geo,mat]
   }
-  return {add,join,faces,finish}
+  return {add,join,faces,seams,finish}
 }
 
 // Continue the grain through each elbow. Irregular roots flare below the
@@ -51,6 +59,7 @@ function limb(wood,path,radii,color,n=5){
       const q=p.clone().addScaledVector(u,r*sin(a)).addScaledVector(w,r*cos(a))
       const k=wood.add(q,j/n*Math.min(1,radii[0]/21),length/176,color)
       if(i&&j)wood.join(k,n+1)
+      if(j===n)wood.seams.push([k-n,k])
     }
   }
 }
@@ -58,9 +67,21 @@ function limb(wood,path,radii,color,n=5){
 const umber=new T.Color(1.02,.87,.74)
 function roots(wood,r,rand){
   for(let i=0;i<7;i++){
-    const a=i*2.4,reach=r*(1.9+rand()*1.9)
-    limb(wood,[v(0,r*.94,0),radial(v(),a,r*1.2,r*.36),radial(v(),a+.18,reach,-9)],
-      [r*.56,r*.36,r*.07],umber)
+    // Reuse the original single sample so changing the root shape
+    // never changes the branch positions or the seed of a single leaf.
+    const spread=rand(),a=i*2.4+.29*(spread-.5),bend=.17*sin(i*3.8+spread)
+    const point=(angle,d,y)=>radial(v(),angle,r*d,r*y)
+    const reach=1.8+spread*1.62,girth=r*(.72+.32*spread)
+    const shoulder=point(a,1.22,.23)
+    const toe=point(a+bend,1.43+.51*spread,.062)
+    limb(wood,[point(a-bend,.64,1.77),point(a,.93,.73),shoulder,toe,
+      point(a+bend*1.36,reach*.89,-.045),point(a+bend*.75,reach,-.52)],
+      [.31,.39,.34,.205,.104,.032].map(f=>f*girth),umber,8)
+    if(spread>.53){
+      const side=a+(i%2?1:-1)*.31
+      limb(wood,[shoulder,point(side,1.78,.035),point(side+.1,2.49,-.33)],
+        [girth*.18,girth*.114,girth*.035],umber,5)
+    }
   }
 }
 
@@ -235,7 +256,8 @@ function specimen(kind,materials,seed){
     return v((rand()-.5)*lean,h,(rand()-.5)*lean*1.48)
   })
   roots(wood,r,rand)
-  limb(wood,spine,[1.68,1.14,1,.93,.78,.61,.4,.071].map(n=>r*n),color,11)
+  limb(wood,[spine[0],v(0,0,0),spine[1],v(0,46,0),...spine.slice(2)],
+    [1.56,1.32,1.17,1.035,1,.93,.78,.61,.4,.071].map(n=>r*n),color,16)
   if(needle)evergreen(kind,wood,leaves,spine,r,rand)
   else broadleaf(kind,wood,leaves,spine,r,rand)
   const parts=[wood.finish(materials.bark),leaves.finish(needle?materials.fir:materials.leaf)]
@@ -281,9 +303,14 @@ export function forestSpecimens(a){
   const materials={bark:material(s.bark,'outerStem'),
     fir:material(s.fir,'outerFir'),stump:material(s.bark),heart:material(s.wood)}
   const conifers={...materials,bark:material(surface('white-pine',{rough:.97,normal:1.05}),'outerStem')}
+  // The oak scan covers twice as much height as width. Preserve the bark
+  // scale along the trunk even though the two runtime tiers are square.
+  const oak=material(surface('oak-bark',{rough:.96,normal:1.04}),'outerStem')
+  for(const map of [oak.map,oak.normalMap,oak.roughnessMap])map.repeat.y=.5
   const trees={stump:stump(materials)}
   for(const [i,kind] of Object.keys(forestGirth).entries()){
-    const parts=kind==='pine'||kind==='cedar'?conifers:{...materials,leaf:woodlandCrown(a,kind)}
+    const parts=kind==='pine'||kind==='cedar'?conifers:
+      {...materials,bark:kind==='oak'?oak:materials.bark,leaf:woodlandCrown(a,kind)}
     trees[kind]=specimen(kind,parts,2781+i*127)
   }
   cache.set(a,trees)

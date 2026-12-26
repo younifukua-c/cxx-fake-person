@@ -90,7 +90,7 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
       console.log(target,(await stat(target)).size)
     }
     await build(out,8192,scanSize)
-    if(['flax','thatch','soil'].includes(name)){
+    if(['flax','thatch','soil','oak-bark'].includes(name)){
       const base=join(dir,'..',name+'-'+channel+'.webp')
       await build(base,2048,[...scanSize,'scale=2048:2048:flags=area'])
     }

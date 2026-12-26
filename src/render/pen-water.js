@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {penWater,penCapacity,spigot,penValve} from '../core/pen-water.js'
 import {group} from './estate-craft.js'
 import {trackHandle} from './house-reach.js'
+import {waterJet} from './water-jet.js'
 
 // The downpipe enters a covered, banded tank on the inside of the rail.
 // The spindle passes through the fence and the lever stays on the path.
@@ -51,10 +52,8 @@ export function troughSupply(a,pen,tub){
     pos.setY(i,meniscus[i])
   }
   surface.geometry.setAttribute('color',colors)
-  const clear=new T.MeshStandardMaterial({color:0xccdedd,roughness:.12,transparent:true,opacity:.64,depthWrite:false})
-  const stream=new T.Mesh(new T.CylinderGeometry(1.64,1.12,1,12),clear)
-  stream.name='Trough inlet'
-  pen.add(stream)
+  const stream=waterJet(pen,'Trough inlet')
+  const outlet=new T.Vector3(160,49,-24)
   let lastFlow=-Infinity,rippling=false
   return (t,life,action,phase)=>{
     const {open,tub:litres}=penWater(life)
@@ -65,18 +64,19 @@ export function troughSupply(a,pen,tub){
     surface.visible=litres>0
     water.opacity=.22+.46*Math.sqrt(litres/penCapacity.tub)
     surface.position.y=7.7+28*litres/penCapacity.tub
-    stream.visible=open
+    stream.mesh.visible=open
     if(open){
       lastFlow=t
-      stream.scale.y=49-(surface.position.y+tub.position.y)
-      stream.position.set(160,49-stream.scale.y/2,-24)
+      stream.update(outlet,outlet.y-surface.position.y-tub.position.y,125,1.64,1.05,0,t)
     }
     if(!open&&!rippling)return
     const amplitude=Math.exp(-2.6*Math.max(0,t-lastFlow))
     rippling=amplitude>.01&&surface.visible
     for(let i=0;i<pos.count;i++){
       const r=ripple[i]
-      const wave=rippling?.68*amplitude*Math.sin(.78*r-11*t)*Math.exp(-.076*r):0
+      const swell=.68*Math.sin(.78*r-11*t)
+      const wake=.18*Math.sin(.57*r-8*t)*Math.sin(r*.31)
+      const wave=rippling?amplitude*(swell+wake)*Math.exp(-.076*r):0
       pos.setY(i,meniscus[i]+wave)
     }
     pos.needsUpdate=true

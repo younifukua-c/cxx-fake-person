@@ -1,10 +1,8 @@
 import * as T from '/three/three.module.js'
-import {manger} from '../core/livestock.js'
+export {dairyPen} from '../core/livestock.js'
 
 const smooth=T.MathUtils.smoothstep
 const bell=(x,centre,width)=>Math.exp(-(((x-centre)/width)**2))
-// Pen coordinates. Keep the entire sweep of the muzzle inside the front rail.
-export const dairyPen={x:-9,z:-16,yaw:-.69,units:106.5,length:1.04,hayX:manger.x,hayZ:manger.z}
 // 7 cm stagger in front and 9 cm behind, with opposite legs leading.
 // Counter-rotate the fetlocks so the soles remain flat.
 const stance={upperarm_L:.0603,forearm_L:.0265,front_hoof_L:-.0868,

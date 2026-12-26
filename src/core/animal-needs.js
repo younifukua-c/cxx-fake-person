@@ -46,16 +46,21 @@ export function drink(life,tub){
   return Math.max(0,tub-total)
 }
 
+export function useReserves(life,tub,quarters){
+  if(!quarters)return tub
+  for(const {id} of herd){
+    const a=mutable(life,id)
+    if(a.health<=0)continue
+    a.hunger=Math.min(100,a.hunger+8*quarters)
+    a.thirst=Math.min(100,a.thirst+12.5*quarters)
+  }
+  return drink(life,tub)
+}
 export function overnightCare(life,tub,nights){
   for(let i=0;i<nights;i++){
     if(!herd.some(a=>alive(life,a.id)))break
-    for(const {id} of herd){
-      const a=mutable(life,id)
-      if(a.health<=0)continue
-      a.hunger=Math.min(100,a.hunger+32)
-      a.thirst=Math.min(100,a.thirst+50)
-    }
-    tub=drink(life,tub)
+    tub=useReserves(life,tub,4-(life.penRound??0))
+    life.penRound=0
     for(const {id} of herd){
       const a=animal(life,id)
       if(a.health<=0)continue

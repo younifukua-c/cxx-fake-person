@@ -5,6 +5,7 @@ import {housekeeping} from './housekeeping.js'
 import {stepGarden} from './garden.js'
 import {stepShoal} from './river.js'
 import {advanceFeed} from './livestock.js'
+import {settlePen} from './pen-water.js'
 import {stepPlants} from './foot-plants.js'
 import {noteExperience} from './self-knowledge.js'
 import {updateDoors} from './doorways.js'
@@ -39,6 +40,7 @@ export function initLife(s,world,restored=false){
   s.life??={memories:{},cues:[],agreements:{},gate:s.guest==='waiting'&&!world.people.gu.person.memory.state.started}
   const life=s.life
   life.bodyMinute=s.minute
+  life.penWaterDay??=s.day
   for(const p of world.all){
     applyNature(p,s.people[p.id])
     initNeeds(s,p)
@@ -67,6 +69,7 @@ export function newMorning(s,world){
   const bedside=player.bed&&[player.x,player.y]
   endBedNight(s,world)
   const life=s.life
+  settlePen(life,s.day,s.minute)
   life.bodyMinute=s.minute
   for(const meal of life.plan.meals)stopService(world,meal)
   delete world.player.person.onLoft
@@ -314,6 +317,7 @@ export function advanceLife(s,w,dt){
   const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
   updateDoors(s,w)
   advanceFeed(l,dt)
+  settlePen(l,s.day,s.minute)
   stepPlants(s,w.all,dt)
   noteExperience(s,hero)
   advanceNeeds(s,home,dt)

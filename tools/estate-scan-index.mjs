@@ -11,7 +11,7 @@ const ids={wine_barrel_01:'cask',grass_medium_01:'grass',rock_moss_set_01:'rocks
   ganges_river_pebbles:'pebbles',aerial_grass_rock:'meadow',rocky_terrain_03:'scree',
   shrub_02:'shrub',vintage_oil_lamp:'lamp',riet_01:'thatch',rough_linen:'flax',
   rock_08:'hearthrock',worn_plaster_wall:'limewash',brown_leather:'saddle',wood_table_001:'veneer',
-  brick_wall_006:'oldbrick'}
+  brick_wall_006:'oldbrick',jolcham_oak_bark_01:'oak-bark'}
 const root=process.argv[2]||'E:/temp/Pineveil/LivingEstate/scan-index'
 const dest=join(root,'originals'),records=[]
 const curl=promisify(execFile)

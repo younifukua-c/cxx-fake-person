@@ -55,6 +55,24 @@ function find(yard,kind,at){
 test('one merged stem and foliage batch per species, cut wood stays still',t=>{
   const {a}=forest(t),models=forestSpecimens(a)
   assert.equal(forestSpecimens(a),models)
+  const oak=models.oak.parts[0][1]
+  assert.notEqual(oak.map,models.maple.parts[0][1].map)
+  // The bark wraps at the UV seam. Both sides must catch the same light.
+  const {position,normal,uv}=models.oak.parts[0][0].attributes
+  const point=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i)
+  let seams=0
+  for(let i=1,start=0;i<uv.count;i++){
+    if(uv.getX(i)!==0)continue
+    assert.ok(point(position,start).distanceTo(point(position,i-1))<.001)
+    assert.ok(point(normal,start).distanceTo(point(normal,i-1))<.001)
+    start=i
+    seams++
+  }
+  assert.ok(seams>0)
+  for(const map of [oak.map,oak.normalMap,oak.roughnessMap]){
+    assert.match(map.name,/oak-bark-/)
+    assert.deepEqual(map.repeat.toArray(),[1,.5])
+  }
   for(const [kind,{parts,height}] of Object.entries(models)){
     assert.equal(parts.length,2)
     let top=0

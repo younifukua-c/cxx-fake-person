@@ -47,6 +47,18 @@ export async function sweep(p,out,report,measure){
     await panel.locator('.close').click({timeout:5000})
     await p.waitForTimeout(900)
   }else await p.evaluate(()=>farm.day())
+  if(process.argv.includes('--care')){
+    const {pasturePlay}=await import('./pasture-play.mjs')
+    try{await pasturePlay(p,report)}
+    catch(error){
+      console.log(await p.evaluate(()=>{
+        const h=farm.player(),life=farm.state().life
+        return {at:[h.zone,h.x,h.y],goal:h.goal,held:h.feedCarry,action:h.active?.chore,
+          animals:life.animals,cup:h.cupId,toast:document.querySelector('#toast')?.textContent}
+      }))
+      throw error
+    }
+  }
   if(process.argv.includes('--porch-light')||process.argv.includes('--exterior')){
     await p.locator('[data-speed="4"]').click()
     await p.mouse.click(...await survey(p,'yard',[612,492]))
@@ -68,6 +80,9 @@ export async function sweep(p,out,report,measure){
     return surveyDetail(p,report)
   }
   if(process.argv.includes('--valve')){
+    // Let the new clock take effect before measuring flow. Otherwise the
+    // noon drink can consume 4.5 L between the first two samples.
+    await p.waitForFunction(()=>farm.state().life.penRound>=2,null,{timeout:12000})
     await p.evaluate(async stand=>{
       const {moveZone}=await import('/src/core/grounds.js')
       farm.dismiss()
@@ -90,6 +105,11 @@ export async function sweep(p,out,report,measure){
     }
     const [start,run,stop]=report.valve
     assert.ok(run.tub>start.tub&&stop.tub>run.tub&&stop.tank<run.tank)
+    if(!process.argv.includes('--storm')){
+      for(const sample of [run,stop]){
+        assert.ok(Math.abs(sample.tank+sample.tub-start.tank-start.tub)<.001,'Water lost during transfer')
+      }
+    }
     assert.ok(Math.hypot(stop.at[0]-penValve.stand[0],(stop.at[1]-penValve.stand[1])/depth)<36)
     console.log(report.valve)
     if(process.argv.includes('--fill')){
@@ -150,7 +170,8 @@ export async function sweep(p,out,report,measure){
     ['trough',4080,63,4.1],['paddock',3978,141,4.1],
     ['carpet',-388,236,4.5],['pine',4239,718,5],['floorleaves',-817,601,4.8],
     ['pinestand',-1638,-308,4.95],['apron',682,277,4.9],['drain',736,264,5],
-    ['peachwood',204,866,4.9],['litter',-1140,120,4.7],['pear',-132,1001,5.2]
+    ['peachwood',204,866,4.9],['litter',-1140,120,4.7],['pear',-132,1001,5.2],
+    ['oakwood',-962,494,5.1]
   ]
   const only=process.argv.find(x=>x.startsWith('--areas='))?.slice(8).split(',')
   const visits=only?only.map(k=>slots.find(s=>s[0]===k)):slots
@@ -184,6 +205,14 @@ export async function sweep(p,out,report,measure){
     if(name==='trough'&&process.argv.includes('--fill')){
       assert.ok(conditions.penWater.open)
       assert.ok(audit.draws.some(d=>d.name.endsWith('/Trough inlet')))
+    }
+    if(name==='oakwood'&&process.argv.includes('--care')){
+      const bark=audit.draws.find(d=>d.name.endsWith('/Estate oak')&&d.albedo?.file?.includes('oak-bark-diff'))
+      assert.ok(bark,'The visible oak needs its own scan')
+      for(const channel of ['albedo','normal','roughness']){
+        const map=bark[channel]
+        assert.deepEqual([map.width,map.height,map.canvas],[8192,8192,false],channel)
+      }
     }
     if(report.porchSwitch)assert.equal(conditions.porch,name!=='unlit')
     if(process.argv.includes('--storm'))assert.equal(conditions.sceneTime,'21:35')

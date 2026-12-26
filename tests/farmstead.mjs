@@ -112,7 +112,7 @@ try{
     if(fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
       'function tick(now){if(window.capturedNative){then=now;requestAnimationFrame(tick);return}')
     return s+'\nwindow.farm={room,state:()=>run,player:()=>actor.person,fixtures:()=>props.fixtures,day:()=>{run.minute=870}}'+
-      (process.argv.includes('--markers')||process.argv.includes('--valve')?';farm.controller=actor;farm.dismiss=()=>life.menu.close()':'')
+      (['--markers','--valve','--care'].some(arg=>process.argv.includes(arg))?';farm.controller=actor;farm.dismiss=()=>life.menu.close()':'')
   })
   await instrument('render/estate-view',s=>(auditing?"import {leafSheet} from './leaf-master.js'\n":"")+s.replace('renderer.render(world.scene,camera)',`
     ${fieldCPU?'if(!window.drawFoliage)return;':''}
