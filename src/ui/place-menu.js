@@ -2,6 +2,7 @@ import {icon} from '../icons.js'
 import {msg} from '../languages.js'
 import {visiblePlace,placeZone,roomPoints} from '../core/interaction-range.js'
 import {sites} from '../core/grounds.js'
+import {television} from '../core/estate-layout.js'
 import {seats} from '../core/furniture.js'
 import {shelfFoot} from '../render/cup-positions.js'
 import {surface} from '../core/temperature.js'
@@ -13,7 +14,7 @@ import {$} from './controls.js'
 // Selectable marks and the art below them have distinct lifetimes. The TV
 // and radio stay in the room even when the player's gaze moves away.
 const fixtures={
-  phone:['phone','heat.phone',1263,552],tv:['screen','place.tv',891,412],
+  phone:['phone','heat.phone',1263,552],tv:['screen','place.tv',...television.screen],
   radio:['radio','place.radio',1337,514],kitchen:['pot','kitchen',685,180],
   cups:['cup','cup.cups',...shelfFoot(1.5)],
   ledger:['book','ledger',1151,517],rates:['list','heat.rates',1362,432],
@@ -23,6 +24,7 @@ const fixtures={
   ...Object.fromEntries(Object.entries(seats).map(([id,seat])=>[id,['chair','place.seat',...seat.pad]]))
 }
 const buildings={
+  river:['drop','yard.river'],fishing:['fish','yard.fishing'],woodlot:['axe','yard.woodlot'],
   indoor:['toilet','place.indoor'],shed:['outhouse','heat.shed'],home:['door','yard.home'],
   garden:['sprout','heat.garden'],pen:['feather','heat.pen'],barn:['barn','heat.barn'],
   gate:['gate','heat.gate'],well:['well','cup.well']

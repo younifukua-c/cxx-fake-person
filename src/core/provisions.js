@@ -5,6 +5,21 @@ import {draw} from './random.js'
 export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
 export const members=s=>Object.keys(s.people).filter(id=>s.people[id].alive&&s.people[id].home)
 export const clamp=n=>Math.min(100,Math.max(0,n))
+export const energyReserve=1
+// Voluntary effort always leaves enough energy to stop and recover.
+export function spendEnergy(p,cost){
+  if(p.alive!==false&&p.energy>0)p.energy=clamp(Math.max(energyReserve,p.energy-cost))
+}
+export function checkExhaustion(p){
+  if(p.alive&&p.energy<=0){
+    p.energy=p.health=0
+    p.alive=false
+    p.job='rest'
+    p.cause='exhaustion'
+    delete p.recovery
+  }
+}
+export const lossEnding=p=>p.cause==='exhaustion'?'exhaustion':'famine'
 export const canPay=(s,cost)=>Object.entries(cost).every(([k,n])=>s.stock[k]>=n)
 export function change(s,items,sign=1){
   for(const [k,n] of Object.entries(items))s.stock[k]+=n*sign
@@ -14,7 +29,9 @@ export function condition(p){
 }
 export function drain(p,effort,food,water){
   if(!p.alive)return
-  p.energy=clamp(p.energy-effort)
+  checkExhaustion(p)
+  if(!p.alive)return
+  spendEnergy(p,effort)
   p.full=clamp(p.full-food)
   p.water=clamp(p.water-water)
   p.health=clamp(p.health-(p.full?0:food*1.15)-(p.water?0:water*1.3)-(p.energy?0:Math.max(0,effort*.6)))

@@ -2,6 +2,7 @@ import {msg} from '../languages.js'
 import {icon} from '../icons.js'
 import {tasks} from '../core/actions.js'
 import {feet} from '../core/room.js'
+import {television} from '../core/estate-layout.js'
 import {height} from '../core/gait.js'
 import {W,H,clamp} from '../render/lens.js'
 import {portraitRow} from '../render/woodcut-portrait.js'
@@ -27,7 +28,7 @@ function badge(el,p,left,top,occupied){
   el.style.setProperty('--raise',lift/W*100+'cqw')
 }
 const icons=[
-  ['phone','phone','switchboard',1263,552],['tv','screen','book.device.tv',891,412],['radio','radio','book.device.radio',1337,514],
+  ['phone','phone','switchboard',1263,552],['tv','screen','book.device.tv',...television.screen],['radio','radio','book.device.radio',1337,514],
   ['kitchen','stove','kitchen',649,193],['drawer','drawer','cabinet',1005,399],
   ['store','crate','supplyBox',357,712],['exit','key','latch',1370,626],
 ]
@@ -72,7 +73,7 @@ export function positions(frame,world,pointed,panel,elapsed){
   }
   const p=world.player.person
   const work=$('#work')
-  if(p.active){
+  if(p.active&&p.active.chore!=='spear'){
     if(!work.firstChild)work.innerHTML='<span></span>'
     const el=work.firstChild
     el.textContent=p.active.cupAction==='fill'?msg('cup.filling'):p.active.cupAction?msg('cup.'+p.active.cupAction):

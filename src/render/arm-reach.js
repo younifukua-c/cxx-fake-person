@@ -1,6 +1,6 @@
 import * as T from '/three/three.module.js'
 import {depth} from '../core/gait.js'
-import {palm,vertical} from './actor-contacts.js'
+import {palm,grip,vertical} from './actor-contacts.js'
 
 const {clamp}=T.MathUtils
 const v=(...xyz)=>new T.Vector3(...xyz)
@@ -36,4 +36,33 @@ export function reach({arm,elbow,hand},target,end=socket){
   aim(arm,joint.sub(shoulder),next.clone())
   aim(elbow,end(hand).sub(origin(elbow)),axis.multiplyScalar(d).sub(next))
   return end(hand)
+}
+
+// The palms share one shaft unless a separate blade is held. Find the natural elbow plane, then
+// roll the thumb towards the shaft without folding the wrist back against it.
+export function gripTool({root,limbs},{right,left,scale,axis,leftAxis=axis}){
+  const space=root.parent
+  root.updateWorldMatrix(true,true)
+  const shaft=v()
+  for(const [i,limb] of limbs.entries()){
+    shaft.fromArray(i===0?axis:leftAxis).transformDirection(space.matrixWorld)
+    const {hand,elbow,sign,fingers}=limb
+    const target=space.localToWorld(v(...(i===0?right:left)).divideScalar(scale))
+    const pad=v(-sign*grip[0],grip[1],grip[2])
+    reach(limb,target,node=>pad.clone().applyMatrix4(node.matrixWorld))
+    const forward=target.clone().sub(origin(elbow)).normalize()
+    const across=shaft.clone().projectOnPlane(forward)
+    if(across.lengthSq()<.0001){
+      const fallback=Math.abs(forward.y)<.95?v(0,1,0):v(1,0,0)
+      across.copy(fallback).projectOnPlane(forward)
+    }
+    across.normalize()
+    const x=across.clone().cross(forward).normalize()
+    const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,forward.negate(),across))
+    const wrist=target.clone().sub(pad.applyQuaternion(q))
+    reach(limb,wrist,origin)
+    hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert().multiply(q)
+    hand.updateWorldMatrix(false,true)
+    for(const [j,finger] of fingers.entries())finger.rotation.z=-sign*(1.18+j*.044)
+  }
 }

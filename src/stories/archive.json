@@ -32,6 +32,7 @@
   "endings":{"label":"结局","icon":"moon","entries":{
     "death":["熄灯","袭击发生时，你没能等来救援。","gu-hearth"],
     "famine":["空碗","饥渴吞掉了最后一点力气。餐桌上再也没有人摆碗。","interior"],
+    "exhaustion":["最后一口气","精力彻底耗尽，你倒了下去，再也没有醒来。","interior"],
     "stowaway":["同车人","天亮时你们登上了撤离车。车窗的倒影里，有一种不属于人的微笑。","gu-barn"],
     "rescue":["穿过山口","庄园的灯最后一次熄灭。你守住了车上的人。","veil"]}},
   "achievements":{"label":"成就","icon":"check","entries":{

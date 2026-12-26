@@ -6,6 +6,8 @@ import {gameFile,available} from './portrait-studio/game-assets.mjs'
 
 const types = {'.json':'application/json; charset=utf-8', '.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.webp':'image/webp', '.svg':'image/svg+xml', '.png':'image/png','.strand':'application/octet-stream'}
 types['.mp3']='audio/mpeg'
+types['.glb']='model/gltf-binary'
+const helpers=new Set(['/three/loaders/GLTFLoader.js','/three/utils/BufferGeometryUtils.js'])
 const port = Number(process.env.PORT || 2050)
 const server = createServer(async (req, res) => {
   try {
@@ -24,8 +26,10 @@ const server = createServer(async (req, res) => {
     let file = path === '/' ? 'public/index.html' : 'public' + path
     if (/^\/src\/(?:(?:(?:core|ui|render)\/)?[\w-]+\.js|stories\/[\w-]+\.json)$/.test(path)) file = path.slice(1)
     if (/^\/three\/(three.core|three.module).js$/.test(path)) file = 'node_modules/three/build/' + path.split('/').pop()
+    if(helpers.has(path))file='node_modules/three/examples/jsm/'+path.slice(7)
     if (!/^[a-zA-Z0-9_./-]+$/.test(file) || file.includes('..') || !types[extname(file)]) throw Error()
-    const bytes = await readFile(gameFile(path)??new URL(file, import.meta.url))
+    const data = await readFile(gameFile(path)??new URL(file, import.meta.url))
+    const bytes=helpers.has(path)?Buffer.from(data.toString().replaceAll("from 'three'","from '/three/three.module.js'")):data
     res.writeHead(200, {'Content-Type': types[extname(file)], 'Content-Length':bytes.length, 'Cache-Control':'no-cache'})
     res.end(bytes)
   } catch { res.writeHead(404).end() }

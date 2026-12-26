@@ -7,7 +7,7 @@ const output=process.env.INSPECTION_OUTPUT||'.work'
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1672,height:941}})
-p.setDefaultTimeout(21000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||21000))
 const click=id=>p.locator('[data-cmd="'+id+'"]:visible').last().click()
 const snap=name=>p.screenshot({path:output+'/style-'+name+'.jpg',quality:94})
 let amberLoaded=false

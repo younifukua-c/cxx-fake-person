@@ -72,21 +72,6 @@ export function furnishings(c,art,print=false,models=null){
     oval(layer,x,y,2.4,2.8,'#0d0905')
     oval(layer,x-1,y-1,1.4,1.3,'#936a36')
   }
-  const can=(x,y,s)=>{
-    if(models)return models.provisions(c,x,y,s)
-    c.save();c.translate(x,y);c.scale(s,s)
-    const metal=c.createLinearGradient(-13,0,13,0)
-    ;['#27170f','#835b3e','#ead89b','#805535','#332219'].forEach((v,i)=>metal.addColorStop(i/4,v))
-    oval(c,0,12,14,5,'#271709')
-    c.fillStyle=metal;c.fillRect(-13,-13,26,26)
-    c.fillStyle='#9f351fbe';c.fillRect(-13,-9,26,17)
-    oval(c,0,0,8,6,'#e6b869')
-    c.fillStyle='#9c3221';c.fillRect(-4,-1,8,3)
-    oval(c,0,-13,13.6,5,'#eec180')
-    oval(c,0,-13,11.6,4,'#7b573a')
-    oval(c,-2,-14,7,2,'#baa472')
-    c.restore()
-  }
   function chest(box){
     if(!box.lid)return
     const a=[302,723],b=[401,704],d=[326,752],e=[426,733]
@@ -105,21 +90,42 @@ export function furnishings(c,art,print=false,models=null){
     beam(c,left,right,'#4c3019',7)
     beam(c,left,right,'#bf8952',1.6)
     for(const x of [8,82])beam(c,[302+x,723-x*.19],[302+x+u*.23,723-x*.19+v*.23],'#201508',5)
-    if(!box.taken&&box.phase<.56)can(376,728,.86)
+    if(!box.taken&&box.phase<.56)provisionTin(c,models,376,728,.86)
   }
   function room(box,heat,people,time){
     c.drawImage(floor,0,0)
     if(models)models.room(c,box,heat,people,time)
     else chest(box)
   }
+  const objects=carriedObjects(c,print,models)
+  return {room,objects,floor}
+}
+
+function provisionTin(c,models,x,y,s){
+  if(models)return models.provisions(c,x,y,s)
+  c.save();c.translate(x,y);c.scale(s,s)
+  const metal=c.createLinearGradient(-13,0,13,0)
+  ;['#27170f','#835b3e','#ead89b','#805535','#332219'].forEach((v,i)=>metal.addColorStop(i/4,v))
+  oval(c,0,12,14,5,'#271709')
+  c.fillStyle=metal;c.fillRect(-13,-13,26,26)
+  c.fillStyle='#9f351fbe';c.fillRect(-13,-9,26,17)
+  oval(c,0,0,8,6,'#e6b869')
+  c.fillStyle='#9c3221';c.fillRect(-4,-1,8,3)
+  oval(c,0,-13,13.6,5,'#eec180')
+  oval(c,0,-13,11.6,4,'#7b573a')
+  oval(c,-2,-14,7,2,'#baa472')
+  c.restore()
+}
+
+export function carriedObjects(c,print,models){
   function objects(props,all,time){
     const {box,soup,pass}=props
     const player=all.find(p=>p.id==='zhou')
     if(box.phase>=.56&&box.phase<.8){
       const lift=smooth(.56,.69,box.phase)
-      const pos=between(models?.pickup??[376,728],point(player,0),lift)
+      const pos=between(models?.pickup?.length?models.pickup:[376,728],point(player,0),lift)
       pos[1]+=smooth(.68,.8,box.phase)*21
-      can(...pos,(models?mix(.86,1,lift):1)-smooth(.735,.8,box.phase)*.94)
+      provisionTin(c,models,...pos,(models?mix(.86,1,lift):1)-smooth(.735,.8,box.phase)*.94)
     }
     if(!soup.owner)return
     let owner=all.find(p=>p.id===soup.owner)
@@ -162,7 +168,7 @@ export function furnishings(c,art,print=false,models=null){
     vapor(c,0,-8,time,soup.steam,.85)
     c.restore()
   }
-  return {room,objects,floor}
+  return objects
 }
 
 function matrix(base,...coefficients){

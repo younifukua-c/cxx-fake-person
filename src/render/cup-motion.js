@@ -8,6 +8,8 @@ import {crankContact,crankPhase,gripYaw} from './stone-well.js'
 
 const v=(...a)=>new T.Vector3(...a)
 const dock=v(0,lip,-radius)
+// Match the shelf, table and floor mounts in both daily render passes.
+const vesselScale=.208
 export function cupPose(p,cups){
   if(p.holding||p.transfer||p.phonePose||p.serving)return null
   const cup=cups?.find(c=>(c.place==='hand'||c.pickup)&&(c.holder===p.id||c.holder==null&&c.id===p.cupId))
@@ -91,6 +93,8 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
     const {cup,sip,tip,extend,wash,t,amount,transfer,sink}=pose
     const {root}=model
     root.visible=cup.place==='hand'
+    const size=vesselScale/actorScale(p)
+    root.scale.setScalar(size)
     const level=fraction(cup)
     root.rotation.set(-tip*(.99-.34*level)-wash*1.3,0,wash*.3*Math.sin(18*t))
     // Rotate about the drinking edge, not the foot of the vessel. Both
@@ -101,7 +105,7 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
     at.z+=Math.sin(sip*Math.PI)*55
     at.x+=wash*28*Math.sin(t*17)
     model.fill(amount,cup.dirty&&!(wash&&t>.6),root.rotation.x)
-    root.position.copy(at).sub(dock.clone().applyQuaternion(root.quaternion))
+    root.position.copy(at).sub(dock.clone().multiplyScalar(size).applyQuaternion(root.quaternion))
     if(transfer){
       const verticalCup=spine.getWorldQuaternion(new T.Quaternion()).invert()
         .multiply(body.getWorldQuaternion(new T.Quaternion()))
@@ -118,7 +122,9 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
       }
     }
     spine.updateWorldMatrix(true,true)
-    const wrist=root.localToWorld(v(-70,31,-47))
+    // The handle centre belongs to the cup. The palm-to-wrist offset
+    // belongs to the wearer and must not grow when a small person lifts it.
+    const wrist=root.localToWorld(v(-51-19/size,31,-47/size))
     const reached=reach(arm,wrist.clone(),origin)
     // Very short forearms keep contact with the handle at full extension.
     root.position.add(spine.worldToLocal(reached).sub(spine.worldToLocal(wrist)))

@@ -1,6 +1,6 @@
 import {dawn,depart,advance,discover,record,decision} from '../core/estate.js'
 import {onEstate} from '../core/property-space.js'
-import {build,feed,assign,members,transact,price,pursuits,places,plots,jobs} from '../core/provisions.js'
+import {build,feed,assign,members,transact,price,pursuits,places,plots,jobs,lossEnding} from '../core/provisions.js'
 import {prepare,hazards} from '../core/weather.js'
 import {practice} from '../core/fieldwork.js'
 import {workPage,cursorPosition} from './fieldwork.js'
@@ -102,7 +102,7 @@ export function campaign(s,world,saveData,hooks,muted){
       p.visibility=open?Math.max(light,(1-dark)*.42,d<430?.46:0):
         p.zone==='outside'&&s.life.gate ? .4 : Math.max(.19,Math.min(.40,light))
     }
-    if(!s.people.zhou.alive){s.ending='famine';finish();return}
+    if(!s.people.zhou.alive){s.ending=lossEnding(s.people.zhou);finish();return}
     refresh-=dt;saving-=dt
     if(refresh<=0)sync()
     if(saving<=0)save()
@@ -150,7 +150,7 @@ export function campaign(s,world,saveData,hooks,muted){
     if(crew.length>1)discover(s,'partner')
     if(task==='hunt'&&crew.some(id=>s.people[id].armed))discover(s,'firearms')
     record(s,{kind:'trip',region,task,amount:result.amount})
-    if(!s.people.zhou.alive)s.ending='famine'
+    if(!s.people.zhou.alive)s.ending=lossEnding(s.people.zhou)
     save()
     folio.innerHTML='<div class="working">'+art(places[region].image)+'<strong>'+pursuits[task].verb+'中…</strong><i></i></div>'
     if(task==='hunt'){if(ui.page!=='work'||!ui.work.reward())nightSound('gun',.35)}
@@ -260,7 +260,7 @@ export function campaign(s,world,saveData,hooks,muted){
       hooks.pack();advance(s,1200-start)
       catchUpLife(s,world,start)
       hooks.returned()
-      if(!s.people.zhou.alive){s.ending='famine';finish();return}
+      if(!s.people.zhou.alive){s.ending=lossEnding(s.people.zhou);finish();return}
       close();changed('入夜了，按住 Shift 移动鼠标查看四周');return
     }
     if(key==='prepare'&&prepare(s)){

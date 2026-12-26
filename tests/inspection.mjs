@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises'
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const p=await browser.newPage({viewport:{width:1440,height:810}})
 await storyRisk(p)
-p.setDefaultTimeout(30000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||30000))
 const faults=[]
 const maps=new Set()
 p.on('pageerror',e=>faults.push(e.message))

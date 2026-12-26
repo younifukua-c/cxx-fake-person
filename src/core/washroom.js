@@ -11,7 +11,7 @@ export const queued=(plan,id)=>plan.queue.includes(id)||plan.indoorQueue?.includ
 
 export function requestWash(s,id,inside=false,mode='toilet'){
   const plan=s.life?.plan,p=s.people[id]
-  if(!plan||!p?.alive||!p.home||queued(plan,id)||washing(plan,id)||!['toilet','wash'].includes(mode))return false
+  if(!plan||!p?.alive||!p.home||p.recovery||queued(plan,id)||washing(plan,id)||!['toilet','wash'].includes(mode))return false
   const line=inside?(plan.indoorQueue??=[]):plan.queue
   line.push(id)
   ;(plan.purpose??={})[id]=mode
@@ -82,7 +82,7 @@ export function washroom(s,w,team,go,dt){
         if(spray)deodorize(s,id)
       }
       const wait=!!plan[key]||index>0||!inside&&plan.airUntil>now
-      const point=wait?(inside?[1122,568]:waitingSpots[index]):at
+      const point=wait?(inside?[1090,523]:waitingSpots[index]):at
       if(player){
         if(p.zone!==zone){leaveQueue(plan,id);break}
         if(!p.walking&&!close(p,point))h.go(point)

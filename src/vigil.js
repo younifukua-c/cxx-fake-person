@@ -1,6 +1,7 @@
 import {estate,record} from './core/estate.js'
 import {initLife} from './core/daily-life.js'
 import {handsBusy} from './core/drinking.js'
+import {rackAt} from './render/river-camera.js'
 import {currentMeal,kitchenHeat,lightFire,switchOn} from './core/temperature.js'
 import {atGate,samePlace,siteAt,yard} from './core/grounds.js'
 import {groundPoint} from './core/property-space.js'
@@ -25,7 +26,7 @@ import {patrol} from './core/rounds.js'
 import {describeVisit} from './ui/rounds.js'
 import {icon} from './icons.js'
 import {night} from './core/catalog.js'
-import {toggleMute,fx,setAmbience,mixHousehold} from './ambience.js'
+import {toggleMute,fx,setAmbience,mixHousehold,prepareAudio} from './ambience.js'
 import {W,H,clamp} from './render/lens.js'
 import {manorCamera} from './render/manor-camera.js'
 import {target,stops,facing} from './core/room.js'
@@ -53,12 +54,23 @@ let seed=/^\d{1,9}$/.test(query.searchParams.get('seed'))?Number(query.searchPar
 document.documentElement.lang=await loadLanguage(query.searchParams.get('lang'))
 document.title=msg('title')
 mountOverlay(Object.keys(night.cast))
+prepareAudio()
 const classic=query.searchParams.has('seed')&&!query.searchParams.has('campaign')
 const start=classic||query.searchParams.has('new')?{}:await titleScreen()
 if(query.searchParams.has('new')){query.searchParams.delete('new');history.replaceState(null,'',query)}
 if(start.save)seed=start.save.estate.seed
 else if(/^\d{1,9}$/.test(query.searchParams.get('campaign')))seed=Number(query.searchParams.get('campaign'))
-const draw=await picture(stage)
+// Announce actual stages, including cold starts from a saved game.
+const loading=document.createElement('p')
+loading.className='estateLoading'
+loading.setAttribute('role','status')
+const openingPanel=$('#cover').hidden?$('#opening'):$('.coverPanel')
+openingPanel.append(loading)
+function loadingStep(id){
+  loading.textContent=msg('loading.'+id)
+}
+loadingStep('cast')
+const draw=await picture(stage,!classic)
 const device=handCamera(stage,()=>handsBusy(actor?.person))
 const room=manorCamera()
 room.cut('lodge')
@@ -580,6 +592,7 @@ function beginCampaign(saved){
     interview:id=>{returnHome();select(id);act('talk')}
   },muted)
   life=lifeUI(run,world,{
+    focusWork:mode=>room.cut(mode||'lodge'),
     editStats:['127.0.0.1','localhost','[::1]'].includes(query.hostname)&&query.searchParams.get('stats')==='edit',
     soup:props.soup,useItem:walkTo,sit:sitHere,stowCamera:device.stow,
     dismiss(){hidePanel();showVerbs=false},
@@ -637,6 +650,14 @@ function act(id,value){
   if(camp?.blocked())return
   if(!paused&&questions?.has(id))return respondTo(questions.get(id))
   if(life&&view==='room'){
+    if(id==='river-trail'){
+      if(!paused&&!panel&&life.free()&&!actor.person.active&&!actor.person.holding&&!life.work.valid()&&stage.dataset.world==='estate'){
+        room.cut('lodge')
+        life.command('trail')
+      }
+      return
+    }
+    if(id==='escape'&&life.work.cancel())return
     if(id==='escape'&&life.water.close())return
     if(id==='escape'&&life.menu.showing()){life.menu.back();return}
     if(!id.startsWith('life-')&&id!=='item')life.menu.close()
@@ -703,7 +724,7 @@ function act(id,value){
   if(id==='observe')id=view==='room'?'watch':'back'
   if(id==='style'){
     if(view!=='room')return
-    draw.switchStyle().then(style=>{
+    draw.switchStyle(world.all).then(style=>{
       if(!style)return
       for(const p of world.all)forgetPortrait(p)
       cardOwner=null
@@ -721,6 +742,7 @@ function act(id,value){
   }
   if(performanceCue?.kind==='write')return
   if((view==='close'||view==='patrol')&&orbit.command(id))return
+  if(id==='homestead'&&view==='room'&&life){room.homestead();align();return}
   if(id==='reset-camera'){active().cut(active().frame().shot);align();return}
   if(id==='close'){hidePanel();return}
   if(view==='patrol'||rounds&&['retry','finish'].includes(id)){
@@ -799,6 +821,7 @@ function examine(topic,thumb=false){
 function hover(u,v){
   if(view!=='room')return 'grab'
   const {local:xy,zone}=groundPoint(room.frame(),u,v)
+  if(life&&zone==='yard'&&rackAt(...xy,actor.person,run.life))return 'pointer'
   pointed=world.pick(...room.point(u,v))?.id||''
   if(life&&actor.person.zone!==zone)return 'pointer'
   return (pointed||life&&siteAt(actor.person.zone,...xy)||zone==='hall'&&(seatAt(...xy)||target(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
@@ -826,6 +849,16 @@ function moveCamera(){
   if(view==='room')align()
 }
 function point(u,v){
+  const p=actor?.person,previous=p?.goal
+  pickPoint(u,v)
+  if(view!=='room'||!p?.walking||!p.goal||previous===p.goal)return
+  return ()=>{
+    if(view!=='room'||p!==actor.person||!p.walking||p.seatGoal||p.holding||p.transfer)return
+    if(life)life.sprint()
+    else p.running=true
+  }
+}
+function pickPoint(u,v){
   if(orbit.pending||pendingVisit||performanceCue?.kind==='write')return
   if(panel||!aside.hidden){hidePanel();if(view!=='room')return}
   if(orbiting()){orbit.point(u,v);return}
@@ -833,6 +866,8 @@ function point(u,v){
   if(life&&!life.free())return
   endTalk(world,actor.person)
   const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
+  const tool=life&&zone==='yard'&&rackAt(x,y,actor.person,run.life)
+  if(tool)return life.inspect('fishing',tool)
   const prop=zone==='hall'&&target(x,y)
   const npc=world.pick(...room.point(u,v))
   const site=life&&siteAt(zone,x,y)
@@ -856,7 +891,10 @@ function point(u,v){
   props.cancel()
   markDestination(room.frame(),actor.go([x,y]))
 }
-bindInput(stage,{active,identify,paused:()=>paused||orbit.pending||pendingVisit||camp?.blocked(),act,hover,point,moveCamera})
+bindInput(stage,{active,identify,paused:()=>paused||orbit.pending||pendingVisit||camp?.blocked(),act,hover,point,moveCamera,
+  working:()=>view==='room'&&life?.work.valid(),
+  aim:(xy,down)=>life?.work.aim(xy,elapsed,props.bankAngle,down),release:()=>life?.work.release(),
+  swing:(start,end)=>life?.work.swing(start,end,elapsed,props.bankAngle)})
 stage.addEventListener('pointermove',e=>{
   if(!run||view!=='room'||!e.shiftKey||camp.blocked()||actor.person.walking||actor.person.active)return
   const box=stage.getBoundingClientRect()
@@ -892,12 +930,13 @@ function tick(now){
     if(view==='patrol')renderFrame(dt)
     return
   }
-  const rate=view==='room'?speed:1
+  const rate=view==='room'&&!life?.work.valid()?speed:1
   clock+=dt*rate
   camp?.step(dt*rate)
   if(view!=='room'&&person().focus)person().attention=Math.max(person().attention,dt*rate+.38)
   const steps=view==='room'?hearing.footfall:null
   world.tick(dt*rate,steps,steps)
+  life?.work.step(elapsed,dt)
   if(stage.dataset.seat!==(actor.person.seat||''))stage.dataset.seat=actor.person.seat||''
   props.tick(dt*rate)
   const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
@@ -942,6 +981,8 @@ function renderFrame(dt){
   if(orbiting())orbit.paint(elapsed,talking,device.lit)
   else if(view==='room'){
     props.life=run?.life
+    props.riverJob=life?.work.current()
+    props.bankAngle=0
     props.clock=run?.clock?run.minute:null
     props.heat=run?kitchenHeat(run,world.all):null
     const frame=room.frame()
@@ -951,6 +992,10 @@ function renderFrame(dt){
   device.frame(view,actor.person.zone??'hall',run?.day??1,sceneMinute(clock,run?.minute))
 }
 reset()
+loadingStep('estate')
+await draw.prepare(world.all,loadingStep)
+loading.remove()
+then=performance.now()
 $('#cover').hidden=true
 $('#opening').hidden=true
 requestAnimationFrame(tick)

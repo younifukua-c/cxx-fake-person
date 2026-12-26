@@ -1,4 +1,4 @@
-import {perception} from '../core/senses.js'
+import {perception,sightDepth,sightRange,peripheralRange} from '../core/senses.js'
 import {W,H} from './lens.js'
 
 export function lightLevel(s){
@@ -7,12 +7,36 @@ export function lightLevel(s){
   return .41+.53*dusk
 }
 
+// Only the vicinity of the observer needs a cone evaluation. The forest
+// trail can extend for many screens beyond the farthest visible point.
+export function fillSight(data,cols,rows,observer,level,width,height){
+  const opacity=level*(width>W?181:218)
+  const reach=Math.max(sightRange(observer),peripheralRange(observer))
+  const left=Math.max(0,Math.floor((observer.x-reach)*cols/width))
+  const right=Math.min(cols-1,Math.ceil((observer.x+reach)*cols/width))
+  const top=Math.max(0,Math.floor((observer.y-84-reach/sightDepth)*rows/height))
+  const bottom=Math.min(rows-1,Math.ceil((observer.y-84+reach/sightDepth)*rows/height))
+  const pt={x:0,y:0}
+  const dark=Math.floor(opacity)
+  for(let i=3;i<data.length;i+=4)data[i]=dark
+  for(let y=top;y<=bottom;y++){
+    pt.y=y*height/rows+84
+    for(let x=left;x<=right;x++){
+      pt.x=x*width/cols
+      data[(y*cols+x)*4+3]=Math.floor((1-perception(observer,pt,true))*level*(width>W?181:218))
+    }
+  }
+}
+
 // Low-resolution falloff mask. The character alpha and the visible cone
 // share one floor-space function, including when the player zooms or pans.
 export function lamp(){
   const mask=document.createElement('canvas')
   mask.width=190;mask.height=108
   const pen=mask.getContext('2d'),pixels=pen.createImageData(mask.width,mask.height)
+  for(let i=0;i<pixels.data.length;i+=4){
+    pixels.data[i]=1;pixels.data[i+1]=6;pixels.data[i+2]=11
+  }
   let key=''
   return (ctx,observer,level,width=W,height=H)=>{
     if(!level)return
@@ -20,15 +44,7 @@ export function lamp(){
     const next=[width,height,Math.floor(observer.x/3),Math.floor(observer.y/3),Math.round((observer.gaze??observer.heading)*90),level.toFixed(2),
       n?.sight,n?.field,n?.alert,observer.condition].join()
     if(key!==next){
-      const pt={x:0,y:0}
-      for(let i=0;i<pixels.data.length;i+=4){
-        pt.x=(i/4%mask.width)*width/mask.width
-        pt.y=Math.floor(i/4/mask.width)*height/mask.height+84
-        const light=perception(observer,pt,true)
-        // Ambient spill in a wide view keeps the route and gate legible.
-        pixels.data[i]=1;pixels.data[i+1]=6;pixels.data[i+2]=11
-        pixels.data[i+3]=Math.floor((1-light)*level*(width>W?181:218))
-      }
+      fillSight(pixels.data,mask.width,mask.height,observer,level,width,height)
       pen.putImageData(pixels,0,0);key=next
     }
     ctx.drawImage(mask,0,0,width,height)

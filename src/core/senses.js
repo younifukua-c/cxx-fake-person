@@ -1,3 +1,6 @@
+export const sightDepth=1.65
+export const sightRange=observer=>950*(.5+(observer.nature?.sight??50)/100)*(.65+.35*(observer.condition??1))
+export const peripheralRange=observer=>255+(observer.nature?.alert??50)-50
 // A cone on the floor plane, with a small circle for peripheral perception.
 export function perception(observer,target,night){
   if(target===observer)return 1
@@ -5,9 +8,8 @@ export function perception(observer,target,night){
   if(!night)return 1
   const profile=observer.nature
   const field=profile?.field??50
-  const range=950*(.5+(profile?.sight??50)/100)*(.65+.35*(observer.condition??1))
-  const near=255+(profile?.alert??50)-50
-  const dx=target.x-observer.x,dy=(target.y-observer.y)*1.65
+  const range=sightRange(observer),near=peripheralRange(observer)
+  const dx=target.x-observer.x,dy=(target.y-observer.y)*sightDepth
   const d=Math.hypot(dx,dy)
   const heading=observer.gaze??observer.heading
   const facing=(Math.cos(heading)*dx+Math.sin(heading)*dy)/Math.max(1,d)

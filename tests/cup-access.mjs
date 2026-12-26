@@ -48,6 +48,7 @@ try{
   for(const [id,label,path] of all)assert.ok(label&&path?.startsWith('M'),id)
   const stage=await p.locator('#stage').boundingBox()
   const at=(x,y)=>[stage.x+stage.width*x/2696,stage.y+stage.height*y/1517]
+  await p.keyboard.press('Home')
   // The previous build let us choose water while walking, then cancelled it.
   await p.mouse.click(...at(659,417))
   await p.waitForTimeout(220)
@@ -55,6 +56,7 @@ try{
   await group(p,'water')
   await choose(p,'cup-quench')
   await drink(before)
+  await p.keyboard.press('Home')
   await p.mouse.move(...at(520,100))
   await p.mouse.wheel(0,-635)
   await p.waitForTimeout(400)
@@ -77,6 +79,7 @@ try{
   await p.goto(url+'&lang=en-US')
   await p.waitForSelector('[data-cue=bell]')
   const small=await state()
+  await p.keyboard.press('Home')
   const smallBox=await p.locator('#stage').boundingBox()
   await p.mouse.click(smallBox.x+smallBox.width*659/2696,smallBox.y+smallBox.height*417/1517)
   await p.waitForTimeout(200)
@@ -89,6 +92,7 @@ try{
   await p.goto(url)
   await p.waitForSelector('[data-cue=bell]')
   const final=await state()
+  await p.keyboard.press('Home')
   await p.mouse.move(...at(520,100))
   await p.mouse.wheel(0,-635)
   await p.waitForFunction(()=>document.querySelector('[data-item=cups]').getBoundingClientRect().x>600)

@@ -30,16 +30,20 @@ const windows={
 const lamps={lodge:[[434,442,106],[680,177,76],[779,109,67],[1499,632,112],[175,738,82],[1286,410,74]]}
 const paintedLamps=[...lamps.lodge,[1128,504,54]]
 
-export async function picture(canvas){
+export async function picture(canvas,campaign=false){
   const c=canvas.getContext('2d',{alpha:false})
   const style=new URLSearchParams(location.search).get('style')
-  const lodge=await prepareLodge(c,load,style)
-  const courtyard=new Image()
-  courtyard.src='/art/homestead.png'
-  const woods=new Image()
-  woods.src='/art/woodland.png'
-  await Promise.all([courtyard.decode(),woods.decode()])
-  const grounds=property(c,courtyard,woods)
+  const lodge=await prepareLodge(c,load,style,campaign)
+  let grounds
+  async function prepareBackdrop(){
+    if(grounds)return
+    const courtyard=new Image(),woods=new Image()
+    courtyard.src='/art/homestead.png'
+    woods.src='/art/woodland.png'
+    await Promise.all([courtyard.decode(),woods.decode()])
+    grounds=property(c,courtyard,woods)
+  }
+  if(!lodge.current.world)await prepareBackdrop()
   const coverNight=lamp()
   const drops=Array.from({length:155},()=>[Math.random(),Math.random(),.5+Math.random()*.7])
   function size(){
@@ -138,11 +142,36 @@ export async function picture(canvas){
       c.restore()
     }
   }
+  function footprints(){
+    c.save()
+    c.fillStyle='rgba(22,12,5,.59)'
+    for(const [x,y,r] of [[1344,693,1.18],[1316,718,1.36],[1269,710,1.41],[1225,732,1.21]]){
+      c.save();c.translate(x,y);c.scale(1,.58);c.rotate(r)
+      c.beginPath();c.ellipse(0,-7,7,11,0,0,Math.PI*2);c.fill()
+      c.fillRect(-6,7,12,8);c.restore()
+    }
+    c.restore()
+  }
   function render(frame,t,person,facts,props,darkness=0){
     const {scale,x,y}=frame.hall||frame
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     c.translate(x,y);c.scale(scale,scale)
     const observer=person.find(p=>p.id==='zhou')
+    if(frame.hall&&lodge.current.world){
+      if(!canvas.dataset.world)canvas.dataset.world='estate'
+      lodge.current.world()(frame.hall,t,person,facts,props,darkness)
+      if(facts.has('printsInside'))footprints()
+      lodge.current.furnishingsLayer.objects(props,person,t)
+      const [x,y]=onEstate(observer.zone,observer.x,observer.y)
+      // Keep the sight cone at walking scale, even kilometres from home.
+      const left=Math.floor(-frame.hall.x/scale/256)*256,top=Math.floor(-frame.hall.y/scale/256)*256
+      c.save()
+      c.translate(left,top)
+      coverNight(c,{...observer,x:x-left,y:y-top},darkness*.56,W/scale+257,H/scale+257)
+      c.restore()
+      return
+    }
+    if(canvas.dataset.world)delete canvas.dataset.world
     const water=lodge.current.models?.water
     const cups=water?.movingCups(props.life?.drinking?.cups,person)
     props.waterModels=!!water
@@ -157,16 +186,7 @@ export async function picture(canvas){
     lodge.current.furnishingsLayer.room(props.box,props.heat,person,t)
     water?.paint(c,cups,'hall')
     if(frame.hall)c.restore()
-    if(facts.has('printsInside')){
-      c.save()
-      c.fillStyle='rgba(22,12,5,.59)'
-      for(const [x,y,r] of [[1344,693,1.18],[1316,718,1.36],[1269,710,1.41],[1225,732,1.21]]){
-        c.save();c.translate(x,y);c.scale(1,.58);c.rotate(r)
-        c.beginPath();c.ellipse(0,-7,7,11,0,0,Math.PI*2);c.fill()
-        c.fillRect(-6,7,12,8);c.restore()
-      }
-      c.restore()
-    }
+    if(facts.has('printsInside'))footprints()
     if(!lodge.current.models)kitchenLayer(c,props.heat,t,person,lodge.current.print)
     atmosphere('lodge',t)
     if(props.clock!=null)drawClock(c,props.clock)
@@ -188,7 +208,11 @@ export async function picture(canvas){
       coverNight(c,{...observer,x,y},darkness,mapWidth,mapHeight)
     }else coverNight(c,observer,darkness)
   }
-  render.switchStyle=lodge.switchStyle
+  render.prepare=(people,progress)=>lodge.current.world?.().prepare(people,progress)
+  render.switchStyle=async people=>{
+    if(lodge.current.world)await prepareBackdrop()
+    return lodge.switchStyle(people)
+  }
   render.portrait=p=>lodge.current.actors.portrait?.(p)
   return render
 }

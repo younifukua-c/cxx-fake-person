@@ -1,6 +1,8 @@
 import * as T from '/three/three.module.js'
-import {joint,oval,seam} from './sculpt.js'
+import {joint,oval,seam,mesh} from './sculpt.js'
+import {appleForm,fruitSkin} from './estate-fruit.js'
 import {finish,block,turned,ring,drape,contact} from './interior-craft.js'
+import {upholstered} from './upholstery.js'
 import {soupBowl,kettle,kitchenRack,pantryTin} from './tableware.js'
 
 const oak=finish('oak',0xaa6338),walnut=finish('oak',0x713d29),dark=finish('oak',0x482315)
@@ -91,7 +93,7 @@ function bouquet(table){
     for(let j=0;j<5;j++){
       const t=1-j*.1,u=x*t+3*Math.sin(j*4+i),v=y*t+5*j*.3,w=z*t+2*Math.cos(j*2)
       if(j%2)oval(vase,0x6b5a27,u,v,w,1.35,4,1).rotation.z=Math.sin(i*5+j)
-      else oval(vase,i%2?0xbe3b19:0xe16527,u,v,w,2.2,2.2,2.2)
+      else oval(vase,fruitSkin(i%2?0xbe3b19:0xe16527),u,v,w,2.2,2.2,2.2)
     }
   }
 }
@@ -106,16 +108,19 @@ function dining(parent){
   const runner=joint(top,-8,0,0)
   drape(runner,finish('linen',0xd1a375),45,[[-34,-43],[-3,-43],[1,-40],[1.2,-18],
     [1.3,0],[1.3,23],[1.1,40],[-2,43],[-14,43],[-37,44]],1.35)
-  for(let j=0;j<16;j++)seam(runner,0xb78b5e,.5,[[j*2.7-20,-35,44],[j*2.7-20,-41+Math.cos(j),44]])
+  for(let j=0;j<16;j++)seam(runner,finish('linen',0xb78b5e),.5,[[j*2.7-20,-35,44],[j*2.7-20,-41+Math.cos(j),44]])
   const flowers=joint(top,8,0,-12)
   flowers.scale.setScalar(.69)
   bouquet(flowers)
   const apples=joint(top,-48,0,0)
+  const fruit=appleForm()
   contact(apples,0,0,0,26,23)
   turned(apples,walnut,0,0,0,[[0,0],[9,0],[17,7],[17,9],[15,9],[8,3],[0,3]])
   for(let i=0;i<5;i++){
     const a=i*1.57,x=i===4?0:Math.cos(a)*8,z=i===4?0:Math.sin(a)*8,y=i===4?15:9
-    oval(apples,i%3?0xa6250f:0xe57628,x,y,z,5.5,5,5.5)
+    const apple=mesh(apples,fruit,fruitSkin(i%3?0xbe3414:0xf19734),x,y,z)
+    apple.scale.set(5.35,5.75,5.35)
+    apple.rotation.y=a
     seam(apples,dark,.65,[[x,y+4,z],[x+1,y+7,z]])
   }
   const place=joint(top,35,0,19)
@@ -181,17 +186,30 @@ function tea(parent){
   return {light:lamp(table,33,0,-8,false)}
 }
 
-function piping(parent,c,w,d,y){
-  const x=w/2,z=d/2
-  seam(parent,c,.94,[[-x,y,0],[-x,y,z-6],[-x+6,y,z],[0,y,z],[x-6,y,z],[x,y,z-6],
-    [x,y,0],[x,y,-z+6],[x-6,y,-z],[0,y,-z],[-x+6,y,-z],[-x,y,-z+6],[-x,y,0]])
+function piping(parent,c,w,h,d,r,y){
+  const x=w/2-r,z=d/2-r
+  const radius=Math.sqrt(r*r-Math.max(0,y-(h/2-r))**2)
+  const points=[]
+  for(let corner=0;corner<4;corner++){
+    const cx=corner===0||corner===3?x:-x,cz=corner<2?z:-z
+    for(let i=0;i<=6;i++){
+      const t=(corner+i/6)*Math.PI/2
+      points.push([cx+Math.cos(t)*radius,y,cz+Math.sin(t)*radius])
+    }
+    const end=points.at(-1)
+    for(let i=1;i<8;i++){
+      const delta=i/4
+      points.push([end[0]-(corner%2?0:cx*delta),y,end[2]-(corner%2?cz*delta:0)])
+    }
+  }
+  seam(parent,c,.83,[...points,points[0]])
 }
 
 function lounge(parent,sofa){
   const seat=joint(parent,sofa?0:5,0,sofa?-4:62)
   seat.rotation.y=sofa?Math.PI+.45:.36
   const span=sofa?254:117,backHeight=sofa?104:113
-  const hide=finish('hide',sofa?0x525339:0x9c4e2d),welt=sofa?0x332819:0x653222
+  const hide=finish('hide',sofa?0x525339:0x9c4e2d),welt=finish('hide',sofa?0x332819:0x653222)
   block(seat,walnut,0,18,0,span+12,12,90,4)
   block(seat,hide,0,30,0,span+16,22,98,9)
   for(const s of sides)for(const q of sides){
@@ -200,20 +218,20 @@ function lounge(parent,sofa){
   }
   const back=joint(seat,0,40,-39)
   back.rotation.x=-.13
-  block(back,hide,0,(backHeight-40)/2,0,span+8,backHeight-40,32,15)
+  upholstered(back,hide,0,(backHeight-40)/2,0,span+8,backHeight-40,32,15,'back')
   for(let i=0;i<(sofa?3:1);i++){
     const width=(span-31)/(sofa?3:1),x=sofa?(i-1)*width:0
     const pad=joint(seat,x,47,13)
-    block(pad,hide,0,0,0,width-1,22,76,10)
-    piping(pad,welt,width-4,73,5)
-    block(back,hide,x,(backHeight-39)/2,11,width,backHeight-45,25,12)
-    for(const a of sides)for(const b of sides)oval(back,welt,x+a*width*.22,(backHeight-40)*.5+b*13,23,2.4,2.3,1)
+    upholstered(pad,hide,0,0,0,width-1,22,76,10,'cushion')
+    piping(pad,welt,width-1,22,76,10,5)
+    upholstered(back,hide,x,(backHeight-39)/2,11,width,backHeight-45,25,12,'tuft')
+    for(const a of sides)for(const b of sides)oval(back,welt,x+a*width*.22,(backHeight-39)*.5+b*13,22.45,2.4,2.3,1.35)
   }
   for(const s of sides){
     const arm=joint(seat,s*span/2,sofa?0:-11,sofa?0:-13)
     if(!sofa)arm.scale.z=.78
     block(arm,hide,0,48,2,27,54,99,11)
-    block(arm,hide,0,73,2,36,33,111,16)
+    upholstered(arm,hide,0,73,2,36,33,111,16,'arm')
     for(let i=0;i<17;i++){
       const a=i*.37
       oval(arm,brass,12*Math.cos(a),73+12*Math.sin(a),57,1.25,1.25,1.25)
@@ -221,6 +239,14 @@ function lounge(parent,sofa){
     for(let i=0;i<5;i++)oval(arm,brass,s*9,31+i*6,51,1.2,1.2,1.2)
   }
   if(!sofa)return
+  // The rear panel is visible from the daily camera. Stitch each hide to
+  // the frame and return the welt around the rolled upper edge.
+  for(const sign of sides){
+    const x=sign*span/6
+    seam(back,welt,.54,[[x,.1,-2],[x,2,-8],[x,6,-13],[x,13,-16],[x,32,-16.7],
+      [x,50,-16.35],[x,58,-13.5],[x,62,-8],[x,64,0],[x,63,6]])
+  }
+  for(let i=-15;i<=15;i++)oval(seat,brass,i*8.1,25,-47.85,.76,.76,.63)
   const throwRug=joint(back,-26,0,0)
   throwRug.rotation.y=Math.PI
   drape(throwRug,finish('plaid',0xdc6144),101,[[35,-25],[54,-24],[64,-16],

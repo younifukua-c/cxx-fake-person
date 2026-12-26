@@ -56,6 +56,7 @@ export function incident(s){
   const actual=Object.fromEntries(crew.map(id=>[id,jobs[s.people[id].job].place]))
   const source=mimics[0]
   const c={day:s.day,clock:s.clock,time:60+Math.floor(roll('time')*230),source,accounts:{},outcome:'quiet',place:'hall',heard:[],noise:''}
+  if(!s.people.zhou.alive)return c
   if(s.people.zhou.job==='watch'&&placesOpen(s).includes(s.watch))actual.zhou=s.watch
   const guards=humans.filter(id=>s.people[id].job==='watch'&&s.people[id].energy>=18)
   function noise(type){

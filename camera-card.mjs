@@ -61,14 +61,15 @@ async function serve(req,res,item){
   await pipeline(createReadStream(path,{start,end}),res)
 }
 
-export async function cameraCard(req,res,path){
+export async function cameraCard(req,res,path,desktopOrigin){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   const send=data=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
   const {host,origin}=req.headers
-  if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)||
-    (origin&&origin!=='http://'+host)||['cross-site','same-site'].includes(req.headers['sec-fetch-site'])||
+  const validHost=desktopOrigin?desktopOrigin==='https://'+host:/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)
+  if(!validHost||
+    (origin&&origin!==(desktopOrigin??'http://'+host))||['cross-site','same-site'].includes(req.headers['sec-fetch-site'])||
     (req.method!=='GET'&&(req.headers['x-pineveil']!=='camera'||!origin))){
     res.writeHead(403).end();return
   }

@@ -1,5 +1,5 @@
 {
-  "life": {"career":"host","fixedFlaw":"check","morality":72,"family":78,"caution":55,"talk":56,"ties":{"dad":"parent","mom":"parent"}},
+  "life": {"career":"host","fixedFlaw":"check","morality":72,"family":78,"caution":55,"willpower":60,"talk":56,"ties":{"dad":"parent","mom":"parent"}},
   "identity": {
     "name": "周野",
     "title": "庄园管理员",

@@ -3,7 +3,7 @@ import {clamp,condition} from './provisions.js'
 import {skills} from './skills.js'
 
 export const attributes={strength:'力量',pace:'步速',hearing:'听觉',sight:'视距',field:'视野宽度',alert:'警觉',warmth:'亲和'}
-export const motives={family:'重视家人',caution:'谨慎',talk:'健谈',morality:'道德感'}
+export const motives={family:'重视家人',caution:'谨慎',willpower:'毅力',talk:'健谈',morality:'道德感'}
 export const careers={
   none:{label:'无职业经历',bonus:{}},
   hunter:{label:'猎人',bonus:{strength:24,pace:7,hearing:24,sight:19,field:22,alert:26},skills:{tracking:2,firearms:2}},

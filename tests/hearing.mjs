@@ -8,6 +8,7 @@ await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 const viewport={width:1440,height:810},record=process.argv.includes('--record')
 const p=await browser.newPage({viewport,...(record?{recordVideo:{dir:out,size:viewport}}:{})})
+if(process.env.PINEVEIL_TEST_TIMEOUT)p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT))
 const faults=[]
 p.on('pageerror',e=>faults.push(e.message))
 p.on('response',r=>{if(r.status()>=400)faults.push(r.url())})

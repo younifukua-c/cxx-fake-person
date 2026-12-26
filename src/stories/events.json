@@ -9,7 +9,7 @@
       "source": [1450, 712],
       "effects": {"add":["atDoor"], "then":[{"event":"rattle","delay":21},{"event":"draft","delay":21}]},
       "reactions": [
-        {"drive":"protect", "weight":3, "action":"watch", "label":"查看门闩", "at":[1304,702], "seconds":4.8,
+        {"drive":"protect", "weight":3, "action":"watch", "label":"查看门闩", "at":[1330,660], "seconds":4.8,
           "effects":{"add":["latched"]}},
         {"drive":"caution", "weight":2, "action":"look", "label":"侧耳听门外", "seconds":3.9},
         {"drive":"focus", "weight":1, "action":"continue", "label":"继续手里的事"}
@@ -36,7 +36,7 @@
       "source": [1450,712],
       "effects": {"remove":["atDoor"], "add":["printsInside"]},
       "reactions": [
-        {"drive":"protect","weight":2,"action":"watch","label":"去看脚印","at":[1304,702],"seconds":3},
+        {"drive":"protect","weight":2,"action":"watch","label":"去看脚印","at":[1330,660],"seconds":3},
         {"drive":"caution","weight":1,"action":"look","label":"紧盯门口","seconds":3}
       ]
     },

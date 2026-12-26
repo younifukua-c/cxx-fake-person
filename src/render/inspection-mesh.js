@@ -1,10 +1,10 @@
 import * as T from '/three/three.module.js'
 import {mesh,topology} from './sculpt.js'
+import {meshBuffer as words} from './mesh-buffer.js'
 
 // Art cache only. Keys come from the existing appearance. No gameplay state
 // or random number channel participates in loading or posing these meshes.
 let shared
-const words=(data,Type)=>new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
 async function load(key){
   const response=await fetch('/art/inspect-'+key+'.json')
   if(!response.ok)throw Error('Missing head data '+key)

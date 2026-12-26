@@ -127,3 +127,8 @@ html:lang(en) #brand b{font-size:1.58cqw;letter-spacing:.04em}
 html:lang(en) #verbs button{letter-spacing:normal}
 html:lang(en) #help{font-size:.87em}
 #choices button,#aside button,#line,article button{white-space:normal;overflow-wrap:anywhere;line-break:strict}
+
+#opening p.estateLoading,#cover p.estateLoading{font:1.18cqw var(--type);color:#e4cc9f;letter-spacing:.08em}
+.estateLoading::before{content:"";display:inline-block;width:.44em;height:.44em;background:#eac882;margin-right:.86em;vertical-align:.14em;transform:rotate(45deg);animation:lampPulse 1.6s ease-in-out infinite alternate}
+@keyframes lampPulse{from{opacity:.32}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.estateLoading::before{animation:none}}

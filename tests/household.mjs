@@ -8,8 +8,10 @@ const page=await browser.newPage({viewport:{width:1440,height:810}})
 page.setDefaultTimeout(30000)
 const faults=[]
 page.on('pageerror',e=>{faults.push(e.message);console.error(e.stack)})
-page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,300))})
-page.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
+page.on('console',m=>{
+  if(m.type()==='error'||m.text().includes('Orbit unavailable'))console.log(m.text().slice(0,950))
+})
+page.on('response',r=>{if(r.status()>=400){faults.push(r.url());console.error(r.status(),r.url())}})
 const wait=n=>page.waitForTimeout(n)
 const shot=name=>page.screenshot({path:output+'/'+name+'.jpg',quality:95})
 const press=k=>page.keyboard.press(k)

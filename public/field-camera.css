@@ -1,13 +1,18 @@
 /* Coordinates follow the 180 × 116 orthographic back of the instrument. */
+#fieldCamera,#sounds{--camera-width:clamp(248px,26cqw,470px);--camera-room-bottom:4.6cqw}
 #fieldCamera{
   position:absolute;right:.95cqw;bottom:.2cqw;width:clamp(50px,5.85cqw,105px);
   aspect-ratio:180/116;z-index:5;isolation:isolate;container-type:inline-size;
   filter:drop-shadow(0 .22em .3em #000b);transition:width .24s ease,bottom .24s ease
 }
-#fieldCamera.open{width:clamp(248px,26cqw,470px);bottom:6.5cqw}
-body[data-view=room] #fieldCamera.open{bottom:4.6cqw}
+#fieldCamera.open{width:var(--camera-width);bottom:6.5cqw}
+body[data-view=room] #fieldCamera.open{bottom:var(--camera-room-bottom)}
 #fieldCamera.open{pointer-events:none}
 #fieldCamera.open :is(.camScreen,button){pointer-events:auto}
+/* Leave room for the complete bell hit target above the opened camera. */
+#game:has(#fieldCamera.open:not([hidden])) #sounds{
+  --bell-limit:calc(100% - var(--camera-room-bottom) - var(--camera-width) * 116 / 180 - max(24px,2.6cqw))
+}
 #game:has(#fieldCamera.open,#cupTray:not([hidden])) .soundMark[data-cue=bell] span{top:auto;bottom:100%}
 #game:has(#fieldCamera.open,#cupTray:not([hidden])) .soundMark[data-cue=bell] small{top:auto;bottom:calc(100% + 2.32em)}
 #fieldCamera .casework,#fieldCamera .camBack,#fieldCamera [data-cam=open]{position:absolute;inset:0;width:100%;height:100%}
@@ -89,5 +94,5 @@ body.still #fieldCamera{transition:none}
   .camReadout span{font-size:clamp(9px,3.45cqw,11px)}
   #game:has(#fieldCamera.open) #line{left:34%;max-width:58%}
 }
-@container(max-width:760px){#fieldCamera.open{width:min(232px,41cqw)}#fieldCamera{right:.25cqw}body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:21cqw}}
+@container(max-width:760px){#fieldCamera,#sounds{--camera-width:min(232px,41cqw)}#fieldCamera{right:.25cqw}body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:21cqw}}
 @media(max-height:540px){.cardHeading,.cardActions{padding:.35em .75em;gap:.52em}#cameraRoll{width:128vh}.cardPreview :is(img,video){max-height:72vh}}

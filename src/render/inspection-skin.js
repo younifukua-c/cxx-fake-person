@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {meshBuffer} from './mesh-buffer.js'
 
 // The three portraits share a LOD0 texture layout. UV islands split the
 // original vertices at the nape and ears. Copy normals AND morph deltas
@@ -7,7 +8,7 @@ let atlas
 async function loadAtlas(){
   const data=await fetch('/art/inspect-atlas.json')
   if(!data.ok)throw Error('Missing inspection UV chart')
-  const decode=s=>new Uint16Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+  const decode=s=>meshBuffer(s,Uint16Array)
   const {source,tex,index}=await data.json()
   return {source:decode(source),tex:decode(tex),index:decode(index)}
 }

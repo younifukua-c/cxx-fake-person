@@ -1,4 +1,5 @@
 import {applyNature,attributes,motives,careers,nameOf,runCost} from '../core/nature.js'
+import {fatigueOnset,walkAt} from '../core/exertion.js'
 import {canReadStats,skills} from '../core/skills.js'
 import {affinity} from '../core/small-talk.js'
 import {tasks} from '../core/actions.js'
@@ -42,7 +43,7 @@ export function naturePanel(root,s,w,save,canEdit=false){
         if(!slider.matches(':active'))slider.value=Math.round(stats[key])
       }else slider.nextElementSibling.textContent=slider.value
     }
-    root.querySelector('.natureReadout').textContent='冲刺 −'+runCost(p)+' 精力　·　'+(stats.armed?'能持枪值守':n.skills.firearms?'会用枪，未装备':'未掌握枪械')+
+    root.querySelector('.natureReadout').textContent='跑步每 10 米 −'+runCost(p)+' 精力　·　疲惫 '+Math.round((p.fatigue||0)*100)+'%　·　'+fatigueOnset(p,stats)+'% 放缓　·　'+walkAt(p,stats)+'% 停跑　·　'+(stats.armed?'能持枪值守':n.skills.firearms?'会用枪，未装备':'未掌握枪械')+
       (p===w.player.person?'':'　·　与我亲近 '+affinity(s,w.player.person,p))
   }
   function paint(){
@@ -60,7 +61,7 @@ export function naturePanel(root,s,w,save,canEdit=false){
       tab===1?range('tread',msg('hearing.tread'),n.tread,0,100,msg('hearing.treadHint'))+
         Object.entries(attributes).map(([k,label])=>range(k,label,n.parts[k].offset,-50,50,' ')).join(''):
       Object.entries(skills).map(([k,item])=>range('skill-'+k,item.label,n.skills[k]||0,0,5)).join('')+
-      '<p>当前身体状态</p>'+Object.entries(vital).map(([k,label])=>range(k,label,Math.round(stats[k]),k==='health'?1:0)).join('')
+      '<p>当前身体状态</p>'+Object.entries(vital).map(([k,label])=>range(k,label,Math.round(stats[k]),k==='health'||k==='energy'?1:0)).join('')
     root.innerHTML=`<div class="natureTop"><b>${id==='gu'&&s.guest==='waiting'?p.name:nameOf(p)}</b><button data-sheet="close" title="关闭">×</button></div>
       <div class="natureSummary"></div><div class="natureWho">${w.all.filter(a=>!a.absent).map(a=>'<button data-actor="'+a.id+'" aria-pressed="'+(a.id===id)+'">'+a.name+'</button>').join('')}</div>
       <div class="natureTabs">${groups.map((g,i)=>'<button data-tab="'+i+'" aria-pressed="'+(tab===i)+'">'+(i===3?msg('book.feelings'):g)+'</button>').join('')}</div>

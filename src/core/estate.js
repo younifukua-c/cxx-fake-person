@@ -1,4 +1,4 @@
-import {jobs,goods,members,drain,prepareTrader,overnight} from './provisions.js'
+import {jobs,goods,members,drain,prepareTrader,overnight,lossEnding} from './provisions.js'
 import {forecast,weatherLoss} from './weather.js'
 import {incident} from './inquiry.js'
 
@@ -53,7 +53,7 @@ export function dawn(s){
   if(detail.outcome!=='quiet')discover(s,'incident')
   if(detail.outcome==='damage')discover(s,'spoiled')
   if(detail.outcome==='counter')discover(s,'defence')
-  if(!s.people.zhou.alive)s.ending=detail.dead==='zhou'?'death':'famine'
+  if(!s.people.zhou.alive)s.ending=detail.dead==='zhou'?'death':lossEnding(s.people.zhou)
   if(!s.ending&&s.day===1)discover(s,'dawn')
   if(s.land.length===3&&lines.some(line=>line.amount))discover(s,'harvest')
   record(s,{kind:'night',outcome:detail.outcome,amount:delta})

@@ -49,11 +49,13 @@ export function human(id,options={},routine){
     else p.target=target
   }
   function perform(task,seconds,then,seat){
+    if(p.recovery)return false
     if(!p.can(task)||seat&&!available(seat))return false
     p.phase=0
     p.active={task,duration:seconds*taskStyle(task).duration,then,seat,stay:!!seat&&p.seat===seat}
   }
   function to(point,then,travel=false,destination){
+    if(p.recovery)return false
     if(typeof travel==='string'&&!p.can(travel))return false
     // Leave the narrow way out open for a seated player. A scheduled
     // resident resumes the same job once the previous diner has stood up.
@@ -74,6 +76,7 @@ export function human(id,options={},routine){
   // Reserve on the approach. A new floor click cancels this request and
   // its optional meal callback before a dish or ration can be taken.
   function takeSeat(id,then){
+    if(p.recovery)return false
     if(!available(id)||p.holding||p.transfer||p.private||p.serving||!p.can('rest'))return false
     const seat=seats[id]
     if(p.seat!==id)to(seat.at,()=>{p.target=seat.face},false,{seat:id})
@@ -95,6 +98,7 @@ export function human(id,options={},routine){
     then?.()
   }
   function attend(other,duration=4){
+    if(p.recovery)return false
     // Calling someone away cancels any uncompleted response at the scene.
     p.reaction?.cancel('conversation')
     p.reaction=null;p.reactionLabel=''
@@ -126,7 +130,7 @@ export function human(id,options={},routine){
   }
   // A clock-driven occupation borrows the usual motor, including seat exits.
   function guide(key,point,action,face,seat){
-    if(!p.daily||p.reserved||p.active||p.focus||p.rising)return false
+    if(!p.daily||p.reserved||p.active||p.focus||p.rising||p.recovery)return false
     if(seat&&!available(seat))return false
     if(p.dailyTarget!==key){
       p.dailyTarget=key
@@ -184,7 +188,7 @@ export function human(id,options={},routine){
   }
   function tick(dt,footstep){
     p.elapsed+=dt
-    if(p.reserved){motor.tick(dt,footstep);return}
+    if(p.recovery||p.reserved){motor.tick(dt,footstep);return}
     if(p.rising){motor.tick(dt,footstep);return}
     if(p.reaction)respond(dt)
     else if(p.focus){
@@ -250,7 +254,7 @@ export function human(id,options={},routine){
     const {x,y,heading}=data
     // Saved seats follow the furniture even if its foot marks have changed.
     const seated=job.seat&&data.seat===job.seat
-    const [u,v]=seated?job.at:motor.nearest([x,y])
+    const [u,v]=seated?job.at:motor.standing([x,y])
     const yaw=seated?job.face:heading
     Object.assign(p,{x:u,y:v,heading:yaw,target:yaw,gait:null})
     sit(p,seated?job:{})

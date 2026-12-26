@@ -71,12 +71,15 @@ test('sight, hearing and stamina have real limits',()=>{
   assert.ok(perception(me,edge,true)>base)
   assert.equal(perception(me,{x:me.x-455,y:me.y},true),0)
   w.player.go(door.hall)
-  s.people.zhou.energy=runCost(me)-1
+  s.people.zhou.energy=1
   assert.equal(hurry(s,me),false)
-  s.people.zhou.energy++
+  s.people.zhou.energy=40
   assert.equal(hurry(s,me),true)
-  assert.equal(s.people.zhou.energy,0)
+  assert.equal(s.people.zhou.energy,40)
   assert.equal(hurry(s,me),false)
+  w.tick(.08)
+  advanceLife(s,w,.08)
+  assert.ok(s.people.zhou.energy<40&&s.people.zhou.energy>40-runCost(me))
 })
 test('an in-person agreement needs the right performer, a visible gesture and an actual match',()=>{
   const {s,w,me,dad}=game()
@@ -196,7 +199,10 @@ test('five complete mornings and meal cycles with exclusive facilities, visits, 
     assert.ok(plan.wake.dad>=330&&plan.wake.dad<=378)
     const stock=s.stock.food
     const sat=new Set()
-    while(s.minute<1220){
+    const dinner=plan.meals.at(-1)
+    // A late dinner still has its full cleanup window. Keep the original
+    // cutoff for a dinner that never starts, so a stalled cook cannot hang.
+    while(s.minute<1220||(!dinner.cleaned&&dinner.ready!=null&&s.minute<dinner.ready+102)){
       advance(s,.3);advanceLife(s,w,.2);w.tick(.2)
       for(const p of w.all)if(p.task==='eat'&&p.seat?.startsWith('dining-')&&p.gait?.seat>.9)sat.add(p.id)
       if(plan.using){

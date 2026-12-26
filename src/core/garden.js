@@ -1,4 +1,5 @@
 import {inReach} from './interaction-range.js'
+import {spendEnergy} from './provisions.js'
 import {handsBusy} from './drinking.js'
 import {witness,remember} from './recollections.js'
 import {adjust,recordChange} from './relationships.js'
@@ -153,7 +154,8 @@ export function visitGarden(s,p){
         break
     }
     const before=stats.energy
-    stats.energy=Math.round((before-cost)*100)/100
+    spendEnergy(stats,cost)
+    stats.energy=Math.round(stats.energy*100)/100
     xp[key]++
     g.history.unshift({key,index,by:p.id,level:xp[key],cost})
     if(g.history.length>12)g.history.pop()

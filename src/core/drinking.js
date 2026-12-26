@@ -1,7 +1,7 @@
 import {areas,sites,samePlace} from './grounds.js'
 import {facing,stops} from './room.js'
 import {perception} from './senses.js'
-import {clamp,waterPerPortion} from './provisions.js'
+import {clamp,waterPerPortion,spendEnergy} from './provisions.js'
 import {adjust} from './relationships.js'
 import {witness,remember} from './recollections.js'
 
@@ -34,7 +34,7 @@ export function initDrinking(s,w){
 }
 export const heldCup=(s,p)=>s.life.drinking.cups.find(c=>c.holder===p.id)
 export const handsBusy=p=>!!(p?.cupId||p?.cupMotion||p?.holding||p?.transfer||p?.serving||
-  p?.heatGear||p?.active?.task==='eat'||p?.active?.task==='drink')
+  p?.heatGear||p?.fishing||p?.active?.task==='eat'||p?.active?.task==='drink')
 export function strokesLeft(s){
   const state=s.life.drinking
   return manualLimit-(state.day===s.day?state.drawn:0)
@@ -92,7 +92,7 @@ export function useWater(s,p,action,id){
   if(action==='pump'){
     if(state.day!==s.day){state.day=s.day;state.drawn=0}
     state.drawn++
-    stats.energy-=pumpCost
+    spendEnergy(stats,pumpCost)
     s.stock.water++
   }else if(action==='fill'||action==='take'){
     const c=cup??cups.find(item=>item.place==='kitchen')

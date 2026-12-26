@@ -12,7 +12,7 @@ const snap=id=>p.screenshot({path:out+'/continuous-'+id+'.jpg',quality:94})
 const faults=[]
 p.on('pageerror',e=>{console.log(e.stack);faults.push(e.message)})
 p.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
-p.setDefaultTimeout(18000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||18000))
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('[data-cue=bell]')

@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {skeleton} from '../core/actor-spec.js'
 import {form,oval,panel,paint,seam,joint} from './sculpt.js'
 import {fieldBoot,soleHeight} from './footwear.js'
 
@@ -149,23 +150,84 @@ export function legClothes(limb,{cut,bootColor},close=false,tucked=false){
   return fieldBoot(boot,s,close,tucked,bootColor)
 }
 
-// The gait solver plants the ankle. Account for the actual heel, toe and
-// tilted sole at that ankle without changing a step or a contact socket.
+// 鞋楦沿脚尖方向的前掌和后跟支点，到踝关节的水平距离。
+const forefootLever=108,heelLever=46
+const rollStart=4,maxRoll=.65
+
+// 步态给出脚踝目标，表现层再按鞋底实测高度贴地，不改步点或握点。
 export function miniatureLeg(limb,outfit){
   const {thigh,shin,boot}=limb
+  // 依次抵消腿的俯仰和侧倾，再让脚尖转向，避免转弯时把鞋底一侧翘起。
+  boot.rotation.order='XZY'
   const shoe=joint(boot)
   const outsole=legClothes({...limb,boot:shoe},outfit)
   const sole=outsole.geometry.attributes.position
   const matrix=new T.Matrix4()
-  return lift=>{
-    shoe.userData.fitShaft(boot)
+  function clearance(){
     thigh.updateMatrix();shin.updateMatrix();boot.updateMatrix()
     matrix.copy(thigh.parent.matrix).multiply(thigh.matrix).multiply(shin.matrix).multiply(boot.matrix)
-    const m=matrix.elements
-    const bottom=soleHeight(sole,matrix)
+    return soleHeight(sole,matrix)
+  }
+  return lift=>{
     const compression=1-T.MathUtils.smoothstep(lift,0,18)
+    let bottom=clearance()
+    // 伸直的腿够不到平脚落点时，以后脚前掌或前脚鞋跟为支点。
+    // 沿跨步方向收踝，横向跨步只收腿，避免突然抬高脚尖。
+    if(bottom>rollStart&&compression>0){
+      const lean=thigh.rotation.x+shin.rotation.x*.5,side=thigh.rotation.z
+      const reach=Math.max(.001,Math.hypot(lean,side))
+      const forward=lean/reach
+      const pivot=Math.abs(forward)*(forward>0?forefootLever:heelLever)
+      const ankle=skeleton.ankleHeight
+      const drop=Math.max(1,thigh.parent.matrix.elements[13]-matrix.elements[13])
+      const lever=pivot+ankle*Math.tan(reach)
+      const roll=Math.min(maxRoll,(bottom-rollStart)/lever)*compression
+      const shift=ankle*Math.sin(roll)+pivot*(1-Math.cos(roll))
+      const swing=Math.min(reach,shift/drop)
+      thigh.rotation.x-=forward*swing
+      thigh.rotation.z-=side/reach*swing
+      boot.rotation.x+=forward*(swing+roll)
+      boot.rotation.z=-thigh.rotation.z
+      bottom=clearance()
+    }
+    shoe.userData.fitShaft(boot)
+    const m=matrix.elements
     const correction=T.MathUtils.clamp(Math.max(-bottom,-bottom*compression),-12,12)
     shoe.position.set(m[1],m[5],m[9]).multiplyScalar(correction)
+  }
+}
+
+// A relaxed running hand closes at the middle and distal knuckles as
+// well as the base. The original mesh stays intact for every prop grip.
+function looseFist({pad,plate,length},sign){
+  const geo=pad.geometry,bent=geo.clone()
+  const pos=bent.attributes.position,ring=pos.count/7
+  const knuckle=length*.47,tip=length*.8
+  const mid=1.14,end=1.83
+  function point(d,x,z){
+    const a=Math.min(d,knuckle),b=Math.max(0,Math.min(d,tip)-a),c=Math.max(0,d-tip)
+    const angle=mid*T.MathUtils.smoothstep(d,knuckle-6,knuckle+5)+
+      (end-mid)*T.MathUtils.smoothstep(d,tip-5,tip+4)
+    return new T.Vector3(x*Math.cos(angle)-sign*(b*Math.sin(mid)+c*Math.sin(end)),
+      -a-b*Math.cos(mid)-c*Math.cos(end)-sign*x*Math.sin(angle),z)
+  }
+  // Use each section's own pre-bend centre so neither hand shears.
+  for(let i=0;i<pos.count;i+=ring){
+    const centre=pos.getX(i)
+    for(let j=i;j<i+ring;j++){
+      const v=point(-pos.getY(j),pos.getX(j)-centre,pos.getZ(j))
+      pos.setXYZ(j,v.x,v.y,v.z)
+    }
+  }
+  bent.computeVertexNormals()
+  geo.morphAttributes.position=[pos]
+  geo.morphAttributes.normal=[bent.attributes.normal]
+  pad.updateMorphTargets()
+  const rest=plate.position.clone(),nail=point(length-8,sign*5.7,0)
+  return weight=>{
+    pad.morphTargetInfluences[0]=weight
+    plate.position.lerpVectors(rest,nail,weight)
+    plate.rotation.z=-sign*(.41+(end-.41)*weight)
   }
 }
 
@@ -179,7 +241,14 @@ export function sleeves(limb,id,{cut}){
     [-38,51,60,0,4*s],[-15,52,59,0,0],[7,49,53,0,-5*s],[22,40,42,0,-17*s],[30,27,33,0,-24*s],[33,15,18,0,-31*s]],s,.044)
   const skin=paint(id==='gu'?0xb87351:0xd58b60)
   let lower
-  if(rolled){
+  const daily=hand.parent===elbow
+  if(rolled&&daily){
+    // Separate the bony wrist from the flexor mass under the rolled cuff.
+    lower=cut(elbow,'sleeve',[[-193,15,20,9,7*s],[-183,17,22,8,7*s,2,2*s],
+      [-172,16,21,8,6*s],[-150,19,24,8,5*s],[-119,24,29,7,4*s],
+      [-91,30,34,5,3*s,3,-2*s],[-64,34,39,3,2*s],[-43,35,39,1,s],
+      [-17,32,36,-1],[4,31,35,-2],[19,27,29],[32,14,14]],s,.008)
+  }else if(rolled){
     lower=cut(elbow,'sleeve',[[-193,20,25,9,7*s],[-171,22,27,7,6*s],[-105,30,35,3,5*s],[-57,35,42,2],[-17,35,42],
       [4,33,39],[19,28,28],[32,14,14]],s,.01)
   }else{
@@ -204,5 +273,17 @@ export function sleeves(limb,id,{cut}){
   const thumb=joint(hand,-s*9,-12,18)
   thumb.rotation.z=-s*.34;thumb.rotation.x=-.47
   const thenar=form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
-  return {palm,digits,thumb,thenar,top,lower,cuff:elbow.children.filter(node=>node.isMesh)}
+  const parts={palm,digits,thumb,thenar,top,lower,cuff:elbow.children.filter(node=>node.isMesh)}
+  if(!daily)return parts
+  const curl=digits.map(digit=>looseFist(digit,s))
+  let folded=false
+  limb.relaxHand=weight=>{
+    if(!weight&&!folded)return
+    folded=weight>0
+    palm.scale.set(1+.14*weight,1+.09*weight,1+.095*weight)
+    thumb.rotation.z=-s*(.34+.33*weight)
+    thumb.rotation.x=-.47+.7*weight
+    for(const [i,apply] of curl.entries())apply(weight*(.88+.03*i))
+  }
+  return parts
 }

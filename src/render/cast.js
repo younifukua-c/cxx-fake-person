@@ -5,6 +5,7 @@ import {headSculpt,faceData} from './miniature-head.js'
 import {joint as group,batchParts} from './sculpt.js'
 import * as T from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {castPoses} from './cast-poses.js'
 import {modelIds,skeleton} from '../core/actor-spec.js'
 import {checkRig} from './rig-binding.js'
 import {miniatureGrip} from './miniature-grip.js'
@@ -87,7 +88,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
 // orthographic pass. The floor compositor can then place furniture between them.
 export async function cast(){
   const board=document.createElement('canvas')
-  const gl=board.getContext('webgl2',{alpha:true,antialias:true})
+  const gl=board.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})
   const ids=['zhou','dad','mom','gu']
   if(!gl)return fallback(modelIds)
   const [maps,clothing,makeHead]=await Promise.all([
@@ -130,8 +131,48 @@ export async function cast(){
     return cache.get(key)
   }
   const photo=portraitPass(renderer)
-  let last=-1
+  const pose=castPoses(variant,placeSoup)
   return {
+    // Prepare the current outfits with the estate's lighting. Building a
+    // variant here must not advance its gait or touch any gameplay state.
+    async warmWorld(people,estate,camera,assets,silhouette,prime,progress){
+      const figures=people.map(p=>variant(p).node)
+      await Promise.all([assets,renderer.compileAsync(estate,camera),
+        renderer.compileAsync(new T.Mesh(undefined,silhouette),camera,estate),
+        ...cells.map(cell=>renderer.compileAsync(cell,camera,estate))])
+      progress?.('materials')
+      await renderer.compileAsync(estate,camera)
+      // Linkage alone doesn't upload texture data. Pay that cost on the
+      // loading screen, once per map, rather than at each bend in the path.
+      const textures=new Set()
+      function collect(object){
+        if(!object.material)return
+        const materials=Array.isArray(object.material)?object.material:[object.material]
+        for(const material of materials){
+          for(const map of Object.values(material))if(map?.isTexture&&map.image?.width)textures.add(map)
+        }
+      }
+      estate.traverse(collect)
+      for(const cell of cells)cell.traverse(collect)
+      for(const map of textures)renderer.initTexture(map)
+      progress?.('lights')
+      await prime(renderer,figures)
+    },
+    world(people,cups,render,visible){
+      const {figures,subset}=pose(people,cups,visible)
+      const homes=figures.map(o=>o.parent)
+      try{
+        render(renderer,figures,subset)
+      }finally{
+        figures.forEach((node,i)=>{
+          homes[i].add(node)
+          node.position.set(0,0,0)
+          node.scale.setScalar(1)
+          node.visible=true
+        })
+        cell=0
+      }
+    },
     portrait(p){
       // Use the same dressed miniature, including the selected colourway.
       const {node,rig:{root,pelvis,spine,head}}=variant(p)
@@ -157,15 +198,7 @@ export async function cast(){
         cell=width;tall=Math.round(cell*1670/1275)
         renderer.setSize(cell*ids.length,tall,false)
       }
-      const t=people[0].elapsed
-      const dt=last<0||t<last?.12:Math.min(t-last,.12)
-      last=t
-      const carriers=[]
-      for(const p of people){
-        const meal=variant(p).update(p,dt,cups)
-        if(meal)carriers.push(meal)
-      }
-      placeSoup(carriers)
+      pose(people,cups)
       renderer.render(scene,camera)
     },
     paint(c,p,h){

@@ -1,14 +1,17 @@
 import {draw} from './random.js'
 import {initDrinking,stepCups,tidyCups} from './drinking.js'
 import {stepGarden} from './garden.js'
+import {stepShoal} from './river.js'
 import {serveMeal,stopService,pot} from './hot-dishes.js'
 import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
 import {foodTemperature,climate} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
-import {adjust,socialEffect,restOvernight,disposition,shareActivity,recordChange} from './relationships.js'
+import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
 import {members,clamp} from './provisions.js'
-import {applyNature,nameOf,runCost} from './nature.js'
+import {applyNature,nameOf} from './nature.js'
+import {exertion} from './exertion.js'
+export {hurry} from './exertion.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
 import {door,gate,visitor,sites,moveZone,enterZone,atGate,samePlace} from './grounds.js'
 import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
@@ -17,6 +20,10 @@ export {requestWash,deodorize} from './washroom.js'
 
 const seat=furniture.fireside.seat
 const kitchen=[765,232],sink=[853,216]
+// The only lane to the drying board passes the left side of the basin.
+// Stand to either side of the tap so a diner can still leave the kitchen.
+const washSide=[884,229],drySide=[793,232]
+const washMinutes=19
 const diningSeats=Object.keys(furniture.dining.seats).map(id=>'dining-'+id)
 const mealNames=['早饭','午饭','晚饭']
 const recipes=[
@@ -52,6 +59,7 @@ export function initLife(s,world,restored=false){
   for(const p of world.all){
     applyNature(p,s.people[p.id])
     const stats=s.people[p.id]
+    p.recovery=stats.recovery
     stats.flaw=flawOf(s.seed,p.id,p.profile,p.nature,stats.flaw)
     stats.mood??=55
     stats.strain??=10
@@ -81,6 +89,8 @@ export function newMorning(s,world){
     const p=h.person
     endTalk(world,p)
     restOvernight(s,p)
+    delete s.people[p.id].recovery
+    delete p.recovery
     delete p.arriving
     p.private=false;p.daily=p!==world.player.person;p.dailyLabel=''
     p.signal=null;p.reaction?.cancel('morning');p.reaction=null
@@ -88,14 +98,6 @@ export function newMorning(s,world){
     const slot=world.all.indexOf(p)
     moveZone(h,'hall',[[988,548],[561,552],[766,235],[744,460]][slot]||[794,465],1.6)
   }
-}
-export function hurry(s,p){
-  const stats=s.people[p.id],cost=runCost(p)
-  if(stats.energy<cost||!p.walking||p.running)return false
-  stats.energy-=cost
-  recordChange(s,p,'rush',[{key:'energy',from:Math.round(stats.energy+cost),to:Math.round(stats.energy)}])
-  p.running=true
-  return true
 }
 export function ring(s,world){
   const life=s.life
@@ -116,7 +118,7 @@ export function ring(s,world){
 function go(w,h,zone,key,point,action,face,label,seatId){
   const p=h.person
   p.daily=true
-  if(p.focus||p.reserved||p.rising||p.active||p.signal)return false
+  if(p.recovery||p.focus||p.reserved||p.rising||p.active||p.signal)return false
   p.dailyLabel=label
   if(p.zone!==zone){
     const origin=p.zone
@@ -223,13 +225,16 @@ function mealTime(s,w,team,free){
     }
     return diners
   }
-  if(now<meal.ready+86||!meal.cleaned&&now<meal.ready+102){
+  if(now<meal.ready+86||now<meal.washUntil||!meal.cleaned&&now<meal.ready+102){
     const workers=[cook]
     // Let the guests leave the narrow end of the table first, then bring
     // the dishes through. The helper follows when the sink is occupied.
     if(now<meal.ready+55)return free.filter(p=>p===cook||p.nature.ties[cook.id])
-    if(go(w,h,'hall','dishes-'+meal.name,sink,'dishes',-1.63,'收拾碗筷')&&!meal.cleaned){
+    if(go(w,h,'hall','dishes-'+meal.name,washSide,'dishes',-2.17,'收拾碗筷')&&!meal.cleaned){
       meal.cleaned=true
+      // Walking around a pulled-out chair costs time. Let the second
+      // diner reach the drying side before returning to other chores.
+      meal.washUntil=Math.min(meal.ready+102,now+washMinutes)
       sceneFact(s,w,cook,'在洗碗。')
     }
     const helper=free.find(p=>p!==cook&&p.nature.ties[cook.id]&&
@@ -237,7 +242,7 @@ function mealTime(s,w,team,free){
     if(helper){
       workers.push(helper)
       if(!meal.cleaned)return workers
-      if(go(w,w.people[helper.id],'hall','help-'+meal.name,kitchen,'dishes',-1.25,'帮忙洗碗')&&!meal.helped){
+      if(go(w,w.people[helper.id],'hall','help-'+meal.name,drySide,'dishes',-1.08,'帮忙洗碗')&&!meal.helped){
         meal.helped=true
         socialEffect(s,helper,cook,'help')
         sceneFact(s,w,helper,'帮'+nameOf(cook)+'洗碗。')
@@ -298,7 +303,7 @@ function downtime(s,w,p,free){
     const first=p.id<spouse.id?p:spouse,second=first===p?spouse:p
     const interest=a=>a.nature.family*2+a.nature.talk
     const lead=p===(roll(s,'lead',key)*(interest(first)+interest(second))<interest(first)?first:second)
-    const [a,b]=period%3===1?[[1128,632],[1039,597]]:[[961,701],[877,668]]
+    const [a,b]=period%3===1?[[1123,678],[1039,614]]:[[961,701],[877,668]]
     const point=lead?a:b
     if(go(w,h,'hall','tea-'+key,point,'chat',lead?-2.5:.64,'找家人说话')&&lead&&
        within(spouse,b,10)&&!spouse.focus){
@@ -331,7 +336,10 @@ function downtime(s,w,p,free){
 }
 
 export function advanceLife(s,w,dt){
-  const l=s.life,plan=l.plan,team=residents(s,w),hero=w.player.person
+  const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
+  for(const p of home)exertion(s,w,p,dt)
+  const team=home.filter(p=>!p.absent&&!p.recovery)
+  stepShoal(plan.chores?.spear,dt)
   stepCups(s,w,team)
   stepGarden(s,w)
   if(s.day===1){

@@ -1,4 +1,5 @@
 /* The prop art follows the camera. Interaction marks stay readable at any zoom. */
+body:has(#stage[data-world=estate]) #props [data-appliance]{display:none}
 #props [data-appliance]{position:absolute;pointer-events:none;transform:translate(-50%,-50%) scale(var(--size));filter:drop-shadow(.12em .25em .22em #000a)}
 #places{position:absolute;inset:0;pointer-events:none}
 #places .placeMark{

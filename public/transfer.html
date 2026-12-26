@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/mark.svg">
+<title>雾松庄园</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark;background:#081417}
+body{margin:0;min-height:100vh;display:grid;align-items:center;color:#f1dfbe;background:linear-gradient(90deg,#040a0eef,#070d12b8 46%,#06090950),url(/art/veil.webp) center / cover fixed;font:16px/1.7 "Microsoft YaHei UI",sans-serif}
+main{margin:44px 7%;width:min(540px,86vw);padding:clamp(16px,3vw,38px);background:#0c1214e8;border-block:1px solid #baa36d}
+a,small{color:#d1af79;text-decoration:none}
+h1{margin:.35em 0;font:36px Georgia,SimSun,serif;letter-spacing:.07em}
+p{margin:.4em 0 1em;color:#d4d1c3}
+section{padding-block:1em;border-top:1px solid #ba9b6850}
+button,.pick{display:inline-block;color:#f4e0b5;background:#3f321b80;border:1px solid #aa8c5c;padding:.4em 1em;font:inherit;cursor:pointer}
+button:enabled:hover,.pick:hover,.pick:focus-within{background:#594726}
+button:disabled{opacity:.4;cursor:default}
+input[type=file]{position:absolute;height:1px;width:1px;opacity:0}
+label{display:block;margin:8px 0}
+input[type=checkbox]{accent-color:#c29e61;width:17px;height:17px;vertical-align:middle;margin:0 9px 0 0}
+output{display:block;margin-top:.8em;color:#ffce87}
+strong{color:#ffe1a5}
+</style>
+</head>
+<body>
+<main>
+  <a href="/" id="back"></a>
+  <h1></h1>
+  <p id="intro"></p>
+  <section>
+    <div id="current"></div>
+    <button id="export"></button>
+  </section>
+  <section>
+    <label class="pick"><span></span><input type="file" id="file" accept="application/json,.json"></label>
+    <div id="choices"></div>
+    <button id="import" hidden></button>
+    <output aria-live="polite"></output>
+  </section>
+</main>
+<script type="module" src="/src/ui/save-transfer.js"></script>
+</body>
+</html>

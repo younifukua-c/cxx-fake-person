@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {mesh} from './sculpt.js'
+import {finishSurface} from './estate-surfaces.js'
 
 // A small material library shared by the actor and room passes. Texture noise
 // is local to the fabric and never advances a character or campaign sequence.
@@ -14,17 +15,10 @@ function tile(kind){
   const grain=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296-.5)
   const {sin,cos,PI}=Math
   for(let y=0;y<n;y++){
-    const strip=grain()*19
     for(let x=0;x<n;x++){
       const i=(y*n+x)*4,u=x*2*PI/n,v=y*2*PI/n
       let r=1,g=1,b=1,l=225+grain()*41
-      if(kind==='oak'){
-        const wave=v*7+sin(u*2+.7*sin(v))*1.25+sin(u*3-v*3)*.5
-        l=192+strip+grain()*32+sin(wave)*17+cos(wave*4.0)*11+sin(11*wave)*9+cos(wave*2-u)*8
-        g=.99+.065*sin(wave);b=.94+.13*sin(wave)
-      }else if(kind==='hide'){
-        l=196+grain()*60+sin(u*6+v*2)*7+sin(v*3-u)*13+cos(u*21+sin(8*v))*7
-      }else if(kind==='plaid'||kind==='linen'){
+      if(kind==='plaid'||kind==='linen'){
         l=221+grain()*32-22*(x%3===0)-15*(y%3===0)
         for(const k of [x%64,y%64]){
           if(kind==='plaid'){
@@ -50,13 +44,13 @@ function tile(kind){
   return texture
 }
 
+const finishes={oak:'joinery',steel:'iron',brass:'brass',stone:'stone',slate:'slate',hide:'hide'}
 export function finish(kind,color){
   const key=kind+color
   if(!surfaces.has(key)){
-    const map=['brass','steel'].includes(kind)?null:tile(kind)
-    const mat=new T.MeshStandardMaterial({color,map,bumpMap:map,bumpScale:kind==='hide'?.38:.14,
-      metalness:map?0:.65,roughness:({brass:.27,steel:.19,glaze:.21,oak:.38,hide:.43})[kind]??.88,
-      side:T.DoubleSide})
+    const mat=finishes[kind]?finishSurface(finishes[kind],color):new T.MeshStandardMaterial({
+      color,map:tile(kind),bumpMap:tile(kind),bumpScale:.14,roughness:kind==='glaze'?.23:.88})
+    mat.side=T.DoubleSide
     surfaces.set(key,mat)
   }
   return surfaces.get(key)
@@ -86,13 +80,17 @@ export function contact(root,x,y,z,rx,rz){
 // bevel radius, preserving the broad flat face even on very long planks.
 const blocks=new Map()
 export function block(root,mat,x,y,z,w,h,d,r=1){
-  const key=[w,h,d,r].join(',')
+  const wood=mat.name==='joinery',hide=mat.name==='hide'
+  const variant=wood||hide?Math.abs(Math.round(x*3+y*7+z*13))%7:0
+  const key=[w,h,d,r,wood,hide,variant].join(',')
   if(!blocks.has(key)){
     const geo=new T.BoxGeometry(w,h,d,5,5,5),{position,normal,uv}=geo.attributes
     const radius=Math.min(r,w*.49,h*.49,d*.49)
     const half=new T.Vector3(w/2,h/2,d/2)
     const v=new T.Vector3(),edge=new T.Vector3()
+    const axis=h>Math.max(w,d)?1:d>w?2:0
     for(let i=0;i<position.count;i++){
+      const face=normal.getX(i)?0:normal.getY(i)?1:2
       v.fromBufferAttribute(position,i)
       for(const k of ['x','y','z']){
         const q=v[k]/half[k]
@@ -103,7 +101,13 @@ export function block(root,mat,x,y,z,w,h,d,r=1){
       normal.setXYZ(i,dir.x,dir.y,dir.z)
       edge.addScaledVector(dir,radius)
       position.setXYZ(i,edge.x,edge.y,edge.z)
-      if(h>w&&h>d)uv.setXY(i,uv.getY(i),uv.getX(i))
+      if(wood||hide){
+        const along=face===axis?(axis+2)%3:axis
+        const across=3-face-along
+        const run=edge.getComponent(along),cross=edge.getComponent(across)
+        if(wood)uv.setXY(i,run/195+variant*.317,(variant+.5+cross*.43/half.getComponent(across))/7)
+        else uv.setXY(i,run/84+variant*.293,cross/84+variant*.168)
+      }else if(h>w&&h>d)uv.setXY(i,uv.getY(i),uv.getX(i))
     }
     blocks.set(key,geo)
   }

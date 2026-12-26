@@ -8,7 +8,7 @@ export {affinity}
 
 const pair=(a,b)=>[a.id,b.id].sort().join('/')
 const connected=(a,b)=>present(a)&&present(b)&&samePlace(a,b)&&distance(a,b)<=250
-const available=p=>!p.reserved&&!p.walking&&!p.active&&!p.rising&&!p.signal&&!p.gesture&&!p.exchange
+const available=p=>!p.recovery&&!p.reserved&&!p.walking&&!p.active&&!p.rising&&!p.signal&&!p.gesture&&!p.exchange
 
 // Only completed conversations affect closeness. The active exchange belongs
 // to the live actors and is deliberately absent from a save.

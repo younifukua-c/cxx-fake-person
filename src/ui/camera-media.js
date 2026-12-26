@@ -68,10 +68,18 @@ export function film(canvas,meta,complete,failed){
   }
   // Drain ordered chunks to disk during recording. Do not retain the complete
   // movie in RAM or serialize any media into the game's automatic save.
-  let pending
+  let pending,header=null,startedFile=false
   recorder.onerror=fail
   recorder.ondataavailable=({data})=>{
     if(closed||!data.size)return
+    // A WebM time slice can end inside the four-byte EBML signature.
+    // Join only the initial fragments, keeping card validation intact.
+    if(!startedFile){
+      if(header)data=new Blob([header,data],{type:'video/webm'})
+      if(data.size<4){header=data;return}
+      header=null
+      startedFile=true
+    }
     pending=pending.then(async card=>{
       if(!closed)await card.append(data)
       return card

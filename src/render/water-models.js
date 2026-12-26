@@ -9,7 +9,7 @@ import {clipStructure} from './lodge-occlusion.js'
 
 // Coordinates here are the projected bases, never navigation targets.
 const levels=8
-function cupFoot(cup,cups,table){
+export function cupFoot(cup,cups,table){
   if(cup.place==='floor')return [cup.x,cup.y]
   const slot=cups.indexOf(cup)
   if(cup.place==='table')return table
@@ -18,7 +18,7 @@ function cupFoot(cup,cups,table){
 
 // The simulation changes ownership only when the action finishes. Project
 // the transfer without moving a saved cup or allocating a second vessel.
-function movingCups(cups,people,placing,table){
+export function movingCups(cups,people,placing,table){
   if(!cups)return
   let result=cups
   for(const p of people){

@@ -107,7 +107,10 @@ export function soundField(root,s,w){
       const lift=['cut','serve','eat','dishes'].includes(type)?18:type==='stir'?44:signal.foot!=null?0:95
       let v=f.y+(bell?416:y-lift)*f.scale
       const label=caption(signal),tagged=!!label
-      if(!tagged&&(u<0||u>W||v<0||v>H))continue
+      // Zooming in can hide a nearby room without changing what we hear.
+      // Keep familiar chores on the edge without exposing a name or action.
+      const edge=tagged?'':u<0?'left':u>W?'right':v<0?'top':v>H?'bottom':''
+      if(edge&&type==='unknown')continue
       live.add(key)
       const button=bell||type==='meal'||type==='flush'&&zone==='yard'&&s.life.plan.queue[0]===w.player.person.id
       let el=shown.get(key)
@@ -119,13 +122,16 @@ export function soundField(root,s,w){
         shown.set(key,el)
       }
       if(type==='call'&&el.lastChild.textContent!==label)el.lastChild.textContent=label
+      if(edge){
+        if(el.dataset.edge!==edge)el.dataset.edge=edge
+      }else if(el.dataset.edge)delete el.dataset.edge
       if(type!=='unknown'&&!bell)moveTool(el,signal,now)
       if(signal.foot!=null)el.style.opacity=Math.max(0,1-signal.age/.48)
       const gain=Math.sqrt(level)
       const size=type==='unknown'||bell?18+64*gain:30+46*gain
-      const margin=tagged?Math.max(85,125*W/Math.max(720,window.innerWidth)):size*.5
+      const margin=tagged?Math.max(85,125*W/Math.max(720,window.innerWidth)):size*.5+(edge?21:0)
       u=clamp(u,margin,W-margin)
-      v=clamp(v,102,H-(tagged?170:108))
+      v=clamp(v,edge?138:102,H-(tagged?170:108))
       // Keep interactive marks clickable, particularly above the kitchen table.
       const radius=size*.5+Math.max(26,16*W/Math.max(520,window.innerWidth))
       const offsets=[[0,0],[radius,0],[-radius,0],[0,-radius],[0,radius],[radius,-radius],[-radius,-radius]]
@@ -135,7 +141,10 @@ export function soundField(root,s,w){
       if(fit){u+=fit[0];v+=fit[1]}
       occupied.push([u,v])
       el.style.left=u/W*100+'%'
-      el.style.top=v/H*100+'%'
+      // The open camera covers at most 41% of the right side. Let CSS
+      // track its footprint without forcing a layout read on every frame.
+      const top=v/H*100+'%'
+      el.style.top=bell&&u+margin>W*.58?'min('+top+', var(--bell-limit, 100%))':top
       el.style.setProperty('--diameter',(size/W*100).toFixed(2)+'cqw')
       el.style.setProperty('--strength',(.58+.42*gain).toFixed(2))
     }

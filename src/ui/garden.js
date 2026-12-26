@@ -118,7 +118,7 @@ export function openGarden(s,p,hooks,close){
   }
   function leave(){
     cancel()
-    if(view.focus){view.inspect(null);sync();until=0;return}
+    if(view.focus&&!p.recovery){view.inspect(null);sync();until=0;return}
     cancelAnimationFrame(raf)
     window.removeEventListener('keydown',key,true)
     window.removeEventListener('blur',cancel)
@@ -364,6 +364,7 @@ export function openGarden(s,p,hooks,close){
   window.addEventListener('blur',cancel)
   const set=(el,text)=>{if(el.textContent!==text)el.textContent=text}
   function draw(ms){
+    if(p.recovery)return leave()
     root.classList.toggle('examining',!!view.focus)
     if(ms-last>275){
       if(!drag&&g.last!==renderedMinute){view.sync();renderedMinute=g.last}

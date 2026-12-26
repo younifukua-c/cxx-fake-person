@@ -1,6 +1,6 @@
 import hazards from '../stories/hazards.json' with {type:'json'}
 import {draw} from './random.js'
-import {canPay,change,clamp,members} from './provisions.js'
+import {canPay,change,clamp,members,checkExhaustion} from './provisions.js'
 
 export {hazards}
 
@@ -34,6 +34,7 @@ export function weatherLoss(s){
     const p=s.people[id]
     p.energy=clamp(p.energy-rule.fatigue)
     p.health=Math.max(1,p.health-rule.chill)
+    checkExhaustion(p)
   }
   return {...h,loss}
 }

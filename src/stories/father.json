@@ -7,7 +7,7 @@
     "background": "退休巡山员，和家人商定过回家敲门的暗号。",
     "job": "watchman"
   },
-  "life": {"career":"hunter","fixedFlaw":"protect","morality":88,"family":95,"caution":88,"talk":27,"ties":{"mom":"spouse","zhou":"child"}},
+  "life": {"career":"hunter","fixedFlaw":"protect","morality":88,"family":95,"caution":88,"willpower":85,"talk":27,"ties":{"mom":"spouse","zhou":"child"}},
   "equipment": ["rifle"],
   "skills": {
     "firearms": 2,
@@ -65,10 +65,10 @@
     {
       "action": "watch",
       "at": [
-        1304,
-        702
+        1330,
+        660
       ],
-      "face": 0.42,
+      "face": 1.18,
       "seconds": 8
     },
     {

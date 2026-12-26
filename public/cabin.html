@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雨夜书房 · 雾松庄园</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/cabin.css">
+</head>
+<body>
+<canvas aria-label="雨夜书房，点击地面行走，点击物品拾取"></canvas>
+<div id="shade"></div>
+<header><img width="55" src="/mark.svg" alt=""><div><small>雾松庄园</small><h1>雨夜书房</h1></div></header>
+<nav><button id="play"><span>▷</span> 动作示范</button><button id="reset" aria-label="重置房间" title="重置房间 · R">↻</button></nav>
+<div id="markers"></div>
+<footer><div><kbd>WASD</kbd> 移动 <i></i> 点击地面寻路</div><div class="tip"><kbd>E</kbd> 拾取 <i></i> <kbd>G</kbd> 放下</div><div id="carrying">空手</div></footer>
+<div id="toast" role="status"></div>
+<div id="loading"><img width="84" src="/mark.svg" alt="">正在进入书房</div>
+<script type="module" src="/src/ui/cabin.js"></script>
+</body></html>

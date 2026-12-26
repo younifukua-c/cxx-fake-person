@@ -1,5 +1,16 @@
 import {householdAudio} from './household-audio.js'
 let ctx, output, white, weather, music, muted = false
+let pendingDevice
+// Opening the output device can block the first pointer event. Only
+// negotiate the device here. All sources still wait for a user gesture.
+export function prepareAudio(){
+  if(ctx||pendingDevice||!window.AudioContext)return
+  try{
+    pendingDevice=new AudioContext()
+  }catch{
+    // Some browsers allow creation only from an input event.
+  }
+}
 let footFocus=0
 let room='room',sheltered=false
 const interior={sleep:.16,room:1,hearth:.24,dining:.48,grainStore:.69,washroom:.33}
@@ -89,7 +100,11 @@ export function unlockAudio() {
     return ctx
   }
   if (!window.AudioContext) return
-  ctx = new AudioContext()
+  prepareAudio()
+  if(!pendingDevice)return
+  ctx=pendingDevice
+  pendingDevice=null
+  if(ctx.state==='suspended')ctx.resume()
   output = ctx.createGain()
   output.gain.value = muted?0:.65
   output.connect(ctx.destination)
@@ -135,6 +150,16 @@ document.addEventListener('visibilitychange', () => {
 export function fx(id) {
   if(!ctx || muted) return
   switch(id) {
+    case 'gig-entry':case 'stick-entry':{
+      const strength=id==='gig-entry'?1:.62
+      noise(540,.64*strength,.24)
+      noise(3050,.32*strength,.44,.02,'bandpass',.028)
+      for(let n=0;n<7;n++){
+        const hz=440+Math.random()*730
+        tone(hz,hz*1.93,.026*strength,.067,.055+n*.054)
+      }
+      break
+    }
     case 'soil-till':
       noise(402,.61,.29);noise(1380,.33,.21,.02,'bandpass')
       tone(128,56,.09,.16,0,'triangle')

@@ -6,11 +6,11 @@ const climates={
 export const seasons=Object.keys(climates)
 const clamp=x=>Math.max(0,Math.min(1,x))
 const at=s=>1440*(s.day-1)+s.minute
-const outside=new Set(['garden','barn','pen','shed','gate','home','well'])
+const outside=new Set(['garden','barn','pen','shed','gate','home','well','river','fishing','woodlot'])
 // Thermal inertia in game minutes. Surfaces near the fire and on the
 // outside wall use a blend of their local heat sources.
 const lag={stove:55,store:100,tea:42,desk:75,drawer:68,sofa:34,table:46,
-  garden:180,barn:90,pen:60,shed:80,gate:12,exit:45,home:70}
+  garden:180,barn:90,pen:60,shed:80,gate:12,exit:45,home:70,river:245,fishing:245,woodlot:90}
 export function climate(s,minute=s.minute){
   const season=Object.hasOwn(climates,s.life?.season)?s.life.season:'autumn'
   const [base,range,moisture]=climates[season]

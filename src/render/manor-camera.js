@@ -1,8 +1,10 @@
 import {W,H,clamp,lens} from './lens.js'
-import {onEstate,yardOrigin} from '../core/grounds.js'
+import {onEstate,yardOrigin,worldLimits} from '../core/property-space.js'
 
 const [east,south]=yardOrigin
-const minScale=Math.min(W/(W+east),H/(H+south))
+const homeScale=Math.min(W/(W+east),H/(H+south))
+const minScale=.27
+const dailyScale=1.54
 const shift=(zone,x,y,scale)=>{
   const [u,v]=onEstate(zone,0,0)
   return {x:x+u*scale,y:y+v*scale,scale}
@@ -12,10 +14,10 @@ const shift=(zone,x,y,scale)=>{
 // the threshold, but the view, scale and cursor anchor live in world space.
 export function manorCamera(){
   const classic=lens()
-  let hero=null,x=0,y=0,scale=1,follow=true,walking=false
+  let hero=null,x=0,y=0,scale=1,follow=true,walking=false,returning=false
   function constrain(){
-    x=clamp(x,Math.min(0,W-(W+east)*scale),0)
-    y=clamp(y,Math.min(0,H-(H+south)*scale),0)
+    x=clamp(x,W-worldLimits.right*scale,-worldLimits.left*scale)
+    y=clamp(y,H-worldLimits.bottom*scale,-worldLimits.top*scale)
   }
   function frame(){
     if(!hero)return classic.frame()
@@ -40,26 +42,48 @@ export function manorCamera(){
   }
   function step(dt){
     if(!hero)return
-    if(hero.walking&&!walking)follow=true
+    if(hero.walking&&!walking){
+      returning=!follow
+      follow=true
+    }
     walking=hero.walking
-    if(!follow)return
+    if(!follow||!walking)return
     const [u,v]=onEstate(hero.zone,hero.x,hero.y)
-    // Follow the feet through the centre of the map, leaving the original
-    // framing in place in either room when the player is away from the door.
-    if(scale===minScale){x=0;y=0;return}
-    const tx=clamp((u-1100)/700,0,1),ty=clamp((v-681)/304,0,1)
-    const extra=Math.max(0,scale-1)
-    const dx=-east*tx*Math.min(scale,1)-(u-W/2)*extra
-    const dy=-south*ty*Math.min(scale,1)-(v-H*.57)*extra
-    const k=1-Math.exp(-dt*6.8)
-    x+=(dx-x)*k;y+=(dy-y)*k;constrain()
+    // Follow the body only at the edge of the frame. Turning, stopping or
+    // redirecting a walk inside the frame must not yank the view around.
+    const px=x+u*scale,py=y+v*scale
+    const top=Math.min(H*.62,H*.13+(hero.height||220)*scale)
+    const k=1-Math.exp(-dt*7)
+    const trail=hero.zone==='yard'&&hero.x>1650
+    const travel=Math.max(0,dt)*Math.max(650,scale*(trail?1080:480))
+    const margin=trail?.4:.22
+    x+=clamp((clamp(px,W*margin,W*(1-margin))-px)*k,-travel,travel)
+    y+=clamp((clamp(py,top,H*.79)-py)*k,-travel,travel)
+    // Ease back from a manually panned view before enforcing the outer
+    // limits. Once framed, even an accelerated walk stays in the viewport.
+    const tx=clamp(x,W*margin*.66-u*scale,W*(1-margin*.66)-u*scale)
+    const ty=clamp(y,top-v*scale,H*.855-v*scale)
+    if(x===tx&&y===ty)returning=false
+    if(!returning){x=tx;y=ty}
+    constrain()
   }
   function cut(id){
     if(!hero)return classic.cut(id)
-    scale=minScale;follow=true;step(10)
+    scale=id==='carve'?2.9:id==='spear'?2.15:dailyScale;follow=true;returning=false
+    const [u,v]=onEstate(hero.zone,hero.x,hero.y)
+    // Leave room under the top-left weather readout in the sitting room.
+    // Keep the hand/tool frame centred on the bank.
+    const indoor=hero.zone==='hall'
+    x=W*(indoor?.52:.5)-u*scale
+    y=H*(indoor?.59:.54)-(v-(id==='carve'?62:72))*scale
+    constrain()
+  }
+  function homestead(){
+    if(!hero)return
+    x=y=0;scale=homeScale;follow=false
   }
   function connect(p){
     hero=p;walking=false;cut('lodge')
   }
-  return {connect,step,frame,pan,zoom,point,cut}
+  return {connect,step,frame,pan,zoom,point,cut,homestead}
 }

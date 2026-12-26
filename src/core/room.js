@@ -3,10 +3,13 @@ import {advanceGait,angle,depth,height,makeGait} from './gait.js'
 import {plan} from './navigation.js'
 import {obstruction,passBy,walkPast,stepAside} from './traffic.js'
 import {strideFactor} from './nature.js'
+import {feet} from './walk-plane.js'
+import {television,tvClearance} from './estate-layout.js'
+export {feet}
 
 // The polygons describe the floor at boot height, independent of camera zoom.
 const floor=[
-  [290,513],[498,465],[610,453],[665,402],[664,345],[816,284],
+  [290,513],[498,465],[610,453],[621,402],[619,345],[816,284],
   [816,235],[662,237],[655,201],[879,193],[1023,245],[1068,279],[1049,311],
   [949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],[1275,504],
   [1384,563],[1364,639],[1324,683],[1350,742],[1434,781],[1558,767],[1573,813],[1490,840],[1435,835],[1406,838],[1316,739],[1225,737],[701,837],
@@ -14,36 +17,41 @@ const floor=[
   [414,834],[531,789],[570,777],[591,796],[648,782],[648,750],[611,728],[560,738],
   [517,738],[443,649],[411,589],[330,581],
 ]
-export const level=plan(floor,Object.values(furniture).map(item=>item.boundary))
+const fittings=Object.values(furniture)
+export const level=plan(floor,[...fittings.map(item=>item.boundary),tvClearance])
+// The chair slides out for its occupant. Keep through traffic away from
+// the parked chairs, including the strip a diner uses to step into a seat.
+const aisles=plan(floor,[...fittings.map(item=>item.aisle??item.boundary),tvClearance])
+// An unseated arrival (including a restored save) cannot spawn inside a
+// parked chair. Explicit seat paths still have access to its entry strip.
+export const standingPoint=point=>aisles.nearest(point)
+function walkingArea(area,p){
+  if(area!==level||p.seatGoal||p.seatContact)return area
+  return aisles.walkable([p.x,p.y])?aisles:level
+}
 // The public side of the porch has its own paths. An unregistered guest
 // cannot reach an interior waypoint, even while reacting to an incident.
 export const porch=plan([[1474,788],[1556,777],[1568,809],[1491,836],[1474,826]],[])
 export const stops={
   desk:[1197,530],visitor:[1413,822],rates:[1413,822],ledger:[1413,822],drawer:[1003,548],
-  stove:[395,528],radio:[1337,573],tv:[891,580],father:furniture.fireside.seat.approach,mother:[717,352],
+  stove:[395,528],radio:[1337,573],tv:television.stand,father:furniture.fireside.seat.approach,mother:[717,352],
   exit:[1300,691],store:[442,842],phone:[1294,565],map:[801,437]
 }
 // Heading at the contact point, separate from the direction of travel.
 export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
-  ledger:-.52,rates:-.52,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49,tv:-1.58}
+  ledger:-.52,rates:-.52,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49,tv:-2.88}
+const [tvX,tvY]=television.screen
 export const fixtures=[
   ['ledger',1413,697,1498,751],
   ['rates',1310,360,1420,498],
   ['ledger',1105,495,1234,565],['phone',1235,511,1292,574],
-  ['radio',1292,487,1376,559],['tv',843,379,940,452],['drawer',941,367,1071,490],
+  ['radio',1292,487,1376,559],['tv',tvX-39,tvY-34,tvX+52,tvY+34],['drawer',941,367,1071,490],
   ['stove',336,368,494,491],
   ['kitchen',644,138,837,281],['store',274,647,424,821],
   ['exit',1350,600,1640,838],['map',730,273,943,371],
 ]
 export function target(x,y){
   return fixtures.find(([,l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
-}
-// The stove and counter hide the last part of the floor at their bases.
-export function feet(p){
-  if(p.zone&&p.zone!=='hall')return p.y
-  const limit=n=>Math.min(1,Math.max(0,n))
-  return p.y+59*limit((345-p.y)/117)*limit((1004-p.x)/150)+
-    35*limit((p.x-1014)/153)*limit((1394-p.x)/119)*limit((654-p.y)/113)
 }
 export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area=level,people=[]){
   let route=[],next,waiting,bay,hold=0
@@ -53,11 +61,13 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
   }
   function stop(){route=[];next=null;clearTraffic();person.walking=false;person.speed=0;person.running=false}
   function go(u,v,then,via=[]){
+    person.running=false
     route=[]
     clearTraffic()
     let from=[person.x,person.y]
+    const lanes=walkingArea(area,person)
     for(const point of [...via,[u,v]]){
-      const segment=walkPast(area,person,people,from,point)
+      const segment=walkPast(lanes,person,people,from,point)
       route.push(...segment)
       from=segment.at(-1)
     }
@@ -79,9 +89,10 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       // is still standing in the same place.
       if(waiting?.other!==obstacle||Math.hypot(waiting.x-obstacle.x,waiting.y-obstacle.y)>8||
         (waiting.delay-=dt)<=0){
-        let replanned=passBy(area,p,people,route)
+        const lanes=walkingArea(area,p)
+        let replanned=passBy(lanes,p,people,route)
         if(!replanned&&!p.yielding){
-          bay=stepAside(area,p,people,route,obstacle)
+          bay=stepAside(lanes,p,people,route,obstacle)
           replanned=p.yielding=!!bay
         }
         waiting=replanned?null:{other:obstacle,x:obstacle.x,y:obstacle.y,delay:.81}
@@ -114,7 +125,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       }
       const pivot=Math.max(0,Math.cos(p.target-p.heading))
       const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace*
-        strideFactor(p)*(p.serving==='table'?.91:p.running?1.72:1)
+        strideFactor(p)*(p.serving==='table'?.91:p.running?1.72-.54*(p.fatigue||0):1-.28*(p.fatigue||0))
       const targetSpeed=Math.min(Math.sqrt(2*520*remaining),pace*corner*(.06+.94*pivot))
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
@@ -122,6 +133,9 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       const travel=Math.min(distance,dt*p.speed)
       remaining=Math.max(0,remaining-travel)
       p.pace+=travel
+      // Distance on the floor, independent of clicks, frame rate and door transitions.
+      if(p.running)p.runTravel=(p.runTravel||0)+travel
+      else if(p.fatigue>.7)p.runTravel=(p.runTravel||0)+travel*.32
       if(distance-travel>.012){
         p.x+=dx*travel/distance
         p.y+=dy*depth*travel/distance
@@ -136,5 +150,9 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
     p.heading+=Math.max(-dt*5.6,Math.min(dt*5.6,yaw))
     advanceGait(p,feet(p),dt,remaining,footstep)
   }
-  return {person,go,stop,tick,nearest:point=>area.nearest(point),setArea(next){stop();area=next}}
+  // A scripted relocation can target the seat itself (e.g. tablePlace).
+  // Only free placement / loading an unseated actor uses standingPoint.
+  return {person,go,stop,tick,nearest:point=>area.nearest(point),
+    standing:point=>area===level?standingPoint(point):area.nearest(point),
+    setArea(next){stop();area=next}}
 }

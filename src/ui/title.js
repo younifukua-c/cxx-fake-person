@@ -59,7 +59,7 @@ export function titleScreen(){
       unlockAudio()
       if(['continue','auto','manual','enter'].includes(id)){
         document.removeEventListener('keydown',press);cover.onclick=null
-        panel.innerHTML=title('PINEVEIL MANOR','雨幕渐起')+'<p>正在点亮门灯……</p>'
+        panel.innerHTML=title('PINEVEIL MANOR',t('arrival','雨幕渐起'))
         fx('page');resolve({save:id==='enter'?null:id==='continue'?last:loadSlot(id),muted});return
       }
       if(id==='book')return toggleBook()

@@ -50,7 +50,8 @@ test('a carried bowl, a reserved target or a different temperament changes eligi
   const pick=(person,roll,occupied=[])=>reaction(person,event,roll,new Set(),new Set(occupied)).action
   assert.equal(pick(p,0),'watch')
   assert.notEqual(pick({...p,task:'carry'},0),'watch')
-  assert.notEqual(pick(p,0,['1304,702']),'watch')
+  const latch=event.reactions.find(r=>r.action==='watch').at
+  assert.notEqual(pick(p,0,[String(latch)]),'watch')
   const profile=structuredClone(p.profile)
   profile.personality.drives={protect:0,caution:1,focus:0}
   assert.notEqual(pick({...p,profile},.45),pick(p,.45))

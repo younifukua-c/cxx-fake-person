@@ -96,7 +96,7 @@ function studio(gl){
 // Make space at the side before the feet enter the seat. Once the diner
 // lowers, the pad follows the projected pelvis. The reverse motion leaves
 // the legs clear until the diner has walked back out of the chair.
-function placeChair(part,seat,people){
+export function placeChair(part,seat,people){
   const owner=people.find(p=>!p.absent&&(p.seatContact===seat||p.seatGoal===part.root.name))
   if(owner)part.lastDiner=owner.id
   const p=owner??people.find(person=>person.id===part.lastDiner&&!person.absent)
@@ -125,15 +125,15 @@ function halo(c,x,y,r,color){
   c.restore()
 }
 
-// One shared offscreen camera for the fixed-view room. The expensive geometry
-// pass is independent of walking, pan and zoom. A moved piece reuses its own
-// lighting and changes both its draw origin and its occluder on the same frame.
-export function interiorPass(layout=furniture){
+function offscreenStudio(){
   const gl=document.createElement('canvas').getContext('webgl2',{alpha:true,antialias:true})
-  if(!gl)return null
-  const render=studio(gl)
-  const parts=buildInterior(layout)
-  const origin=p=>p.at??layout[p.anchor].origin
+  return gl?studio(gl):null
+}
+
+// The continuous estate already owns its furniture and water models.
+// Only the two hand-off props still use this small projection pass.
+export function carriedPass(render=offscreenStudio()){
+  if(!render)return null
   const carry=new T.Group(),{towel}=soupBowl(carry)
   carry.scale.setScalar(.21)
   const bowls=[]
@@ -152,6 +152,18 @@ export function interiorPass(layout=furniture){
     bowls[k]??=render(carry,false,false)
     bowls[k].paint(c,0,0)
   }
+  return {exchange,provisions,pickup}
+}
+
+// One shared offscreen camera for the fixed-view room. The expensive geometry
+// pass is independent of walking, pan and zoom. A moved piece reuses its own
+// lighting and changes both its draw origin and its occluder on the same frame.
+export function interiorPass(layout=furniture){
+  const render=offscreenStudio()
+  if(!render)return null
+  const parts=buildInterior(layout)
+  const origin=p=>p.at??layout[p.anchor].origin
+  const {exchange,provisions,pickup}=carriedPass(render)
   function prepare(p,box,heat,worn){
     const state=p.hinge?box.lid:p.cook?!!heat?.cooking:p.meal?!!heat?.served:p.hang?worn.join(','):0
     const stored=!box.taken&&box.phase<.56

@@ -33,8 +33,8 @@ export function crankHandle(){
   return {root,lever}
 }
 const wood=finish('oak',0x69462f),oak=finish('oak',0x895337)
-const iron=finish('steel',0x393439),rope=finish('hide',0xab8150)
-const stone=[0x696961,0x535557,0x686564,0x777468,0x57544e,0x605d56].map(c=>finish('hide',c))
+const iron=finish('steel',0x393439),rope=finish('linen',0xab8150)
+const stone=[0x696961,0x535557,0x686564,0x777468,0x57544e,0x605d56].map(c=>finish('stone',c))
 
 // Bend a bevelled masonry block into a wedge. The gap and stagger are
 // measured along the arc so the inside of the shaft has real joints too.
@@ -88,7 +88,7 @@ function windlass(parent){
 }
 
 function roof(parent){
-  const slate=[0x303337,0x45464a,0x373b41,0x383635].map(c=>finish('hide',c))
+  const slate=[0x303337,0x45464a,0x373b41,0x383635].map(c=>finish('slate',c))
   block(parent,wood,0,164,0,161,11,11,1.5)
   for(const sign of [-1,1]){
     const pitch=joint(parent,0,187,0)
@@ -114,14 +114,14 @@ export function stoneWell(){
   root.quaternion.copy(turn)
   root.scale.setScalar(size)
   contact(root,0,0,0,92,89)
-  turned(root,0x363438,0,0,0,[[42,2],[55,2],[55,64],[42,64],[42,2]],64)
+  turned(root,finish('stone',0x363438),0,0,0,[[42,2],[55,2],[55,64],[42,64],[42,2]],64)
   const wet=new T.MeshStandardMaterial({color:0x101f22,roughness:.21,metalness:.3})
   turned(root,wet,0,0,0,[[0,28],[40,28],[40,25],[0,25]],48)
   for(let row=0;row<4;row++)course(root,1+row*13,13,61-row*.7,15,row)
   course(root,53,14,65,13,4)
   for(let i=0;i<27;i++){
     const a=2.4*i,r=61+5*sin(i)
-    oval(root,i%2?0x414533:0x33352b,sin(a)*r,2,cos(a)*r,5+i%6,2+i%4,5)
+    oval(root,finish('stone',i%2?0x414533:0x33352b),sin(a)*r,2,cos(a)*r,5+i%6,2+i%4,5)
   }
   windlass(root)
   pail(root)

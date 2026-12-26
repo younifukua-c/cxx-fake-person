@@ -7,7 +7,7 @@ export function place(item,origin=item.origin){
   const offset=([x,y])=>[x+origin[0],y+origin[1]]
   const seat=(s,entry)=>({at:offset(s.feet),entry:offset(s.entry??entry),pad:s.pad&&offset(s.pad),hit:s.hit,
     approach:offset(s.approach),face:s.face,setback:s.setback,drop:s.drop})
-  return {...item,origin,boundary:item.boundary.map(offset),
+  return {...item,origin,boundary:item.boundary.map(offset),aisle:item.aisle?.map(offset),
     seat:item.seat&&seat(item.seat,item.seat.approach),
     seats:Object.fromEntries(Object.entries(item.seats||{}).map(([id,v])=>[id,seat(v,v.feet)]))}
 }
