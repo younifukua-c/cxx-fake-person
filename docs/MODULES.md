@@ -9,6 +9,8 @@
 
 ## 庄园取帧
 
+树木实例见 `src/render/forest-specimens.js`，针叶网格、材质和窗面采样见 `src/render/pine-sprays.js`。以 `--areas=sprays,pinestand,pine` 核对枝叶、林地与树干。使用 `tools/estate-frame-audit.mjs` 和 `tools/estate-frame-review.mjs` 的 `--archive` 选项可在保留旧报告的同时重验历史原图，命令见[百项核验](正篇百项试玩核验.md)。
+
 牛棚水槽在 `src/core/pen-water.js` 管储量、开关与过夜结算，`src/render/pen-water.js` 管水柱、水位和阀柄。井周铺石与植物共用 `src/core/well-site.js`，`src/render/well-apron.js` 管网格和潮湿表面。地毯转换见 `tools/estate-carpet.mjs`。使用 `tests/farmstead.mjs` 的 `--sweep --valve` 复测栏外开关，`--timed` 记录原生画幅帧时间。`tools/estate-frame-audit.mjs` 核对原图和绘制记录，`tools/estate-frame-review.mjs` 生成可切换机位的本地对照页。
 
 正篇 8K 近景、庭院实物与分区核验见[正篇画质与交互核验](正篇画质与交互核验.md)。`src/render/estate-detail.js` 选择当前视野内的材质并回收位图，`leaf-master.js` 管理叶面原图采样。雨水、柴架和筒仓的状态与站位在 `src/core/farm-fixtures.js`，操作从 `src/ui/home-actions.js` 进入，`estate-verge.js` 和 `estate-farm-silo.js` 更新实物与握点。

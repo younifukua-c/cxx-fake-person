@@ -171,7 +171,7 @@ export async function sweep(p,out,report,measure){
     ['carpet',-388,236,4.5],['pine',4239,718,5],['floorleaves',-817,601,4.8],
     ['pinestand',-1638,-308,4.95],['apron',682,277,4.9],['drain',736,264,5],
     ['peachwood',204,866,4.9],['litter',-1140,120,4.7],['pear',-132,1001,5.2],
-    ['oakwood',-962,494,5.1]
+    ['oakwood',-962,494,5.1],['sprays',4290,576,5.4]
   ]
   const only=process.argv.find(x=>x.startsWith('--areas='))?.slice(8).split(',')
   const visits=only?only.map(k=>slots.find(s=>s[0]===k)):slots
@@ -206,11 +206,14 @@ export async function sweep(p,out,report,measure){
       assert.ok(conditions.penWater.open)
       assert.ok(audit.draws.some(d=>d.name.endsWith('/Trough inlet')))
     }
-    if(name==='oakwood'&&process.argv.includes('--care')){
-      const bark=audit.draws.find(d=>d.name.endsWith('/Estate oak')&&d.albedo?.file?.includes('oak-bark-diff'))
-      assert.ok(bark,'The visible oak needs its own scan')
-      for(const channel of ['albedo','normal','roughness']){
-        const map=bark[channel]
+    if(name==='sprays'||name==='oakwood'&&process.argv.includes('--care')){
+      const target=name==='sprays'?'pine-sprig':'oak-bark'
+      const scan=audit.draws.find(d=>d.albedo?.file?.endsWith('/'+target+'-diff.webp'))
+      assert.ok(scan,'Expected a visible '+target+' scan')
+      const channels=['albedo','normal','roughness']
+      if(name==='sprays')channels.push('ao')
+      for(const channel of channels){
+        const map=scan[channel]
         assert.deepEqual([map.width,map.height,map.canvas],[8192,8192,false],channel)
       }
     }

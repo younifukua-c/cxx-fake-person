@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {paint,noise} from './garden-craft.js'
+import {pineMaterial} from './pine-sprays.js'
 import {group,depth} from './estate-craft.js'
 import {bladeContact} from './leaf-contact.js'
 import {woodlandLeaf} from './leaf-surface.js'
@@ -46,45 +46,6 @@ function groundBlade(cell){
   return bladeContact(g,.53)
 }
 
-// Four sprays share the same cutout atlas. Each shoot has its own colour,
-// angle and side branches, with open air between the younger tips.
-function needles(){
-  const rng=noise(23104)
-  return paint(1024,c=>{
-    c.lineCap='round'
-    const stroke=(x,y,u,v,width,color)=>{
-      c.strokeStyle=color;c.lineWidth=width
-      c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
-    }
-    function twig(x,y,angle,length,level){
-      const u=x+Math.cos(angle)*length,v=y+Math.sin(angle)*length
-      stroke(x,y,u,v,[3,4,7][level],level===2?'#916747':'#71805d')
-      if(level){
-        const count=level===2?18:10
-        for(let j=0;j<count;j++){
-          const t=(j+.3+rng()*.6)/count,s=j%2?1:-1
-          const fork=angle+s*(.7+.7*rng()-.41*t)
-          const reach=(level===2?.39:.43)*length*(1-.71*t)*(.65+rng()*.61)
-          twig(x+(u-x)*t,y+(v-y)*t,fork,reach,level-1)
-        }
-      }else{
-        const hue=['#7e9360','#8faa69','#65906e','#c0c782','#97b277'][Math.floor(rng()*5)]
-        for(let j=0;j<21;j++){
-          const t=rng(),s=j%2?1:-1,px=x+t*(u-x),py=y+t*(v-y)
-          const b=angle+s*(.33+rng()*.99),r=(8+15*rng())*(1-.52*t)
-          stroke(px,py,px+r*Math.cos(b),py+r*Math.sin(b),1.5+rng()*1.9,j%3?hue:'#465e42')
-        }
-      }
-    }
-    for(let i=0;i<4;i++){
-      c.save();c.translate(i%2*512,Math.floor(i/2)*512)
-      c.beginPath();c.rect(6,6,500,500);c.clip()
-      twig(256,490,-Math.PI/2+(rng()-.5)*.25,421,2)
-      c.restore()
-    }
-  })
-}
-
 export function grove(a,land){
   const {piece,oval,surfaces}=a
   surfaces.leaf=new T.MeshPhongMaterial({map:a.tile('leaf'),side:T.DoubleSide,specular:0x343b28})
@@ -94,9 +55,7 @@ export function grove(a,land){
   surfaces.underLeaf.userData.windKind='leaf'
   const groundLeaves=[0,1,2].map(groundBlade)
   const roots=(land.getObjectByName('Estate soil')?.position.y??-3)-.7
-  const texture=needles()
-  texture.anisotropy=4
-  surfaces.fir=new T.MeshPhongMaterial({map:texture,side:T.DoubleSide,alphaTest:.3,specular:0x161a14})
+  surfaces.fir=pineMaterial()
   // Tall blades along the fence have a narrow rib and a folded tip.
   // Give them the same root frame and pressure response as the low grass.
   const tuft=new T.BufferGeometry()

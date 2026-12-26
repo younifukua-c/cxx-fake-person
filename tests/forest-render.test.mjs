@@ -15,6 +15,7 @@ import {yard as grounds} from '../src/core/grounds.js'
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {countryView}=await import('../src/render/estate-country.js')
 const {forestSpecimens}=await import('../src/render/forest-specimens.js')
+const {pineMaterial,shareNeedleChannels}=await import('../src/render/pine-sprays.js')
 const {splitPose,handleLength,axeEdge}=await import('../src/render/woodlot-motion.js')
 
 test('三次挥斧均到达北坡细松树干，计入脚底与树根的高度差',()=>{
@@ -36,6 +37,7 @@ function forest(t){
   t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture())
   const keys=['shrub','fir','bark','wood','grass','rocks']
   const a={surfaces:Object.fromEntries(keys.map(key=>[key,new T.MeshStandardMaterial()]))}
+  a.surfaces.fir=pineMaterial()
   const yard=new T.Group(),step=countryView(a,yard)
   return {a,yard,step}
 }
@@ -51,6 +53,30 @@ function find(yard,kind,at){
     }
   }
 }
+
+test('conifer sprays share cutout PBR textures and keep UVs off the solid pine cones',t=>{
+  const {a}=forest(t)
+  const models=forestSpecimens(a)
+  for(const kind of ['pine','cedar']){
+    const [g,m]=models[kind].parts[1]
+    assert.ok(m.isMeshStandardMaterial&&m.alphaTest>0&&!m.map.isCanvasTexture)
+    assert.equal(m.map,a.surfaces.fir.map)
+    assert.equal(m.normalMap,a.surfaces.fir.normalMap)
+    assert.equal(m.roughnessMap,m.aoMap)
+    assert.equal(m.metalnessMap,null)
+    const shader={fragmentShader:T.ShaderLib.standard.fragmentShader}
+    shareNeedleChannels(m,shader)
+    assert.match(shader.fragmentShader,/texelRoughness\.r/)
+    assert.doesNotMatch(shader.fragmentShader,/texture2D\( aoMap,/)
+    const {uv}=g.attributes
+    assert.equal(uv.count%9,0)
+    for(let i=0;i<uv.count;i++){
+      const u=uv.getX(i),v=uv.getY(i)
+      assert.ok((u<.23&&v>.55)||(u>.64&&v>.48&&v<.67))
+    }
+    assert.ok(g.index.count/3<9500)
+  }
+})
 
 test('one merged stem and foliage batch per species, cut wood stays still',t=>{
   const {a}=forest(t),models=forestSpecimens(a)

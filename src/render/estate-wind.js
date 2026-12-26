@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {leafHistory,leafField,seasonalColor} from './leaf-fall.js'
 import {bindLeafShadow} from './leaf-master.js'
+import {shareNeedleChannels} from './pine-sprays.js'
 import {crushable,plantBending} from './plant-bending.js'
 import {windField,rainfall,rainStrength,rainResponse} from './estate-rain.js'
 import {fieldBlooms} from './estate-wildflowers.js'
@@ -90,6 +91,7 @@ function windMaterial(mat,kind,uniforms,stock=mat.userData.deciduous){
     original.call(this,shader,renderer)
     Object.assign(shader.uniforms,uniforms)
     if(!stock&&(kind==='fir'||kind==='outerFir')&&!mat.isMeshDepthMaterial){
+      shareNeedleChannels(mat,shader)
       // Needle sprays are double sided. Transmitted sky in backlit needles
       // keeps detail in the lower canopy without lighting a second scene.
       shader.fragmentShader='uniform float daylight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`

@@ -18,6 +18,10 @@ if(process.argv[3]==='orchard'){
     const files_8k=Object.fromEntries(['Diffuse','nor_gl','Rough'].map(k=>[k,manifest[k]['8k'].jpg]))
     catalog.push({id,files_8k})
   }
+}else if(process.argv[3]==='pine-sprig'){
+  const twig=JSON.parse(await readFile('docs/pine-sprig.json','utf8'))
+  catalog.splice(0,catalog.length,twig)
+  slots[twig.id]='pine-sprig'
 }else if(process.argv[3]==='pine'||process.argv[3]==='fruit'){
   const pine=process.argv[3]==='pine'
   catalog.length=0
@@ -59,9 +63,12 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
     assert.ok(name&&entry,id)
     const source=name==='saddle'&&channel==='diff'?'albedo':channel
     const file=join(root,(name.startsWith('pome-')?'master-':'')+id+'_'+source+'_8k.jpg')
-    const bytes=await readFile(file)
-    assert.equal(bytes.length,entry.size,file)
-    assert.equal(createHash('md5').update(bytes).digest('hex'),entry.md5,file)
+    await verify(file,entry)
+    const mask=channel==='diff'&&files_8k.alpha?join(root,id+'_alpha_8k.png'):null
+    if(mask){
+      await verify(mask,files_8k.alpha)
+      assert.equal(dimensions(mask),dimensions(file))
+    }
     const original=dimensions(file).split('x').map(Number)
     assert.ok(original.every(n=>n>=8192),file)
     const scanSize=original.every(n=>n===8192)?[]:['scale=8192:8192:flags=lanczos']
@@ -73,8 +80,11 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
       const existing=await stat(target).catch(e=>{if(e.code!=='ENOENT')throw e})
       if(!existing?.size){
         const tmp=join(root,name+'-'+channel+'-'+side+'-'+process.pid+'.webp')
+        const merge='[1:v]format=gray[mask];[0:v][mask]alphamerge,format=yuva420p'
+        const transform=mask?['-i',mask,'-filter_complex_threads','1','-filter_complex',[merge,...filters].join(',')]:
+          filters.length?['-vf',filters.join(',')]:[]
         const args=['-nostdin','-v','error','-filter_threads','1','-threads','1','-i',file,
-          ...(filters.length?['-vf',filters.join(',')]:[]),'-c:v','libwebp']
+          ...transform,'-c:v','libwebp']
         try{
           execFileSync('ffmpeg',[...args,'-compression_level','3','-quality',channel==='nor_gl'?'96':'92','-n',tmp],
             {windowsHide:true,stdio:'pipe'})
@@ -90,9 +100,15 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
       console.log(target,(await stat(target)).size)
     }
     await build(out,8192,scanSize)
-    if(['flax','thatch','soil','oak-bark'].includes(name)){
+    if(['flax','thatch','soil','oak-bark','pine-sprig'].includes(name)){
       const base=join(dir,'..',name+'-'+channel+'.webp')
       await build(base,2048,[...scanSize,'scale=2048:2048:flags=area'])
     }
   }
+}
+
+async function verify(file,entry){
+  const bytes=await readFile(file)
+  assert.equal(bytes.length,entry.size,file)
+  assert.equal(createHash('md5').update(bytes).digest('hex'),entry.md5,file)
 }

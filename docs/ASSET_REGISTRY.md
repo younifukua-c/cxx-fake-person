@@ -6,9 +6,15 @@
 
 ### 庭院和林地橡树
 
-外形核对采用[俄勒冈州立大学的黑橡资料](https://landscapeplants.oregonstate.edu/plants/quercus-velutina)及[新罕布什尔大学对树干基部与主根过渡的说明](https://extension.unh.edu/resource/planting-and-mulching-trees-and-shrubs-fact-sheet)。根部和干身沿用原树实例，调整了几何断面、分叉与光照接缝，未改变树冠随机序列。
+外形核对采用[俄勒冈州立大学的北美红橡资料](https://landscapeplants.oregonstate.edu/plants/quercus-rubra)及[新罕布什尔大学对树干基部与主根过渡的说明](https://extension.unh.edu/resource/planting-and-mulching-trees-and-shrubs-fact-sheet)。根部和干身沿用原树实例，调整了几何断面、分叉与光照接缝，未改变树冠随机序列。
 
-使用 Poly Haven 的 [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01)（CC0），作为橡属纹理参考。原件是栎树树皮，项目内黑橡的准确树种细节仍需另验。来源清单中 `oak-bark` 包含三个 JPG 文件的下载地址、字节数和 MD5。原图 8192 × 16384，核验后运行 `node tools/estate-masters.mjs E:/temp/Pineveil/PlayerRelease/Oak oak-bark`，输出 2048 方图常驻档和 8192 方图近景档。三通道沿纵轴各重复半次，保留扫描比例。取景 `care-01/oakwood.json` 中 `Estate oak` 的底色、OpenGL 法线、粗糙度均为 8192 × 8192。叶片与树干分开核对。
+使用 Poly Haven 的 [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01)（CC0），作为橡属纹理参考。原件是栎树树皮，项目内北美红橡的准确树种细节仍需另验。来源清单中 `oak-bark` 包含三个 JPG 文件的下载地址、字节数和 MD5。原图 8192 × 16384，核验后运行 `node tools/estate-masters.mjs E:/temp/Pineveil/PlayerRelease/Oak oak-bark`，输出 2048 方图常驻档和 8192 方图近景档。三通道沿纵轴各重复半次，保留扫描比例。取景 `care-01/oakwood.json` 中 `Estate oak` 的底色、OpenGL 法线、粗糙度均为 8192 × 8192。叶片与树干分开核对。
+
+### 松枝与玻璃中的针叶倒影
+
+[Poly Haven Pine Tree 01](https://polyhaven.com/a/pine_tree_01) 的 twig 图集按[CC0 许可](https://polyhaven.com/license)使用。底色、透明度、OpenGL 法线、环境遮蔽与粗糙度及金属度合并图的四份原始文件均为 8192 × 8192。文件清单、尺寸和校验见 [pine-sprig.json](pine-sprig.json)。使用原始文件名运行 `node tools/estate-masters.mjs E:/temp/Pineveil/PlayerRelease/Pine pine-sprig`。只将透明度写入底色的 alpha 通道，保留法线和合并图的 UV。近景为 8192 方图，常驻档为 2048 方图。
+
+`src/render/pine-sprays.js` 用两块针叶区域沿枝干分叉，外窗与起居室的玻璃只从针叶岛取样。单个枝梢仅占图集的一部分。当前香柏和白松沿用同一图集，枝长、姿态与冠形各异。尚缺北美香柏专用的扁平鳞叶原图。
 
 ### 起居室地毯和井边铺石
 

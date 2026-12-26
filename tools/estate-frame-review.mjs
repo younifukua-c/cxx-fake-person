@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
 const root=process.argv[2]
-const frames=JSON.parse(readFileSync(join(root,'draw-audit.json'),'utf8'))
+const archive=process.argv.includes('--archive')
+const frames=JSON.parse(readFileSync(join(root,archive?'player-audit.json':'draw-audit.json'),'utf8'))
 const names={hall:'起居室',porch:'门廊',unlit:'门廊关灯',kitchen:'餐厨',rug:'地毯',woods:'林间',
   ridge:'山坡',chair:'炉边单椅',hearth:'壁炉石面',plaster:'壁炉上方',floor:'餐厅地板',table:'餐桌',
   mantel:'炉台',gable:'前窗',brick:'山墙砖面',steps:'门前石阶',entry:'屋檐外观',door:'门框',latch:'筒仓门闩',
@@ -13,19 +14,20 @@ const names={hall:'起居室',porch:'门廊',unlit:'门廊关灯',kitchen:'餐�
   trail:'林道砾石',grassland:'林外草甸',earth:'菜畦土壤',pearwood:'梨树干',peachwood:'桃树干',litter:'林地落叶',
   pear:'枝头的梨',pine:'松树干',carpet:'馆藏地毯',floorleaves:'院内落叶层',
   pinestand:'西侧松林',apron:'井边排水石面',drain:'井边辘轳下方',
-  trough:'牛棚水槽',paddock:'牛棚地面',
+  trough:'牛棚水槽',paddock:'牛棚地面',oakwood:'橡树基部',sprays:'东侧松枝',
   silo:'筒仓',barn:'谷仓',orchard:'果园',pen:'牛棚',leaves:'果树叶片',cask:'雨水桶'}
-if(process.argv.includes('--previous-rug')){
+if(!archive&&process.argv.includes('--previous-rug')){
   const earlier=JSON.parse(readFileSync(join(root,'..','draw-audit.json'),'utf8'))
   const previous=earlier.find(f=>f.shot==='sweep-native10/rug')
   assert.ok(previous&&frames.some(f=>f.shot.endsWith('/rug')),'Both rug captures are required')
   frames.push({...previous,baseline:true})
 }
-const data=frames.map(({shot,metadata,items,counts,shadow,lamps,cameraLayers,exposure,baseline})=>{
+const data=frames.map(({shot,period,metadata,items,counts,shadow,lamps,cameraLayers,exposure,baseline})=>{
   assert.match(shot,/^[\w-]+\/[\w-]+$/)
   const [tag,id]=shot.split('/')
   const {sceneTime,penWater,wetness,leafWater}=metadata.conditions??{}
-  const label=baseline?'原地毯':id==='rug'?'换毯后':names[id]??id
+  const label=baseline||id==='rug'&&period==='parent'?'原地毯':id==='rug'?'换毯后':names[id]??id
+  const prefix=period?period==='current'?'本轮　':'历史　':''
   const state=[]
   if(id==='trough'&&penWater)state.push(penWater.open?'供水中':'阀门关闭','槽内 '+penWater.tub.toFixed(2)+' L')
   if(id==='apron'&&Number.isFinite(wetness))state.push('地表湿度 '+Math.round(wetness*100)+'%')
@@ -46,11 +48,11 @@ const data=frames.map(({shot,metadata,items,counts,shadow,lamps,cameraLayers,exp
   }
   const lights=lamps.filter(l=>l.intensity>0).map(l=>[l.name||l.kind,l.kind,'#'+l.color,
     +l.intensity.toFixed(3),l.range??'—',l.shadow?(l.map??'开启'):'—',l.at?.map(x=>x.toFixed(1)).join(', ')??'—'])
-  return {shot,path:(baseline?'../':'')+shot,title:[label,sceneTime??'时刻未记录',tag].join(' · '),state,high:metadata.high,counts,shadow,exposure,
+  return {shot,path:(baseline||period==='parent'?'../':'')+shot,title:[prefix+label,sceneTime??'时刻未记录',tag].join(' · '),state,high:metadata.high,counts,shadow,exposure,
     cameraLayers,lights,rows:[...rows.values()]}
 })
-const starts=data.findIndex(i=>i.shot.endsWith(process.argv.includes('--previous-rug')?'/rug':'/unlit'))
-writeFileSync(join(root,'review.html'),`<!doctype html>
+const starts=archive?0:data.findIndex(i=>i.shot.endsWith(process.argv.includes('--previous-rug')?'/rug':'/unlit'))
+writeFileSync(join(root,archive?'player-review.html':'review.html'),`<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雾松庄园 · 正篇原图核验</title>
 <style>
@@ -72,8 +74,9 @@ td,th{text-align:left;padding:6px 10px;border-bottom:1px solid #384142;white-spa
 <details><summary id="lighting"></summary><div class="wide"><table><thead><tr>
 <th>光源路径</th><th>类型</th><th>颜色</th><th>强度</th><th>范围</th><th>阴影</th><th>世界坐标</th>
 </tr></thead><tbody id="lights"></tbody></table></div></details>
-<p><input id="filter" placeholder="筛选物体、材质或画布" aria-label="筛选记录">　
-<small>按基础色贴图分类。次数含同一物件的多个绘制批次及被遮挡的几何体。破折号表示该项未记录或没有贴图。</small></p>
+<p><input id="filter" placeholder="物体 材质 尺寸" aria-label="筛选记录">
+<button id="next" disabled>下一张匹配原图</button> <span id="hits" aria-live="polite"></span></p><p>
+<small>用空格组合条件，如 oak-bark 8192。按基础色贴图分类。次数含同一物件的多个绘制批次及被遮挡的几何体。破折号表示该项未记录或没有贴图。</small></p>
 <div class="wide"><table><thead><tr><th>场景路径</th><th>材质</th><th>图像</th><th>分类</th><th>底色</th>
 <th>法线</th><th>粗糙度</th><th>染色</th><th>位移</th><th>透明遮罩</th><th>环境遮蔽</th><th>金属度</th>
 <th>投射阴影</th><th>接收阴影</th><th>次数</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -82,12 +85,22 @@ const records=${JSON.stringify(data).replaceAll('<','\\u003c')}
 const byId=id=>document.getElementById(id)
 const picker=byId('choose'),box=byId('photo'),photo=byId('view'),search=byId('filter')
 records.forEach((r,i)=>picker.add(new Option(r.title,i)))
+const keywords=records.map(r=>r.rows.map(fields=>fields.join(' ').toLowerCase()))
 function showRows(){
-  const filter=search.value.toLowerCase()
+  const filter=search.value.trim().toLowerCase()
+  const words=filter.split(/\\s+/)
+  const matches=text=>words.every(word=>text.includes(word))
+  const indices=[]
+  if(filter)keywords.forEach((rows,i)=>{if(rows.some(matches))indices.push(i)})
+  const target=indices.find(i=>i>picker.selectedIndex)??indices[0]
+  const next=byId('next')
+  next.disabled=target==null||target===picker.selectedIndex
+  next.onclick=()=>{box.classList.remove('zoom');show(target)}
+  byId('hits').textContent=filter?'匹配 '+indices.length+' 张，共 '+records.length+' 张':'共 '+records.length+' 张'
   const body=byId('rows')
   body.replaceChildren()
-  for(const fields of records[picker.selectedIndex].rows){
-    if(!fields.join(' ').toLowerCase().includes(filter))continue
+  for(const [index,fields] of records[picker.selectedIndex].rows.entries()){
+    if(!matches(keywords[picker.selectedIndex][index]))continue
     const row=body.insertRow()
     for(const v of fields)row.insertCell().textContent=v
   }

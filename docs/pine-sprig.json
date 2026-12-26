@@ -1,0 +1,28 @@
+{
+  "id": "pine_tree_01_twig",
+  "source": "https://polyhaven.com/a/pine_tree_01",
+  "license": "CC0",
+  "manifest": "https://api.polyhaven.com/files/pine_tree_01",
+  "files_8k": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/8k/pine_tree_01/pine_tree_01_twig_diff_8k.jpg",
+      "md5": "c98fdcbd311d2b5dbcf05c3b02e5beeb",
+      "size": 15361397
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/8k/pine_tree_01/pine_tree_01_twig_nor_gl_8k.jpg",
+      "md5": "43930a6f33abf2dbbc0c85d4e1bb020a",
+      "size": 36408746
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/8k/pine_tree_01/pine_tree_01_twig_arm_8k.jpg",
+      "md5": "31e50c31350815012afeca81d73b5117",
+      "size": 15037336
+    },
+    "alpha": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/8k/pine_tree_01/pine_tree_01_twig_alpha_8k.png",
+      "md5": "43ca083052e652e79435f67b5eed6ad4",
+      "size": 8885846
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import {reflectedNeedles} from './pine-sprays.js'
+
 // One inexpensive environment approximation shared by the old panes.
 // The slope of individual panes and the canopy are read from the scene.
 // This is not a second camera render.
@@ -16,6 +18,7 @@ function panes(mat,weather,needles){
     shader.fragmentShader=`
       varying vec3 glassAt;
       uniform sampler2D needles;
+      ${reflectedNeedles}
       uniform float daylight,windTime,wet;
       uniform vec2 windVector;
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -23,7 +26,7 @@ function panes(mat,weather,needles){
       float u=glassAt.x*.0053+glassAt.z*.0026;
       float phase=windTime*1.85-u*2.9;
       vec2 uvTree=vec2(u+.32*ray.x,.0036*glassAt.y+ray.y*.18)+windVector*(.009+.005*sin(phase));
-      vec4 sprig=texture2D(needles,fract(uvTree));
+      vec4 sprig=texture2D(needles,sprigUV(uvTree));
       float sky=smoothstep(39.,191.,glassAt.y+ray.y*39.+9.*sin(u*12.));
       vec3 cloud=mix(vec3(.037,.063,.059),vec3(.39,.53,.59),sky);
       vec3 reflected=mix(cloud,sprig.rgb*.19,.84*sprig.a);

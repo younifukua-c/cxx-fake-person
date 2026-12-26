@@ -32,10 +32,10 @@ function material(id){
 }
 test('正篇近景扫描逐张检查 8192 方图，木桶维持 ARM 三通道',()=>{
   const models=['cask','rocks','grass','bark','thatch','lime','soil','forged','flax','pome-apple','pome-pear',
-    'white-pine','oak-bark','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash','oldbrick']
+    'white-pine','pine-sprig','oak-bark','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash','oldbrick']
   for(const id of ['oak','tile','road','duff','hide','siding','masonry','broadleaf','orchard-bark-brown','orchard-bark-sakura',...models]){
     const maps=id==='oldbrick'?['diff','nor_gl','arm','disp']:
-      ['cask','rocks','grass'].includes(id)?['diff','nor_gl','arm']:id==='broadleaf'?['diff','nor_gl']:channels
+      ['cask','rocks','grass','pine-sprig'].includes(id)?['diff','nor_gl','arm']:id==='broadleaf'?['diff','nor_gl']:channels
     for(const ch of id==='pome-pear'?['diff']:maps){
       const file='public/art/estate/detail/'+id+'-'+ch+'.webp'
       assert.deepEqual(sizeOf(readFileSync(file)),[8192,8192],file)
@@ -134,6 +134,28 @@ test('地毯原图与亚麻微表面各自保留 UV，退回预览时释放全�
   assert.equal(closed.length,3)
 })
 
+test('mixed forest detail follows the larger visible crown regardless of batch order',async()=>{
+  const camera=new T.OrthographicCamera(-5,5,5,-5,.1,100)
+  camera.position.z=10
+  camera.updateMatrixWorld()
+  const crown=(kind,count)=>{
+    const object=new T.InstancedMesh(new T.PlaneGeometry(.08,.08),material(kind),count)
+    for(let i=0;i<count;i++)object.setMatrixAt(i,new T.Matrix4().makeTranslation(1,.1*(i%10),0))
+    return {object,material:object.material}
+  }
+  const needles=crown('pine-sprig',68),leaves=crown('woodland-leaf',45)
+  for(const list of [[leaves,needles],[needles,leaves],[leaves,crown('pine-sprig',23)]]){
+    const renderer={renderLists:{get:()=>({opaque:list})},domElement:{width:7680},capabilities:{maxTextureSize:8192}}
+    const reads=[]
+    const cache=detailCache(async file=>{reads.push(file);return {close(){}}})
+    try{
+      for(const now of [0,400])cache.draw(renderer,{},camera,5,now)
+      await wait(0)
+      const name=list.includes(needles)?'pine-sprig':'broadleaf'
+      assert.deepEqual(reads,['/art/estate/detail/'+name+'-diff.webp'])
+    }finally{cache.release()}
+  }
+})
 test('穿过叶缝的中心射线不抢整片树冠的细节，遮在石墙后的叶片不参与',async t=>{
   const camera=new T.OrthographicCamera(-5,5,5,-5,.1,100)
   camera.position.z=10

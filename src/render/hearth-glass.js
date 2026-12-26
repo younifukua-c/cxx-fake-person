@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {reflectedNeedles} from './pine-sprays.js'
 
 // One field across both sashes. Use the yard's current pine texture,
 // rain state and clock so the reflections never restart at a pane edge.
@@ -25,6 +26,7 @@ export function insideGlass(a,p,x,y,w,h){
         uniform float wet,daylight,windTime,raised;
         uniform vec2 windVector;
         uniform sampler2D needles;
+        ${reflectedNeedles}
         vec2 beads(vec2 p,float speed){
           float lane=fract(sin(floor(p.x)*37.26)*438.325);
           p.y+=speed*windTime*lane*lane;
@@ -47,13 +49,13 @@ export function insideGlass(a,p,x,y,w,h){
         vec2 at=p+.008*drop;
         float sway=windVector.x*(.009+.005*sin(windTime*.85+at.y*4.));
         vec2 sky=vec2(.92-.77*at.x+sway,at.y*.89+.065);
-        float bough=texture2D(needles,sky,1.3).a;
-        float canopy=texture2D(needles,vec2(.1,.94)+vec2(.94,-.69)*sky,2.2).a;
+        float bough=texture2D(needles,sprigUV(sky),1.3).a;
+        float canopy=texture2D(needles,sprigUV(vec2(.1,.94)+vec2(.94,-.69)*sky),2.2).a;
         vec3 view=mix(vec3(.022,.057,.071),vec3(.225,.365,.52),smoothstep(.0,1.3,at.y+.22*at.x));
         // Backlit edges of the surrounding trees remain readable in the damp glass.
         float dusk=sin(at.y*4.4+.71);
         vec2 twigs=vec2(at.y*.8+.1,.16+.72*at.x+sway);
-        float leaves=texture2D(needles,twigs,1.).a;
+        float leaves=texture2D(needles,sprigUV(twigs),1.).a;
         view*=vec3(.66,.88,1.)*(1.-.66*bough-.25*canopy)*(1.-.65*leaves);
         view+=vec3(.03,.036,.05)*max(0.,dusk);
         vec2 border=min(p,1.-p);

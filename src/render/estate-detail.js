@@ -3,7 +3,7 @@ import {showLeaves} from './leaf-master.js'
 
 // Keep the same UVs, colour space, normal strength and lighting as the base
 // scan. Never replace a prop's packed AO/roughness/metal map with grey data.
-const packed=new Set(['cask','grass','rocks','oldbrick'])
+const packed=new Set(['cask','grass','rocks','oldbrick','pine-sprig'])
 const sets=new Set(['oak','tile','road','duff','hide','masonry','siding','broadleaf','bark','thatch','rug',
   'orchard-bark-brown','orchard-bark-sakura','lime','soil','forged','flax','pome-apple','pome-pear',
   'white-pine','oak-bark','meadow','pebbles','scree','hearthrock','saddle','veneer','limewash',...packed])
@@ -71,7 +71,7 @@ function leafCoverage(object,limit){
       blade.applyMatrix4(clip)
       if(Math.abs(blade.x)<.4&&Math.abs(blade.y)<.5&&blade.z>=-1&&blade.z<=limit){
         total+=perTree===1?Math.min(step,5):4
-        if(total>=20)return total
+        if(total>=128)return total
       }
     }
   }
@@ -92,7 +92,10 @@ function visibleSet(renderer,scene,camera,previous){
       soil=flatHit(pick.ray,object)
       continue
     }
-    if(name==='broadleaf'&&object.isInstancedMesh)canopy.push(object)
+    if((name==='broadleaf'||name==='pine-sprig')&&object.isInstancedMesh){
+      canopy.push({object,name})
+      if(name==='pine-sprig')continue
+    }
     const sphere=currentBounds(object)
     point.copy(sphere.center).applyMatrix4(object.matrixWorld).project(camera)
     const radius=sphere.radius*object.matrixWorld.getMaxScaleOnAxis()*2/(camera.top-camera.bottom)
@@ -120,10 +123,14 @@ function visibleSet(renderer,scene,camera,previous){
   if(canopy.length){
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const limit=hit?point.copy(hit.point).applyMatrix4(projection).z:1
-    let leaves=0
-    for(const object of canopy){
-      leaves+=leafCoverage(object,limit)
-      if(leaves>=20)return {chosen:'broadleaf',materials}
+    // Render-list order changes as trees enter the view. Count both
+    // canopies before choosing the one 8K set allowed to be resident.
+    const coverage={broadleaf:0,'pine-sprig':0}
+    for(const {object,name} of canopy)coverage[name]+=leafCoverage(object,limit)
+    const dominant=coverage.broadleaf>=coverage['pine-sprig']?'broadleaf':'pine-sprig'
+    if(coverage[dominant]>=20){
+      const hold=coverage[previous]>=20&&coverage[previous]*1.14>=coverage[dominant]
+      return {chosen:hold?previous:dominant,materials}
     }
   }
   return {chosen:direct??chosen,materials}

@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {forestGirth} from '../core/country-space.js'
 import {noise,v} from './garden-craft.js'
 import {surface} from './estate-surfaces.js'
+import {branchSprays} from './pine-sprays.js'
 import {woodlandLeaf,woodlandU} from './leaf-surface.js'
 import {bladeContacts} from './leaf-contact.js'
 
@@ -221,8 +222,8 @@ function broadleaf(kind,wood,leaves,spine,r,rand){
   }
 }
 
-// The same four needle sprays as the garden pines. Cedar keeps a low
-// skirt and shorter side branches. Pine opens up below its high crown.
+// Grow the side shoots along the woody branch. Keep one indexed batch
+// per crown and the original four random samples per branch.
 function evergreen(kind,wood,leaves,spine,r,rand){
   const cedar=kind==='cedar',count=cedar?89:66
   const green=cedar?new T.Color(1.07,1.11,.68):new T.Color(.88,1.08,.96)
@@ -232,17 +233,11 @@ function evergreen(kind,wood,leaves,spine,r,rand){
     const n=Math.floor(level),base=spine[n].clone().lerp(spine[n+1],level-n)
     const radius=(19+(cedar?128:177)*(1-t**(cedar?1:1.75)))*(.72+.53*rand())
     const tilt=.46*t-(cedar?.29:.21)+rand()*.36
-    const tint=green.clone().multiplyScalar(.52+.72*t+rand()*.21)
-    if(i%3===0)limb(wood,[base,radial(base,a,radius*.69,radius*(tilt*.69-.17))],[r*.27,.62],umber,4)
-    for(let j=0;j<=3;j++){
-      const f=j/3
-      const p=radial(base,a,f*radius,radius*(f*tilt-.21*sin(f*2.8)))
-      for(let s=-1;s<=1;s++){
-        const q=radial(p,a+PI/2,s*radius*(.045+.46*sin(f*2.77)),s*s*radius*.127*sin(f*2.9))
-        const k=leaves.add(q,((i%2)+.5+.5*s)*.5,((i>>1&1)+f)*.5,tint)
-        if(s>-1&&j)leaves.join(k,3)
-      }
-    }
+    const tint=green.clone().multiplyScalar(.78+.87*t+rand()*.21)
+    const elbow=radial(base,a,.41*radius,radius*(.41*tilt-.15))
+    const tip=radial(base,a,.8*radius,radius*(.8*tilt-.09))
+    limb(wood,[base,elbow,tip],[r*.132,r*.088,.46],umber,3)
+    branchSprays(leaves,base,elbow,tip,a,tilt,radius,i,tint)
   }
 }
 
