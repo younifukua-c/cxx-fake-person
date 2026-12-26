@@ -76,27 +76,71 @@ function keeperKey(root,metal){
 }
 
 function badge(root,metal,backing){
-  const disc=new T.CylinderGeometry(.31,.31,.023,80).rotateX(Math.PI/2)
-  mesh(root,disc,metal,0,0,.021)
-  mesh(root,new T.TorusGeometry(.303,.008,10,88),metal,0,0,.034)
-  // Cut a soft outline out of the original worn backing. Leave the brass
-  // face unobscured as the observer tips the patch towards the light.
-  const geo=new T.CircleGeometry(.365,96)
-  const p=geo.attributes.position
-  for(let i=1;i<p.count;i++){
-    const a=(i-1)*Math.PI/48
-    const r=.365+.022*Math.sin(5*a)+.012*Math.sin(11*a)
-    p.setXYZ(i,r*Math.cos(a),r*Math.sin(a)*1.06,-.014+.024*Math.sin(7*a))
+  const mount=joint(root)
+  mesh(mount,new T.CylinderGeometry(.31,.31,.023,80).rotateX(Math.PI/2),metal,0,0,.021)
+  mesh(mount,new T.TorusGeometry(.303,.008,10,88),metal,0,0,.034)
+  // Keep the centre against the metal. Only the unfastened cloth beyond
+  // the plate can curl. Project the weave across the whole piece.
+  function edge(a,u){
+    const fold=T.MathUtils.smoothstep(u,.82,1)
+    const r=.37*u+fold*(.016*Math.sin(5*a)+.01*Math.sin(11*a))
+    return [r*Math.cos(a),r*Math.sin(a)*(1+.054*fold),.008+fold*(.014*Math.sin(7*a)-.009)]
+  }
+  const geo=new T.RingGeometry(0,1,96,16)
+  const {position:p,uv}=geo.attributes
+  for(let i=0;i<p.count;i++){
+    const [x,y,z]=edge(i%97*Math.PI/48,Math.floor(i/97)/16)
+    p.setXYZ(i,x,y,z)
+    uv.setXY(i,.5+x,.5+y)
   }
   geo.computeVertexNormals()
-  mesh(root,geo,backing,0,0,-.003)
+  mesh(mount,geo,backing)
+  const thread=surface('flax',{tint:0xb3996f,rough:1})
+  for(let i=0;i<64;i++){
+    const a=i*Math.PI/32
+    const points=[-.032,0,.032].map((d,j)=>{
+      const [x,y,z]=edge(a+d,.875)
+      return [x,y,z+(j===1?-.006:.004)]
+    })
+    seam(mount,thread,.003,points)
+  }
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2
-    oval(root,metal,.27*Math.cos(a),.27*Math.sin(a),.036,.018,.018,.012)
+    for(const z of [.036,.003])oval(mount,metal,.27*Math.cos(a),.27*Math.sin(a),z,.018,.018,.012)
   }
+  // Spring hinge and hook sit on the reverse, with a gap under the pin.
+  for(const x of [-.182,.182])panel(mount,metal,x,.071,-.003,.057,.092,.011,.004)
+  for(const y of [.054,.066,.078,.09])
+    mesh(mount,new T.TorusGeometry(.019,.005,8,24),metal,-.182,y,-.026).rotation.x=Math.PI/2
+  seam(mount,metal,.005,[[-.182,.09,-.043],[-.09,.09,-.046],[.187,.09,-.038],[.21,.09,-.037]])
+  seam(mount,metal,.007,[[.182,.067,-.008],[.182,.067,-.043],[.182,.092,-.05],[.182,.103,-.031]])
+  batchFurniture([{root:mount}])
 }
 
-export function keepsake(parent,atlas,{id,tile},metal,backing){
+// The old botanical print only covers the front face. Give the paper
+// both a physical edge and a blank reverse so the ink never reads backwards.
+export function foldedPaper(atlas,tile){
+  const paper=surface('paper',{normal:1,rough:1})
+  paper.onBeforeCompile=shader=>{
+    shader.uniforms.printAtlas={value:atlas}
+    shader.uniforms.printOffset={value:new T.Vector2(tile%2,1-(tile>>1))}
+    shader.vertexShader='varying float printedFace;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nprintedFace=step(.5,normal.z);')
+    shader.fragmentShader=`
+      uniform sampler2D printAtlas;
+      uniform vec2 printOffset;
+      varying float printedFace;
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 printUV=.5*(printOffset+vec2(.147,.178)+vec2(.71,.676)*vMapUv);
+      vec3 ink=texture2D(printAtlas,printUV).rgb;
+      diffuseColor.rgb*=mix(vec3(.48,.31,.16),ink*1.16,printedFace);
+    `)
+  }
+  return paper
+}
+
+export function keepsake(parent,atlas,{id,tile},metal,backing,paper){
   const object=joint(parent)
   function imprint(geometry,x,y,w,h,z){
     const uv=geometry.attributes.uv
@@ -115,14 +159,20 @@ export function keepsake(parent,atlas,{id,tile},metal,backing){
     panel(object,0x161418,0,0,0,.45,.84,.022,.02)
     imprint(new T.PlaneGeometry(.412,.767),.37,.109,.299,.77,.036)
   }else{
-    const note=new T.PlaneGeometry(.87,.78,32,16)
-    const p=note.attributes.position
+    const note=new T.BoxGeometry(.87,.75,.003,112,96,1)
+    const {position:p,uv,normal}=note.attributes
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i)
-      p.setZ(i,.092*Math.abs(x+.027)+.071*Math.abs(y-.037)-.012*Math.cos(x*13+y*6))
+      // The print was folded twice. Match those creases and let the same
+      // fibres and edge thickness follow both sides across the valley.
+      if(normal.getZ(i)<0)uv.setX(i,1-uv.getX(i))
+      const u=Math.abs(x+.031+.05*y),v=Math.abs(y-.041-.012*x)
+      const crease=.006*Math.exp(-u/.012)-.006*Math.exp(-v/.012)
+      const bend=.196*u-.158*v+.17*x*y
+      p.setZ(i,p.getZ(i)+bend-crease)
     }
     note.computeVertexNormals()
-    imprint(note,.142,.144,.72,.72,.003)
+    mesh(object,note,paper,0,0,.003)
   }
   return object
 }

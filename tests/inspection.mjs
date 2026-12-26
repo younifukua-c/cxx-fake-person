@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
-import {deniedKit,openPack,presentedPhone,selectResident} from './inspection-actions.mjs'
+import {deniedKit,openPack,presentedPhone,selectResident,turnOver} from './inspection-actions.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
@@ -105,6 +105,8 @@ try{
     await btn('take-out')
     await visible('canvas[data-held='+(id==='dad'?'key':'sprig')+']')
     await shot(id+'-held')
+    await turnOver(p)
+    await shot(id+'-reverse')
     await btn('ask-'+topic)
     assert.match(await p.locator('#line').textContent(),id==='dad'?/谷仓/:/迷迭香/)
     await key('Escape');await room()

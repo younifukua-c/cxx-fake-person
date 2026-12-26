@@ -36,6 +36,18 @@ export async function deniedKit(page,part){
   await page.keyboard.press('Escape')
 }
 
+// A half-width drag should turn the actual object over, past its narrow edge.
+export async function turnOver(page){
+  const kit=page.locator('canvas[data-held]')
+  const b=await kit.boundingBox()
+  const y=b.y+.52*b.height
+  await page.mouse.move(b.x+b.width*.25,y)
+  await page.mouse.down()
+  await page.mouse.move(b.x+b.width*.75,y,{steps:8})
+  await page.mouse.up()
+  await page.waitForTimeout(350)
+}
+
 export async function openPack(page,shot){
   await button(page,'belongings').click()
   await button(page,'inspect-pack').click()
@@ -90,6 +102,8 @@ export async function openPack(page,shot){
   await kit.press('ArrowRight')
   await shot('turned')
   assert.ok(before!==await read(),'实物应能转动')
+  await turnOver(page)
+  await shot('patch-back')
   await button(page,'kit').click()
   await page.waitForSelector('.inspect-print.kit[data-open=true]')
   await page.keyboard.press('Escape')

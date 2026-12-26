@@ -1,6 +1,6 @@
 import * as T from '/three/three.module.js'
 import {joint,mesh,panel} from './sculpt.js'
-import {agedBrass,keepsake,wornCloth} from './inspection-keepsakes.js'
+import {agedBrass,foldedPaper,keepsake,wornCloth} from './inspection-keepsakes.js'
 
 const {lerp,clamp,smoothstep}=T.MathUtils
 const atlas=url=>{
@@ -60,6 +60,9 @@ function makeKit(kit,fabric,items){
   const fabricLayer=joint(root)
   const metal=kit.areas.some(a=>a[4]==='key'||a[4]==='patch')?agedBrass():null
   const backing=metal?wornCloth():null
+  const brass=metal&&{name:'forged',materials:[metal]}
+  const linen=backing&&{name:'flax',materials:[backing]}
+  let page
   const camera=new T.OrthographicCamera(-.5,.5,.5,-.5,.01,5)
   camera.position.z=2
   const key=new T.DirectionalLight(0xffdfb4,1.72)
@@ -85,7 +88,8 @@ function makeKit(kit,fabric,items){
       previous=fold
       item.visible=chosen
       if(!chosen)return
-      prop??=keepsake(item,items,selected,metal,backing)
+      if(selected.id==='sprig')page??={name:'paper',materials:[foldedPaper(items,selected.tile)]}
+      prop??=keepsake(item,items,selected,metal,backing,page?.materials[0])
       prop.name=selected.id
       const lift=(state.held?state.fromLift:state.lift)??0
       const y=.5-t+scale*(open*.68-.41)+lift*.18
@@ -93,11 +97,16 @@ function makeKit(kit,fabric,items){
       item.scale.setScalar(lerp(scale,.89,raised))
       item.rotation.z=-.11*open*(1-raised)
       prop.rotation.set(lerp(.28*open,clamp(state.pitch??0,-.94,.94),raised),
-        clamp(state.yaw??0,-1.28,1.28)*raised,selected.id==='key'?-.06:0)
+        (state.yaw??0)*raised,selected.id==='key'?-.06:0)
     }
   })
   let lastZip
-  return {scene,camera,metal,backing,update(state,t){
+  function focus(id,yaw){
+    if(id==='sprig')return page
+    if(id==='patch'&&Math.cos(yaw)<0)return linen
+    return brass
+  }
+  return {scene,camera,backing,metal,focus,update(state,t){
     const {zip:progress}=state.search
     const selected=state.held??state.search.selected
     const open=state.still?1:smoothstep(t-state.opened,0,.32)
@@ -129,11 +138,14 @@ export function inspectionPockets(renderer){
     const model=cache.get(kit.id)
     const surface=renderer.domElement
     const n=clamp(Math.min(surface.width,surface.height),1,Math.max(800,Math.ceil(surface.width*.26)))
-    const {metal,backing}=model
-    const focused=state.held&&metal
+    const {backing,metal}=model
+    const scan=model.focus((state.held??search.selected)?.id,state.yaw??0)
+    const focused=state.held&&scan
+    const material=metal??scan?.materials[0]
     const key=[n,search.zip,search.selected?.pocket,state.tilt,state.lift,state.held?.id,state.yaw,state.pitch,
-      metal?.map.id,metal?.normalMap.id,metal?.roughnessMap.id,metal?.map.image?.width,metal?.normalMap.image?.width,
-      metal?.roughnessMap.image?.width,backing?.map.image?.width,backing?.normalMap.image?.width,
+      material?.map.id,material?.normalMap.id,material?.roughnessMap.id,material?.map.image?.width,material?.normalMap.image?.width,
+      material?.roughnessMap.image?.width,backing?.map.id,backing?.normalMap.id,backing?.roughnessMap.id,
+      backing?.map.image?.width,backing?.normalMap.image?.width,
       backing?.roughnessMap.image?.width,state.still].join('/')
     if(state.last===key&&state.settled)return focused
     const settled=model.update(state,t)

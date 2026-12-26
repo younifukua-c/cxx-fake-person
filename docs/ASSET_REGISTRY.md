@@ -89,4 +89,8 @@
 
 [ambientCG Fabric080](https://ambientcg.com/view?id=Fabric080) 的 CC0 实拍布料用于观察时的家人格衫。[源文件记录](inspection-plaid.json)包含归档 SHA256、各通道文件名、尺寸和校验值。运行 `node tools/estate-masters.mjs <解压目录> plaid` 转换颜色、OpenGL 法线与粗糙度。三个原始通道都是 8192×4096，原比例保存到 `public/art/estate/detail/plaid-*.webp`，基础图在上一级目录，2048×1024。验收按原尺寸记录，不能计作 8192 方图。
 
-近景钥匙沿用庄园黄铜，绳结与布章衬底沿用亚麻，图案和信件取自项目已有 `public/art/search-finds.webp`。这些局部图案仍受原图集像素限制。此前衣物图和用户提供的产品照片只作比对。
+近景钥匙沿用庄园黄铜，绳结与布章衬底沿用亚麻，布章和草木图的印花取自项目已有 `public/art/search-finds.webp`。这些局部图案仍受原图集像素限制。此前衣物图和用户提供的产品照片只作比对。
+
+## 草木图折页
+
+[ambientCG Paper003](https://ambientcg.com/view?id=Paper003) 为 [CC0](https://docs.ambientcg.com/license/) 纸张。按官方压缩包目录的文件长度及 CRC32 核对颜色、OpenGL 法线和粗糙度，三者均为 8192×8192。[文件校验清单](inspection-paper.json)用于 `node tools/estate-masters.mjs <解压目录> paper`。原尺寸 WebP 在 `public/art/estate/detail/paper-*.webp`，2048 方图在上一级。折页正面保留原草木图图案，纸背使用同一张纸材质。图案本身的分辨率仍由旧图集限制。

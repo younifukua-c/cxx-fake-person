@@ -1,0 +1,30 @@
+{
+  "id": "Paper003",
+  "source": "https://ambientcg.com/view?id=Paper003",
+  "license": "CC0",
+  "archive": "https://ambientcg.com/get?file=Paper003_8K-JPG.zip",
+  "resolution": [
+    8192,
+    8192
+  ],
+  "files_8k": {
+    "Diffuse": {
+      "filename": "Paper003_8K-JPG_Color.jpg",
+      "size": 4771263,
+      "md5": "3e6df59b8aedb67a1f53530bdb74be3c",
+      "crc32": 324880266
+    },
+    "Rough": {
+      "filename": "Paper003_8K-JPG_Roughness.jpg",
+      "size": 5465084,
+      "md5": "a6390a83c9af41faec66eea0eaad21f7",
+      "crc32": 1207265667
+    },
+    "nor_gl": {
+      "filename": "Paper003_8K-JPG_NormalGL.jpg",
+      "size": 115427952,
+      "md5": "f34a377a7b88373f284bba272157788a",
+      "crc32": 3702401896
+    }
+  }
+}

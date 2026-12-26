@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
-import {selectResident} from './inspection-actions.mjs'
+import {selectResident,turnOver} from './inspection-actions.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/detail'
 const base='http://127.0.0.1:'+(process.env.PORT||2050)
@@ -106,6 +106,35 @@ try{
   const audit=await p.evaluate(()=>window.inspectionAudit)
   assert.deepEqual(audit.closed,[4096,4096,4096,8192,8192,8192])
   console.log('inspection uploads and release',audit)
+  await selectResident(p,'mom')
+  await button('watch')
+  await live()
+  await button('belongings')
+  await button('inspect-coat')
+  await kit.waitFor()
+  const apron=await kit.boundingBox()
+  await p.mouse.click(apron.x+apron.width*.5,apron.y+apron.height*.55)
+  await button('take-out')
+  const note='canvas[data-held=sprig]'
+  await p.waitForSelector(note)
+  await p.waitForFunction(()=>window.inspectionAudit.uploads.length===9)
+  await p.waitForTimeout(600)
+  assert.deepEqual(await save(note,'print'),[1997,1997])
+  await turnOver(p)
+  assert.deepEqual(await save(note,'reverse'),[1997,1997])
+  const centre=await p.locator(note).evaluate(c=>{
+    const ctx=c.getContext('2d')
+    return [.22,.78].map(t=>ctx.getImageData(c.width*t,c.height/2,1,1).data[3])
+  })
+  assert.deepEqual(centre,[255,255],'反面须完整覆盖两边，不能卡在窄侧边')
+  await button('ask-herb')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('body[data-view=room]')
+  await p.waitForFunction(()=>window.inspectionAudit.closed.length===9)
+  const pages=await p.evaluate(()=>window.inspectionAudit)
+  assert.deepEqual(pages.uploads.slice(6),[8192,8192,8192])
+  assert.deepEqual(pages.closed,pages.uploads)
+  console.log('paper uploaded and released',pages)
   await p.goto(base+'/?campaign=0&resolution=8k&new')
   await p.waitForSelector('body[data-view=room]')
   await p.locator('[data-cue=bell]').dblclick()

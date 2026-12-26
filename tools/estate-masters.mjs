@@ -18,10 +18,11 @@ if(process.argv[3]==='orchard'){
     const files_8k=Object.fromEntries(['Diffuse','nor_gl','Rough'].map(k=>[k,manifest[k]['8k'].jpg]))
     catalog.push({id,files_8k})
   }
-}else if(process.argv[3]==='plaid'){
-  const cloth=JSON.parse(await readFile('docs/inspection-plaid.json','utf8'))
-  catalog.splice(0,catalog.length,cloth)
-  slots[cloth.id]='plaid'
+}else if(['plaid','paper'].includes(process.argv[3])){
+  const slot=process.argv[3]
+  const scan=JSON.parse(await readFile('docs/inspection-'+slot+'.json','utf8'))
+  catalog.splice(0,catalog.length,scan)
+  slots[scan.id]=slot
 }else if(process.argv[3]==='pine-sprig'){
   const twig=JSON.parse(await readFile('docs/pine-sprig.json','utf8'))
   catalog.splice(0,catalog.length,twig)
@@ -107,7 +108,7 @@ for(const [key,channel] of [['Diffuse','diff'],['nor_gl','nor_gl'],['Rough','rou
       console.log(target,(await stat(target)).size)
     }
     await build(out,8192,scanSize)
-    if(['flax','thatch','soil','oak-bark','pine-sprig','plaid'].includes(name)){
+    if(['flax','thatch','soil','oak-bark','pine-sprig','plaid','paper'].includes(name)){
       const base=join(dir,'..',name+'-'+channel+'.webp')
       await build(base,2048,[...scanSize,'scale=2048:'+2048/ratio+':flags=area'])
     }

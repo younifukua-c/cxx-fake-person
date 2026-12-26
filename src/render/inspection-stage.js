@@ -166,12 +166,12 @@ export function inspectionStage(canvas){
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     backdrop(c,camera,current.porch,person.rig.limbs)
     c.drawImage(renderer.domElement,0,0,W,H)
-    const metal=pockets(exchange?.view,t)
+    const item=pockets(exchange?.view,t)
     // One active scan across the close-up and its item viewport. An item
     // takes precedence over the shirt exposed when removing the outer layer.
     const eligible=canvas.width>=6000&&renderer.capabilities.maxTextureSize>=8192
     const panels=person.shirt?.visible&&person.shirt.userData.panels
-    if(eligible&&metal)scans.update('forged',8192,[metal],performance.now())
+    if(eligible&&item)scans.update(item.name,8192,item.materials,performance.now())
     else if(eligible&&panels?.length)scans.update('plaid',8192,panels,performance.now())
     else scans.update(null,0,[],performance.now())
     const vignette=c.createRadialGradient(W/2,H*.45,264,W/2,H*.45,1000)

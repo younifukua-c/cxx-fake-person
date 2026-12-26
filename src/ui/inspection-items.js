@@ -83,6 +83,7 @@ function searchView(choices,search,controls){
 // Keep the same object and WebGL pass when a hand pulls it free.
 function hold(view,selected,t){
   const {canvas}=view
+  const tilt=pitch=>Math.max(-.94,Math.min(.94,pitch))
   view.held=selected
   view.raised=t
   view.fromLift=view.lift
@@ -96,9 +97,9 @@ function hold(view,selected,t){
   }
   canvas.onpointermove=e=>{
     if(grip?.id!==e.pointerId)return
-    const unit=3/canvas.getBoundingClientRect().width
-    view.yaw=grip.yaw+(e.clientX-grip.x)*unit
-    view.pitch=grip.pitch+(e.clientY-grip.y)*unit
+    const width=canvas.getBoundingClientRect().width
+    view.yaw=grip.yaw+(e.clientX-grip.x)*2*Math.PI/width
+    view.pitch=tilt(grip.pitch+(e.clientY-grip.y)*3/width)
   }
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(grip?.id===e.pointerId)grip=undefined
@@ -108,8 +109,8 @@ function hold(view,selected,t){
     if(!turn)return
     e.preventDefault()
     e.stopPropagation()
-    const axis=e.key==='ArrowLeft'||e.key==='ArrowRight'?'yaw':'pitch'
-    view[axis]=(view[axis]??0)+turn*.16
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight')view.yaw=(view.yaw??0)+turn*Math.PI/16
+    else view.pitch=tilt((view.pitch??0)+turn*.16)
   }
 }
 

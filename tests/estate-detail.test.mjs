@@ -275,6 +275,13 @@ test('砖墙粗糙度、金属和环境遮蔽共享 ARM，位移只作用于原�
   assert.equal(m.displacementMap,relief)
   assert.equal(m.roughnessMap,arm)
 })
+test('草木图正反面使用纸张颜色、法线和粗糙度原图',()=>{
+  for(const id of channels){
+    const file='paper-'+id+'.webp'
+    assert.deepEqual(sizeOf(readFileSync('public/art/estate/detail/'+file)),[8192,8192])
+    assert.deepEqual(sizeOf(readFileSync('public/art/estate/'+file)),[2048,2048])
+  }
+})
 test('观察内衫保留原始长宽和衣片纹理坐标，转向手中钥匙时释放三张原图',async t=>{
   const plaid=material('plaid'),base=plaid.map
   const loaded=[],closed=[],complete=Promise.withResolvers()
