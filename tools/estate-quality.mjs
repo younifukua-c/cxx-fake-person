@@ -46,13 +46,45 @@ export function pairMasters(rows){
   }
   return rows
 }
+// A texture index refers to glTF textures, not to the order of image bytes.
+// Keep every consumer of packed maps without counting their pixels twice.
+export function imageBindings({images=[],materials=[],textures=[]}){
+  const uses=images.map(()=>[])
+  for(const [index,material] of materials.entries()){
+    const sources=[material,material.pbrMetallicRoughness,...Object.values(material.extensions??{})]
+    for(const source of sources){
+      for(const [slot,info] of Object.entries(source??{})){
+        if(!slot.endsWith('Texture')||!Number.isInteger(info?.index))continue
+        const texture=textures[info.index]
+        if(!texture)throw Error('Missing texture '+info.index+' for '+slot)
+        const ids=new Set([texture.source,...Object.values(texture.extensions??{}).map(ext=>ext.source)])
+        ids.delete(undefined)
+        if(!ids.size)throw Error('Missing image source for '+slot)
+        for(const id of ids){
+          if(!uses[id])throw Error('Missing image '+id+' for '+slot)
+          uses[id].push({material:index,slot,uv:info.extensions?.KHR_texture_transform?.texCoord??info.texCoord??0})
+        }
+      }
+    }
+  }
+  return uses
+}
+function category(file){
+  if(file.startsWith('portrait-studio/wear/'))return 'studio-preview'
+  if(file.startsWith('/cache/'))return 'character-cache'
+  if(file.includes('.glb#'))return 'model-image'
+  if(file.startsWith('public/art/estate/'))return 'estate'
+  if(file.startsWith('public/art/garden/'))return 'garden'
+  return 'other-public'
+}
 export function inventory(){
   const rows=[]
-  function record(file,bytes){
+  function record(path,bytes,bindings){
+    const file=path.replaceAll('\\','/')
     const [width,height]=sizeOf(bytes)
     const tier=width>=8192&&height>=8192?'8K-square':
       width>=7680&&height>=4320?'8K-frame':'below'
-    rows.push({file:file.replaceAll('\\','/'),width,height,tier})
+    rows.push({file,width,height,tier,category:category(file),bindings})
   }
   for(const root of ['public','portrait-studio/wear']){
     for(const leaf of readdirSync(root,{recursive:true}).sort()){
@@ -61,17 +93,18 @@ export function inventory(){
       if(extname(leaf)!=='.glb')continue
       const b=readFileSync(file),end=20+b.readUInt32LE(12)
       const gltf=JSON.parse(b.toString('utf8',20,end))
+      const bindings=imageBindings(gltf)
       for(const [i,img] of (gltf.images??[]).entries()){
         if(img.uri)throw Error('Check external image '+img.uri)
         const view=gltf.bufferViews[img.bufferView],at=end+8+(view.byteOffset??0)
-        record(file+'#'+i,b.subarray(at,at+view.byteLength))
+        record(file+'#'+i,b.subarray(at,at+view.byteLength),bindings[i])
       }
     }
   }
   for(const id of ['head.webp','Body_Basecolor.png','Body_Normal.png','Body_SRMF.png']){
     const route='/cache/'+id,file=renderAsset(route)
     if(existsSync(file))record(route,header(file))
-    else rows.push({file:route,tier:'unavailable'})
+    else rows.push({file:route,tier:'unavailable',category:category(route)})
   }
   return pairMasters(rows)
 }
@@ -79,5 +112,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const rows=inventory()
   console.log(rows.length,Object.entries(Object.groupBy(rows,r=>r.tier)).map(([k,v])=>[k,v.length]))
   console.log('Same-name square 8K detail files for smaller textures:',rows.filter(r=>r.master).length)
+  const unmatched=rows.filter(r=>r.tier==='below'&&!r.master)
+  console.log('Unpaired by source:',Object.entries(Object.groupBy(unmatched,r=>r.category)).map(([k,v])=>[k,v.length]))
   if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(rows,null,2)+'\n')
 }

@@ -4,7 +4,30 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import * as T from 'three'
 import {readFileSync} from 'node:fs'
-import {sizeOf,pairMasters} from '../tools/estate-quality.mjs'
+import {sizeOf,pairMasters,imageBindings,inventory} from '../tools/estate-quality.mjs'
+
+test('核查内嵌贴图时按实际引用定位，合并图和备用格式保留各自用途',()=>{
+  const gltf={images:[{},{},{}],textures:[{source:2,extensions:{EXT_texture_webp:{source:0}}},{source:1}],
+    materials:[{normalTexture:{index:0,texCoord:1},pbrMetallicRoughness:{metallicRoughnessTexture:{index:1}}},
+      {occlusionTexture:{index:1,extensions:{KHR_texture_transform:{texCoord:2}}}}]}
+  const uses=imageBindings(gltf)
+  assert.deepEqual(uses[0],[{material:0,slot:'normalTexture',uv:1}])
+  assert.deepEqual(uses[0],uses[2])
+  assert.deepEqual(uses[1],[{material:0,slot:'metallicRoughnessTexture',uv:0},{material:1,slot:'occlusionTexture',uv:2}])
+  gltf.textures[0].source=9
+  assert.throws(()=>imageBindings(gltf),/Missing image 9/)
+})
+
+test('造型卡片和牧群模型的真实材质分列',()=>{
+  const rows=inventory()
+  assert.equal(rows.find(r=>r.file==='portrait-studio/wear/beardanchor.webp')?.category,'studio-preview')
+  for(const id of ['dairy','farm-hen','mallard-duck']){
+    const maps=rows.filter(r=>r.category==='model-image'&&r.file.startsWith('public/art/estate/'+id+'.glb#'))
+    for(const slot of ['baseColorTexture','normalTexture','metallicRoughnessTexture']){
+      assert.ok(maps.some(r=>r.bindings.some(use=>use.slot===slot)),id+' '+slot)
+    }
+  }
+})
 
 test('only an exact channel with a square master covers an estate preview',()=>{
   const base='public/art/estate/',detail=base+'detail/'
