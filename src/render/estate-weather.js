@@ -127,7 +127,7 @@ export function estateLamps(a){
 }
 
 // Lamp reflections break up in the shallow depressions of the dirt track.
-export function rainFinish(a,lamps){
+export function rainFinish(a,lamps,wet={value:1}){
   const {earth,litter,road}=a.surfaces
   const lights=lamps??[]
   if(!lamps)a.scene.traverse(o=>{
@@ -139,6 +139,7 @@ export function rainFinish(a,lamps){
   })
   const powers=lights.map(o=>o.intensity/145000)
   road.onBeforeCompile=shader=>{
+    shader.uniforms.rainWet=wet
     shader.uniforms.clay={value:earth.map}
     shader.uniforms.clayNormal={value:earth.normalMap}
     shader.uniforms.litterMap={value:litter.map}
@@ -172,6 +173,7 @@ export function rainFinish(a,lamps){
       varying vec2 track;
       varying vec2 leafUV;
       varying float gleam;
+      uniform float rainWet;
       uniform sampler2D clay;
       uniform sampler2D clayNormal;
       uniform sampler2D litterMap;
@@ -184,7 +186,7 @@ export function rainFinish(a,lamps){
       float grain=texture2D(clay,vMapUv*vec2(.29,.41)).r;
       float mottling=clamp((grain-.067)*7.+(earth.r-.07)*2.,-.48,.48);
       float usePath=smoothstep(.16,.91,track.x+mottling*.37);
-      float pool=usePath*smoothstep(.47,.79,track.y-mottling*.53);
+      float pool=rainWet*usePath*smoothstep(.47,.79,track.y-mottling*.53);
       float grit=.035+.39*smoothstep(.32,.82,.72-track.y*.47+mottling);
       vec3 mud=earth*vec3(1.32,1.77,2.19);
       vec3 trackColor=mix(mud,diffuseColor.rgb,grit);
@@ -233,21 +235,10 @@ export function forestMist(yard){
     yard.add(sprite)
     clouds.push({sprite,x})
   }
-  const ripples=new T.InstancedMesh(new T.RingGeometry(.9,1,22).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({color:0xbed3d7,transparent:true,opacity:.28,depthWrite:false}),85)
-  const matrix=new T.Matrix4()
-  const pools=Array.from({length:ripples.count},()=>[589+rng()*683,(339+rng()*326)/depth,rng()])
-  yard.add(ripples)
-  return t=>{
+  return (t,wet=1)=>{
     clouds.forEach(({sprite,x},i)=>{
-      sprite.position.x=x+72*Math.sin(t*.11+i)
-      sprite.material.opacity=(i<15?.095:.085)+.025*Math.sin(t*.4+i)
+      sprite.position.x=x+109*Math.sin(t*.135+i*.34)+17*Math.sin(t*.43+i)
+      sprite.material.opacity=(.54+.46*wet)*((i<15?.095:.085)+.025*Math.sin(t*.4+i))
     })
-    pools.forEach(([x,z,seed],i)=>{
-      const age=(seed+t*1.12)%1,r=age<.53?age*26:0
-      matrix.makeScale(r,1,r).setPosition(x,2.1,z)
-      ripples.setMatrixAt(i,matrix)
-    })
-    ripples.instanceMatrix.needsUpdate=true
   }
 }

@@ -16,7 +16,7 @@ export const project=p=>[p.x,p.z*depth-p.y*vertical]
 
 // Dense scans can fill a small patch. Branches spread over much greater
 // distances, so keep them in wider batches to limit the number of draws.
-const lowCover=new Set(['rocks','grass','shrub','sedge'])
+const lowCover=new Set(['rocks','grass','shrub','sedge','oat'])
 const woodland=new Set(['fir','bark','leaf','autumn','foliage','bentGrass','outcrop','paperBark'])
 function landscapeBatches(kind,geo,list){
   const dense=lowCover.has(kind)
@@ -115,7 +115,7 @@ export function estateCraft(scene){
     if(!bins.has(key))bins.set(key,{parent,geo,mat,kind,list:[]})
     const q=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))
     const matrix=new T.Matrix4().compose(v(x,y,z),q,v(w,h,d))
-    bins.get(key).list.push({matrix,color:new T.Color(color)})
+    bins.get(key).list.push({matrix,color:new T.Color(color),base:parent.userData.windBase})
     return matrix
   }
   let grain=0,course=0
@@ -140,7 +140,16 @@ export function estateCraft(scene){
   function flush(){
     for(const {parent,geo,mat,kind,list} of bins.values()){
       for(const batch of landscapeBatches(kind,geo,list)){
-        const mesh=new T.InstancedMesh(geo,mat,batch.length)
+        let shape=geo
+        if(batch.some(o=>o.base!=null)){
+          // A batch can straddle a hillside. Give each instance its own
+          // ground level so that roots do not travel with the crown.
+          shape=new T.BufferGeometry()
+          shape.setIndex(geo.index)
+          for(const [name,attr] of Object.entries(geo.attributes))shape.setAttribute(name,attr)
+          shape.setAttribute('windBase',new T.InstancedBufferAttribute(Float32Array.from(batch,o=>o.base??0),1))
+        }
+        const mesh=new T.InstancedMesh(shape,mat,batch.length)
         batch.forEach(({matrix,color},i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
         mesh.castShadow=mesh.receiveShadow=!mat.isMeshBasicMaterial
         parent.add(mesh)

@@ -55,11 +55,7 @@
     },
     {
       "action": "warm",
-      "at": [
-        410,
-        509
-      ],
-      "face": -1.4,
+      "hearth": "tend",
       "seconds": 7
     },
     {

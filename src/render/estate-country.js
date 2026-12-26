@@ -20,6 +20,7 @@ function pine(a,h){
       mesh.getMatrixAt(i,matrix)
       mesh.getColorAt(i,color)
       const geo=mesh.geometry.clone().applyMatrix4(matrix)
+      geo.deleteAttribute('windBase') // Outer tree origins are already at the trunk base.
       const rgb=new Float32Array(geo.attributes.position.count*3)
       for(let j=0;j<rgb.length;j+=3)color.toArray(rgb,j)
       geo.setAttribute('color',new T.BufferAttribute(rgb,3))
@@ -29,6 +30,7 @@ function pine(a,h){
   }
   return [...parts].map(([material,parts])=>{
     const mat=material.clone()
+    mat.userData.windKind=material===a.surfaces.fir?'outerFir':'outerStem'
     mat.vertexColors=true
     return [mergeGeometries(parts),mat]
   })

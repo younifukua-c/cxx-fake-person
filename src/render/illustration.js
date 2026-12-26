@@ -1,7 +1,7 @@
 import {drawClock} from './clock.js'
 import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
-import {lamp} from './sight.js'
+import {lamp,estateSight} from './sight.js'
 import {property,mapWidth,mapHeight} from './property.js'
 import {yardOrigin,onEstate,gateDesk} from '../core/grounds.js'
 import {assetFor} from '../languages.js'
@@ -167,7 +167,8 @@ export async function picture(canvas,campaign=false){
       const left=Math.floor(-frame.hall.x/scale/256)*256,top=Math.floor(-frame.hall.y/scale/256)*256
       c.save()
       c.translate(left,top)
-      coverNight(c,{...observer,x:x-left,y:y-top},darkness*.56,W/scale+257,H/scale+257)
+      const maskWidth=W/scale+257
+      coverNight(c,{...observer,x:x-left,y:y-top},estateSight(darkness,maskWidth),maskWidth,H/scale+257)
       c.restore()
       return
     }

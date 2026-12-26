@@ -11,7 +11,7 @@ const errors=[]
 p.on('request',r=>{if(unexpectedRecording(r))errors.push('Unexpected recording '+r.url())})
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
 p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
-p.setDefaultTimeout(23000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||23000))
 const delay=n=>p.waitForTimeout(n)
 const item=name=>p.locator('[data-item="'+name+'"]').click()
 const click=name=>p.locator('[data-do="'+name+'"]:visible').first().click()

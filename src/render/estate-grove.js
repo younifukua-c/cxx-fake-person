@@ -95,6 +95,7 @@ export function pineStand(a,land,positions){
     piece(stand,shape,'bark',tint,0,0,0,1,1,1).compose(mid,q,new T.Vector3(d,size,d))
   }
   for(const [x,y,h,altitude=0] of positions){
+    stand.userData.windBase=altitude
     const z=y/depth,rng=noise(Math.floor(x*2111+y*859+h*13))
     const dx=h*(rng()-.5)*.132,dz=h*(rng()-.5)*.11
     const at=t=>new T.Vector3(x+dx*t,altitude+t*h-4,z+dz*t)
@@ -134,6 +135,7 @@ export function pineStand(a,land,positions){
       }
     }
   }
+  delete stand.userData.windBase
   return stand
 }
 
@@ -167,7 +169,14 @@ export function grove(a,land){
   for(const x of [-890,-353,211,767,1285,1632])island(x,2000,413,210,17)
   island(1713,122,101,260,13)
   pineStand(a,land,forest.filter(([x,y,h])=>!onFarmPad(x,y,h*.19)))
-  const tuft=new T.ConeGeometry(.5,1,4)
+  // Tall blades along the fence have a narrow rib and a folded tip.
+  // Give them the same root frame and pressure response as the low grass.
+  const tuft=new T.BufferGeometry()
+  tuft.setAttribute('position',new T.Float32BufferAttribute([
+    -.44,0,0, .44,0,0, -.33,.52,.078, .33,.52,.09, -.14,.85,.20, .14,.85,.23, .08,1,.39],3))
+  tuft.setIndex([0,1,2,1,3,2,2,3,4,3,5,4,4,5,6])
+  tuft.computeVertexNormals()
+  surfaces.oat=new T.MeshLambertMaterial({side:T.DoubleSide})
   for(let i=0;i<1400;i++){
     const x=-1060+2820*rng(),y=-260+1400*rng()
     if(x>-975&&x<352||x>=0&&x<1620&&y>149||onFarmPad(x,y,66))continue
@@ -184,7 +193,8 @@ export function grove(a,land){
     const z=(y+rng()*21)/depth
     for(let j=0;j<17;j++){
       const r=10+rng()*37
-      piece(front,tuft,'foliage',j%3?0x777943:0xa59c53,x+rng()*25,r*.32,z+rng()*28,2.6,r,2.4,rng(),rng()*6)
+      piece(front,tuft,'oat',j%3?0x777943:0xa59c53,x+rng()*25,-3.2,z+rng()*28,
+        2.1,r,r,(rng()-.43)*.73,rng()*6)
     }
   }
   return leaf

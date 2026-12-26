@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {joint as group} from './sculpt.js'
 import {angle,depth,actorScale,solveLeg,smooth} from '../core/gait.js'
+import {strideHeight} from '../core/run-cycle.js'
 import {palm,seatOffset,shoulderOffset,vertical} from './actor-contacts.js'
 import {alignLongProp,carryingArm,longPropPose,wipeStock} from './long-prop.js'
 import {actions} from '../core/actions.js'
@@ -118,16 +119,16 @@ export function actorRig(scene,id){
     floorReach=cup?.bend?cup.bend:Math.max(0,floorReach-dt/.44)
     const bend=cup?.bend||smooth(0,1,floorReach)
     const rise=step*(1-jog)*(1-.6*tired)*(1-sitting)*(1-floorSit)*(1-narrow)
-    const hip=650-36*(1-g.roll)*step+rise*(4+4*g.roll)-4*relaxed+2*breath-drop-188*crouch-362*bend-toolDrop
-      -jog*(48-28*g.roll)-tired*(9+8*step)-floorSit*(528-13*tired)
+    const hip=strideHeight(g)+rise*(4+4*g.roll)-4*relaxed+2*breath-drop-188*crouch-362*bend-toolDrop
+      -tired*(9+8*step)-floorSit*(528-13*tired)
     lean=mix(lean,cup ? .08+.17*cup.extend-.08*cup.tip : rummaging?.48*crouch:eating?.14+.06*lift:working?(isSeated?.32:.29):motion==='wait'?.095:.036)
     root.rotation.y=Math.PI/2-p.heading
     const setback=112*crouch+back+165*bend+toolDrop*(tool?.chore==='split' ? .22 : .055)+floorSit*154+36*frontLoad
     pelvis.position.set(shift,hip,-setback)
     pelvis.rotation.y=hipYaw
     const compression=step*(.5-g.roll)
-    spine.rotation.x=lean+.94*bend+.068*step+.123*jog+.18*g.accel+.016*breath+.43*rising+(working?(cleaning?.016:.052)*sin(t*3):0)
-    spine.rotation.x+=(.035+.059*jog)*compression-.13*frontLoad
+    spine.rotation.x=lean+.94*bend+.068*step+.065*jog+.18*g.accel+.016*breath+.43*rising+(working?(cleaning?.016:.052)*sin(t*3):0)
+    spine.rotation.x+=.035*compression-.13*frontLoad
     spine.rotation.x+=.21*tired+.25*floorSit+.4*bracing+.025*pant
     spine.rotation.y=shoulderYaw-hipYaw
     spine.rotation.z=-(.034+.015*jog)*g.weight-.023*drift+(.06+.08*step)*g.turn+.138*sideLoad
@@ -219,9 +220,9 @@ export function actorRig(scene,id){
       // arm back. Carrying, working and hand-off poses take precedence.
       let shoulder=.087+.36*follow*g.style.arm+.055*breath+.05*sign*drift
       let flex=.33+.16*step-.17*follow+.085*recoil+.049*sin(t*2+sign),inward=.085
-      shoulder+=jog*(.145+(.36+.23*g.style.arm)*follow-shoulder)-tired*(.14*follow+.115)
-      flex+=jog*(1.51-.28*follow+.09*recoil-flex)-tired*.11
-      inward+=jog*(.18-.09*follow)
+      shoulder+=jog*(.28+(.24+.2*g.style.arm)*follow-shoulder)-tired*(.14*follow+.115)
+      flex+=jog*(1.54-.105*follow+.045*recoil-flex)-tired*.11
+      inward+=jog*(.13-.07*follow)
       const tuck=Math.max(0,sign*sideLoad)
       shoulder+=tuck*(.36*frontLoad-.13-shoulder)
       flex+=tuck*(.99-.38*frontLoad-flex)
@@ -306,7 +307,7 @@ export function actorRig(scene,id){
       hand.rotation.z=-sign*(.1+.064*breath)
       hand.rotation.x=.06+.136*sign*g.cross-.064*recoil
       const fist=free&&!isSeated&&!propPose&&!p.serving?smooth(.01,.96,jog):0
-      limbs[index].relaxHand?.(fist)
+      limbs[index].relaxHand?.(.72*fist)
       hand.rotation.x-=fist*(.092+.03*follow)
       hand.rotation.y+=sign*fist*.18
       handAnatomy(hand,p.effect)
@@ -314,7 +315,7 @@ export function actorRig(scene,id){
         finger.visible=n<4||p.effect.fingers===6
         finger.rotation.x=(n-1.5)*.07
         const curled=holds||isSeated||(propPose&&sign>0)||(device?.pose>.64&&index===phoneSide)
-        const rest=.14+.57*smooth(.06,.95,jog)+.052*step-.034*follow
+        const rest=.14+.39*smooth(.06,.95,jog)+.052*step-.034*follow
         finger.rotation.z=-sign*((curled?.88:rest)+.07*n+.059*sin(1.9*t+n*.44))
       }
       elbow.rotation.order='YXZ'

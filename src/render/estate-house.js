@@ -1,14 +1,15 @@
 import * as T from '/three/three.module.js'
 import {ground,depth,vertical,locate,group} from './estate-craft.js'
-import {roofSlope} from './estate-surfaces.js'
+import {portico} from './estate-portico.js'
 import {modeledRooms} from './estate-rooms.js'
 import {kitchenAndBath} from './estate-kitchen.js'
-import {television} from '../core/estate-layout.js'
+import {parlourTV} from './parlour-tv.js'
+import {hearth} from '../core/hearth.js'
 
 // Fit to the same wall axes as the room. Measurements along the wall use
 // unprojected depth, and the original interaction pins refer to case centres.
 function appliances(a){
-  const {scene,beam,rod,piece,shade,surfaces}=a
+  const {scene,beam,rod}=a
   const oak=0xb38353,walnut=0x6c4126,black=0x211b17,gold=0xc69454
   const dial=(p,x,y,z,r)=>{
     for(const [offset,radius,color] of [[0,r+1,gold],[1,r,black],[3,r*.63,0x604632]]){
@@ -26,45 +27,7 @@ function appliances(a){
     return [p,(base-y)/vertical]
   }
 
-  const tv=ground(scene,...television.base),h=television.height
-  tv.name='ParlourTV'
-  tv.rotation.y=television.yaw
-  shade(tv,-6,1,142,83)
-  const shelf=h-34
-  for(const s of [-1,1]){
-    for(const z of [-13,13])rod(tv,'wood',walnut,[-6+s*29,0,z],[-6+s*26,22,z],7)
-    beam(tv,'wood',walnut,-6+s*32,(shelf+16)/2,0,5,shelf-16,34)
-    const x=-6+s*15
-    beam(tv,'wood',oak,x,53,16,29,61,4)
-    beam(tv,'wood',walnut,x,53,18,24,55,3)
-    beam(tv,'wood',oak,x,53,19.6,21,51,2)
-    dial(tv,-6+s*6,67,21,2)
-  }
-  beam(tv,'wood',walnut,-6,shelf/2+6,-16,63,shelf-17,4)
-  for(const y of [18,86,shelf])beam(tv,'wood',oak,-6,y,0,72,6,37)
-  beam(tv,'matte',0x211810,-6,(shelf+86)/2,14,59,shelf-90,3)
-  for(let k=-8;k<=8;k++)beam(tv,'wood',oak,-6+k*3.3,(shelf+86)/2,17,1.9,shelf-90,3)
-  beam(tv,'wood',walnut,0,h,0,88,63,39)
-  for(const s of [-1,1]){
-    beam(tv,'wood',oak,0,h+s*31,0,92,4,43)
-    beam(tv,'wood',oak,s*43,h,0,4,60,42)
-    beam(tv,'iron',gold,0,h+s*28,20,83,1,1)
-  }
-  beam(tv,'matte',black,-9,h,20,63,54,4)
-  surfaces.crt=surfaces.windowGlass.clone()
-  surfaces.crt.setValues({color:0x87a4a0,emissive:0x173239,roughness:.28,metalness:.08})
-  const glass=new T.PlaneGeometry(1,1,24,20)
-  const pos=glass.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i)*2,y=pos.getY(i)*2
-    pos.setXYZ(i,x*29*(1-.15*y**6),y*23*(1-.18*x**6),4*(1-x*x)*(1-y*y))
-  }
-  glass.computeVertexNormals()
-  piece(tv,glass,'crt',0xffffff,-9,h,22.2,1,1,1)
-  beam(tv,'matte',0x32241b,32,h,20,17,54,3)
-  for(const dy of [17,1])dial(tv,32,h+dy,22,5.5)
-  for(let i=0;i<6;i++)beam(tv,'iron',gold,32,h-11-2*i,22,13,.8,1)
-  for(let i=-3;i<=3;i++)beam(tv,'matte',black,i*5,h+33.1,-8,2,.5,13)
+  parlourTV(a)
 
   // Shortwave set on a wall bracket, just under the front desk window.
   // Bring the front edge beyond the loose lower folds of the muslin.
@@ -89,7 +52,7 @@ function appliances(a){
 }
 
 export function house(a){
-  const {scene,beam,rod,glow,shade,oval}=a
+  const {scene,beam,rod,glow,shade}=a
   const wood=0xb48153,dark=0x724b33,iron=0x48382d
   const foundation=ground(scene,0,0)
   foundation.name='Lodge'
@@ -101,11 +64,16 @@ export function house(a){
     const dz=(w-y)/depth
     beam(foundation,'wood',colour,(x+u)/2,h,(y+w)/2/depth,Math.hypot(u-x,dz),size,size*1.3,0,-Math.atan2(dz,u-x))
   }
-  for(const [p,q] of [[[40,285],[500,221]],[[500,221],[947,164]],[[1010,208],[1190,182]],
-    [[1190,182],[1559,389]],[[128,557],[654,441]],[[55,793],[406,732]]]){
-    const h=(p[1]===557?251:p[1]===793?224:171)
-    beamBetween(p,q,h,9,dark)
-    for(const [x,y] of [p,q])beam(foundation,'wood',dark,x,h/2,y/depth,14,h,16)
+  for(const [p,q] of [[[40,285],[500,221]],[[500,221],[947,164]],[[1010,208],[1190,182]],[[1190,182],[1559,389]]]){
+    beamBetween(p,q,171,9,dark)
+    for(const [x,y] of [p,q])beam(foundation,'wood',dark,x,85.5,y/depth,14,171,16)
+  }
+  // Uprights and caps must follow the section of wall they belong to.
+  for(const [name,h,[x,y,u,w]] of [['Hearth room',251,hearth.wall],['Store shelves',224,[55,793,406,732]]]){
+    const parent=scene.getObjectByName(name)
+    const span=Math.hypot(u-x,(w-y)/depth)
+    beam(parent,'wood',dark,span/2,h,0,span,9,12)
+    for(const edge of [0,span])beam(parent,'wood',dark,edge,h/2,0,14,h,16)
   }
   for(let i=0;i<4;i++)beamBetween([150,938+i*4],[1236,729+i*4],-9+i*7,8,i===3?wood:dark)
   for(let i=0;i<28;i++){
@@ -121,66 +89,41 @@ export function house(a){
     beam(scene,'wood',dark,x,5,z,32,52,33)
     beam(scene,'stone',0x615045,x,33,z,45,9,44)
   }
-  // Separate logs, fireguard, and stacked mantle stones stand proud of the brickwork.
-  for(let i=0;i<7;i++){
-    const x=401+i*16,z=(515-i*3.6)/depth
-    rod(scene,'iron',iron,[x,7,z],[x,62,z],2)
-  }
-  rod(scene,'iron',iron,[400,62,515/depth],[499,62,493/depth],3)
-  for(let i=0;i<4;i++)for(let j=0;j<5-i;j++){
-    const x=292+j*13+i*6,y=515-i*12-j*3
-    const log=locate(group(scene),x,y,8+i*13)
-    rod(log,'wood',0x8d5739,[0,0,-28],[0,0,0],13)
-    rod(log,'matte',0xb5784b,[0,0,0],[0,0,1],10)
-  }
-  const fire=locate(group(scene),435,444,45)
-  const flame=glow(fire,0,8,28,241,0xff6619,.55)
-  const ember=new T.PointLight(0xff862e,57000,400)
-  ember.position.set(0,6,54);fire.add(ember)
+  const hearthWall=scene.getObjectByName('Hearth room')
+  const fire=group(hearthWall,hearth.center,46,42)
+  const flame=glow(fire,0,2,16,168,0xff7e26,.32)
+  const ember=new T.PointLight(0xff963c,21400,320)
+  ember.position.set(0,1,36);fire.add(ember)
   for(const [x,y] of [[639,366],[779,109],[186,440],[1296,404],[175,726],[343,358],[1130,139]]){
     const o=locate(group(scene),x,y,100)
     glow(o,0,3,6,145,0xff9c3f,.33)
   }
-  const porch=ground(scene,1470,793)
-  beam(porch,'wood',dark,0,-15,-1,265,15,221)
-  porch.name='Entry porch'
-  porch.rotation.y=.43
-  for(let i=0;i<13;i++)beam(porch,'wood',i%3?wood:0x94613e,0,-6,i*17-110,266,12,16.7)
-  for(let s=0;s<3;s++){
-    beam(porch,'wood',dark,0,-7-s*6,120+s*21,269,8,22)
-    beam(porch,'wood',wood,0,-4-s*6,130+s*21,269,4,5)
-  }
+  const deck=ground(scene,1470,793)
+  beam(deck,'wood',dark,0,-15,-1,265,15,221)
+  deck.name='Entry porch'
+  deck.rotation.y=.43
+  const porch=group(deck)
+  porch.name='Porch uprights'
+  for(let i=0;i<13;i++)beam(deck,'wood',i%3?wood:0x94613e,0,-6,i*17-110,266,12,16.7)
   // Raise the roof assembly as one piece, leaving the deck and rails at grade.
   const canopy=group(porch,0,104,0)
+  portico(a,porch,canopy,deck)
   for(const s of [-1,1]){
-    for(const z of [-108,99]){
-      beam(porch,'wood',dark,s*127,161,z,15,326,15)
-      for(const h of [15,307])beam(porch,'iron',iron,s*127,h,z,20,13,20)
-      rod(canopy,'wood',wood,[s*127,156,z],[s*73,218,z],9)
-    }
+    beam(porch,'wood',dark,s*127,155,-108,15,314,15)
+    for(const h of [15,307])beam(porch,'iron',iron,s*127,h,-108,20,13,20)
+    rod(canopy,'wood',wood,[s*127,156,-108],[s*73,218,-108],9)
     if(s===1){
       for(let i=0;i<10;i++)beam(porch,'wood',wood,127,36,90-i*20,6,73,6)
-      beam(porch,'wood',wood,127,75,0,10,9,222)
+      beam(porch,'wood',wood,127,75,-5,10,9,194)
     }
     const roof=group(canopy)
     roof.position.y=272;roof.rotation.z=-s*.4
-    const deck=group(roof)
-    deck.rotation.y=s*Math.PI/2
-    roofSlope(a,deck,268,165,8)
-    beam(roof,'wood',dark,s*80,-6,127,169,13,14)
     for(let i=0;i<=4;i++)beam(roof,'wood',dark,s*78,-7,112-i*58,158,11,11)
   }
   beam(canopy,'iron',0x3b3535,0,276,0,11,9,269)
-  beam(canopy,'wood',dark,0,214,100,269,11,12)
-  beam(canopy,'wood',wood,0,241,99,9,51,10)
   const light=a.lamp(canopy,91,178,105)
   for(const side of [-1,1]){
-    const x=side*126
-    for(const y of [8,19,295,308])beam(porch,'wood',wood,x,y,99,23,4,23)
-    for(const z of [109,124,148])oval(porch,'iron',0xb18d61,x,-(z-109)*.34,z,1.7,1,1.7)
-    beam(porch,'stone',0x877763,x,1,99,27,14,29)
-    shade(porch,x,106,89,93,1.2)
-    for(let i=1;i<6;i++)beam(canopy,'wood',dark,side*18*i,218+(6-i)*3.5,99,14,6*(6-i),8)
+    shade(porch,side*127,106,89,93,1.2)
   }
   for(let i=-7;i<=7;i++)rod(canopy,'iron',0x78604c,[0,275,i*18-8],[0,275,i*18+10],13)
   for(let i=0;i<3;i++)shade(porch,0,115+i*21,464,35,-2.4-i*6)
@@ -194,21 +137,19 @@ export function house(a){
       rod(canopy,'iron',0x362f26,[s*126,198,z],[x,203,z],3)
     rod(canopy,'iron',iron,[x,205,-109],[s*139,177,-109],7)
     rod(porch,'iron',iron,[s*139,281,-109],[s*139,-1,-109],7)
-    for(const z of [91,108])for(const y of [41,144,197]){
-      oval(porch,'iron',0x9c8966,127*s,y,z,2,2,2)
-    }
   }
   // The path from the counter crosses the left half of the threshold.
   // Park the door against the right wall, clear of that approach.
   for(let i=0;i<7;i++)beam(porch,'wood',dark,i*15+23,149,-113,14.8,298,9)
   for(const y of [25,269])beam(porch,'wood',wood,68,y,-104,105,12,9)
   beam(porch,'wood',wood,0,305,-112,253,15,16)
-  oval(porch,'iron',iron,31,118,-100,5,5,6)
-  return (t,cooking)=>{
+  return (t,cooking,exterior=true)=>{
+    porch.visible=exterior
+    fire.visible=hearthWall.visible
     flicker(t);kitchen(cooking)
     const f=Math.sin(t*8)*.09+Math.sin(t*17)*.06+Math.sin(t*3.7)*.12
-    flame.material.opacity=.45+f
-    ember.intensity=54000*(1+f)
+    flame.material.opacity=.31+f*.52
+    ember.intensity=21400*(1+f)
     light.intensity=347000*(1+f*.16)
   }
 }

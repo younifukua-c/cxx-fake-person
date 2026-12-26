@@ -7,6 +7,14 @@ export function lightLevel(s){
   return .41+.53*dusk
 }
 
+// Keep a readable periphery in daylight. The estate is already lit by its
+// own sky and lanterns, so only the part outside perception is attenuated.
+export function estateSight(level,width=Infinity){
+  // Match the original mask's two texture gains across the zoom boundary.
+  const strength=width>W?1:181/218
+  return level>0?Math.min(1,.30+.70*level)*strength:0
+}
+
 // Only the vicinity of the observer needs a cone evaluation. The forest
 // trail can extend for many screens beyond the farthest visible point.
 export function fillSight(data,cols,rows,observer,level,width,height){

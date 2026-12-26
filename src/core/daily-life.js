@@ -8,6 +8,7 @@ import {foodTemperature,climate} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
 import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
+import {hearthMarks} from './hearth.js'
 import {members,clamp} from './provisions.js'
 import {applyNature,nameOf} from './nature.js'
 import {exertion} from './exertion.js'
@@ -330,7 +331,7 @@ function downtime(s,w,p,free){
   }else if(p.nature.skills.cooking){
     if(period%2)go(w,h,'hall','prep',[719,351],'inspect',-1.44,'收拾厨房')
     else go(w,h,'hall','break',[862,704],'rest',-2.24,'歇口气')
-  }else if(period%3===1)go(w,h,'hall','fire',[421,549],'warm',-1.43,'烤火')
+  }else if(period%3===1)go(w,h,'hall','fire',hearthMarks.tend.at,'warm',hearthMarks.tend.face,'烤火')
   else if(period%3===2)go(w,h,'hall','lookout',[1264,595],'look',.15,'看窗外')
   else go(w,h,'hall','rest',[735,467],'rest',-1.6,'歇脚')
 }

@@ -11,16 +11,31 @@ if(process.platform==='win32')Object.assign(process.env,{TEMP:out,TMP:out,TMPDIR
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disk-cache-dir='+out+'/chrome']})
 try{
   const p=await browser.newPage({viewport:{width:1600,height:900}})
-  p.setDefaultTimeout(45000)
+  p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||45000))
   const errors=[]
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
+  p.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url())})
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+  // Read the actual local bone rotations after shoe fitting, without
+  // affecting the animation clock, stepping the rig or writing to a save.
+  await p.route('**/src/render/cast.js*',async r=>{
+    const res=await r.fetch(),src=await res.text()
+    const hook='shoes.forEach((plant,i)=>plant(person.gait.legs[i].lift))'
+    assert.ok(src.includes(hook))
+    await r.fulfill({response:res,body:src.replace(hook,hook+`
+      window.runBones??=new Map()
+      window.runBones.set(person.id,limbs.map(({thigh,shin,arm,elbow})=>
+        [-thigh.rotation.x,shin.rotation.x,arm.rotation.x,-elbow.rotation.x].map(a=>a*180/Math.PI)))`)})
+  })
   await p.route('**/src/vigil.js*',async r=>{
     const res=await r.fetch()
     await r.fulfill({response:res,body:await res.text()+`
       window.playerStride=()=>{
-        const {x,y,zone,walking,speed,running,heading}=actor.person
-        return {x,y,zone,walking,speed,running,heading,hall:room.frame().hall}
+        const {x,y,zone,walking,speed,running,heading,gait}=actor.person
+        const feet=gait.legs.map(({forward,lift,tilt})=>({forward,lift,tilt}))
+        const bones=window.runBones?.get(actor.person.id)
+        return {x,y,zone,walking,speed,running,heading,feet,hip:gait.runHip,bones,
+          phase:gait.moving?.phase??1,swing:gait.moving?.i??1-gait.next,hall:room.frame().hall}
       }`})
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
@@ -85,6 +100,10 @@ try{
   assert.deepEqual(errors,[])
   assert.ok(frames.every(f=>f.zone==='yard'&&f.scale===frames[0].scale))
   assert.ok(frames.some(f=>!f.running&&f.speed>100)&&frames.some(f=>f.running&&f.speed>240))
+  const running=frames.filter(f=>f.running&&f.speed>260&&f.bones)
+  const peak=Math.max(...running.flatMap(f=>f.bones.map(b=>b[0])))
+  console.log('fast running frames, peak forward thigh (deg)',running.length,peak)
+  assert.ok(running.length>5&&peak<46,'大腿前摆或实机采样异常 '+peak)
   assert.ok(!frames.at(-1).walking)
   console.log('PASS single click, stop, run, reverse, redirect to walk, settle',frames.length,frames.at(-1).ms)
 }finally{await browser.close()}

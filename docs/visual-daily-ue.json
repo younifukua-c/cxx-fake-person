@@ -1,0 +1,850 @@
+{
+  "run": "check-1798269427997",
+  "source": "E:/temp/Pineveil/VisualSystem/UE/check-1798269427997/Exports/",
+  "map": "/Game/Pineveil/Daily/Dusk",
+  "motionSha256": "9106952c0a25c597bae2e66e8741916238254fc3f5083f4b66f58f3799846d8f",
+  "light": {
+    "key": "Cloudbreak",
+    "keyLux": 1.25,
+    "shadowedFixtures": 17,
+    "environment": "/Game/Pineveil/Daily/Sky/dark_autumn_forest_1k.dark_autumn_forest_1k"
+  },
+  "materialBindings": {
+    "actors": 16,
+    "slots": 56,
+    "materialIds": {
+      "PineFinish1": "cobblestone_floor_03",
+      "PineFinish301": "weathered_brown_planks",
+      "PineFinish302": "weathered_brown_planks",
+      "PineFinish303": "weathered_brown_planks",
+      "PineFinish304": "weathered_brown_planks",
+      "PineFinish332": "leather_white",
+      "PineFinish14": "roof_tiles",
+      "PineFinish11": "weathered_brown_planks",
+      "PineFinish158": "weathered_brown_planks",
+      "PineFinish0": "forest_floor",
+      "PineFinish322": "leather_white",
+      "PineFinish12": "weathered_brown_planks",
+      "PineFinish15": "weathered_brown_planks",
+      "PineFinish134": "rock_face_03",
+      "PineFinish135": "rock_face_03",
+      "PineFinish200": "old_planks_02",
+      "PineFinish201": "old_planks_02",
+      "PineFinish202": "old_planks_02",
+      "PineFinish24": "weathered_brown_planks",
+      "PineFinish25": "weathered_brown_planks",
+      "PineFinish26": "weathered_brown_planks",
+      "PineFinish317": "leather_white"
+    }
+  },
+  "gameplay": "single dad, no HUD, isolated household",
+  "viewport": [
+    7680,
+    4320
+  ],
+  "screen": {
+    "r.ScreenPercentage": 100,
+    "r.SecondaryScreenPercentage.GameViewport": 100,
+    "r.DynamicRes.OperationMode": 0
+  },
+  "profile": {
+    "r.AntiAliasingMethod": 2,
+    "r.TemporalAA.HistoryScreenPercentage": 100,
+    "r.Shadow.Virtual.MaxPhysicalPages": 1024,
+    "r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor": 2,
+    "r.Lumen.ScreenProbeGather.DownsampleFactor": 32,
+    "r.Lumen.Reflections.DownsampleFactor": 2,
+    "r.OneFrameThreadLag": 0,
+    "r.RDG.AsyncCompute": 0
+  },
+  "warnings": {
+    "vsmReports": 8,
+    "largestReportedPageShortfall": 160
+  },
+  "webError": 1.217344915049442,
+  "maxError": 2.1781104970199068,
+  "web": {
+    "source": "E:/temp/Pineveil/VisualSystem/web-reference-8k-a/",
+    "version": {
+      "commit": "e9fe6256dcc10702e3e152b5f14f9c0216beb12e",
+      "staged": "",
+      "files": {
+        "public/art/estate/oldbrick-arm.webp": "30ea64c39d92367fbcd7cc64ffdb17ed02dc1d13ce4353f443fa47ae7a26b3e0",
+        "public/art/estate/oldbrick-diff.webp": "c0e87d296bfb38de78742d9f805d8c48d7e9bf92c2156afef8d7a5c30dbc6d83",
+        "public/art/estate/oldbrick-disp.webp": "82e4ba1fab86d66ba1dd03b0765a9907d5c7f0bcc622504d9261bc0326fd7d76",
+        "public/art/estate/oldbrick-nor_gl.webp": "45be1d07f9b37d9715b8c1cf3aa6e304f31d7b6c8fb57cd42ba2b664de8fb42e",
+        "public/art/estate/veneer-diff.webp": "fe7a06b70e873ab49a0124b8904281b069e4c30750a3761ad9faedd005d1d0f6",
+        "public/art/estate/veneer-nor_gl.webp": "0011d3264ca38728519b28106052b3683e559fff39f7b859b9b59bd5e2c7082c",
+        "public/art/estate/veneer-rough.webp": "d9ef77757fecf9b322b9f6adbe95075fecbd07b4c8345f5408f48c2fec7cb896",
+        "src/core/run-cycle.js": "7b8f4095aaa86e3c3fbd51e3c3e8bb0c89429e258abe9088cac638dd91c4176f",
+        "src/render/dining-chair.js": "c928bb564ee7e845ded272ee23ccc12667787d391db575374033a13832a9f953",
+        "src/render/estate-brickwork.js": "8c2b361403d61054d0a7329a188d0c6a138226a6769fc222b802b80ef0066dee",
+        "src/render/estate-casement.js": "532a936bd0c8905c33a69365e3c6eb322d3c550926c84263e427d0561578b5de",
+        "src/render/estate-ivy.js": "d841d9e252ba97beeb537c9778103f576fe281dcecb414cc0b30700aaa5e5daf",
+        "src/render/estate-portico.js": "76e057cf75eb2a9e4b4d82e943e069a6a709e038e4267483ef4a96afc8f84959",
+        "src/render/estate-slate.js": "aa580ddfc997cae8b1830a55619e837697769594b758869a9df4d5d9e3ff84ee",
+        "src/render/interior-wood.js": "f905f4918fc3d3425965eef4917f7b9e7a1604f4368be32a18fac06a1642e45c",
+        "src/ui/game-start.js": "523b0734c32c0f9c733a3c4d26c8c2941a94947dd93ec6fa7850c1baee06350d",
+        "src/ui/life-status.js": "0f2129600dccdd1fefe1441bd37c9967a6704db8e0eeeccbfa8e94a79c14770f",
+        "src/ui/place-options.js": "6281891c7882709bc76f8dd1300cbca9e0c2a9a1e0406665672222fc3b783443",
+        "src/ui/play-commands.js": "c58bd15dcd5b1f8a5c550c8e0c153d10267ddec30367296739ce05d0331c4961",
+        "src/ui/resident-chat.js": "a532addcd4fc5030ccb8122217e893acf65bb1233544ab01c910c13fd237bfb3",
+        "src/ui/room-objects.js": "6537f7cb35b778ed68aa5907e6a817cd3704d18ab61b65bf34c9d71aebd5df08",
+        "src/ui/room-pointer.js": "50557d5bd79b5f79ad87724ccd26ddd3f7d0def37ee07f6c243a04c442eed703",
+        "src/ui/visit-overlay.js": "2068875b4966e45e14fd79a0eda09f5b26ad26d8f4ac68fcd9b651490582379d",
+        "src/ui/visit-panels.js": "ca822483e87733ef29bdb2f18e833450bc2975f769b86a0be367ac324bb89456",
+        "src/ui/visit-session.js": "e2a94b95bc0ea914dbd37362e5466d2a916766f98aeb8b42ea1ef0f4942e1bba",
+        "src/ui/visitor-dialogue.js": "021db62209877832d305e3136c134a64b4c39516ffea9b7039ff0b4db46e1c4e",
+        "tests/visual-reference-8k.mjs": "36c4c7df53a0fcb3a24264b4dc565637329a5aa63890896c5f3f7f3d4542b37c",
+        "src/core/gait.js": "204dcc03a3746f656592478302aa5840ba4a62467744ca61cc7b9e7a538f4c1f",
+        "src/render/actor-contacts.js": "fcbb03915a39c1a24c805cf2f25740466e7942b38806f2b52a4d3ab2a82a461a",
+        "src/render/actor-rig.js": "d78d4e0d5d42d1bfb963dd5d42128b2f7d858b52315f84fae0052b62f307c14e",
+        "src/render/estate-facade.js": "237d796b31c6dc4010451152251a4ef0ffb154e449c990c78f48e6ff1e63890e",
+        "src/render/estate-house.js": "8c6eebfdfaa2c6886f85b1141f2ce03fc8759cec4f1fbcebb976c66bb0da1d79",
+        "src/render/estate-rooms.js": "0895a2e39a3fdc9057bfb2c823b31f069839815ce892cae0fa100f2965299573",
+        "src/render/interior-models.js": "ae6d3583fb5ee9bda65d8e52cb293e7df5fa430d7b503a594c1378b1d40cf918",
+        "src/render/interior-pass.js": "0ab559bc652f57fba4edc7425b4ffa858db06e0c30075a004ba423e2ba27d4e6",
+        "src/ui/life.js": "228a84aaff9cd2222481d5f65840bbd7b98a4d153090d2878732e9cae13d9a6a",
+        "src/vigil.js": "2ab021c17b725f63f73c131ea756968292a64f7ea382eb512c4fde32cf839bb0"
+      }
+    },
+    "chrome": "159.0.8154.113",
+    "shots": {
+      "daily": {
+        "frame": {
+          "x": -701.3599999999999,
+          "y": -371.8900000000001,
+          "scale": 1.54
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.001842105263157895,
+          0,
+          0,
+          0,
+          0,
+          0.0032731137088204032,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          2.094231221187664e-16,
+          1.8002125398512219,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          998.2857142857142,
+          2291.201860912183,
+          4437.608928694881,
+          1
+        ],
+        "darkness": 0.819495204793029,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 0,
+          "hearth": 0,
+          "start": 0,
+          "cup": 0
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "1f7565272dad82761b787597a8a7f6f3229415d786727554a26d4dc45f0f1f36"
+      },
+      "wide": {
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "scale": 0.6201780415430267
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.000741839762611276,
+          0,
+          0,
+          0,
+          0,
+          0.0013181254868077081,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          0,
+          1,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          1348,
+          2291.201860912183,
+          4444.141540562424,
+          1
+        ],
+        "darkness": 0.8208596834422637,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 0,
+          "hearth": 0,
+          "start": 0,
+          "cup": 0
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "fa90585bc4bbbd2bfdb0236af4e5fd37628a21c6b6de5fa5732b558953cf788a"
+      },
+      "hearth": {
+        "frame": {
+          "x": -908.8403938115341,
+          "y": -754.9923289223937,
+          "scale": 2.261099776325334
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.0027046648042169065,
+          0,
+          0,
+          0,
+          0,
+          0.004805738100585195,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          -1.5374239434418692e-16,
+          2.643155955321857,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          771.6777526055007,
+          2291.201860912183,
+          4426.660532435901,
+          1
+        ],
+        "darkness": 0.8223819958605586,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 1.1795257019022753,
+          "hearth": 1.1795257019022753,
+          "start": 1.1795257019022753,
+          "cup": 1.1795257019022753
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "c79cdb5416655b844572ab44192db9f8eefe9b9d2f87b76ff7f01af6284c6abd"
+      },
+      "porch": {
+        "frame": {
+          "x": -1948.4008439939107,
+          "y": -946.8371319057724,
+          "scale": 1.8769560111586245
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.002245162692773474,
+          0,
+          0,
+          0,
+          0,
+          0.003989279513620881,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          2.5524544671196443e-16,
+          3.012406231468167,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          1483.4662226714256,
+          2291.201860912183,
+          4444.141540562424,
+          1
+        ],
+        "darkness": 0.8239639361655742,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 1.217344915049442,
+          "hearth": 1.217344915049442,
+          "start": 1.217344915049442,
+          "cup": 1.217344915049442
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "fba8ade14f0233a420853ecff1d6fdd6b2b9f7ce9a3328df300137d9b9795804"
+      }
+    }
+  },
+  "comparison": "Matched projection only. WebGL working tree includes concurrent work. Scene, load, roster and timing sources differ.",
+  "standardId": "pineveil-daily-8k-v1",
+  "preset": "laptop",
+  "approvedReference": {
+    "scope": "daily-interior-visual-direction",
+    "source": "check-1798269183370/Exports/daily.png",
+    "map": "/Game/Pineveil/Daily/Dusk",
+    "attachment": "docs/visual-reference/daily-8k.png",
+    "attachmentSha256": "7a9e2390bba9dacc4274dc7d02a4891354618183c8a709927c1092a44b511978",
+    "runtimePngSha256": "bf0d08f14a6200a71bc4dd88522aea3401e3ef838ad18023d69065fb00509e84",
+    "rgb24Sha256": "eff62bbc9941ac95ce6f99d17aa3f65e4e6d8ef47286ead4c547c3f2fca1e35a"
+  },
+  "visualApproval": false,
+  "sha256": {
+    "daily.png": "02752de13cf326a4b32f6fb47daeed2001a5f6eab3ba2c3b7702b05d334ea9aa",
+    "wide.png": "27b558a57a7e96dbdb5c250c63e2ec0e4ea01317a086eff1c9e81e4f06a8fd3a",
+    "porch.png": "b92c092b5a46622b76fadac11788378388fb48ddae1b069faa9418d649c97616",
+    "hearth.png": "4adf5e5fbf01f91b3840519fded9cc88145c841433bb24b0467228c4b4e22b86",
+    "approach.png": "4d98b20b2b1406fa0b47ea57bf26d2e21c969ac9c93cd6360ad2e7934947aa6c",
+    "drink.png": "60060081aa790ba0de1ac0fd6aeddcf40a376402d728f48fcbd491fad28fee77",
+    "rest.png": "b396dd0d705f8a24ef3e240896c5520431213c84a197babfdd48ebdf78ebbb89",
+    "yard.png": "9e8ffc090dc5a2bf1f5612175bfe9d034f8fbc92cc27aaf64e62bde9f0149732",
+    "hall.png": "c06f5cb6305e78cf7205c83a0299bc12f45477ecbc8b5f2d665682d2fd49504a"
+  },
+  "camera": {
+    "daily": {
+      "eye": [
+        798.6285714285714,
+        4510.281893812176,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        1.0041997863799463,
+        0.47688126408587495,
+        1.0559924948533388,
+        0.24499010930534312
+      ],
+      "center": [
+        998.2857142857142,
+        547.0064935064936
+      ],
+      "scale": 1.54
+    },
+    "wide": {
+      "eye": [
+        1078.4,
+        4879.776385156719,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        0.7246947107930765,
+        0.12837013713887807,
+        0.1048325037262585,
+        0.41897058537028603
+      ],
+      "center": [
+        1348,
+        758.6531100478469
+      ],
+      "scale": 0.6201780415430267
+    },
+    "porch": {
+      "eye": [
+        1186.7791373020739,
+        4873.86392583042,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        2.1781104970199068,
+        0.37299846518992313,
+        0.3327793412137221,
+        1.252685969085926
+      ],
+      "center": [
+        1483.4739216275923,
+        755.266450595102
+      ],
+      "scale": 1.8769560111586245
+    },
+    "hearth": {
+      "eye": [
+        617.3865996064778,
+        4501.696255289611,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        1.4471393070827134,
+        0.7273160202189803,
+        1.5775018100377818,
+        0.33232494883419816
+      ],
+      "center": [
+        771.7332495080972,
+        542.0886357664883
+      ],
+      "scale": 2.261099776325334
+    }
+  },
+  "inputPx": {
+    "cup": [
+      2571.791015625,
+      214.69029235839844
+    ],
+    "yard": [
+      4626.23193359375,
+      2813.332275390625
+    ],
+    "hall": [
+      2905.638671875,
+      1918.8514404296875
+    ]
+  },
+  "frames": {
+    "daily": {
+      "n": 130,
+      "fps": 7.202178040577964,
+      "p50": 35.93989999990299,
+      "p95": 274.472600000081,
+      "worst": 290.37479999988136,
+      "over33": 66
+    },
+    "wide": {
+      "n": 107,
+      "fps": 5.847893033925868,
+      "p50": 192.69319999966683,
+      "p95": 331.0974999994869,
+      "worst": 474.21570000005886,
+      "over33": 95
+    }
+  },
+  "movement": {
+    "yard": {
+      "n": 131,
+      "fps": 5.345994476502057,
+      "p50": 182.57249999987835,
+      "p95": 389.13529999990715,
+      "worst": 454.89199999974517,
+      "over33": 131,
+      "slowest": {
+        "ms": 454.89199999974517,
+        "zone": "hall",
+        "x": 1355.4874976690226,
+        "y": 762.8629482316397
+      }
+    },
+    "hall": {
+      "n": 97,
+      "fps": 5.4424672272717345,
+      "p50": 90.83010000085778,
+      "p95": 419.7414000000208,
+      "worst": 446.78269999985787,
+      "over33": 97,
+      "slowest": {
+        "ms": 446.78269999985787,
+        "zone": "hall",
+        "x": 1445.495181672749,
+        "y": 817.2560810108697
+      }
+    }
+  },
+  "liftCm": 46.404635508159004,
+  "restErrorCm": 0.0018674885724483435,
+  "route": [
+    {
+      "actor": "dad",
+      "x": 1020,
+      "y": 674,
+      "heading": -2.48,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1018.5174287194748,
+      "y": 672.7756830715663,
+      "heading": -2.2255045290587474,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": true,
+      "running": false,
+      "phase": "walk",
+      "time": 0.1,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.7987691876652703,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.4981162158154329,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 2.4422638404721004,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.4900006402268604,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 3.088888888888889,
+      "water": 72,
+      "ml": 300,
+      "place": "hand",
+      "holder": "dad",
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 5.5,
+      "water": 100,
+      "ml": 0,
+      "place": "hand",
+      "holder": "dad",
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 7.433333333333334,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1623.9185529924841,
+      "y": 987.8833426449413,
+      "heading": 1.1318819700349119,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1019.7758581814795,
+      "y": 673.7010789874678,
+      "heading": -2.693217859589485,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1020,
+      "y": 674,
+      "heading": -2.48,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    }
+  ]
+}

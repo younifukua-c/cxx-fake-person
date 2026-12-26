@@ -165,6 +165,7 @@ function woodland(a,p,occlude){
   }
   function grow(x,y,h,birch){
     const origin=base(x,y/depth),yaw=tau*r()
+    p.userData.windBase=origin.y
     const spread=birch?.24:.32
     const hue=birch?(r()<.7?0xffcf54:0xb1bd66):
       [0xe27736,0xcc4830,0xe69648,0x66a875,0x93b560][Math.floor(r()*5)]
@@ -215,6 +216,7 @@ function woodland(a,p,occlude){
     grow(x,y,205+r()*235,birch)
     if(birch&&r()<.29)grow(x+35,y+13,175+r()*109,true)
   }
+  delete p.userData.windBase
 
   // Broken timber, scrub and tussocks gather around the outcrops and the
   // feet of the trees. Keep the route from the bridge free of props.

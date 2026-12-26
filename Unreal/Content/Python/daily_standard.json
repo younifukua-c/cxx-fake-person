@@ -1,0 +1,87 @@
+{
+  "id": "pineveil-daily-8k-v1",
+  "approved": {
+    "scope": "daily-interior-visual-direction",
+    "source": "check-1798269183370/Exports/daily.png",
+    "map": "/Game/Pineveil/Daily/Dusk",
+    "attachment": "docs/visual-reference/daily-8k.png",
+    "attachmentSha256": "7a9e2390bba9dacc4274dc7d02a4891354618183c8a709927c1092a44b511978",
+    "runtimePngSha256": "bf0d08f14a6200a71bc4dd88522aea3401e3ef838ad18023d69065fb00509e84",
+    "rgb24Sha256": "eff62bbc9941ac95ce6f99d17aa3f65e4e6d8ef47286ead4c547c3f2fca1e35a"
+  },
+  "viewport": [7680, 4320],
+  "camera": {
+    "projection": "orthographic",
+    "logicalSize": [1672, 941],
+    "daily": {"x": -701.36, "y": -371.89, "scale": 1.54},
+    "unitCm": 0.8,
+    "manualExposureBias": 0.45,
+    "landmarkTolerancePx": 3
+  },
+  "lighting": {
+    "keyLux": 1.25,
+    "keyAngleDegrees": 4,
+    "pendantHeightCm": 226,
+    "pendantRadiusCm": 12,
+    "sky": "dark_autumn_forest",
+    "skyIntensity": 0.36
+  },
+  "surfaces": {
+    "Floor": {"scan": "old_planks_02", "folder": "ManorLight/Sources", "sourceTier": "2k", "projectionCm": 210},
+    "Wood": {"scan": "weathered_brown_planks", "folder": "MaterialMotion/Scans", "sourceTier": "1k", "projectionCm": 160},
+    "Leather": {"scan": "leather_white", "folder": "MaterialMotion/Scans", "sourceTier": "1k", "projectionCm": 58},
+    "Stone": {"scan": "rock_face_03", "folder": "MaterialMotion/Scans", "sourceTier": "1k", "projectionCm": 145},
+    "Earth": {"scan": "forest_floor", "folder": "ManorLight/Sources", "sourceTier": "1k", "projectionCm": 220},
+    "Road": {"scan": "cobblestone_floor_03", "folder": "ManorLight/Sources", "sourceTier": "2k", "projectionCm": 220},
+    "Roof": {"scan": "roof_tiles", "folder": "ManorLight/Sources", "sourceTier": "2k", "projectionCm": 230}
+  },
+  "finishes": {
+    "0": {"surface": "Earth", "linearTint": [0.54,0.61,0.52], "roughness": [0.63, 0.98]},
+    "1": {"surface": "Road", "linearTint": [0.56,0.52,0.48], "roughness": [0.48, 0.89]},
+    "11": {"surface": "Wood", "linearTint": [1,0.77,0.56], "roughness": [0.39, 0.88]},
+    "12": {"surface": "Wood", "linearTint": [0.93,0.79,0.6], "roughness": [0.41, 0.88]},
+    "14": {"surface": "Roof", "linearTint": [0.4,0.5,0.63], "roughness": [0.56, 0.94]},
+    "15": {"surface": "Wood", "linearTint": [1,0.89,0.68], "roughness": [0.41, 0.88]},
+    "24": {"surface": "Wood", "linearTint": [0.31,0.18,0.12], "roughness": [0.41, 0.88]},
+    "25": {"surface": "Wood", "linearTint": [0.69,0.51,0.39], "roughness": [0.41, 0.88]},
+    "26": {"surface": "Wood", "linearTint": [1,0.74,0.57], "roughness": [0.41, 0.88]},
+    "158": {"surface": "Wood", "linearTint": [0.5,0.33,0.21], "roughness": [0.39, 0.88]},
+    "200": {"surface": "Floor", "linearTint": [1.04,0.86,0.68], "roughness": [0.32, 0.79]},
+    "201": {"surface": "Floor", "linearTint": [0.91,0.74,0.55], "roughness": [0.32, 0.79]},
+    "202": {"surface": "Floor", "linearTint": [1.1,0.95,0.78], "roughness": [0.32, 0.79]},
+    "301": {"surface": "Wood", "linearTint": [1.06,0.86,0.76], "roughness": [0.26, 0.68]},
+    "302": {"surface": "Wood", "linearTint": [0.63,0.51,0.42], "roughness": [0.27, 0.7]},
+    "303": {"surface": "Wood", "linearTint": [1.64,1.4,1.03], "roughness": [0.25, 0.66]},
+    "304": {"surface": "Wood", "linearTint": [1.37,0.93,0.74], "roughness": [0.25, 0.66]},
+    "332": {"surface": "Leather", "linearTint": [0.32,0.099,0.046], "roughness": [0.27, 0.71]},
+    "317": {"surface": "Leather", "linearTint": [0.12,0.134,0.07], "roughness": [0.29, 0.73]},
+    "322": {"surface": "Leather", "linearTint": [0.43,0.123,0.057], "roughness": [0.29, 0.73]},
+    "134": {"surface": "Stone", "linearTint": [1.04,0.95,0.92], "roughness": [0.52, 0.99]},
+    "135": {"surface": "Stone", "linearTint": [0.78,0.87,1.02], "roughness": [0.52, 0.99]}
+  },
+  "native": {
+    "r.ScreenPercentage": 100,
+    "r.SecondaryScreenPercentage.GameViewport": 100,
+    "r.DynamicRes.OperationMode": 0,
+    "r.Shadow.Virtual.Enable": 1,
+    "r.TSR.History.ScreenPercentage": 100
+  },
+  "laptopOverrides": {
+    "r.AntiAliasingMethod": 2,
+    "r.TemporalAA.HistoryScreenPercentage": 100,
+    "r.Shadow.Virtual.MaxPhysicalPages": 1024,
+    "r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor": 2,
+    "r.Lumen.ScreenProbeGather.DownsampleFactor": 32,
+    "r.Lumen.Reflections.DownsampleFactor": 2,
+    "r.OneFrameThreadLag": 0,
+    "r.RDG.AsyncCompute": 0
+  },
+  "quality": {
+    "r.AntiAliasingMethod": 4,
+    "r.DynamicGlobalIlluminationMethod": 1,
+    "r.ReflectionMethod": 1,
+    "r.Shadow.Virtual.MaxPhysicalPages": 4096,
+    "r.Lumen.ScreenProbeGather.DownsampleFactor": 16,
+    "r.Lumen.Reflections.DownsampleFactor": 1
+  }
+}

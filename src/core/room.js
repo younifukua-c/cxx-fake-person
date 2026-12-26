@@ -5,6 +5,7 @@ import {obstruction,passBy,walkPast,stepAside} from './traffic.js'
 import {strideFactor} from './nature.js'
 import {feet} from './walk-plane.js'
 import {television,tvClearance} from './estate-layout.js'
+import {hearthBoundary,hearthMarks} from './hearth.js'
 export {feet}
 
 // The polygons describe the floor at boot height, independent of camera zoom.
@@ -18,10 +19,11 @@ const floor=[
   [517,738],[443,649],[411,589],[330,581],
 ]
 const fittings=Object.values(furniture)
-export const level=plan(floor,[...fittings.map(item=>item.boundary),tvClearance])
+const fixed=[tvClearance,hearthBoundary]
+export const level=plan(floor,[...fittings.map(item=>item.boundary),...fixed])
 // The chair slides out for its occupant. Keep through traffic away from
 // the parked chairs, including the strip a diner uses to step into a seat.
-const aisles=plan(floor,[...fittings.map(item=>item.aisle??item.boundary),tvClearance])
+const aisles=plan(floor,[...fittings.map(item=>item.aisle??item.boundary),...fixed])
 // An unseated arrival (including a restored save) cannot spawn inside a
 // parked chair. Explicit seat paths still have access to its entry strip.
 export const standingPoint=point=>aisles.nearest(point)
@@ -34,12 +36,12 @@ function walkingArea(area,p){
 export const porch=plan([[1474,788],[1556,777],[1568,809],[1491,836],[1474,826]],[])
 export const stops={
   desk:[1197,530],visitor:[1413,822],rates:[1413,822],ledger:[1413,822],drawer:[1003,548],
-  stove:[395,528],radio:[1337,573],tv:television.stand,father:furniture.fireside.seat.approach,mother:[717,352],
+  stove:hearthMarks.stove.at,radio:[1337,573],tv:television.stand,father:furniture.fireside.seat.approach,mother:[717,352],
   exit:[1300,691],store:[442,842],phone:[1294,565],map:[801,437]
 }
 // Heading at the contact point, separate from the direction of travel.
 export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
-  ledger:-.52,rates:-.52,stove:-1.09,kitchen:-1.16,exit:.2,map:-1.49,tv:-2.88}
+  ledger:-.52,rates:-.52,stove:hearthMarks.stove.face,kitchen:-1.16,exit:.2,map:-1.49,tv:-2.88}
 const [tvX,tvY]=television.screen
 export const fixtures=[
   ['ledger',1413,697,1498,751],
@@ -55,7 +57,8 @@ export function target(x,y){
 }
 export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area=level,people=[]){
   let route=[],next,waiting,bay,hold=0
-  const person={id,x:at[0],y:at[1],dir:-1,heading,walking:false,pace:0,speed:0,task:'idle',target:heading}
+  const [x,y]=area===level?level.nearest(at):at
+  const person={id,x,y,dir:-1,heading,walking:false,pace:0,speed:0,task:'idle',target:heading}
   function clearTraffic(){
     waiting=bay=null;hold=0;person.blocker=null;person.yielding=false
   }

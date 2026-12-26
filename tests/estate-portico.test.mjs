@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {readFileSync} from 'node:fs'
+import * as T from 'three'
+
+registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
+const {estateCraft,group}=await import('../src/render/estate-craft.js')
+const {facade}=await import('../src/render/estate-facade.js')
+const {portico}=await import('../src/render/estate-portico.js')
+
+function craft(t){
+  t.mock.method(T.TextureLoader.prototype,'load',file=>{
+    const texture=new T.Texture()
+    texture.name=file
+    return texture
+  })
+  const ctx={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
+  const doc=globalThis.document
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try{
+    const a=estateCraft(new T.Scene())
+    a.surfaces.linen=new T.MeshStandardMaterial()
+    a.surfaces.windowGlass=new T.MeshStandardMaterial()
+    return a
+  }finally{
+    if(doc)globalThis.document=doc
+    else delete globalThis.document
+  }
+}
+
+test('正篇外墙可整组剖开，砖面各通道配准且窗内没有砌体，屋瓦留出山墙圆窗',t=>{
+  const a=craft(t),house=facade(a)
+  a.flush()
+  const wall=house.getObjectByName('Parlour brickwork')
+  const roof=house.getObjectByName('Hipped roof')
+  assert.equal(wall.material.map.colorSpace,T.SRGBColorSpace)
+  assert.equal(wall.material.aoMap,wall.material.roughnessMap)
+  for(const [channel,suffix] of [['map','diff'],['normalMap','nor_gl'],['aoMap','arm'],['displacementMap','disp']]){
+    const texture=wall.material[channel]
+    assert.equal(texture.name,'/art/estate/oldbrick-'+suffix+'.webp')
+    assert.equal(texture.wrapS,T.RepeatWrapping)
+    if(channel!=='map')assert.equal(texture.colorSpace,T.NoColorSpace)
+    const bytes=readFileSync(new URL('../public'+texture.name,import.meta.url))
+    assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  }
+  const {position,uv}=wall.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i)
+    assert.ok(Math.abs(x-551)>=95.5||y<=73||y>=195)
+    assert.ok(Math.abs(uv.getX(i)*375-(x-369))<.001)
+    assert.ok(Math.abs(uv.getY(i)*375-(y-32))<.001)
+  }
+  const pos=roof.geometry.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    assert.ok(Number.isFinite(x+y+z))
+    assert.ok(z<18||Math.hypot(x-551,y-252)>24)
+  }
+  assert.equal(a.scene.children.length,1)
+  house.visible=false
+  a.scene.traverseVisible(o=>assert.ok(!o.isMesh))
+})
+
+test('门廊原地保留三阶踏面和双柱，柱顶及横梁不穿瓦，左侧保持净空',t=>{
+  const a=craft(t),p=group(a.scene),canopy=group(p,0,104,0)
+  portico(a,p,canopy)
+  a.flush()
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+  p.updateMatrixWorld(true)
+  for(let s=0;s<3;s++)for(const x of [-72,0,71]){
+    ray.ray.origin.set(x,35,120+21*s)
+    const top=ray.intersectObject(p)[0].point.y
+    assert.ok(Math.abs(top+3+6*s)<.25)
+  }
+  const shaft=p.children.find(o=>o.geometry?.type==='LatheGeometry')
+  assert.equal(shaft.count,2)
+  const v=new T.Vector3(),mat=new T.Matrix4()
+  for(const o of p.children.filter(o=>o.isInstancedMesh)){
+    const pos=o.geometry.attributes.position
+    for(let j=0;j<o.count;j++){
+      o.getMatrixAt(j,mat)
+      for(let k=0;k<pos.count;k++){
+        v.fromBufferAttribute(pos,k).applyMatrix4(mat)
+        assert.ok(v.y<0||v.y>254||v.x>0||v.x< -109)
+        assert.ok(v.y<=376-Math.abs(v.x)*Math.tan(.4)+.1)
+      }
+    }
+  }
+})

@@ -1,4 +1,5 @@
 import {advanceSeat} from './seat-actions.js'
+import {runStep} from './run-cycle.js'
 import {skeleton} from './actor-spec.js'
 import {outdoors} from './property-space.js'
 import {depth} from './country-space.js'
@@ -71,7 +72,7 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
   // Slow steps shorten and spend longer on both feet. Fatigue shortens the
   // stride further, with a small cadence change over the breathing cycle.
   const effort=smooth(.16,1,g.velocity)
-  const length=stride*(.44+.56*g.velocity)*(1-tired*(.29+.035*sin(p.breathPhase||0))+.22*g.run)
+  const length=stride*(.44+.56*g.velocity)*(1-tired*(.29+.035*sin(p.breathPhase||0))+.41*g.run)
   const pivot=smooth(.08,1,Math.max(abs(turn)/(5*dt||1),abs(g.turn)))
   const remainingYaw=angle(p.target-g.yaw)
   const stopping=!moving&&abs(remainingYaw)<.28
@@ -100,19 +101,29 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
   g.flight=0
   let shift=0,up=0,exchange=0
   if(swing){
+    // A new route can cancel a run in one tick. Rebase the landing at the
+    // current ankle, not the old toe-off point far behind the runner.
+    if(!moving&&!swing.closing&&g.run>.12&&swing.phase>0){
+      swing.from={...g.legs[swing.i]}
+      swing.settling=swing.phase
+      swing.phase=0
+      swing.closing=true
+    }
     const {i,from,closing,first}=swing
     const leg=g.legs[i]
     const stepSize=first?length*.62:length
     const cycle=(distance+abs(turn)*88)/stepSize
     // The feet continue to settle when a new click cancels the old path.
-    const cadence=closing?4.5:moving?1.15:4
+    const cadence=swing.settling?1/Math.max(.065,.24*(1-swing.settling)):closing?4.5:moving?1.15:4
     swing.phase=Math.min(1,swing.phase+Math.max(cycle,dt*blend(cadence,8.6,pivot)))
     const t=swing.phase,s=ease(t)
-    const reach=Math.min(length*(1.46-t-.065*g.run),remaining/g.scale)
+    const reach=Math.min(length*(1.46-t-.26*g.run),remaining/g.scale)
     const distanceLeft=remaining/g.scale
     const width=blend(g.style.stance,45-14*g.run+12*tired,g.velocity*limit(distanceLeft/stride))
     const strideOut=moving&&!closing
-    const aim=strideOut?spot(g,leg.sign,reach*(1-.54*pivot),width+45*pivot,g.yaw+lead):stopping?restAt(leg.sign):
+    // A foot already in front finishes landing where it is. The other
+    // foot can then step underneath the slowing body before the pivot.
+    const aim=swing.settling>.7?from:strideOut?spot(g,leg.sign,reach*(1-.54*pivot),width+45*pivot,g.yaw+lead):stopping?restAt(leg.sign):
       spot(g,leg.sign,leg.sign*32*(1-pivot),g.style.stance+36*pivot,g.yaw+lead)
     const power=limit(gap(from,aim)/(g.scale*stride*1.65))
     const run=closing?0:g.run*power
@@ -121,33 +132,38 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
     const support=closing||from.lift>0?0:(.16-.08*effort)*(1-run)
     const swingTime=limit((t-support)/(1-support))
     const arc=sin(Math.PI*swingTime),wave=sin(2*Math.PI*swingTime)
-    const pass=blend(ease(swingTime),ease(limit(swingTime/.94)),run)
+    const track=run>0?runStep(t,from):null
+    if(track)g.runHip=track.hip
+    else if(!swing.settling)g.runHip=undefined
+    const pass=blend(ease(swingTime),track?.pass??0,run)
     leg.x=blend(from.x,aim.x,pass)
     leg.y=blend(from.y,aim.y,pass)
     leg.yaw=from.yaw+angle(aim.yaw-from.yaw)*pass
     const trailing=g.legs[1-i]
-    const push=moving?run*smooth(.67,.99,t):Math.max(0,trailing.lift/112-dt*7)
+    const push=moving&&track?run*track.pull:0
     // Recover the rear ankle once it loses contact. Integrate only the
     // new part of push-off, so this cannot move a planted foot backwards.
     const recover=Math.max(0,push-(swing.recovered||0))
     if(recover){
-      const pull=recover*stepSize*.193*g.scale
+      const pull=recover*stepSize*g.scale
       trailing.x+=pull*cos(g.yaw)
       trailing.y+=pull*sin(g.yaw)*depth
       swing.recovered=push
     }
-    trailing.lift=push*112
-    trailing.tilt=push*.8
-    g.flight=run*sin(Math.PI*limit((t-.7)/.3))
+    trailing.lift=Math.max(0,trailing.lift-dt*820,push?run*track.heel:0)
+    trailing.tilt=Math.max(0,trailing.tilt-dt*7,push?run*track.roll:0)
+    g.flight=run*sin(Math.PI*limit((t-.64)/.36))
     const fold=arc*(1+.36*cos(Math.PI*swingTime))
     const clearance=(23+power*48)*(.61+.39*effort)*(1-.58*tired)
-    leg.lift=fold*blend(clearance+26*pivot,151,run)+from.lift*(1-s)
+    const pickup=swing.settling?0:1
+    const walkLift=fold*(clearance+26*pivot)*pickup+from.lift*(1-s)
+    leg.lift=blend(walkLift,track?.lift??0,run)
     const roll=(.26*wave+.085*arc)*power*(.51+.49*effort)*(1-.58*tired)
-    leg.tilt=blend(roll,.35*wave,run)+from.tilt*(1-s)
+    leg.tilt=blend(roll*pickup+from.tilt*(1-s),track?.tilt??0,run)
     const phase=Math.PI*t
     shift=-leg.sign*sin(phase+.27)
     up=blend(sin(phase)**2,.5+.5*cos(2*phase+1.27),g.run)
-    exchange=-leg.sign*cos(phase)*power
+    exchange=-leg.sign*cos(phase+.46*run)*power
     if(t>=1){
       leg.lift=leg.tilt=0
       g.next=1-i;g.moving=null

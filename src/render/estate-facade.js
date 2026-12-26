@@ -1,31 +1,50 @@
 import * as T from '/three/three.module.js'
 import {ground,depth} from './estate-craft.js'
 import {timberForms,finishSurface} from './estate-surfaces.js'
+import {brickGable} from './estate-brickwork.js'
+import {slateRoof} from './estate-slate.js'
+import {wallIvy} from './estate-ivy.js'
+import {casement,dormer,ivory,green,sill,lintel} from './estate-casement.js'
 import {noise} from './garden-craft.js'
 
-const sides=[-1,1],ivory=0xe8dfc4,green=0x355646,brass=0xb48249
-const sill=73,lintel=195,peak=551,half=177,rise=104
+const sides=[-1,1],brass=0xb48249
+const peak=551,half=177,rise=104
 const windows=[[164,113,1],[peak,191,2],[950,134,1]]
 
-// Keep the stone wing, window recesses and both timber extensions on the
+// Keep the brick gable, window recesses and both timber extensions on the
 // same local axes. Only the caller decides when to cut this wall away.
 export function facade(a){
   const root=ground(a.scene,150,938)
   root.name='FarmhouseFront'
   root.rotation.y=Math.atan2(209/depth,1086)
   const length=Math.hypot(1086,209/depth)
-  const {beam,piece,surfaces}=a,rng=noise(241),timber=timberForms(),painted=timberForms(true)
-  surfaces.clapboard=surfaces.wood.clone()
-  surfaces.clapboard.normalScale.setScalar(.76)
-  surfaces.clapboard.color.setRGB(1.62,1.38,1.21)
+  const {beam,piece,surfaces}=a,rng=noise(241),painted=timberForms(true)
+  surfaces.clapboard=finishSurface('paint')
+  surfaces.clapboard.normalScale.setScalar(.34)
+  surfaces.clapboard.roughness=.78
+  // Opaque paint with the grain showing through, including on the return.
+  surfaces.clapboard.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec3 wood=texture2D(map,vMapUv).rgb;
+      diffuseColor.rgb*=mix(min(wood,vec3(.22,.15,.11)),vec3(.151,.10,.071),.53);
+    `)
+  }
   // The paint covers the brown albedo, but preserves scanned grain and wear.
   surfaces.enamel=finishSurface('paint')
-  surfaces.enamel.normalScale.setScalar(.32)
+  surfaces.enamel.normalScale.setScalar(.19)
+  surfaces.enamel.roughness=.71
+  surfaces.enamel.color.setRGB(1.22,1.19,1.12)
+  surfaces.enamel.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      float wornWood = dot(texture2D(map,vMapUv).rgb,vec3(.28,.61,.11));
+      diffuseColor.rgb *= .79+min(wornWood*2.5,.48);
+    `)
+  }
   surfaces.casement=surfaces.windowGlass.clone()
   surfaces.casement.setValues({name:'FarmhouseGlass',transparent:true,depthWrite:false,
-    opacity:.48,color:0xb4cadd,emissive:0xb66626})
+    opacity:.76,color:0x729aaa,emissive:0x435966,roughness:.13})
   surfaces.muslin=surfaces.linen.clone()
-  surfaces.muslin.setValues({color:0xffe3bc,emissive:0xb06029,emissiveMap:surfaces.linen.map})
+  surfaces.muslin.setValues({color:0xffe3bc,emissive:0x814420,emissiveMap:surfaces.linen.map})
   surfaces.fieldstone=surfaces.stone.clone()
   surfaces.fieldstone.normalScale.setScalar(.88)
   const blocks=Array.from({length:4},()=>{
@@ -45,10 +64,8 @@ export function facade(a){
     return g
   })
   const board=(color,x,y,z,w,h,d,rx=0,rz=0,kind='enamel')=>{
-    const shape=kind==='enamel'?painted:timber
-    piece(root,shape(w,h,d,Math.floor(rng()*7)),kind,color,x,y,z,w,h,d,rx,0,rz)
+    piece(root,painted(w,h,d,Math.floor(rng()*7)),kind,color,x,y,z,w,h,d,rx,0,rz)
   }
-  const oak=(...args)=>board(...args,0,'clapboard')
   const stone=(lo,hi,y,h,row,z)=>{
     const colors=[0xa49179,0x907d69,0x73685d,0x97866c,0x928371,0x7c7060]
     for(let u=lo;u<hi;){
@@ -66,16 +83,17 @@ export function facade(a){
     const masonry=cx===peak
     const span=(lo,hi,bottom,top)=>{
       beam(root,'matte',masonry?0x594c3e:0x39271d,(lo+hi)/2,(bottom+top)/2,4,hi-lo,top-bottom,14)
-      const rows=Math.round((top-bottom)/(masonry?17:14)),step=(top-bottom)/rows
+      if(masonry)return
+      const rows=Math.round((top-bottom)/14),step=(top-bottom)/rows
       for(let i=0;i<rows;i++){
         const y=bottom+(i+.5)*step
-        if(masonry)stone(lo,hi,y,step,i,13)
-        else for(let u=lo;u<hi;){
+        for(let u=lo;u<hi;){
           let width=126+rng()*156
           if(u+width>hi-58)width=hi-u
-          const color=new T.Color(0xe3b58f).multiplyScalar(.79+.24*rng())
-          oak(color,u+width/2,y,13,width-.37,step+.81,3.9,-.154)
-          beam(root,'matte',0x2a211f,u+width/2,y-step*.5,15.8,width-.5,1,.6)
+          const sheltered=1-.43*Math.exp((y-236)/26)-.29*Math.exp((32-y)/24)
+          const color=new T.Color(0x97a7a7).multiplyScalar(sheltered*(.91+.13*rng()))
+          board(color,u+width/2,y,13,width-.37,step+.81,3.9,-.154,0,'clapboard')
+          beam(root,'matte',0x44473e,u+width/2,y-step*.5,15.6,width-.5,.48,.45)
           u+=width
         }
       }
@@ -85,19 +103,76 @@ export function facade(a){
     span(cx-w/2,cx+w/2,32,sill)
     span(cx-w/2,cx+w/2,lintel,236)
   }
+  westReturn(a,root,painted,blocks)
   for(let row=0;row<3;row++)stone(0,length,row*18-13,18,row,25)
-  oak(0xf6d8aa,length/2,36,25,length,9,21,0)
+  brickGable(a,root,peak,half,rise,windows[1][1],sill,lintel)
+  board(0xdcd0b4,length/2,36,25,length,9,21)
   for(const x of [4,peak-half,peak+half,length-4]){
-    oak(0xb59572,x,134,18,12,204,11,0)
+    board(0xded5b9,x,134,18,12,204,11)
     for(const y of [47,116,200])beam(root,'iron',0x604634,x,y,24,2.3,2.3,1)
   }
   for(const [x,w,count] of windows){
-    casement(a,root,board,x,w,count)
-    if(count===1)flowerBox(a,root,board,x,w,rng)
+    casement(a,root,board,x,w,count,rng)
   }
   porchLight(a,root,length-66)
-  roof(a,root,board,stone,length,rng)
+  wallIvy(a,root,windows)
+  roof(a,root,board,length)
+  entryReturn(a,root,board)
+  dormer(a,root,board)
   return root
+}
+
+// Keep this casing with the exterior cutaway. The playable porch itself
+// stays visible and the left half of the threshold remains passable.
+function entryReturn(a,p,board){
+  const {beam}=a
+  const east=1544,west=1136,cx=1340
+  for(const end of [west,east]){
+    beam(p,'matte',0x676357,end,140,-275,14,306,694)
+    beam(p,'enamel',ivory,end,284,-276,20,15,708)
+    for(let j=0;j<21;j++){
+      const y=7+14*j
+      beam(p,'clapboard',0x8c9999,end+Math.sign(end-cx)*8,y,-275,4,14,693)
+    }
+  }
+  for(const [l,r] of [[west,1210],[1351,east]]){
+    const x=(l+r)/2,w=r-l
+    beam(p,'matte',0x49493c,x,140,68,w,316,14)
+    for(let j=0;j<19;j++)
+      board(0x89999b,x,40+14*j,76,w,14.7,4,-.16,0,'clapboard')
+    for(const y of [-10,6,22])beam(p,'stone',0x908171,x,y,76,w,16,16)
+    for(const u of [l,r])board(ivory,u,149,80,11,292,13)
+    board(0xcbb99d,x,33,81,w,9,14)
+  }
+  board(ivory,cx,292,75,421,12,22)
+  // Cut both ends of each course to the verge, including its visible top.
+  for(let i=0;i<8;i++){
+    const y=303+12*i
+    const width=2*(402-y-6.5)*226/107
+    board(0x798788,cx,y,75,width,12.5,5,-.14,0,'clapboard')
+  }
+  // An inset threshold joins the exposed deck to the entrance floor.
+  for(let i=0;i<9;i++)beam(p,'wood',0x77533b,1219+i*16,-5,27,15.8,9.6,129)
+}
+
+// Close the west end down to the stone plinth. Its far end runs into the
+// existing side wall of the parlour. It shares the front's cutaway switch.
+function westReturn({piece,beam},p,painted,blocks){
+  const yaw=-Math.PI/2
+  const length=345
+  beam(p,'matte',0x433f32,9,105,-length/2,14,252,length)
+  for(let i=0;i<15;i++){
+    const y=32+(i+.5)*13.6
+    const tint=new T.Color(0x92a1a3).multiplyScalar(1-.35*Math.exp((y-236)/38))
+    piece(p,painted(length,14,4,i),'clapboard',tint,1,y,-length/2,length,14.1,4,-.154,yaw)
+    beam(p,'matte',0x505653,-1.45,y-6.6,-length/2,.6,.62,length)
+  }
+  for(let j=0;j<3;j++)for(let i=0;i<9;i++){
+    const z=(i+.5)*length/9
+    piece(p,blocks[(i+j)%4],'fieldstone',0x837565,1,j*18-13,-z,length/9-.4,18,10,0,yaw)
+  }
+  for(const y of [36,220])beam(p,'enamel',ivory,-5,y,-length/2,17,10,length+22)
+  for(const z of [3,175,length-8])beam(p,'enamel',ivory,-4,131,-z,7,196,15)
 }
 
 function porchLight(a,p,x){
@@ -119,136 +194,21 @@ function porchLight(a,p,x){
   glow(p,x,133,58,64,0xffca71,.85)
 }
 
-function casement(a,p,board,x,width,count){
-  const {beam,rod,piece,glow}=a
-  const h=lintel-sill,mid=(sill+lintel)/2
-  for(const s of sides){
-    const edge=x+s*width/2
-    board(ivory,edge,mid,10,8,h+8,28)
-    board(0xf7efd6,edge+s*4,mid,24,3,h+12,3)
-    board(ivory,x,mid+s*h/2,13,width+19,8,25)
-    board(0xf7efd6,x,mid+s*(h/2+5),17,width+26,3,27)
-    // Paired working shutters with louvres, centre rail and strap hinges.
-    const w=count===2?44:width*.39,cx=edge+s*(14+w/2)
-    for(const t of sides)board(green,cx+t*(w-5)/2,mid,24,5,h,5)
-    for(const y of [sill+3,mid,lintel-3])board(0x2d4b3c,cx,y,24,w-8,6,5)
-    for(let i=0;i<2;i++)for(let j=0;j<10;j++){
-      board(j%3?green:0x426750,cx,sill+8+i*h/2+j*5,23.5,w-9,5.6,2.5,-.49)
-    }
-    for(const y of [sill+10,lintel-10]){
-      const pin=edge+s*10
-      rod(p,'iron',0x302c27,[pin,y-5,26],[pin,y+5,26],3)
-      beam(p,'iron',0x36352c,pin+s*8,y,27,17,3,2)
-      for(const k of [5,14])rod(p,'iron',brass,[pin+s*k,y,28],[pin+s*k,y,29],1.5)
-    }
-  }
-  const bay=width/count
-  if(count===2)board(ivory,x,mid,12,8,h,22)
-  for(let i=0;i<count;i++){
-    const cx=x-width/2+bay*(i+.5)
-    beam(p,'casement',0xffffff,cx,mid,6,bay-6,h-6,1)
-    for(let n=1;n<=2;n++)board(ivory,cx+(n/3-.5)*bay,mid,11,2.7,h-6,5)
-    for(let n=1;n<=3;n++)board(ivory,cx,sill+n*h/4,12,bay-7,n===2?5.5:2.7,6)
-  }
-  // Drawn-back linen has folded edges. The centre stays clear to the room.
-  const linen=new T.PlaneGeometry(1,1,36,14)
-  const pos=linen.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)+.5,t=pos.getY(i)+.5
-    const fold=Math.cos(u*Math.PI*8)
-    pos.setXYZ(i,u*(27+17*t*t+8*Math.cos(5*t)),h*t+fold*(1-t)*2,fold*(1.6+2*t))
-  }
-  linen.computeVertexNormals()
-  for(const s of sides){
-    piece(p,linen,'muslin',0xffddac,x-s*(width/2-1),sill,.8,1,1,1,0,s<0?Math.PI:0)
-  }
-  if(count===2){
-    const left=x-bay/2
-    rod(p,'iron',brass,[left,sill,-8],[left,sill+30,-8],4)
-    piece(p,new T.CylinderGeometry(10,16,17,16),'bulb',0xffda96,left,sill+26,-8,1,1,1)
-    glow(p,left,sill+25,17,141,0xff9d3f,.47)
-  }
-  glow(p,x,mid,19,width*1.9,0xffa65c,.18)
-}
-
-function flowerBox(a,p,board,x,w,rng){
-  const {beam,rod,piece}=a
-  for(const k of sides){
-    beam(p,'iron',0x332e27,x+k*w*.37,52,35,5,4,36)
-    rod(p,'iron',0x473e32,[x+k*w*.37,40,22],[x+k*w*.37,51,45],3)
-    board(green,x+k*w/2,62,39,4,18,26)
-  }
-  board(green,x,62,51,w,18,4)
-  board(0x536c4b,x,71,52,w+6,3,6)
-  beam(p,'earth',0x62412c,x,67,39,w-4,4,21)
-  const leaf=new T.SphereGeometry(1,6,4),bloom=new T.IcosahedronGeometry(1,0)
-  for(let i=0;i<17;i++){
-    const u=x+(i/16-.5)*(w-8),z=32+13*rng(),y=72+11*rng()
-    rod(p,'foliage',0x4b622b,[u,66,z],[u,y+6,z],1.4)
-    for(let j=0;j<9;j++){
-      const r=j*2.4+u,dy=j%3===0?-3:3
-      piece(p,leaf,'foliage',[0x62803c,0x344b29,0x839847][j%3],
-        u+Math.sin(r)*6,y-5+dy,z+Math.cos(r)*6,4,1.45,9,rng()-.58,r)
-    }
-    if(i%4===1)continue
-    const color=[0xdf5635,0xf5c286,0xf5b473,0xc63832][i%4]
-    for(let j=0;j<8;j++){
-      const r=2.4*j
-      piece(p,bloom,'foliage',color,u+Math.sin(r)*4,y+5+rng()*4,z+Math.cos(r)*4,3,2.6,3,r,0,r)
-    }
-  }
-}
-
-function roof(a,p,board,stone,length,rng){
+function roof(a,p,board,length){
   const {beam,piece,rod}=a
   const slope=rise/half,angle=Math.atan(slope)
-  // A stone cross gable sits over the twin parlour sash.
-  for(let i=0;i<7;i++){
-    const span=half*(1-(i+.43)/7)
-    stone(peak-span,peak+span,236+(i+.5)*rise/7,rise/7,i,13)
-  }
+  slateRoof(a,p,length,peak)
   // Round attic vent with a dark opening, timber slats and a drip ring.
   beam(p,'matte',0x382b22,peak,252,7,61,62,4)
   piece(p,new T.CircleGeometry(24,32),'matte',0x241b15,peak,252,22,1,1,1)
   piece(p,new T.TorusGeometry(24,3,8,32),'enamel',ivory,peak,252,24,1,1,1)
   for(let y=-18;y<=18;y+=6)board(green,peak,252+y,24,2*Math.sqrt(22*22-y*y),4,3,-.5)
-  a.surfaces.weatheredTiles=a.surfaces.tiles.clone()
-  a.surfaces.weatheredTiles.color.set(0x93b3ca)
-  a.surfaces.weatheredTiles.normalScale.setScalar(.26)
-  a.surfaces.weatheredTiles.roughness=.88
-  const tiles=Array.from({length:7},()=>{
-    const tile=new T.BoxGeometry(1,1,1)
-    const uv=tile.attributes.uv,u=rng(),v=rng()
-    for(let i=0;i<uv.count;i++)uv.setXY(i,u+uv.getX(i)/15,v+uv.getY(i)/13)
-    return tile
-  })
-  // Stagger the exposed ends of the slates, including the gable returns.
-  function courses(x,y,z,width,rows,rx,ry){
-    const q=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,0,'YXZ'))
-    const at=(u,v,w)=>new T.Vector3(u,v,w).applyQuaternion(q).add(new T.Vector3(x,y,z))
-    const run=rows*17
-    beam(p,'wood',0x604635,...at(0,-3,run/2),width,6,run,rx,ry)
-    for(let i=0;i<rows;i++){
-      for(let u=-width/2;u<width/2;){
-        let span=u===-width/2&&i%2?8:16+rng()*3
-        if(u+span>width/2-5)span=width/2-u
-        const moss=Math.sin(u*.046+i*.6)*.19+Math.sin(u*.07-i*.37)*.17
-        const c=rng()<moss+.15?0xa3a873:0xd8dbe1
-        const tint=new T.Color(c).multiplyScalar(.54+.48*rng())
-        piece(p,tiles[Math.floor(rng()*tiles.length)],'weatheredTiles',tint,
-          ...at(u+span/2,1.4+rng()*.36,8.5+i*17),span-.34,2.9,18.6,rx-.045,ry)
-        u+=span
-      }
-    }
-  }
   const metal=0x485048
   for(const s of sides){
     const end=s<0?0:length,inner=peak+s*half
     const w=Math.abs(end-inner)+29,mid=(end+inner)/2
-    courses(mid,269,-75,w,8,.31,0)
-    courses(peak,343,-7,139,13,angle,s*Math.PI/2)
     board(ivory,mid,222,52,w,11,8)
-    board(ivory,peak+s*95,280,61,225,12,9,0,-s*angle)
+    board(ivory,peak+s*95,280,62,225,12,10,0,-s*angle)
     board(0x938569,peak+s*95,274,57,224,4,6,0,-s*angle)
     const x=end-s*21
     rod(p,'iron',metal,[mid-w/2,220,58],[mid+w/2,220,58],8)
@@ -265,5 +225,4 @@ function roof(a,p,board,stone,length,rng){
       beam(p,'iron',metal,x,y,23,4,4,10)
     }
   }
-  rod(p,'iron',metal,[peak,346,-76],[peak,346,65],8)
 }

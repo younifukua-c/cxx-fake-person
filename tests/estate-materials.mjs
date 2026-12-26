@@ -38,13 +38,14 @@ function inspect(scene,nodes){
   window.takeInventory=false
 }
 
-export async function instrumentMaterials(page){
+export async function instrumentMaterials(page,onFrame){
   await page.route('**/src/render/estate-view.js*',async route=>{
     const res=await route.fetch()
     const marker='const masked=[]'
     const script=await res.text()
     assert.ok(script.includes(marker))
     await route.fulfill({response:res,body:script.replace(marker,()=>`
+      ${onFrame?';('+onFrame+')(renderer,world.scene,camera,frame,darkness);':''}
       if(window.takeInventory)(${inspect})(world.scene,nodes)
       ${marker}`)})
   })

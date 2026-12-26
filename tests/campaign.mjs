@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome
 const p=await browser.newPage({viewport:{width:1440,height:810}})
 await storyRisk(p)
 const errors=[]
-p.setDefaultTimeout(20000)
+p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||20000))
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
 p.on('response',r=>{if(r.status()>=400||r.url().includes('/voice/'))errors.push(r.url())})
 const act=id=>p.locator('[data-do="'+id+'"]:visible').first().click()

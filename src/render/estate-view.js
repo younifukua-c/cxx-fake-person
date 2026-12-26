@@ -21,7 +21,8 @@ import {house} from './estate-house.js'
 import {facade} from './estate-facade.js'
 import {approachingEntry} from '../core/property-line.js'
 import {grove,kitchenGarden} from './estate-grove.js'
-import {noise} from './garden-craft.js'
+import {gardenWeather} from './estate-wind.js'
+import {roomSections} from './estate-section.js'
 import {estateLamps,rainFinish,forestMist} from './estate-weather.js'
 import {bankAngle} from './river-camera.js'
 import {batchFurniture,batchFittings} from './estate-batches.js'
@@ -121,7 +122,7 @@ function furnishings(scene,yard,interactive){
 
 // One draw for soft occlusion under furniture, shoes and loose cups.
 // The sun shadow is allowed to refresh less often than the moving feet.
-function floorContacts(scene,{bases,mugs}){
+function floorContacts(scene,{bases,mugs},weather){
   const capacity=bases.length+32
   const geometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   const opacity=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
@@ -177,7 +178,7 @@ function floorContacts(scene,{bases,mugs}){
     cache.set(node,soles)
     return soles
   }
-  function actor(node,zone){
+  function actor(node,zone,visibility=1){
     const {x,y,z}=node.position
     stamp(x,y+2.2,z,119,83,0,.34)
     for(const sole of shoes(node)){
@@ -186,12 +187,16 @@ function floorContacts(scene,{bases,mugs}){
       const yaw=Math.atan2(e[8],e[10])
       const width=sole.width*Math.hypot(e[0],e[1],e[2])
       const length=sole.length*Math.hypot(e[8],e[9],e[10])
+      let sx=0,sz=0,clearance=Infinity
       for(const local of [sole.heel,sole.ball]){
         point.copy(local).applyMatrix4(m)
         const h=grade(point.x,point.z*depth-vertical*y,zone)
+        sx+=point.x;sz+=point.z
+        if(h===yardLevel)clearance=Math.min(clearance,point.y-h)
         const lift=T.MathUtils.smoothstep(point.y-h,0,Math.max(1,length*.57))
         stamp(point.x,h+2.2,point.z,width*(2.1+lift),length*(1.21+lift),yaw,.78*(1-lift))
       }
+      if(zone==='yard'&&visibility>=.42)weather.sole(sole.boot,sx*.5,sz*.5,clearance,yaw,width,length)
     }
   }
   function start(){
@@ -212,43 +217,6 @@ function floorContacts(scene,{bases,mugs}){
   return {start,actor}
 }
 
-// Distant mist is evaluated in camera depth. Rain occupies open ground only.
-function rain(scene,yard){
-  const rng=noise(501)
-  const buffer=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(13500*6),3)
-  for(let i=0;i<pos.count;i+=2){
-    const x=rng()*(5380+valleyOffset)-932,h=rng()*830,z=rng()*3950-160
-    pos.setXYZ(i,x,h,z)
-    pos.setXYZ(i+1,x,h,z)
-  }
-  buffer.setAttribute('position',pos)
-  const rays=new T.LineSegments(buffer,new T.LineBasicMaterial({color:0xb4d6e8,opacity:.21,transparent:true,depthWrite:false}))
-  // Keep the seeded positions resident. Both ends of a streak must wrap
-  // together and both must disappear when projected over the cutaway.
-  const fall={value:0},centre={value:new T.Vector2()}
-  rays.material.onBeforeCompile=shader=>{
-    shader.uniforms.fall=fall
-    shader.uniforms.rainCentre=centre
-    shader.vertexShader='uniform float fall;uniform vec2 rainCentre;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      float h=mod(position.y-fall,830.);
-      vec2 period=vec2(${5380+valleyOffset}.,4600.);
-      vec2 floorXZ=position.xz+period*round((rainCentre-position.xz)/period);
-      float u=floorXZ.x+h*.085;
-      float py=floorXZ.y*${depth}-h*${vertical};
-      float endPoint=float(gl_VertexID%2);
-      vec3 transformed=vec3(u-1.5*endPoint,h-18.*endPoint,floorXZ.y);
-      if((u> -1080.&&u<614.&&py<535.&&py>-535.)||(u>1100.&&u<1560.&&floorXZ.y>0.&&floorXZ.y<1020.))
-        transformed=vec3(0.);
-    `)
-  }
-  rays.frustumCulled=false;yard.add(rays)
-  scene.fog=new T.Fog(0x92b5bd,4020,5880)
-  return (t,x,y)=>{
-    fall.value=t*760%830
-    centre.value.set(x,y/depth+710)
-  }
-}
-
 export function createEstate(interactive=false){
   const scene=new T.Scene()
   scene.background=new T.Color(0x526d77)
@@ -260,9 +228,9 @@ export function createEstate(interactive=false){
   const leaf=grove(a,yard),grow=kitchenGarden(a,yard,leaf)
   const furniture=furnishings(scene,yard,interactive)
   a.flush()
+  const section=interactive?roomSections(a):null
   const lamps=interactive?estateLamps(a):null
-  const reflect=rainFinish(a,lamps?.lights)
-  const weather=rain(scene,yard)
+  scene.fog=new T.Fog(0x92b5bd,4020,5880)
   const sky=new T.HemisphereLight(0xafd4f6,0x995938,1.08)
   const key=new T.DirectionalLight(0xb4dbff,1.7)
   key.position.set(410,2300,530);key.target.position.set(1390,0,1700)
@@ -283,24 +251,30 @@ export function createEstate(interactive=false){
   scene.add(sky,key,key.target,amber)
   if(interactive)batchFittings(scene)
   const landscape=interactive?countryView(a,yard):null
+  const weather=interactive?gardenWeather(a,yard):null
+  const reflect=rainFinish(a,lamps?.lights,weather?.wet)
   const halo=new T.Mesh(new T.RingGeometry(45,46.5,72),new T.MeshBasicMaterial({
     color:0xffda90,transparent:true,opacity:.82,depthWrite:false,side:T.DoubleSide}))
   halo.rotation.x=-Math.PI/2
   scene.add(halo)
-  const contacts=interactive?floorContacts(scene,furniture):null
+  const contacts=interactive?floorContacts(scene,furniture,weather):null
   let shadowInterval=.1
   function step(t,people,props,darkness,right=Infinity,scale=0,cx=1348,cy=758){
     sky.intensity=interactive?1.27-darkness*.43:1.45-darkness*.69
     key.intensity=interactive?2.55-darkness*1.37:2.3-darkness*1.24
     if(interactive)amber.intensity=.51-darkness*.15
     landscape?.(cx-yardOrigin[0],cy-yardOrigin[1],scale)
-    hearth(t,!!props.heat?.cooking);weather(t,cx-yardOrigin[0],cy-yardOrigin[1]);haze(t)
     if(!interactive)reflect()
     const hero=people.find(p=>p.id==='zhou')
     // Bound the lag of the long cast shadow at a run. The close contact
     // pass still follows each sole every frame, including in the wide view.
     shadowInterval=scale>1.1&&hero?.walking&&hero.speed>140?1/20:.1
-    front.visible=!hero||hero.zone==='yard'&&(hero.y>485||hero.x>643)
+    const exterior=!hero||hero.zone==='yard'&&(hero.y>485||hero.x>643)
+    if(section?.(hero)||front.visible!==exterior)shadowTime=-Infinity
+    front.visible=exterior
+    hearth(t,!!props.heat?.cooking,exterior)
+    weather?.step(t,cx-yardOrigin[0],cy-yardOrigin[1],props.heat?.air?.rain??true,!exterior,darkness)
+    haze(t,weather?.wet.value)
     const nearRiver=right>yardOrigin[0]+valleyOffset
     farm(t,props.life,people.some(approachingEntry),hero,nearRiver,scale)
     grow(props.life.garden?.beds)
@@ -322,8 +296,9 @@ export function createEstate(interactive=false){
       o.scale.setScalar(actorScale(p))
       locate(o,x,y,altitude)
       scene.add(o)
-      contacts?.actor(o,p.zone)
+      contacts?.actor(o,p.zone,p.visibility)
     })
+    weather?.finish()
   }
   const sunOffset=v(-980,2300,-1170)
   const horizontal=v().crossVectors(key.shadow.camera.up,sunOffset).normalize()

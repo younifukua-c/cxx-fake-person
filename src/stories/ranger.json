@@ -657,11 +657,7 @@
     {
       "action": "idle",
       "location": "hearth",
-      "at": [
-        482,
-        525
-      ],
-      "face": -2.03,
+      "hearth": "visit",
       "seconds": 19
     }
   ]

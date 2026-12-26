@@ -251,7 +251,7 @@ export function courtyard(a,yard){
       flow(t);chop(t,progress,!!plan.chores?.split)
     }
     fish(t,hero,life,nearRiver)
-    privy(plan.using,hero?.zone==='hall'&&scale>1)
+    privy(plan.using,hero?.zone==='hall')
     animals(t);gate(t,open)
   }
 }

@@ -2,9 +2,9 @@ import * as T from '/three/three.module.js'
 import {buildInterior} from './interior-models.js'
 import {soupBowl,pantryTin} from './tableware.js'
 import {waterModels} from './water-models.js'
-import {depth,height} from '../core/gait.js'
-import {feet} from '../core/room.js'
+import {depth} from '../core/gait.js'
 import {vertical} from './actor-contacts.js'
+import {placeChair} from './dining-chair.js'
 import {furniture} from '../core/furniture.js'
 import {clipStructure} from './lodge-occlusion.js'
 import {vapor} from './kitchen-heat.js'
@@ -93,29 +93,7 @@ function studio(gl){
   }
 }
 
-// Make space at the side before the feet enter the seat. Once the diner
-// lowers, the pad follows the projected pelvis. The reverse motion leaves
-// the legs clear until the diner has walked back out of the chair.
-export function placeChair(part,seat,people){
-  const owner=people.find(p=>!p.absent&&(p.seatContact===seat||p.seatGoal===part.root.name))
-  if(owner)part.lastDiner=owner.id
-  const p=owner??people.find(person=>person.id===part.lastDiner&&!person.absent)
-  const [u,v]=seat.pad
-  const d=p?Math.hypot(p.x-seat.at[0],(p.y-seat.at[1])/depth):Infinity
-  const moving=1-T.MathUtils.smoothstep(d,42,106)
-  if(!moving){
-    if(!owner)part.lastDiner=null
-    part.at=[u,v+57.5*vertical]
-    return
-  }
-  const down=p.seatContact===seat?T.MathUtils.smoothstep(p.gait?.seat??0,.12,.78):0
-  const scale=height(p)/1100
-  const back=T.MathUtils.lerp(51,seat.setback*scale,down)
-  const x=seat.at[0]-Math.cos(seat.face)*back
-  const y=feet({x:seat.at[0],y:seat.at[1]})-Math.sin(seat.face)*depth*back-
-    T.MathUtils.lerp(57.5,(544-seat.drop)*scale,down)*vertical
-  part.at=[T.MathUtils.lerp(u,x,moving),T.MathUtils.lerp(v,y,moving)+57.5*vertical]
-}
+export {placeChair}
 
 function halo(c,x,y,r,color){
   c.save();c.translate(x,y)

@@ -1,0 +1,359 @@
+{
+  "standardId": "pineveil-daily-8k-v1",
+  "provider": "Poly Haven",
+  "license": "https://polyhaven.com/license",
+  "manifest": "visual-8k-sources.json",
+  "library": "Unreal/Content/Pineveil/Daily/Masters8K/",
+  "textureResolution": [
+    8192,
+    8192
+  ],
+  "bytes": 840376725,
+  "groups": {
+    "Floor": {
+      "scan": "old_planks_02",
+      "channels": {
+        "diff": {
+          "name": "old_planks_02_diff_8k.jpg",
+          "bytes": 18160570,
+          "sha256": "a22752a685e5d21fc77d6db709eb39d82fa812cd4ee788ac61c75cd84ac5349a",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 18171223,
+            "sha256": "00bdab72cc62a29ec8e4070098bf8ce19cf548752c5905b25fd3a46bdaf49412"
+          }
+        },
+        "nor_gl": {
+          "name": "old_planks_02_nor_gl_8k.jpg",
+          "bytes": 25910653,
+          "sha256": "0ff0e07dc892b7b9c899756f3adc3a83cdf627e28f2cdaaf28ee4c4a5dc34fc7",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 25921724,
+            "sha256": "c3192ba584b39d4af4c21a57e6f93e542a7dbe76b533851507a261a63a2b0162"
+          }
+        },
+        "rough": {
+          "name": "old_planks_02_rough_8k.jpg",
+          "bytes": 31587922,
+          "sha256": "c0e6abb50c3140e986d97a0cec748c94fbf0eeb8c8d6015709e025cf42d01ae4",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 31598767,
+            "sha256": "abbd2a5fb155ca3d2b03819e72854dcd14d1a3e30d1f4dd7620dc3b04e9c1a48"
+          }
+        }
+      }
+    },
+    "Wood": {
+      "scan": "weathered_brown_planks",
+      "channels": {
+        "diff": {
+          "name": "weathered_brown_planks_diff_8k.jpg",
+          "bytes": 13470695,
+          "sha256": "1a54aaf73609c7d8ceca067ac8bb9436c3ba14997960df2fc9a2a2c9422131d4",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 13481536,
+            "sha256": "d0b326924c31c714c044a3bf9d20815de27ff525de310c29b5ce5c5983525352"
+          }
+        },
+        "nor_gl": {
+          "name": "weathered_brown_planks_nor_gl_8k.jpg",
+          "bytes": 13888085,
+          "sha256": "e6e8025d456d5621ea94ab611b8b3571f04609961f22bd512e76722ac4b8b7b6",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 13899344,
+            "sha256": "176e29d59e0dd3710c2bd2e3876d56389b0abf9f743f4ce46364d339ae36528e"
+          }
+        },
+        "rough": {
+          "name": "weathered_brown_planks_rough_8k.jpg",
+          "bytes": 13618991,
+          "sha256": "4a88f153330af6ff987e26ef634de5acdb00b3538a31d51c1cc0b2659acd9a90",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 13630030,
+            "sha256": "62788b6c56a1466ecc37272ca304054be8f66db6bc283d0641a7df815c701216"
+          }
+        }
+      }
+    },
+    "Leather": {
+      "scan": "leather_white",
+      "channels": {
+        "diff": {
+          "name": "leather_white_diff_8k.jpg",
+          "bytes": 60285699,
+          "sha256": "24ec5e005582813bc9e70959f90b3c04f7aae71ca59b44d1945684845341c89c",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 60296351,
+            "sha256": "03f33d521dc1673c684bb5a0621b3b7e81dc5e0fc1b4d77e0be4ac8fd099d160"
+          }
+        },
+        "nor_gl": {
+          "name": "leather_white_nor_gl_8k.jpg",
+          "bytes": 34849166,
+          "sha256": "54246a1deb14406c1179bc5c69f01ba359c56f23aa164d0676abe7dcc001e927",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 34860236,
+            "sha256": "5aa238fe05d42d54648bc42d1f4fc262bae47f7f881eb1eb074f5c3ea9af82a8"
+          }
+        },
+        "rough": {
+          "name": "leather_white_rough_8k.jpg",
+          "bytes": 50618890,
+          "sha256": "ac65f7102bfe89783e7c48007127474ae45e2c9debeb69ab00dcb2fd440c66a5",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 50629734,
+            "sha256": "8b3dded7ae4a012d02ccfabc400d63c78d3faae283455c97f7c179eb71f95e9a"
+          }
+        }
+      }
+    },
+    "Stone": {
+      "scan": "rock_face_03",
+      "channels": {
+        "diff": {
+          "name": "rock_face_03_diff_8k.jpg",
+          "bytes": 59016905,
+          "sha256": "748f756bd996cf2006315a95ddbf540ba31e5e11009fb40d1de10a25367aaa7d",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 59027537,
+            "sha256": "841c854fa84908a20335a9cffd96d3e5cdd2addf9cde435552401fe7e3e1b5ce"
+          }
+        },
+        "nor_gl": {
+          "name": "rock_face_03_nor_gl_8k.jpg",
+          "bytes": 53754539,
+          "sha256": "2a33297604bef011a792217da6327c40c06ab7def651691c0740e0f3c8dbf354",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 53765589,
+            "sha256": "bb9009737ae36859b370de752f9bb3a1d6bf2b9fc10489e1fc42da3d881fc061"
+          }
+        },
+        "rough": {
+          "name": "rock_face_03_rough_8k.jpg",
+          "bytes": 40163192,
+          "sha256": "f6d253e4c99170752bc8e4c1a192b7fec532e9115ae30be51bdfcc09f2129bc2",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 40174016,
+            "sha256": "fc2bd799bd4bd68f6aa7d78c4363a34302435aa63a7139d96bdf44c4c989ef8e"
+          }
+        }
+      }
+    },
+    "Earth": {
+      "scan": "forest_floor",
+      "channels": {
+        "diff": {
+          "name": "forest_floor_diff_8k.jpg",
+          "bytes": 86950550,
+          "sha256": "fe558f292c8c4f4d40887064c777e09c25a6d564d84777a725f0e18f8b34cc10",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 86961182,
+            "sha256": "67d08f3afe0511d9e0382f50534ca4ee1dc3c56c2d427a51d56a29d66a350dec"
+          }
+        },
+        "nor_gl": {
+          "name": "forest_floor_nor_gl_8k.jpg",
+          "bytes": 57111275,
+          "sha256": "d9e04c67c955b5ea1caa75beb69a5d23b521e23b0e438a8d106b338a874a020d",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 57122325,
+            "sha256": "4fe7da99cbeafb50dc5d56f410525a977a5d79e22c6041bfd1ad40be2422c02e"
+          }
+        },
+        "rough": {
+          "name": "forest_floor_rough_8k.jpg",
+          "bytes": 47348395,
+          "sha256": "a3ada31944874396eebf7bc5842c4d8d8c83cf9fc1c02a96123963755247cec5",
+          "receipt": "maps-1798273720581",
+          "package": {
+            "bytes": 47359225,
+            "sha256": "21596168739ef491a355d0ade4a21daa3bd055ecf6f31299b25f11b7bcb4b5af"
+          }
+        }
+      }
+    },
+    "Road": {
+      "scan": "cobblestone_floor_03",
+      "channels": {
+        "diff": {
+          "name": "cobblestone_floor_03_diff_8k.jpg",
+          "bytes": 23194520,
+          "sha256": "115fc64df9fb11608d7845117bebbcfc3ccdd0f10ae8a55df449a30fa6a38ea9",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 23205319,
+            "sha256": "61117453eff671cecc64cb26cbc8fbfc69848d45e376c5094b722a47b65fa444"
+          }
+        },
+        "nor_gl": {
+          "name": "cobblestone_floor_03_nor_gl_8k.jpg",
+          "bytes": 18612037,
+          "sha256": "7ec90e3fcc9baeb252d2f756e106956e5040a6698db615b47ce84df7eabf4463",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 18623254,
+            "sha256": "ecfa822151cfd1da5e2307f7d7741b6037e51aaf4cd6589705f80a64b4dfa8e1"
+          }
+        },
+        "rough": {
+          "name": "cobblestone_floor_03_rough_8k.jpg",
+          "bytes": 11440606,
+          "sha256": "defa1a3614decb5a27657dc9217ce53db76a271893ebd3abdd50f462dce5c3a1",
+          "receipt": "maps-1798274536912",
+          "package": {
+            "bytes": 11451597,
+            "sha256": "055b6d54df43fa64e86b423e4b685f37ef8eb09415b688c92b0982444bc3722b"
+          }
+        }
+      }
+    },
+    "Roof": {
+      "scan": "roof_tiles",
+      "channels": {
+        "diff": {
+          "name": "roof_tiles_diff_8k.jpg",
+          "bytes": 67733425,
+          "sha256": "af959397f2e9f178f00ba55a6f7d8feee5e7bf0f163558339d2dcaef865ddfaf",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 67744015,
+            "sha256": "d9610dab1ac0774446175ae048b8177443b8863df0e54d99c4b1122d1d21223f"
+          }
+        },
+        "nor_gl": {
+          "name": "roof_tiles_nor_gl_8k.jpg",
+          "bytes": 58011512,
+          "sha256": "3ba502500eadd3ac8868771ab779f1ead1e888d9a02d63bf02f7e10f93a9f886",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 58022520,
+            "sha256": "a959d2969debc9abe239323028acc946756984d233b539449c843feb25762ac0"
+          }
+        },
+        "rough": {
+          "name": "roof_tiles_rough_8k.jpg",
+          "bytes": 54649098,
+          "sha256": "ffd74a9c18b9a723644c0a69f1c88af5246b261ffb7529755b8391d5b4fb609e",
+          "receipt": "maps-1798272593094",
+          "package": {
+            "bytes": 54659880,
+            "sha256": "1cb5fb94ddd47b3f71b4e4220f537cbfb1cd208801d283dc514447b1f02c7c9e"
+          }
+        }
+      }
+    }
+  },
+  "finishes": {
+    "M_Earth_0": {
+      "bytes": 10421,
+      "sha256": "855dc37126ac26739b051769ff87218decbb8c89509071d9f339a9574a8b8b05"
+    },
+    "M_Road_1": {
+      "bytes": 10471,
+      "sha256": "5c1340168043bf9851ab8c9858002b385f71194aeab46718471e6319fcd0f180"
+    },
+    "M_Wood_11": {
+      "bytes": 12162,
+      "sha256": "ee3a69eabf3abefca82c18248c220cfb8ca508e4e41e57e9f3e74ec0843f4ed5"
+    },
+    "M_Wood_12": {
+      "bytes": 12162,
+      "sha256": "0609ab1ad310d3c5225680374c1dfe4e19a70a5dcd061ddc2143378f76fe35d4"
+    },
+    "M_Roof_14": {
+      "bytes": 12075,
+      "sha256": "c81496d990ddf4bd1fdbee5f5905ef299559a5bc5986e23ad53281242dca5ab5"
+    },
+    "M_Wood_15": {
+      "bytes": 12162,
+      "sha256": "8e256e995bf4ce7e857883fe4b1f960403bccc817c630f4c670f7fc2315bebaa"
+    },
+    "M_Wood_24": {
+      "bytes": 12163,
+      "sha256": "7d787780ab5648f7de6ca155e4faf38f69179a861187b6e96801c842fa0e050c"
+    },
+    "M_Wood_25": {
+      "bytes": 12163,
+      "sha256": "e555375af452055f093cf197f306cc4740328fcdd2878820c6eda953c61c064f"
+    },
+    "M_Wood_26": {
+      "bytes": 12162,
+      "sha256": "813f23805865663dd6cf87331a9c732e03b5f1fc09a9f141d86af5d672e111e5"
+    },
+    "M_Stone_134": {
+      "bytes": 12103,
+      "sha256": "b8319ae3b2ceb2502d4d738c56b330b17072b45d3b171ccb835059c60f6e764b"
+    },
+    "M_Stone_135": {
+      "bytes": 12103,
+      "sha256": "9e9a5b858ac007f39dc9ef26e199bec308d1fd0f8fc15d65f0d83f2ffe96044a"
+    },
+    "M_Wood_158": {
+      "bytes": 12166,
+      "sha256": "bdfaa701c0b06adaa47be71c5369c4cbc94f4f6c7b2e6c710265501b17bb4fdc"
+    },
+    "M_Floor_200": {
+      "bytes": 12108,
+      "sha256": "a597b323a15bc4fa746e45b6f4c4b4825f5dc85190c2a46af031e1fe93920106"
+    },
+    "M_Floor_201": {
+      "bytes": 12108,
+      "sha256": "619bc688df6855830a05af555ec9916ca0daccc3a3acef5befb5170eaeb99dd6"
+    },
+    "M_Floor_202": {
+      "bytes": 12107,
+      "sha256": "6916e4d31de424746155160c5a8b6220c5a0819b0627e71495b44cf772239009"
+    },
+    "M_Wood_301": {
+      "bytes": 12167,
+      "sha256": "8f4352bb7d519862f3ea43f1dec19e74945c26ffc0fe1d5336b32d2c88c6fa2e"
+    },
+    "M_Wood_302": {
+      "bytes": 12166,
+      "sha256": "fc0f123dd3658d89db4475d20b9e9f309f3970c7330f3fa7710ec2c2ac21d702"
+    },
+    "M_Wood_303": {
+      "bytes": 12166,
+      "sha256": "2ef1695422afc467afe29322b561eed52bd8b09ae1157804bb95bf85d57b1c8f"
+    },
+    "M_Wood_304": {
+      "bytes": 12167,
+      "sha256": "69dda36eb88bb6a834f66cac77d1f34cc4eaf4e32a79286f51f479f3a15ce9c5"
+    },
+    "M_Leather_317": {
+      "bytes": 12121,
+      "sha256": "61fa4238131604cd591933c6c9e29808a17aeeed5db7b19c03a495d26e94aed1"
+    },
+    "M_Leather_322": {
+      "bytes": 12122,
+      "sha256": "37dcbf7564be54ff12fb2d8afa73601d5fd73aa3af3a4101ce9139a0063420be"
+    },
+    "M_Leather_332": {
+      "bytes": 12122,
+      "sha256": "764d651ab0ed72369fd7ec6303861fea6bf3830eaca255de5e7025ce0d2defad"
+    }
+  },
+  "sky": {
+    "name": "dark_autumn_forest_8k.hdr",
+    "bytes": 115512927,
+    "sha256": "fc38451160775135c46f6658ef4395c0c1b82f04579dd0a9942bdcea470aa39d",
+    "resolution": [
+      8192,
+      4096
+    ],
+    "imported": false
+  }
+}

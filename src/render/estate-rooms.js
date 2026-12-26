@@ -3,7 +3,13 @@ import {depth,ground,group} from './estate-craft.js'
 import {noise,paint} from './garden-craft.js'
 import {linen,rug} from './estate-textiles.js'
 import {receptionWall} from './reception-wall.js'
+import {hearth} from '../core/hearth.js'
+import {stoneSurround} from './hearth-masonry.js'
+import {mantel} from './hearth-mantel.js'
+import {hearthFire} from './hearth-fire.js'
+import {ivyPot} from './hearth-ivy.js'
 import {finishSurface} from './estate-surfaces.js'
+import {finishedWood,floorFace} from './interior-wood.js'
 
 const walnut=0x704229,oak=0xb27947,honey=0xd89959,brass=0xdfa95a
 const sides=[-1,1]
@@ -35,13 +41,14 @@ function deck(a,name,outline,tiles=false){
     }
     return result
   }
-  function geometry(){
+  function geometry(timber=false){
     const xyz=[],uv=[],indices=[]
     function board(poly,y,bottom){
       if(poly.length<3||abs(T.ShapeUtils.area(poly))<.01)return
       if(!T.ShapeUtils.isClockWise(poly))poly.reverse()
       const start=xyz.length/3,offset=rng(),grain=rng()
-      for(const v of poly){
+      if(timber)y=floorFace(poly,y,grain,offset,xyz,uv,indices)
+      else for(const v of poly){
         xyz.push(v.x,y,v.y)
         uv.push(offset+v.y/175,grain+v.x/280)
       }
@@ -63,10 +70,10 @@ function deck(a,name,outline,tiles=false){
     }
     return {board,finish}
   }
-  const base=geometry(),rows=[geometry(),geometry(),geometry(),geometry()]
+  const base=geometry(),rows=Array.from({length:4},()=>geometry(!tiles))
   base.board(polygon,tiles?.55:-2,tiles?0:-27)
   base.finish('matte',tiles?0x6f6356:0x39231a)
-  const width=tiles?29:18,gap=tiles?.8:.4
+  const width=tiles?29:19.5,gap=tiles?.8:.16
   for(let z=box.min.y;z<box.max.y;z+=width){
     const strip=clip(clip(polygon,'y',z,1),'y',z+width-gap,-1)
     for(let x=box.min.x-(tiles?0:rng()*170);x<box.max.x;){
@@ -76,7 +83,7 @@ function deck(a,name,outline,tiles=false){
       x+=len
     }
   }
-  const colors=tiles?[0xd9d1b7,0x857e71,0xb1a891,0xd1c7aa]:[0xffc48c,0xf5b478,0xe4a876,0xffce99]
+  const colors=tiles?[0xd9d1b7,0x857e71,0xb1a891,0xd1c7aa]:[0xac805d,0xa57757,0x9d755a,0xb48967]
   rows.forEach((mesh,i)=>mesh.finish(tiles?'glaze':'oakFloor',colors[i]))
 }
 
@@ -361,83 +368,12 @@ function lamps(a,wall,store,office){
   }
 }
 
-function fireplace(a,p){
-  const {beam,rod,oval,piece}=a,rng=noise(238)
-  // Keep clear of the existing guard at x=393..489 and the armchair on the right.
-  const x=315
-  const bricks=[0xa45636,0x9c533a,0x854b34,0xac6545,0x814530]
-  beam(p,'matte',0x321c17,x,77,2,199,154,6)
-  for(let row=0;row<15;row++){
-    const y=5+row*10
-    for(let at=-99;at<99;){
-      const width=Math.min(99-at,row%2&&at===-99?11:22)
-      const inside=abs(at+width/2)<57&&y<92
-      const d=inside?9:30+rng()*3
-      beam(p,'stone',inside?0x523329:bricks[Math.floor(rng()*5)],x+at+width/2,y,d/2+4,width-.6,9.6,d)
-      at+=width
-    }
-  }
-  beam(p,'stone',0x775343,x,4,43,213,8,89)
-  for(const side of sides){
-    for(let i=0;i<6;i++)beam(p,'stone',0xa4795e,x+side*65,15+i*14,35,17,13.7,19)
-    beam(p,'wood',walnut,x+side*86,130,41,11,29,14)
-    rod(p,'wood',oak,[x+side*86,119,42],[x+side*86,145,61],8)
-  }
-  for(let i=-4;i<=4;i++)beam(p,'stone',i?0x996f58:0xc59c7d,x+i*16.3,101,35,16,i?17:24,21)
-  for(const [y,h,d] of [[143,9,50],[150,7,57],[156,6,65]])beam(p,'wood',y===150?oak:walnut,x,y,d/2,222,h,d)
-  for(let i=0;i<4;i++){
-    rod(p,'wood',0x4b2417,[x-47,13+i*3,27+i*5],[x+47,16+i*3,45-i*4],11)
-  }
-  const flame=new T.SphereGeometry(1,10,14)
-  const f=flame.attributes.position
-  for(let i=0;i<f.count;i++){
-    const v=(1+f.getY(i))/2
-    const taper=(1-v)*(1+.41*sin(v*10))
-    f.setXYZ(i,f.getX(i)*taper+v*sin(v*10)*.49,v,f.getZ(i)*taper+v*v*.29)
-  }
-  flame.computeVertexNormals()
-  // A bed of coals with independent plumes. Only the translucent plume
-  // tips fade, the fuel, sparks and glowing core survive a static export.
-  const plumes=[]
-  for(let lane=0;lane<4;lane++){
-    const fire=group(p,x,17,29+lane*4)
-    plumes.push(fire)
-    for(let i=0;i<11;i++){
-      const px=(rng()-.5)*91,h=24+rng()*43-abs(px)*.34
-      piece(fire,flame,'fireVeil',0xff691a,px,0,rng()*8,10,h,12,0,rng()*PI)
-      piece(fire,flame,'fireCore',0xffcd55,px,1,6+rng()*4,8,h*.75,9,0,rng()*PI)
-      if(i%3===0)piece(fire,flame,'bulb',0xff8c24,px,0,14,5,h*.36,6)
-      oval(p,'bulb',rng()>.4?0xdb3612:0xf28627,x+px,11+rng()*5,47+rng()*10,2+rng()*4,2,3)
-      oval(fire,'bulb',0xffc462,px,32+39*rng(),8,.5,1.5,.5)
-    }
-  }
-  for(let j=0;j<3;j++)
-    rod(p,'wood',0x44251a,[x-40,16+j*3,57],[x+37,19+j*6,53],7)
-  // Antlers on a scalloped trophy plaque.
-  oval(p,'wood',walnut,x,194,7,20,30,6)
-  oval(p,'wood',oak,x,195,14,12,20,10)
-  for(const s of sides){
-    let prev=[x+s*6,199,19]
-    for(let j=0;j<4;j++){
-      const q=[x+s*(15+j*10),205+6*j+j*j,29+j*2]
-      rod(p,'matte',0xc79660,prev,q,5-j*.96)
-      if(j!==3)rod(p,'matte',0xd5a36e,q,[q[0]-s*(5-j),q[1]+12+j*2,q[2]+3],2.9-j*.5)
-      prev=q
-    }
-    for(let j=0;j<3;j++){
-      const px=x+s*(69+9*j),h=[21,29,16][j]
-      rod(p,'matte',0xffd799,[px,159,35],[px,159+h,35],6)
-      oval(p,'bulb',0xffbc4c,px,163+h,35,1.6,4,1.6)
-    }
-  }
-  return t=>plumes.forEach((fire,j)=>{
-    fire.scale.y=.92+.13*sin((7+j)*t+j)+.13*sin(14*t+j*2)
-    fire.rotation.z=.062*sin(9*t+j)
-  })
+function fireplace(a,wall){
+  const frame=stoneSurround(a,wall)
+  const candles=mantel(a,frame),burn=hearthFire(a,frame)
+  return t=>{candles(t);burn(t)}
 }
 
-// A woven kilim. The border, knotted fringe and raised yarn motifs are
-// independent geometry, so the fibres take the light of the open fire.
 function windowGlass(){
   const sky=paint(128,(ctx,n)=>{
     const shade=ctx.createLinearGradient(0,0,n*.45,n)
@@ -451,13 +387,9 @@ function windowGlass(){
 
 export function modeledRooms(a){
   const {beam,surfaces}=a
-  surfaces.oakFloor=surfaces.wood.clone()
-  surfaces.oakFloor.roughness=.62
-  surfaces.oakFloor.color.multiplyScalar(1.52)
+  surfaces.oakFloor=finishedWood(0xffffff,1.97)
   surfaces.plaster=finishSurface('plaster')
   surfaces.linen=linen()
-  surfaces.fireVeil=new T.MeshBasicMaterial({blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.29})
-  surfaces.fireCore=new T.MeshBasicMaterial({blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.49})
   surfaces.drape=surfaces.linen.clone()
   surfaces.china=surfaces.glaze
   surfaces.cabinetGlass=new T.MeshPhongMaterial({transparent:true,opacity:.2,specular:0x8f908d,depthWrite:false})
@@ -481,7 +413,7 @@ export function modeledRooms(a){
   wall(a,'Landing',[1014,220,1170,366],111)
   wall(a,'Washroom',[1170,366,1420,328],170,null,true)
 
-  const fireplaceWall=wall(a,'Hearth room',[128,557,654,441],251,[101,65,202,130,true])
+  const fireplaceWall=wall(a,'Hearth room',hearth.wall,251,[101,65,202,130,true])
   const flames=fireplace(a,fireplaceWall)
   shelves(a,fireplaceWall,458,56,157,4)
   const {p:office,length:officeWidth}=span(a.scene,'Office',852,544,1171,484)
@@ -493,7 +425,7 @@ export function modeledRooms(a){
   door(a,outer,94,110,244)
   const store=wall(a,'Store shelves',[55,793,406,732],224)
   lamps(a,fireplaceWall,store,office)
-  foliage(a,fireplaceWall,456,157,19)
+  ivyPot(a,fireplaceWall,456,157,19)
   foliage(a,office,157,178,19)
   shelves(a,store,245,188,176,4,false)
   wall(a,'Store partition',[406,732,579,822],97)

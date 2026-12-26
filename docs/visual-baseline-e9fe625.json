@@ -1,0 +1,303 @@
+{
+  "stage": "before",
+  "captureSource": {
+    "commit": "e9fe6256dcc10702e3e152b5f14f9c0216beb12e",
+    "changes": ""
+  },
+  "location": "E:/temp/Pineveil/VisualSystem/e9fe625-reference/",
+  "chrome": "159.0.8154.113",
+  "cpu": "AMD Ryzen 9 7945HX with Radeon Graphics",
+  "gpu": "GPU ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "viewport": {
+    "width": 1600,
+    "height": 900
+  },
+  "entry": "/?campaign=0&new=1",
+  "comparisonReady": false,
+  "captures": {
+    "daily": {
+      "frame": {
+        "x": -701.3599999999999,
+        "y": -371.8900000000001,
+        "scale": 1.54
+      },
+      "projection": "OrthographicCamera",
+      "view": [
+        0.001842105263157895,
+        0,
+        0,
+        0,
+        0,
+        0.0032731137088204032,
+        0,
+        0,
+        0,
+        0,
+        -0.00018183471224656787,
+        0,
+        2.094231221187664e-16,
+        1.8002125398512219,
+        -1.0001818347122466,
+        1
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8888283081124847,
+        -0.4582403721824365,
+        0,
+        0,
+        0.4582403721824365,
+        0.8888283081124847,
+        0,
+        998.2857142857142,
+        2291.201860912183,
+        4437.608928694881,
+        1
+      ],
+      "darkness": 0.8194836925925928,
+      "size": [
+        1672,
+        941
+      ],
+      "toneMapping": 0,
+      "exposure": 1,
+      "output": "srgb",
+      "environment": false,
+      "environmentMaps": 0,
+      "shadowLights": 1
+    },
+    "wide": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "scale": 0.6201780415430267
+      },
+      "projection": "OrthographicCamera",
+      "view": [
+        0.000741839762611276,
+        0,
+        0,
+        0,
+        0,
+        0.0013181254868077081,
+        0,
+        0,
+        0,
+        0,
+        -0.00018183471224656787,
+        0,
+        0,
+        1,
+        -1.0001818347122466,
+        1
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8888283081124847,
+        -0.4582403721824365,
+        0,
+        0,
+        0.4582403721824365,
+        0.8888283081124847,
+        0,
+        1348,
+        2291.201860912183,
+        4444.141540562424,
+        1
+      ],
+      "darkness": 0.8197184976034879,
+      "size": [
+        1672,
+        941
+      ],
+      "toneMapping": 0,
+      "exposure": 1,
+      "output": "srgb",
+      "environment": false,
+      "environmentMaps": 0,
+      "shadowLights": 1
+    },
+    "hearth": {
+      "frame": {
+        "x": -908.9658778455816,
+        "y": -755.2164930801122,
+        "scale": 2.261099776325334
+      },
+      "projection": "OrthographicCamera",
+      "view": [
+        0.002704664804216907,
+        0,
+        0,
+        0,
+        0,
+        0.004805738100585195,
+        0,
+        0,
+        0,
+        0,
+        -0.00018183471224656787,
+        0,
+        0,
+        2.643155955321857,
+        -1.0001818347122466,
+        1
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8888283081124847,
+        -0.4582403721824365,
+        0,
+        0,
+        0.4582403721824365,
+        0.8888283081124847,
+        0,
+        771.7332495080972,
+        2291.201860912183,
+        4426.876880541674,
+        1
+      ],
+      "darkness": 0.8200706877995689,
+      "size": [
+        1672,
+        941
+      ],
+      "toneMapping": 0,
+      "exposure": 1,
+      "output": "srgb",
+      "environment": false,
+      "environmentMaps": 0,
+      "shadowLights": 1
+    },
+    "porch": {
+      "frame": {
+        "x": -1948.4152945959675,
+        "y": -947.1019044709152,
+        "scale": 1.8769560111586245
+      },
+      "projection": "OrthographicCamera",
+      "view": [
+        0.002245162692773474,
+        0,
+        0,
+        0,
+        0,
+        0.003989279513620881,
+        0,
+        0,
+        0,
+        0,
+        -0.00018183471224656787,
+        0,
+        2.5524544671196443e-16,
+        3.012968978684198,
+        -1.0001818347122466,
+        1
+      ],
+      "transform": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8888283081124847,
+        -0.4582403721824365,
+        0,
+        0,
+        0.4582403721824365,
+        0.8888283081124847,
+        0,
+        1483.4739216275923,
+        2291.201860912183,
+        4444.141540562424,
+        1
+      ],
+      "darkness": 0.8203709172113388,
+      "size": [
+        1672,
+        941
+      ],
+      "toneMapping": 0,
+      "exposure": 1,
+      "output": "srgb",
+      "environment": false,
+      "environmentMaps": 0,
+      "shadowLights": 1
+    }
+  },
+  "surface": {
+    "mounted": 731,
+    "textured": 546,
+    "baseNormalRough": 361,
+    "solidPerson": 108,
+    "byGroup": {
+      "textured": 546,
+      "vertex": 19,
+      "unlitOrTransparent": 33,
+      "solid": 133
+    },
+    "personAndProps": {
+      "vertex": 16,
+      "textured": 15,
+      "solid": 108
+    }
+  },
+  "observedPerformance": {
+    "daily": {
+      "frames": 180,
+      "over16_67": 180,
+      "over33_33": 111,
+      "fps": 23.1,
+      "median": 38.1,
+      "p95": 76.7,
+      "worst": 263.8,
+      "over70": 12,
+      "prep": 5.5,
+      "draw": 21.5,
+      "blit": 0.1,
+      "calls": 548,
+      "triangles": 1632502,
+      "width": 1672,
+      "height": 941
+    },
+    "wide": {
+      "frames": 180,
+      "over16_67": 180,
+      "over33_33": 180,
+      "fps": 8.5,
+      "median": 107.9,
+      "p95": 212.9,
+      "worst": 255.9,
+      "over70": 143,
+      "prep": 13.5,
+      "draw": 81.2,
+      "blit": 0.2,
+      "calls": 2145,
+      "triangles": 5896517,
+      "width": 1672,
+      "height": 941
+    }
+  },
+  "sha256": {
+    "daily.png": "b61310953c544370ede380300a14f3b38b8e39e024d63ed5d3f7c0d243064322",
+    "wide.png": "23626bc2bcd085dffc23336edc064bb3a8cdb40212fbb78f3f72043564ae3c00",
+    "hearth.png": "dcfdde9edf955c29759b9376f3fb115a2033020fe40da70971a3bea06922dc90",
+    "porch.png": "df666ca04da1532b7fa08431aa479c0205527f1803a7d8a2daff8b5bfa0e8c11",
+    "baseline.json": "ae9ca7541efe46383f91b7a628f66ebccee83e9e90b60887c5c554456d797f13",
+    "materials.json": "6cecbcda3df5d08f9cd74330f038a1238b21845ebf868baa5b32a2c9bef2dfd0",
+    "performance.log": "b6a8ef2a9df091445c7f09a3a5c9cb6a89091ba9cf7ee65fc150eb3708d03988",
+    "performance/daily.json": "8f7520788ea9ea218c2370eff0ea82cb14323fb72f03a5ce9f0339703685df79",
+    "performance/wide.json": "838606bb7cff18b60cc8ef911dfe86ae0897feb2c5d1bf7eb03005f26f92275f"
+  }
+}

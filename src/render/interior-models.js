@@ -3,6 +3,8 @@ import {joint,oval,seam,mesh} from './sculpt.js'
 import {appleForm,fruitSkin} from './estate-fruit.js'
 import {finish,block,turned,ring,drape,contact} from './interior-craft.js'
 import {upholstered} from './upholstery.js'
+import {armchairHide,armchairSeams} from './hearth-chair.js'
+import {diningChair} from './dining-chair.js'
 import {soupBowl,kettle,kitchenRack,pantryTin} from './tableware.js'
 
 const oak=finish('oak',0xaa6338),walnut=finish('oak',0x713d29),dark=finish('oak',0x482315)
@@ -133,30 +135,6 @@ function dining(parent){
   return {meal:place,steam:joint(bowl,0,28,0)}
 }
 
-function chair(parent,id,seat){
-  const base=joint(parent)
-  base.rotation.y=Math.PI/2-seat.face
-  base.scale.set(1.18,1,1.14)
-  block(base,cherry,0,53,0,42,5,42,2)
-  block(base,finish('hide',0x864224),0,56,0,38,3,39,1.4)
-  const back=joint(base)
-  for(const s of sides){
-    for(const q of sides){
-      contact(base,s*17,0,q*17,8,8)
-      turned(q<0?back:base,walnut,s*17,0,q*17,[[0,0],[2,0],[3,5],[2,9],[2.8,40],[3.2,47],[3.2,53]],12)
-    }
-    block(base,oak,s*17,21,0,3,3,35)
-    block(s<0?back:base,walnut,0,24,s*17,35,3,3)
-    block(back,oak,s*18,81,-20,4,58,4).rotation.x=-.09
-  }
-  block(back,cherry,0,51,-20,41,6,3,1)
-  for(let i=-2;i<=2;i++)block(back,walnut,i*6,80,-20,2.6,51,3).rotation.x=-.09
-  block(back,oak,0,107,-22,42,9,6,2.5)
-  block(back,cherry,0,101,-22,39,3,5)
-  for(const s of sides)oval(back,brass,17*s,107,-25,1,1,1)
-  return {chair:id,chairBack:Math.sin(seat.face)<-.5?back:null}
-}
-
 function stool(parent){
   const hide=finish('hide',0x7e3520)
   turned(parent,walnut,0,0,0,[[0,49],[23,49],[26,52],[26,55],[24,57],[0,57]])
@@ -209,7 +187,8 @@ function lounge(parent,sofa){
   const seat=joint(parent,sofa?0:5,0,sofa?-4:62)
   seat.rotation.y=sofa?Math.PI+.45:.36
   const span=sofa?254:117,backHeight=sofa?104:113
-  const hide=finish('hide',sofa?0x525339:0x9c4e2d),welt=finish('hide',sofa?0x332819:0x653222)
+  const hide=sofa?finish('hide',0x525339):armchairHide()
+  const welt=finish('hide',sofa?0x332819:0x542b18)
   block(seat,walnut,0,18,0,span+12,12,90,4)
   block(seat,hide,0,30,0,span+16,22,98,9)
   for(const s of sides)for(const q of sides){
@@ -238,7 +217,7 @@ function lounge(parent,sofa){
     }
     for(let i=0;i<5;i++)oval(arm,brass,s*9,31+i*6,51,1.2,1.2,1.2)
   }
-  if(!sofa)return
+  if(!sofa)return armchairSeams(seat,back,welt)
   // The rear panel is visible from the daily camera. Stitch each hide to
   // the frame and return the welt around the rolled upper edge.
   for(const sign of sides){
@@ -347,7 +326,7 @@ export function buildInterior(layout){
   add('dining',dining,{offset:9,slope:-.17})
   const {seats}=layout.dining
   for(const [id,seat] of Object.entries(seats)){
-    add('dining-'+id,p=>chair(p,id,seat),{anchor:'dining'})
+    add('dining-'+id,p=>diningChair(p,id,seat),{anchor:'dining'})
   }
   add('crate',crate,{at:[364,810],offset:6,slope:-.18})
   add('pot',root=>({cook:kettle(root)}),{at:[678,186],ground:false})

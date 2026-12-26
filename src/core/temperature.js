@@ -18,7 +18,7 @@ export function climate(s,minute=s.minute){
   const frost=s.weather?.id==='frost',rain=s.day===1||['leak','flood'].includes(s.weather?.id)
   const yard=base+range*sun-(frost?9:rain?3:0)
   const hall=18+.29*(yard-10)+(s.life?.fire||frost&&s.weather.prepared?4:0)
-  return {season,yard,hall,humidity:clamp(moisture+(rain?.1:0)-.055*sun),sun}
+  return {season,yard,hall,rain,humidity:clamp(moisture+(rain?.1:0)-.055*sun),sun}
 }
 export function setSeason(s,id){
   if(!Object.hasOwn(climates,id)||!s.life||climate(s).season===id)return false

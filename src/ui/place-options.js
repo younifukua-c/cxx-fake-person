@@ -1,0 +1,44 @@
+import {msg} from '../languages.js'
+import {seats} from '../core/furniture.js'
+
+// The menu is rebuilt on demand. Resolve the current seat, meal and tools
+// when the player opens a place, not once at the start of a game.
+export function placeOptions(id,l,hero,{meal,gatePending,work,water,heat}){
+  const action=(key,shape,label)=>({id:key,shape,label:msg(label)})
+  const use=(shape,label)=>action('use',shape,label)
+  if(seats[id])return [action('seat','chair',hero.seat===id?'place.stand':'place.sit')]
+  switch(id){
+    case 'ledger':return [use('book','ledger')]
+    case 'rates':return [use('list','heat.rates')]
+    case 'shed':case 'indoor':{
+      const busy=id==='shed'?l.plan.using:l.plan.indoor
+      return [{...use('toilet','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
+    }
+    case 'gate':
+      if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint')]
+      return work.options(id)
+    case 'pen':case 'barn':return work.options(id)
+    case 'cups':case 'well':return water.options(id)
+    case 'home':return [use('door','yard.home')]
+    case 'exit':return [action('yard','walk','place.yard')]
+    case 'drawer':return [use('drawer','place.search')]
+    case 'store':return [use('crate','place.store')]
+    case 'tv':return [use('screen','book.device.tv')]
+    case 'radio':return [use('radio','book.device.radio')]
+    case 'stove':return [use('stove',l.fire?'place.cool':'place.warm')]
+    case 'phone':return [use('call','place.phone'),action('directory','book','town.name')]
+    case 'map':{
+      const table=[use('map','yard.map'),...water.options(id)],ready=meal()
+      if(ready)table.unshift({...action('eat','bowl','heat.eat'),hint:msg('heat.'+ready.dish)})
+      return table
+    }
+    case 'kitchen':{
+      const kitchen=[action('kitchen','pot','place.meals'),...water.options(id),action('open-warehouse','crate','yard.warehouse')]
+      if(l.riverBucket)kitchen.unshift(...work.options('kitchen'))
+      const service=heat.serviceOptions()
+      if(service.length>1)kitchen.unshift({...action('serve','bowl','place.serve'),children:service})
+      else if(service.length)kitchen.unshift(service[0])
+      return kitchen
+    }
+  }
+}

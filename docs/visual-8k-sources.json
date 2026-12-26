@@ -1,0 +1,321 @@
+{
+  "scope": "local 记录初次取证的原件与 GLB 内嵌图片，不表示当前库存。official 记录可获取的原件。后续下载单独核验，未导入的资产不用于解释已确认的起居室画面。",
+  "verifiedAfterCapture": {
+    "path": "VisualSystem/Sources/8k/weathered_brown_planks_diff_8k.jpg",
+    "sizePx": [8192,8192],
+    "sha256": "1a54aaf73609c7d8ceca067ac8bb9436c3ba14997960df2fc9a2a2c9422131d4",
+    "inApprovedFrame": false
+  },
+  "local": {
+    "root": "E:/temp/Pineveil/",
+    "original_8k_found": false,
+    "jpg_square_side_px": {
+      "ManorLight/Sources/roof_tiles_{diff,nor_gl,rough}": [1024,2048,2048],
+      "ManorLight/Sources/old_planks_02_{diff,nor_gl,rough}": [2048,2048,2048],
+      "ManorLight/Sources/forest_floor_{diff,nor_gl,rough}": [1024,1024,1024],
+      "ManorLight/Sources/cobblestone_floor_03_{diff,nor_gl,rough}": [2048,2048,2048],
+      "MaterialMotion/Scans/weathered_brown_planks_{diff,nor_gl,rough}": [1024,1024,1024],
+      "MaterialMotion/Scans/leather_white_{diff,nor_gl,rough}": [1024,1024,1024],
+      "MaterialMotion/Scans/rock_face_03_{diff,nor_gl,rough}": [1024,1024,1024],
+      "VisualSystem/Sources/ArmChair_01/textures/Armchair_01_{diff,nor_gl,arm}": [2048,2048,2048]
+    },
+    "roof_note": "按 Unreal/Content/Python/daily_surfaces.py 的 ROOF_SOURCE 记录。另见缓存中部分 roof_tiles_diff_2k.jpg 的头为 2048²，但尾部缺 JPEG 结束标记，不能计为完整底色。",
+    "image_headers": {
+      "VisualSystem/Sources/dark_autumn_forest_1k.hdr": [1024,512],
+      "ManorLight/Unreal/Estate.glb": {
+        "2048x2048": 12,
+        "1254x1254": 2,
+        "1024x1024": 43,
+        "256x256": 5
+      },
+      "ManorLight/Unreal/Father.glb": {
+        "1774x887": 1,
+        "1254x1254": 1,
+        "256x256": 1,
+        "128x128": 1
+      },
+      "ManorLight/Preview/Exports/Table.glb": {
+        "1774x887": 1,
+        "1254x1254": 1,
+        "256x256": 1,
+        "128x128": 1
+      }
+    },
+    "project": "public/art 下检查 131 张，最长边 2048。public/art/inspect-dad.webp 为 1774×887。Unreal/Saved/SkinStudies 下 31 张均为 ranger 导出，最长边 2048，不作父亲贴图证据。",
+    "excluded_frame": {
+      "VisualSystem/web-reference-8k-a/daily.png": [7680,4320]
+    }
+  },
+  "official": {
+    "provider": "Poly Haven",
+    "license": "https://polyhaven.com/license",
+    "api": "https://polyhaven.com/our-api",
+    "metadata": "https://api.polyhaven.com/info/{id}",
+    "files": "https://api.polyhaven.com/files/{id}",
+    "basis": "从官方 info 取 max_resolution 与 dimensions（毫米四舍五入），从 files 取 8k 档及各文件 size。resolution_8k 按 8k 档与官方宽高比记录，不是下载验图结果。材质体积取通道.8k.jpg.size。三图为 Diffuse + nor_gl + Rough，以适配现有 UE 导入时翻转绿色通道的路径。大小均为文件字节数，不能推算显存。",
+    "daily_7_scans_3map_bytes": 840376725,
+    "textures": [
+      {
+        "id": "roof_tiles",
+        "files_8k": {
+          "Diffuse": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/roof_tiles/roof_tiles_diff_8k.jpg",
+            "md5": "3e1ccf9a1e746d5c33b30788cc6d931f",
+            "size": 67733425
+          },
+          "nor_gl": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/roof_tiles/roof_tiles_nor_gl_8k.jpg",
+            "md5": "a1c41885ba07073dbb82786e2df8466d",
+            "size": 58011512
+          },
+          "Rough": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/roof_tiles/roof_tiles_rough_8k.jpg",
+            "md5": "28a3e8819b636c7e2744eb445247d98c",
+            "size": 54649098
+          }
+        },
+        "max_resolution": [16384,16384],
+        "size_mm": [2000,2000],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 67733425,
+          "nor_dx": 53588501,
+          "nor_gl": 58011512,
+          "Rough": 54649098,
+          "Displacement": 12870117,
+          "AO": 31377336,
+          "arm": 67029438
+        },
+        "daily_3map_bytes": 180394035
+      },
+      {
+        "id": "old_planks_02",
+        "files_8k": {
+          "Diffuse": {
+            "size": 18160570,
+            "md5": "ae8b7bad69fdd013cd41252b3bec9bff",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/old_planks_02/old_planks_02_diff_8k.jpg"
+          },
+          "nor_gl": {
+            "size": 25910653,
+            "md5": "3f519f6a8708adf198d070dbd531ca4a",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/old_planks_02/old_planks_02_nor_gl_8k.jpg"
+          },
+          "Rough": {
+            "size": 31587922,
+            "md5": "b55d16cc25406ff7dee9116625dbf31b",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/old_planks_02/old_planks_02_rough_8k.jpg"
+          }
+        },
+        "max_resolution": [8192,8192],
+        "size_mm": [2000,2000],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 18160570,
+          "nor_dx": 24053899,
+          "nor_gl": 25910653,
+          "Rough": 31587922,
+          "Displacement": 3892239,
+          "AO": 19819694,
+          "arm": 14951310
+        },
+        "daily_3map_bytes": 75659145
+      },
+      {
+        "id": "forest_floor",
+        "files_8k": {
+          "Diffuse": {
+            "size": 86950550,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/forest_floor/forest_floor_diff_8k.jpg",
+            "md5": "d23892bc2361381d7f6c8e17cd6ccec6"
+          },
+          "nor_gl": {
+            "size": 57111275,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/forest_floor/forest_floor_nor_gl_8k.jpg",
+            "md5": "91afaa69d3dd42b4ed47d7e6a2dfffbd"
+          },
+          "Rough": {
+            "size": 47348395,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/forest_floor/forest_floor_rough_8k.jpg",
+            "md5": "574a79427003059ffdfd0b11f1f23603"
+          }
+        },
+        "max_resolution": [8192,8192],
+        "size_mm": [2140,2140],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 86950550,
+          "nor_dx": 57027550,
+          "nor_gl": 57111275,
+          "Rough": 47348395,
+          "Displacement": 15566447,
+          "AO": 34930292,
+          "arm": 58898256
+        },
+        "daily_3map_bytes": 191410220
+      },
+      {
+        "id": "cobblestone_floor_03",
+        "files_8k": {
+          "Diffuse": {
+            "size": 23194520,
+            "md5": "bfbe87fff731d4f663b0b342f383fc83",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/cobblestone_floor_03/cobblestone_floor_03_diff_8k.jpg"
+          },
+          "nor_gl": {
+            "size": 18612037,
+            "md5": "937349510214c7a6d5818c3e101046cb",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/cobblestone_floor_03/cobblestone_floor_03_nor_gl_8k.jpg"
+          },
+          "Rough": {
+            "size": 11440606,
+            "md5": "360496135865f6e0e21f45d905acf555",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/cobblestone_floor_03/cobblestone_floor_03_rough_8k.jpg"
+          }
+        },
+        "max_resolution": [8192,8192],
+        "size_mm": [2400,2400],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 23194520,
+          "nor_dx": 17319441,
+          "nor_gl": 18612037,
+          "Rough": 11440606,
+          "Displacement": 4427889,
+          "AO": 24381023,
+          "arm": 7541870
+        },
+        "daily_3map_bytes": 53247163
+      },
+      {
+        "id": "weathered_brown_planks",
+        "files_8k": {
+          "Diffuse": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/weathered_brown_planks/weathered_brown_planks_diff_8k.jpg",
+            "size": 13470695,
+            "md5": "d8b6307333002774c40582abd92b088c"
+          },
+          "nor_gl": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/weathered_brown_planks/weathered_brown_planks_nor_gl_8k.jpg",
+            "size": 13888085,
+            "md5": "5825e70aceeabeb21ae2f61ce11167e0"
+          },
+          "Rough": {
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/weathered_brown_planks/weathered_brown_planks_rough_8k.jpg",
+            "size": 13618991,
+            "md5": "db5ee0e964527cd9c170ac3f041457a6"
+          }
+        },
+        "max_resolution": [16384,16384],
+        "size_mm": [1800,1800],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 13470695,
+          "nor_dx": 13947862,
+          "nor_gl": 13888085,
+          "Rough": 13618991,
+          "Displacement": 3332076,
+          "AO": 8070470,
+          "arm": 12295461
+        },
+        "daily_3map_bytes": 40977771
+      },
+      {
+        "id": "leather_white",
+        "files_8k": {
+          "Diffuse": {
+            "size": 60285699,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/leather_white/leather_white_diff_8k.jpg",
+            "md5": "fa105bde014431f25782d9192d87d456"
+          },
+          "nor_gl": {
+            "size": 34849166,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/leather_white/leather_white_nor_gl_8k.jpg",
+            "md5": "ce566a8840a27235eac1cae50621bbe5"
+          },
+          "Rough": {
+            "size": 50618890,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/leather_white/leather_white_rough_8k.jpg",
+            "md5": "22b03cc66f0925810d78775eb15ebf63"
+          }
+        },
+        "max_resolution": [8192,8192],
+        "size_mm": [300,300],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 60285699,
+          "nor_dx": 35076746,
+          "nor_gl": 34849166,
+          "Rough": 50618890,
+          "Displacement": 20035345,
+          "AO": 38768013,
+          "arm": 63008479
+        },
+        "daily_3map_bytes": 145753755
+      },
+      {
+        "id": "rock_face_03",
+        "files_8k": {
+          "Diffuse": {
+            "size": 59016905,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/rock_face_03/rock_face_03_diff_8k.jpg",
+            "md5": "6dc00cd7ae46f963b7d861588f751b05"
+          },
+          "nor_gl": {
+            "size": 53754539,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/rock_face_03/rock_face_03_nor_gl_8k.jpg",
+            "md5": "0afa025f4a3add7084c1123640716db6"
+          },
+          "Rough": {
+            "size": 40163192,
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/rock_face_03/rock_face_03_rough_8k.jpg",
+            "md5": "18d2fd5a8b68f0b4db9ca854d2f53152"
+          }
+        },
+        "max_resolution": [16384,16384],
+        "size_mm": [2700,2700],
+        "resolution_8k": [8192,8192],
+        "jpg_8k_bytes": {
+          "Diffuse": 59016905,
+          "nor_dx": 53680469,
+          "nor_gl": 53754539,
+          "Rough": 40163192,
+          "Displacement": 6512716,
+          "AO": 34676720,
+          "arm": 48857932
+        },
+        "daily_3map_bytes": 152934636
+      }
+    ],
+    "environment": {
+      "id": "dark_autumn_forest",
+      "files_8k": {
+        "hdr": {
+          "size": 115512927,
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/dark_autumn_forest_8k.hdr",
+          "md5": "d8da5587fc6dfa9dbe9c80cdb24ba67e"
+        },
+        "exr": {
+          "size": 359059629,
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/8k/dark_autumn_forest_8k.exr",
+          "md5": "3cebe962900506d5c1d131f02730826f"
+        }
+      },
+      "max_resolution": [24576,12288],
+      "resolution_8k": [8192,4096],
+      "hdri_8k_bytes": {
+        "hdr": 115512927,
+        "exr": 359059629
+      }
+    },
+    "furniture": {
+      "id": "ArmChair_01",
+      "max_resolution": [4096,4096],
+      "size_mm": [848,766,1065],
+      "polycount": 5626,
+      "resolution_8k": null,
+      "bytes_8k": null,
+      "reason": "全部通道及模型仅有 4k、2k、1k，不能满足原生 8K 材质要求。"
+    }
+  }
+}

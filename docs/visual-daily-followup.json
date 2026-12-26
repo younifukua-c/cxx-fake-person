@@ -1,0 +1,2556 @@
+{
+  "run": "check-1798276489510",
+  "source": "E:/temp/Pineveil/VisualSystem/UE/check-1798276489510/Exports/",
+  "map": "/Game/Pineveil/Daily/Dusk",
+  "motionSha256": "9106952c0a25c597bae2e66e8741916238254fc3f5083f4b66f58f3799846d8f",
+  "light": {
+    "key": "Cloudbreak",
+    "keyLux": 1.25,
+    "shadowedFixtures": 17,
+    "environment": "/Game/Pineveil/Daily/Sky/dark_autumn_forest_1k.dark_autumn_forest_1k"
+  },
+  "materialBindings": {
+    "actors": 16,
+    "slots": 56,
+    "materialIds": {
+      "PineFinish1": "cobblestone_floor_03",
+      "PineFinish301": "weathered_brown_planks",
+      "PineFinish302": "weathered_brown_planks",
+      "PineFinish303": "weathered_brown_planks",
+      "PineFinish304": "weathered_brown_planks",
+      "PineFinish332": "leather_white",
+      "PineFinish14": "roof_tiles",
+      "PineFinish11": "weathered_brown_planks",
+      "PineFinish158": "weathered_brown_planks",
+      "PineFinish0": "forest_floor",
+      "PineFinish322": "leather_white",
+      "PineFinish12": "weathered_brown_planks",
+      "PineFinish15": "weathered_brown_planks",
+      "PineFinish134": "rock_face_03",
+      "PineFinish135": "rock_face_03",
+      "PineFinish200": "old_planks_02",
+      "PineFinish201": "old_planks_02",
+      "PineFinish202": "old_planks_02",
+      "PineFinish24": "weathered_brown_planks",
+      "PineFinish25": "weathered_brown_planks",
+      "PineFinish26": "weathered_brown_planks",
+      "PineFinish317": "leather_white"
+    }
+  },
+  "gameplay": "single dad, no HUD, isolated household",
+  "viewport": [
+    7680,
+    4320
+  ],
+  "screen": {
+    "r.ScreenPercentage": 100,
+    "r.SecondaryScreenPercentage.GameViewport": 100,
+    "r.DynamicRes.OperationMode": 0
+  },
+  "profile": {
+    "r.ScreenPercentage": 100,
+    "r.SecondaryScreenPercentage.GameViewport": 100,
+    "r.DynamicRes.OperationMode": 0,
+    "r.Shadow.Virtual.Enable": 1,
+    "r.TSR.History.ScreenPercentage": 100,
+    "r.AntiAliasingMethod": 2,
+    "r.DynamicGlobalIlluminationMethod": 1,
+    "r.ReflectionMethod": 1,
+    "r.Shadow.Virtual.MaxPhysicalPages": 4096,
+    "r.Lumen.ScreenProbeGather.DownsampleFactor": 32,
+    "r.Lumen.Reflections.DownsampleFactor": 2,
+    "r.TemporalAA.HistoryScreenPercentage": 100,
+    "r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor": 2,
+    "r.OneFrameThreadLag": 0,
+    "r.RDG.AsyncCompute": 0,
+    "r.TextureStreaming": 0
+  },
+  "runtime": {
+    "engine": "5.9.0-61469031+++UE5+Release-5.9",
+    "cpu": "AMD Ryzen 9 7945HX with Radeon Graphics",
+    "engineCores": 2,
+    "rhi": "D3D12 SM6",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "dedicatedMB": 7948,
+    "driver": "617.71",
+    "elapsedMs": 286780,
+    "initialFreeSystemMiB": 11729,
+    "minimumFreeSystemMiB": 4266
+  },
+  "warnings": {
+    "vsmReports": 0,
+    "largestReportedPageShortfall": 0,
+    "nonNaniteQueueReports": 1
+  },
+  "webError": 1.217344915049442,
+  "maxError": 2.1781104970199068,
+  "web": {
+    "source": "E:/temp/Pineveil/VisualSystem/web-reference-8k-a/",
+    "version": {
+      "commit": "e9fe6256dcc10702e3e152b5f14f9c0216beb12e",
+      "staged": "",
+      "files": {
+        "public/art/estate/oldbrick-arm.webp": "30ea64c39d92367fbcd7cc64ffdb17ed02dc1d13ce4353f443fa47ae7a26b3e0",
+        "public/art/estate/oldbrick-diff.webp": "c0e87d296bfb38de78742d9f805d8c48d7e9bf92c2156afef8d7a5c30dbc6d83",
+        "public/art/estate/oldbrick-disp.webp": "82e4ba1fab86d66ba1dd03b0765a9907d5c7f0bcc622504d9261bc0326fd7d76",
+        "public/art/estate/oldbrick-nor_gl.webp": "45be1d07f9b37d9715b8c1cf3aa6e304f31d7b6c8fb57cd42ba2b664de8fb42e",
+        "public/art/estate/veneer-diff.webp": "fe7a06b70e873ab49a0124b8904281b069e4c30750a3761ad9faedd005d1d0f6",
+        "public/art/estate/veneer-nor_gl.webp": "0011d3264ca38728519b28106052b3683e559fff39f7b859b9b59bd5e2c7082c",
+        "public/art/estate/veneer-rough.webp": "d9ef77757fecf9b322b9f6adbe95075fecbd07b4c8345f5408f48c2fec7cb896",
+        "src/core/run-cycle.js": "7b8f4095aaa86e3c3fbd51e3c3e8bb0c89429e258abe9088cac638dd91c4176f",
+        "src/render/dining-chair.js": "c928bb564ee7e845ded272ee23ccc12667787d391db575374033a13832a9f953",
+        "src/render/estate-brickwork.js": "8c2b361403d61054d0a7329a188d0c6a138226a6769fc222b802b80ef0066dee",
+        "src/render/estate-casement.js": "532a936bd0c8905c33a69365e3c6eb322d3c550926c84263e427d0561578b5de",
+        "src/render/estate-ivy.js": "d841d9e252ba97beeb537c9778103f576fe281dcecb414cc0b30700aaa5e5daf",
+        "src/render/estate-portico.js": "76e057cf75eb2a9e4b4d82e943e069a6a709e038e4267483ef4a96afc8f84959",
+        "src/render/estate-slate.js": "aa580ddfc997cae8b1830a55619e837697769594b758869a9df4d5d9e3ff84ee",
+        "src/render/interior-wood.js": "f905f4918fc3d3425965eef4917f7b9e7a1604f4368be32a18fac06a1642e45c",
+        "src/ui/game-start.js": "523b0734c32c0f9c733a3c4d26c8c2941a94947dd93ec6fa7850c1baee06350d",
+        "src/ui/life-status.js": "0f2129600dccdd1fefe1441bd37c9967a6704db8e0eeeccbfa8e94a79c14770f",
+        "src/ui/place-options.js": "6281891c7882709bc76f8dd1300cbca9e0c2a9a1e0406665672222fc3b783443",
+        "src/ui/play-commands.js": "c58bd15dcd5b1f8a5c550c8e0c153d10267ddec30367296739ce05d0331c4961",
+        "src/ui/resident-chat.js": "a532addcd4fc5030ccb8122217e893acf65bb1233544ab01c910c13fd237bfb3",
+        "src/ui/room-objects.js": "6537f7cb35b778ed68aa5907e6a817cd3704d18ab61b65bf34c9d71aebd5df08",
+        "src/ui/room-pointer.js": "50557d5bd79b5f79ad87724ccd26ddd3f7d0def37ee07f6c243a04c442eed703",
+        "src/ui/visit-overlay.js": "2068875b4966e45e14fd79a0eda09f5b26ad26d8f4ac68fcd9b651490582379d",
+        "src/ui/visit-panels.js": "ca822483e87733ef29bdb2f18e833450bc2975f769b86a0be367ac324bb89456",
+        "src/ui/visit-session.js": "e2a94b95bc0ea914dbd37362e5466d2a916766f98aeb8b42ea1ef0f4942e1bba",
+        "src/ui/visitor-dialogue.js": "021db62209877832d305e3136c134a64b4c39516ffea9b7039ff0b4db46e1c4e",
+        "tests/visual-reference-8k.mjs": "36c4c7df53a0fcb3a24264b4dc565637329a5aa63890896c5f3f7f3d4542b37c",
+        "src/core/gait.js": "204dcc03a3746f656592478302aa5840ba4a62467744ca61cc7b9e7a538f4c1f",
+        "src/render/actor-contacts.js": "fcbb03915a39c1a24c805cf2f25740466e7942b38806f2b52a4d3ab2a82a461a",
+        "src/render/actor-rig.js": "d78d4e0d5d42d1bfb963dd5d42128b2f7d858b52315f84fae0052b62f307c14e",
+        "src/render/estate-facade.js": "237d796b31c6dc4010451152251a4ef0ffb154e449c990c78f48e6ff1e63890e",
+        "src/render/estate-house.js": "8c6eebfdfaa2c6886f85b1141f2ce03fc8759cec4f1fbcebb976c66bb0da1d79",
+        "src/render/estate-rooms.js": "0895a2e39a3fdc9057bfb2c823b31f069839815ce892cae0fa100f2965299573",
+        "src/render/interior-models.js": "ae6d3583fb5ee9bda65d8e52cb293e7df5fa430d7b503a594c1378b1d40cf918",
+        "src/render/interior-pass.js": "0ab559bc652f57fba4edc7425b4ffa858db06e0c30075a004ba423e2ba27d4e6",
+        "src/ui/life.js": "228a84aaff9cd2222481d5f65840bbd7b98a4d153090d2878732e9cae13d9a6a",
+        "src/vigil.js": "2ab021c17b725f63f73c131ea756968292a64f7ea382eb512c4fde32cf839bb0"
+      }
+    },
+    "chrome": "159.0.8154.113",
+    "shots": {
+      "daily": {
+        "frame": {
+          "x": -701.3599999999999,
+          "y": -371.8900000000001,
+          "scale": 1.54
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.001842105263157895,
+          0,
+          0,
+          0,
+          0,
+          0.0032731137088204032,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          2.094231221187664e-16,
+          1.8002125398512219,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          998.2857142857142,
+          2291.201860912183,
+          4437.608928694881,
+          1
+        ],
+        "darkness": 0.819495204793029,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 0,
+          "hearth": 0,
+          "start": 0,
+          "cup": 0
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "1f7565272dad82761b787597a8a7f6f3229415d786727554a26d4dc45f0f1f36"
+      },
+      "wide": {
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "scale": 0.6201780415430267
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.000741839762611276,
+          0,
+          0,
+          0,
+          0,
+          0.0013181254868077081,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          0,
+          1,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          1348,
+          2291.201860912183,
+          4444.141540562424,
+          1
+        ],
+        "darkness": 0.8208596834422637,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 0,
+          "hearth": 0,
+          "start": 0,
+          "cup": 0
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "fa90585bc4bbbd2bfdb0236af4e5fd37628a21c6b6de5fa5732b558953cf788a"
+      },
+      "hearth": {
+        "frame": {
+          "x": -908.8403938115341,
+          "y": -754.9923289223937,
+          "scale": 2.261099776325334
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.0027046648042169065,
+          0,
+          0,
+          0,
+          0,
+          0.004805738100585195,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          -1.5374239434418692e-16,
+          2.643155955321857,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          771.6777526055007,
+          2291.201860912183,
+          4426.660532435901,
+          1
+        ],
+        "darkness": 0.8223819958605586,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 1.1795257019022753,
+          "hearth": 1.1795257019022753,
+          "start": 1.1795257019022753,
+          "cup": 1.1795257019022753
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "c79cdb5416655b844572ab44192db9f8eefe9b9d2f87b76ff7f01af6284c6abd"
+      },
+      "porch": {
+        "frame": {
+          "x": -1948.4008439939107,
+          "y": -946.8371319057724,
+          "scale": 1.8769560111586245
+        },
+        "projection": "OrthographicCamera",
+        "view": [
+          0.002245162692773474,
+          0,
+          0,
+          0,
+          0,
+          0.003989279513620881,
+          0,
+          0,
+          0,
+          0,
+          -0.00018183471224656787,
+          0,
+          2.5524544671196443e-16,
+          3.012406231468167,
+          -1.0001818347122466,
+          1
+        ],
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0.8888283081124847,
+          -0.4582403721824365,
+          0,
+          0,
+          0.4582403721824365,
+          0.8888283081124847,
+          0,
+          1483.4662226714256,
+          2291.201860912183,
+          4444.141540562424,
+          1
+        ],
+        "darkness": 0.8239639361655742,
+        "size": [
+          7680,
+          4320
+        ],
+        "canvas": [
+          7680,
+          4320
+        ],
+        "css": [
+          2.109375,
+          0.046875,
+          7675.765625,
+          4319.90625
+        ],
+        "drawingBuffer": [
+          7680,
+          4320
+        ],
+        "viewport": [
+          0,
+          0,
+          7680,
+          4320
+        ],
+        "lost": false,
+        "screen": true,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "maxRenderbuffer": 16384,
+        "maxTexture": 16384,
+        "landmarkErrorPx": {
+          "entry": 1.217344915049442,
+          "hearth": 1.217344915049442,
+          "start": 1.217344915049442,
+          "cup": 1.217344915049442
+        },
+        "png": [
+          7680,
+          4320
+        ],
+        "sha256": "fba8ade14f0233a420853ecff1d6fdd6b2b9f7ce9a3328df300137d9b9795804"
+      }
+    }
+  },
+  "comparison": "Matched projection only. WebGL working tree includes concurrent work. Scene, load, roster and timing sources differ.",
+  "standardId": "pineveil-daily-8k-v1",
+  "preset": "resident",
+  "approvedReference": {
+    "scope": "daily-interior-visual-direction",
+    "source": "check-1798269183370/Exports/daily.png",
+    "map": "/Game/Pineveil/Daily/Dusk",
+    "attachment": "docs/visual-reference/daily-8k.png",
+    "attachmentSha256": "7a9e2390bba9dacc4274dc7d02a4891354618183c8a709927c1092a44b511978",
+    "runtimePngSha256": "bf0d08f14a6200a71bc4dd88522aea3401e3ef838ad18023d69065fb00509e84",
+    "rgb24Sha256": "eff62bbc9941ac95ce6f99d17aa3f65e4e6d8ef47286ead4c547c3f2fca1e35a"
+  },
+  "visualApproval": false,
+  "sha256": {
+    "startup.png": "96e076f674effd9b61b5587234fd52bb3364eaa6e2149b68479ac9d3580ab9c8",
+    "daily.png": "8b1636f60275ab5458371b52ba5904e6de3365db9515a2466173340f65c99cd1",
+    "wide.png": "0c4c2d7ad2ae7b96f50de42e07eae79c863d7f5c71cf9bb63218f372258f108c",
+    "porch.png": "e8a1920323bc37f9e414f0f1c78f6ebb291e3a22f87e0603cd81f7eac73f734f",
+    "hearth.png": "500e7d66ab7fc07253bfc4c2a7cfc4d4a03ada2fdf34b32f3983fa1e039ab0d8",
+    "approach.png": "2875b11c9991d5d9ad1177a34481a9ddea8a2222218e257d025a4d2df8d21daf",
+    "drink.png": "471583316ce3458fec028473cafe8184293b4c6def2d1c696ab1efe379da2f61",
+    "rest.png": "ecae379a194148832b86e8dce5c50b116fa1225c42c53d4e2f233274571dd5a1",
+    "steps.png": "640899c6d92b73cb62a9b6cb8540d65c8eff9e30aacd685131c512ab6e1ba56c",
+    "well.png": "ae2b34b482eca565c48cb032eaffd385e21de2b45c1f823b000d4f3726181240",
+    "gate.png": "1b889195ac1d4f49a80a934b38d3e4a5b5f11c5c29b2922d7a45592f9da7bb65",
+    "yard.png": "d845c7344dac6c4e3a280b09e1a878a4f79a8b4f6c60c30f441f73e12f3dab69",
+    "hall.png": "780b681d3d42399d19636f3cfaa0cbf408854fac0aed71747465efd0435566a2"
+  },
+  "camera": {
+    "daily": {
+      "eye": [
+        798.6285714285715,
+        4510.281893812176,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        1.0041997863804586,
+        0.4768812640854215,
+        1.0559924948524306,
+        0.24499010930625578
+      ],
+      "center": [
+        998.2857142857143,
+        547.0064935064935
+      ],
+      "scale": 1.54
+    },
+    "wide": {
+      "eye": [
+        1078.4,
+        4879.776385156719,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        0.7246947107930765,
+        0.12837013713887807,
+        0.1048325037262585,
+        0.41897058537028603
+      ],
+      "center": [
+        1348,
+        758.6531100478469
+      ],
+      "scale": 0.6201780415430267
+    },
+    "porch": {
+      "eye": [
+        1186.7791373020739,
+        4873.86392583042,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        2.1781104970199068,
+        0.37299846518992313,
+        0.3327793412137221,
+        1.252685969085926
+      ],
+      "center": [
+        1483.4739216275923,
+        755.266450595102
+      ],
+      "scale": 1.8769560111586245
+    },
+    "hearth": {
+      "eye": [
+        617.3865996064778,
+        4501.696255289611,
+        1832.9614887297464
+      ],
+      "errorPx": [
+        1.4471393070827134,
+        0.7273160202189803,
+        1.5775018100377818,
+        0.33232494883419816
+      ],
+      "center": [
+        771.7332495080972,
+        542.0886357664883
+      ],
+      "scale": 2.261099776325334
+    }
+  },
+  "inputPx": {
+    "cup": [
+      2571.791015625,
+      214.69029235839844
+    ],
+    "chairs": [
+      5229.9365234375,
+      4230.384765625
+    ],
+    "door": [
+      5895.07861328125,
+      3547.93603515625
+    ],
+    "steps": [
+      5044.6455078125,
+      3979.31640625
+    ],
+    "well": [
+      6012.26806640625,
+      1544.9053955078125
+    ],
+    "gate": [
+      7072.943359375,
+      3872.736572265625
+    ],
+    "path": [
+      1761.281005859375,
+      3278.378173828125
+    ],
+    "yard": [
+      1602.2744140625,
+      3066.486328125
+    ],
+    "entry": [
+      1548.402099609375,
+      660.8646240234375
+    ],
+    "hall": [
+      1859.153076171875,
+      2641.243408203125
+    ]
+  },
+  "frames": {
+    "daily": {
+      "n": 136,
+      "fps": 7.554471153190741,
+      "p50": 43.39810000055877,
+      "p95": 273.48840000013297,
+      "worst": 295.1267000007647,
+      "over33": 85,
+      "poseWrites": 0,
+      "rules": {
+        "mean": 0.40659779414026537,
+        "p95": 0.5718000011256663
+      },
+      "presentation": {
+        "mean": 0.006584558792276178,
+        "p95": 0.00940000063565094
+      }
+    },
+    "wide": {
+      "n": 137,
+      "fps": 7.601553635494355,
+      "p50": 40.505999999368214,
+      "p95": 272.70229999885487,
+      "worst": 296.180600000298,
+      "over33": 82,
+      "poseWrites": 0,
+      "rules": {
+        "mean": 0.43267737218740915,
+        "p95": 0.5951999992248602
+      },
+      "presentation": {
+        "mean": 0.0069605839399648085,
+        "p95": 0.009900000804918818
+      }
+    }
+  },
+  "movement": {
+    "chairs": {
+      "n": 33,
+      "fps": 6.813753722941923,
+      "p50": 232.69059999984165,
+      "p95": 280.8512999999948,
+      "worst": 492.44700000053854,
+      "over33": 17,
+      "poseWrites": 33,
+      "rules": {
+        "mean": 0.5227878788322083,
+        "p95": 0.869700001203455
+      },
+      "presentation": {
+        "mean": 0.24031212110871406,
+        "p95": 0.35489999936544336
+      },
+      "slowest": {
+        "ms": 492.44700000053854,
+        "zone": "hall",
+        "x": 801,
+        "y": 437
+      }
+    },
+    "door": {
+      "n": 21,
+      "fps": 5.026106314211874,
+      "p50": 88.60810000078345,
+      "p95": 406.3683000003948,
+      "worst": 422.2723999992013,
+      "over33": 17,
+      "poseWrites": 21,
+      "rules": {
+        "mean": 0.4207380952720996,
+        "p95": 0.5765000005339971
+      },
+      "presentation": {
+        "mean": 0.23200476200491676,
+        "p95": 0.32160000046133064
+      },
+      "slowest": {
+        "ms": 422.2723999992013,
+        "zone": "hall",
+        "x": 1047.413718009585,
+        "y": 624.2493263615878
+      }
+    },
+    "steps": {
+      "n": 23,
+      "fps": 4.476080342371673,
+      "p50": 237.75889999888022,
+      "p95": 431.0760999997001,
+      "worst": 445.04480000068725,
+      "over33": 21,
+      "poseWrites": 23,
+      "rules": {
+        "mean": 0.4620608694455333,
+        "p95": 0.667500000417931
+      },
+      "presentation": {
+        "mean": 0.24652608700979844,
+        "p95": 0.40269999954034574
+      },
+      "slowest": {
+        "ms": 445.04480000068725,
+        "zone": "yard",
+        "x": 1464.6234015843493,
+        "y": 864.2822555794492
+      }
+    },
+    "well": {
+      "n": 28,
+      "fps": 3.9836334128502107,
+      "p50": 95.77589999935299,
+      "p95": 447.00660000125936,
+      "worst": 1276.3345999992453,
+      "over33": 24,
+      "poseWrites": 28,
+      "rules": {
+        "mean": 0.5032428571212222,
+        "p95": 0.7158999997045612
+      },
+      "presentation": {
+        "mean": 0.27532857140093775,
+        "p95": 0.37060000067867804
+      },
+      "slowest": {
+        "ms": 1276.3345999992453,
+        "zone": "yard",
+        "x": 1762.4174063894538,
+        "y": 724.1503277596908
+      }
+    },
+    "gate": {
+      "n": 36,
+      "fps": 5.50974786888751,
+      "p50": 39.60879999976896,
+      "p95": 384.75949999883596,
+      "worst": 410.3842000004079,
+      "over33": 23,
+      "poseWrites": 36,
+      "rules": {
+        "mean": 0.45960555553392624,
+        "p95": 0.817599999209051
+      },
+      "presentation": {
+        "mean": 0.24301111099905232,
+        "p95": 0.35039999966102187
+      },
+      "slowest": {
+        "ms": 410.3842000004079,
+        "zone": "yard",
+        "x": 2144.762752194454,
+        "y": 843.1857925196973
+      }
+    },
+    "path": {
+      "n": 24,
+      "fps": 5.581577593836162,
+      "p50": 31.933100000969716,
+      "p95": 376.8686000003072,
+      "worst": 391.6871000001265,
+      "over33": 12,
+      "poseWrites": 24,
+      "rules": {
+        "mean": 0.43699583314567764,
+        "p95": 0.557400000616326
+      },
+      "presentation": {
+        "mean": 0.23827500020464262,
+        "p95": 0.28810000003431924
+      },
+      "slowest": {
+        "ms": 391.6871000001265,
+        "zone": "yard",
+        "x": 2116.6207112945467,
+        "y": 901.037458091798
+      }
+    },
+    "yard": {
+      "n": 20,
+      "fps": 5.442976655072858,
+      "p50": 79.50890000029176,
+      "p95": 409.8026000010577,
+      "worst": 419.36879999957455,
+      "over33": 13,
+      "poseWrites": 20,
+      "rules": {
+        "mean": 0.542339999901742,
+        "p95": 0.8471000001009088
+      },
+      "presentation": {
+        "mean": 0.2912650001235306,
+        "p95": 0.38440000025730114
+      },
+      "slowest": {
+        "ms": 419.36879999957455,
+        "zone": "yard",
+        "x": 1717.3237904534176,
+        "y": 975.2313270043455
+      }
+    },
+    "entry": {
+      "n": 48,
+      "fps": 6.063243877916874,
+      "p50": 14.73440000154369,
+      "p95": 328.07129999855533,
+      "worst": 346.841200000199,
+      "over33": 24,
+      "poseWrites": 48,
+      "rules": {
+        "mean": 0.4370833331677204,
+        "p95": 0.6483000015578
+      },
+      "presentation": {
+        "mean": 0.2599458334013131,
+        "p95": 0.4512999985308852
+      },
+      "slowest": {
+        "ms": 346.841200000199,
+        "zone": "yard",
+        "x": 1520.0874208576126,
+        "y": 886.5349888612507
+      }
+    },
+    "hall": {
+      "n": 22,
+      "fps": 6.216409490039295,
+      "p50": 14.638799999374896,
+      "p95": 327.02449999851524,
+      "worst": 328.80959999965853,
+      "over33": 11,
+      "poseWrites": 22,
+      "rules": {
+        "mean": 0.4007227274665969,
+        "p95": 0.5499000017152866
+      },
+      "presentation": {
+        "mean": 0.24335909082847965,
+        "p95": 0.3037000005861046
+      },
+      "slowest": {
+        "ms": 328.80959999965853,
+        "zone": "hall",
+        "x": 1187.8946955045708,
+        "y": 694.4118880226977
+      }
+    }
+  },
+  "liftCm": 46.06169024833997,
+  "restErrorCm": 0.0018674885724483435,
+  "route": [
+    {
+      "actor": "dad",
+      "x": 1020,
+      "y": 674,
+      "travelCm": 0,
+      "heading": -2.48,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1011.3169298792798,
+      "y": 666.829464674502,
+      "travelCm": 14.316534251086662,
+      "heading": -2.1104419982919604,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": true,
+      "running": false,
+      "phase": "walk",
+      "time": 0.2499999999999999,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.5572981088638504,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.4922118496902756,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 2.5205222122037316,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.4900002070716196,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 3.1847826086956523,
+      "water": 72,
+      "ml": 300,
+      "place": "hand",
+      "holder": "dad",
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 5.619565217391305,
+      "water": 100,
+      "ml": 0,
+      "place": "hand",
+      "holder": "dad",
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "drink",
+      "time": 7.4439097285270694,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 801,
+      "y": 437,
+      "travelCm": 452.6227055046365,
+      "heading": -1.4900000000000009,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1009.8675949321918,
+      "y": 603.9456072432789,
+      "travelCm": 803.5183022555259,
+      "heading": 0.7176296103472151,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1299.9888638239217,
+      "y": 714.8676745924192,
+      "travelCm": 1110.5103932422842,
+      "heading": 0.442275269490296,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1469.9087592866624,
+      "y": 886.9552663213631,
+      "travelCm": 1448.6653262614007,
+      "heading": 1.4643780243551898,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1776.962095612958,
+      "y": 714.8720231275644,
+      "travelCm": 1839.0938403968617,
+      "heading": -0.9478683537272202,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 2233.866695777703,
+      "y": 871.8958882351427,
+      "travelCm": 2298.094054990212,
+      "heading": 0.6128330144120864,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1939.9602604338997,
+      "y": 944.9465343160955,
+      "travelCm": 2565.5793085695673,
+      "heading": 2.6446012261931027,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1623.9612264928126,
+      "y": 987.931249414354,
+      "travelCm": 2829.281629649863,
+      "heading": 2.8530295889945125,
+      "zone": "yard",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1299.9431537143248,
+      "y": 690.877773620585,
+      "travelCm": 3409.668078527013,
+      "heading": 4.2906233791056385,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1019.9783518034504,
+      "y": 673.9656178198262,
+      "travelCm": 3643.0577720063466,
+      "heading": 3.401313038682341,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 100,
+      "ml": 0,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    },
+    {
+      "actor": "dad",
+      "x": 1020,
+      "y": 674,
+      "travelCm": 0,
+      "heading": -2.48,
+      "zone": "hall",
+      "stand": [
+        801,
+        437
+      ],
+      "walking": false,
+      "running": false,
+      "phase": "idle",
+      "time": 0,
+      "water": 72,
+      "ml": 300,
+      "place": "table",
+      "holder": null,
+      "id": "cup1",
+      "issue": null
+    }
+  ],
+  "follow": [
+    {
+      "name": "chairs",
+      "center": [
+        813.5061435026993,
+        311.3116232983039
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "door",
+      "center": [
+        1009.4756512619155,
+        518.7887496209814
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "steps",
+      "center": [
+        1299.7006062954347,
+        629.8049352877418
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "well",
+      "center": [
+        1469.9087592866624,
+        801.9552663213631
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "gate",
+      "center": [
+        1776.962095612958,
+        629.8720231275644
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "path",
+      "center": [
+        2233.866695777703,
+        786.8958882351427
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "yard",
+      "center": [
+        1940.3453235686275,
+        859.8508266098627
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "entry",
+      "center": [
+        1623.9612264928126,
+        902.931249414354
+      ],
+      "scale": 1.54
+    },
+    {
+      "name": "hall",
+      "center": [
+        1300.0306147510507,
+        605.9670267099445
+      ],
+      "scale": 1.54
+    }
+  ],
+  "crossings": [
+    {
+      "zone": "yard",
+      "x": 1456.4494427644795,
+      "y": 829.2177875594784
+    },
+    {
+      "zone": "hall",
+      "x": 1454.9668136743005,
+      "y": 822.9743991201748
+    }
+  ],
+  "masters": [
+    "Wood",
+    "Roof",
+    "Floor",
+    "Leather",
+    "Earth",
+    "Road",
+    "Stone"
+  ],
+  "preload": {
+    "asyncTextures": 0,
+    "seconds": 2.5092743999994127,
+    "lateBuilds": 0,
+    "approved": {
+      "floor": {
+        "rgb": [
+          72.66,
+          67.17,
+          60.94
+        ],
+        "contrast": 6
+      },
+      "tabletop": {
+        "rgb": [
+          153.86,
+          105.24,
+          71.28
+        ],
+        "contrast": 19.98
+      },
+      "shingles": {
+        "rgb": [
+          69.86,
+          66.24,
+          61.86
+        ],
+        "contrast": 34.89
+      }
+    },
+    "startup": {
+      "floor": {
+        "rgb": [
+          72.51,
+          67.37,
+          61.91
+        ],
+        "contrast": 5.78
+      },
+      "tabletop": {
+        "rgb": [
+          148.41,
+          103.02,
+          72.87
+        ],
+        "contrast": 16.25
+      },
+      "shingles": {
+        "rgb": [
+          61.87,
+          59.72,
+          57.59
+        ],
+        "contrast": 33.74
+      }
+    },
+    "daily": {
+      "floor": {
+        "rgb": [
+          72.18,
+          66.68,
+          60.39
+        ],
+        "contrast": 6.97
+      },
+      "tabletop": {
+        "rgb": [
+          153.02,
+          104.88,
+          70.95
+        ],
+        "contrast": 19.86
+      },
+      "shingles": {
+        "rgb": [
+          67.96,
+          64.42,
+          60.31
+        ],
+        "contrast": 36.06
+      }
+    },
+    "residency": {
+      "daily": {
+        "cobblestone_floor_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "forest_floor_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "leather_white_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "old_planks_02_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "rock_face_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "roof_tiles_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "weathered_brown_planks_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "cobblestone_floor_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "cobblestone_floor_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        }
+      },
+      "wide": {
+        "cobblestone_floor_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "forest_floor_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "leather_white_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "old_planks_02_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "rock_face_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "roof_tiles_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "weathered_brown_planks_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "cobblestone_floor_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "cobblestone_floor_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        }
+      },
+      "well": {
+        "cobblestone_floor_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "forest_floor_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "leather_white_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "old_planks_02_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "rock_face_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "roof_tiles_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "weathered_brown_planks_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "cobblestone_floor_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "cobblestone_floor_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        }
+      },
+      "gate": {
+        "cobblestone_floor_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "forest_floor_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "leather_white_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "old_planks_02_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "rock_face_03_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "roof_tiles_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "weathered_brown_planks_nor_gl_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 87424,
+          "format": "PF_BC5",
+          "streaming": false
+        },
+        "cobblestone_floor_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "cobblestone_floor_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "forest_floor_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "leather_white_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "old_planks_02_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "rock_face_03_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "roof_tiles_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_diff_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        },
+        "weathered_brown_planks_rough_8k": {
+          "max": [
+            8192,
+            8192
+          ],
+          "current": [
+            8192,
+            8192
+          ],
+          "kb": 43712,
+          "format": "PF_DXT1",
+          "streaming": false
+        }
+      }
+    }
+  },
+  "walking": {
+    "n": 255,
+    "fps": 5.408009710291321,
+    "p50": 232.69059999984165,
+    "p95": 406.3683000003948,
+    "worst": 1276.3345999992453
+  },
+  "grip": {
+    "samples": 32,
+    "maxWristDriftInCupCm": 0.037188484638593595
+  }
+}

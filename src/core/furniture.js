@@ -1,5 +1,6 @@
 import definitions from '../stories/furniture.json' with {type:'json'}
 import {qualified} from './skills.js'
+import {hearthMarks} from './hearth.js'
 
 // Positions are projected floor coordinates. The boundary already includes
 // shoulder and stride clearance. It applies whether or not anyone can move it.
@@ -32,6 +33,10 @@ export function canArrange(profile,item){
 }
 
 export function station(job){
+  if(job.hearth){
+    if(!Object.hasOwn(hearthMarks,job.hearth))throw Error('未知炉前站位 '+job.hearth)
+    return {...job,...hearthMarks[job.hearth]}
+  }
   if(!job.seat)return job
   const seat=seats[job.seat]
   if(!seat)throw Error('未知座位 '+job.seat)

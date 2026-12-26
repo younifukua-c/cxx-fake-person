@@ -1,5 +1,19 @@
 # 视觉素材与资产登记
 
+## 正篇起居室 · 炉台、墙面与皮椅
+
+下列三组使用 Poly Haven [CC0 许可](https://polyhaven.com/license)。来源页和下载清单按原始编号对照。
+
+| 来源与原始编号 | 本地组 | 实机用途 |
+| --- | --- | --- |
+| [Rock 08](https://polyhaven.com/a/rock_08) · `rock_08` | hearthrock | `hearth-masonry.js` 中的拱券、拱肩和砌石立面，石面延伸到倒角 |
+| [Worn Plaster Wall](https://polyhaven.com/a/worn_plaster_wall) · `worn_plaster_wall` | limewash | `hearth-mantel.js` 的炉台上方与两侧墙面，独立的第二组 UV 用于木饰和挂件附近的接触暗部 |
+| [Brown Leather](https://polyhaven.com/a/brown_leather) · `brown_leather` | saddle | `hearth-chair.js` 的单人椅含座垫、靠背和卷边扶手，沿用座位、扶手高度和碰撞 |
+
+取自 `https://api.polyhaven.com/files/{原始编号}` 的 2K JPG。核对三个通道的字节数和 MD5，原清单及输入文件保存在本机 `E:/temp/Pineveil/HearthFinish/{原始编号}.json`、`verified/{原始编号}-{通道}-full.jpg`。Diffuse、nor_gl、Rough 分别转为 `public/art/estate/{组}-diff.webp`、`-nor_gl.webp`、`-rough.webp`，用 FFmpeg libwebp 质量 96，保留 2048×2048。只有底色使用 sRGB。9 张合计 14,766,656 字节，按纹理路径保留共享缓存。8K 原件传输未完成，未用于游戏。
+
+验收采用 2050 正篇网页固定俯视和玩家滚轮放大视距。`node tests/hearth.mjs` 核对九张贴图响应、着色器、取暖全过程和脚下禁入范围。`node tests/estate.mjs --materials` 输出场景已挂载材质清单。独立 UE 关卡和离线包未同步，新增显存和帧耗尚未单独测量。
+
 ## 本轮清点
 
 本地正篇 `public/art/estate` 的 WebP 从 37 张增加到 55 张，其中 49 张为 1024²，6 张为 2048²。另有 5 个几何 JSON 和 3 个 GLB。旧素材来源见[原项目记录](庄园日常实机标准.md#素材和重建)与 `tools/estate-assets.mjs`。本次新增六套扫描按 [Poly Haven 的 CC0 许可](https://polyhaven.com/license)使用。未重审全部旧资产的发行凭证。
