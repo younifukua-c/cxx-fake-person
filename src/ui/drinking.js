@@ -1,5 +1,6 @@
 import {handleWater,heldCup,strokesLeft,besideCup,cupStand,cupLanding,pumpCost,waterBlock,hydrated} from '../core/drinking.js'
 import {cupSource,supplyIssue,shelfStand} from '../core/cup-sources.js'
+import {flightOf} from '../core/hand-state.js'
 import {endTalk} from '../core/small-talk.js'
 import {perception} from '../core/senses.js'
 import {samePlace} from '../core/grounds.js'
@@ -69,7 +70,7 @@ export function waterUI(s,w,hooks,reach,move){
     const [action,id]=key.split('-')
     const c=cups.find(k=>k.id===id)
     if(action==='take'&&c?.place!=='kitchen')return
-    if(action==='pick'&&(!c||!samePlace(p,c)||!['floor','table'].includes(c.place)))return
+    if(action==='pick'&&(!c||flightOf(c)||!samePlace(p,c)||!['floor','table'].includes(c.place)))return
     const source=action==='fill'?cupSource(id):null
     if(action==='fill'&&(!source||!p.cupId||!options(id,true).some(a=>a.id==='cup-'+key)))return
     if(waterBlock(p,s.life)||action==='drink'&&!canDrink(held()))return

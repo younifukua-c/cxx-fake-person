@@ -1,5 +1,6 @@
 import {perception,sightDepth,sightRange,peripheralRange} from '../core/senses.js'
 import {W,H} from './lens.js'
+import {clearSight,presentSight} from './estate-present.js'
 import {preview,sceneClock} from '../core/environment-preview.js'
 
 export function lightLevel(s){
@@ -52,7 +53,7 @@ export function lamp(){
   }
   let key=''
   return (ctx,observer,level,width=W,height=H)=>{
-    if(!level)return
+    if(!level)return clearSight(ctx.canvas)
     const n=observer.nature
     const next=[width,height,Math.floor(observer.x/3),Math.floor(observer.y/3),Math.round((observer.gaze??observer.heading)*90),level.toFixed(2),
       n?.sight,n?.field,n?.alert,observer.condition].join()
@@ -60,6 +61,6 @@ export function lamp(){
       fillSight(pixels.data,mask.width,mask.height,observer,level,width,height)
       pen.putImageData(pixels,0,0);key=next
     }
-    ctx.drawImage(mask,0,0,width,height)
+    if(!presentSight(ctx,mask,width,height))ctx.drawImage(mask,0,0,width,height)
   }
 }

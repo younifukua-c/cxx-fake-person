@@ -53,6 +53,7 @@ export async function original(p,out,report,name,count=0){
   if(!software)assert.ok(start>0&&start<78,'GPU temperature '+start)
   await p.evaluate(n=>{
     window.cooling=false
+    document.querySelector('#stage').dataset.capture='export'
     window.nativeDraw=n?{count:n,values:[]}:null
     window.takeNative=window.readFarm=true
   },count)
@@ -106,6 +107,7 @@ export async function original(p,out,report,name,count=0){
   await p.waitForFunction(()=>document.querySelector('#stage').width<7680,null,{timeout:software?30000:3000})
   await p.evaluate(()=>{
     window.takeNative=window.capturedNative=false
+    delete document.querySelector('#stage').dataset.capture
     window.readFarm=true
   })
   await p.waitForFunction(()=>!window.readFarm)

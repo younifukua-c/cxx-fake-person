@@ -6,6 +6,10 @@ body{display:grid;place-items:center}
 #game,#stage{touch-action:none}
 #stage,#blend,#props,#opening,#scrim,header,footer{position:absolute;inset:0}
 #stage{width:100%;height:100%;cursor:default}
+#game[data-layout]>canvas.estateSurface,
+#game:has(> :is(#folio,#scrim):not([hidden]) .pauseLayout)>canvas.estateSurface:not(#stage){visibility:visible!important}
+.estateSurface{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body[data-orbit=pending] .estateSurface{filter:blur(7px) brightness(.48)}
 #blend,#props,header,footer,#aim,#hud,#line{pointer-events:none}
 #blend{background:#03070a;opacity:0}
 button{cursor:pointer;pointer-events:auto;font:inherit;border:0;color:inherit;background:none;white-space:nowrap;padding:0;transition:color .16s,background .16s,border-color .16s}

@@ -5,6 +5,7 @@ import {bathMirrors} from './eye-mirrors.js'
 import {outdoorCulling} from './eye-outdoor-culling.js'
 import {actorVisibility} from './estate-visibility.js'
 import {projectPlan} from './estate-plan.js'
+import {presentEstate} from './estate-present.js'
 import {planCutaway} from './plan-cutaway.js'
 import {valleyOffset} from '../core/valley-space.js'
 import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
@@ -201,8 +202,8 @@ function floorContacts(scene,{bases,mugs},weather){
       stamp(x+centre.x,y+2.1,z+centre.z,width,length,yaw,-weight)
     }
     for(const mug of mugs){
-      if(!mug?.root.visible)continue
-      const {x,y,z}=mug.root.position
+      if(!mug?.root.visible||mug.airborne)continue
+      const {x,y,z}=mug.contact??mug.root.position
       stamp(x,y+.65,z,28,28,0,.94)
     }
   }
@@ -428,10 +429,7 @@ export function estateView(main,actors){
         cullOutside?.restore()
         for(const [o,m] of masked)o.material=m
       }
-      c.save()
-      c.resetTransform()
-      c.drawImage(renderer.domElement,0,0)
-      c.restore()
+      presentEstate(c,renderer.domElement,c===main,eyes||frame.survey||props.cameraLit)
     },visible)
     if(eyes||frame.angle)return
     if(props.clock!=null)drawClock(c,props.clock)

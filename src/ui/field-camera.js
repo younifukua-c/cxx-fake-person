@@ -66,6 +66,8 @@ export function handCamera(stage,occupied=()=>false){
     model?.status(lit,!!recording,shooting)
     root.classList.toggle('lit',lit)
     root.classList.toggle('recording',!!recording)
+    if(open||recording)stage.dataset.capture='camera'
+    else if(stage.dataset.capture==='camera')delete stage.dataset.capture
     control('light').setAttribute('aria-pressed',String(lit))
     control('video').setAttribute('aria-pressed',String(!!recording))
     caption('video')
@@ -78,6 +80,7 @@ export function handCamera(stage,occupied=()=>false){
   function reveal(value){
     hand=null
     back.classList.remove('turning')
+    if(value&&!open&&stage.previousElementSibling?.classList.contains('estateSurface'))ready=false
     open=value
     root.classList.toggle('open',open)
     back.hidden=true

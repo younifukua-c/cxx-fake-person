@@ -1,4 +1,5 @@
 import {huntingProp} from './hunting-prop.js'
+import {installEstateLightCost} from './estate-light-cost.js'
 import {ageAppearance} from './age-appearance.js'
 import {wardrobe} from './miniature-fabric.js'
 import {buildFigure} from './keeper-model.js'
@@ -110,6 +111,7 @@ export async function cast(){
   pendingCast=null
   const [maps,clothing,makeHead]=await pending
   const renderer=new T.WebGLRenderer({canvas:board,context:gl,alpha:true,antialias:true})
+  installEstateLightCost(renderer)
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-2550,2550,1370,-300,1,10000)
   camera.position.set(0,2320,4500);camera.lookAt(0,0,0)

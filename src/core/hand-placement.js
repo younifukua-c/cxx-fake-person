@@ -8,6 +8,7 @@ import {holdPlant,releasePlant} from './held-plant.js'
 import {holdSupply,releaseSupply} from './held-supply.js'
 import {clearThrow,launch} from './hand-flight.js'
 import {flightOf} from './hand-state.js'
+import {spillCup} from './cup-spill.js'
 import {placeLeaf} from './leaf-litter.js'
 import {carriedItem,dropMisplaced} from './house-items.js'
 import {heldCleaner} from './floor-care.js'
@@ -86,8 +87,7 @@ function place(s,p,expected,spot,toss){
     const cup=heldCup(s,p)
     if(cup?.id!==id||life.drinking.cups.some(c=>c.place==='floor'&&c.zone===p.zone&&
       Math.hypot(c.x-spot.x,c.y-feet(spot))<16))return false
-    Object.assign(cup,{x:spot.x,y:feet(spot),zone:p.zone,holder:null,by:p.id,place:'floor',dirty:true,user:null,ml:0})
-    for(const key of ['source','waterKind','drawnDay','drawnMinute','height','noticed'])delete cup[key]
+    Object.assign(cup,{x:spot.x,y:feet(spot),zone:p.zone,holder:null,by:p.id,place:'floor'})
     p.cupId=null
     return cup
   }
@@ -150,6 +150,7 @@ export function throwHeld(s,p,expected,spot){
   const item=place(s,p,expected,spot,true)
   if(!item)return false
   launch(s.life,p,expected,item,spot)
+  if(expected.kind==='cup')spillCup(s,item,flightOf(item))
   return true
 }
 

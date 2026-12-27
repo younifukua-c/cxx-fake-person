@@ -1,4 +1,5 @@
 import {drawClock} from './clock.js'
+import {releaseEstate} from './estate-present.js'
 import {planPoint} from '../core/plan-angle.js'
 import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
@@ -32,7 +33,7 @@ const lamps={lodge:[[434,442,106],[680,177,76],[779,109,67],[1499,632,112],[175,
 const paintedLamps=[...lamps.lodge,[1128,504,54]]
 
 export async function picture(canvas,campaign=false){
-  const c=canvas.getContext('2d',{alpha:false})
+  const c=canvas.getContext('2d',{alpha:campaign})
   const params=new URLSearchParams(location.search)
   const style=params.get('style')
   const lodge=await prepareLodge(c,load,style,campaign)
@@ -194,7 +195,10 @@ export async function picture(canvas,campaign=false){
       c.restore()
       return
     }
-    if(canvas.dataset.world)delete canvas.dataset.world
+    if(canvas.dataset.world){
+      releaseEstate(canvas)
+      delete canvas.dataset.world
+    }
     const water=lodge.current.models?.water
     const cups=water?.movingCups(props.life?.drinking?.cups,person)
     props.waterModels=!!water

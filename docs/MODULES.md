@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 原生帧时间与落杯
+
+- `src/render/estate-present.js` 负责斜俯视原生画面、视野投影和需要整张画面的取景、录像、导出。`estate-light-cost.js` 检查当前渲染器的点光源片元循环，只在兼容时略过零贡献光源。`tests/native-cost.mjs` 从标题页实测室内外操作和渲染间隔。
+- `src/core/cup-spill.js` 记录落杯、原水源、水量和湿痕。`src/render/stationary-cups.js` 与 `cup-spill.js` 处理离手、触地、搪瓷杯回弹、液滴和退湿。`tests/cup-spill.test.mjs` 验规则与模型，`tests/native-cup.mjs` 验操作和存读。见[实测条件](requests/原生帧时间与落杯.md)。
+
 ## 跨夜行动与清晨
 
 - 床边选项在 `src/core/night-plan.js` 做距离和手持检查。`night-schedule.js` 排夜班、用餐与睡眠，供 `provisions.js` 结算和 `inquiry.js` 查询事件发生时的房间。`morning-rest.js` 保留人物位置，`src/ui/night-routine.js` 显示主角的安排、时间和实耗。

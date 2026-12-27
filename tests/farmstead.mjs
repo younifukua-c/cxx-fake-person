@@ -277,7 +277,10 @@ try{
     // renderer has drawn its first full-resolution frame, before the next tick.
     await homeRain(p,report,out,shot,true)
     report.timing={umbrella:await measure()}
-    await p.evaluate(()=>{window.takeNative=window.readFarm=true})
+    await p.evaluate(()=>{
+      document.querySelector('#stage').dataset.capture='export'
+      window.takeNative=window.readFarm=true
+    })
     await p.setViewportSize({width:7690,height:4340})
     await p.waitForFunction(()=>window.capturedNative,undefined,{timeout:15000})
     const data=report.frames.native=await p.evaluate(()=>window.farmView)

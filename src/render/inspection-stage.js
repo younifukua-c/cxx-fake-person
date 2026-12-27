@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {releaseEstate} from './estate-present.js'
 import {H,W} from './lens.js'
 import {residentModel} from './resident-model.js'
 import {detailOrbit,sightLine} from './inspection-orbit.js'
@@ -221,6 +222,7 @@ export function inspectionStage(canvas,field){
     }
     renderer.render(scene,camera)
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
+    releaseEstate(canvas)
     backdrop(c,camera,current.porch,person.rig.limbs)
     c.drawImage(renderer.domElement,0,0,W,H)
     const item=pockets(exchange?.view,t)

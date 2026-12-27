@@ -11,6 +11,7 @@ import {depth} from './country-space.js'
 import {feet,walkY} from './walk-plane.js'
 import {throughWall} from './room-sight.js'
 import {flightOf} from './hand-state.js'
+import {allowPickup,drySpills,releaseDistantCups} from './cup-spill.js'
 
 export {cupSize}
 // Use the same precision as the HUD. A few simulated seconds of thirst
@@ -39,10 +40,13 @@ const hand=(p,c)=>{
   p.cupId=c.id
   Object.assign(c,{holder:p.id,place:'hand',zone:p.zone,x:null,y:null})
   delete c.height
+  delete c.fallenYaw
+  delete c.pickupUntil
 }
 
 export function initDrinking(s,w){
   const state=s.life.drinking??={cups:Array.from({length:shelfSize},(_,i)=>clean('cup'+(i+1)))}
+  if(state.spills?.length)drySpills(s)
   for(const p of w.all){
     const held=state.cups.find(c=>c.holder===p.id)
     p.cupId=held?.id??null
@@ -156,7 +160,7 @@ export function useWater(s,p,action,id){
       if(action==='floor'&&id){
         ;({x,y}=id)
         if(id.height>0)cup.height=id.height
-        else{cup.dirty=true;cup.user=null}
+        else{cup.dirty=true;cup.user=null;allowPickup(s,cup)}
       }else if(action==='floor'){
         const area=areas[p.zone]
         const offsets=[[47,9],[-47,9],[32,-20],[-32,-20],[0,26],[0,-26]]
@@ -219,6 +223,8 @@ export function handleWater(s,h,action,id,done){
 // the dining table is in use. Only floor clutter needs unsolicited cleanup.
 export function stepCups(s,w,residents){
   const state=s.life.drinking
+  if(state.spills?.length)drySpills(s)
+  releaseDistantCups(s,w)
   for(const p of w.all){
     if(p.cupMotion){
       if(p.active?.cupMotion!==p.cupMotion)p.cupMotion=''
@@ -229,7 +235,7 @@ export function stepCups(s,w,residents){
   const cook=residents.find(p=>p!==w.player.person&&p.nature.skills.cooking)
   if(!cook||cook.private||cook.absent)return
   for(const c of state.cups){
-    if(c.place!=='floor'||c.height||c.noticed||!witness(cook,c)||perception(cook,c,true)<.55)continue
+    if(c.place!=='floor'||c.height||c.noticed||flightOf(c)||!witness(cook,c)||perception(cook,c,true)<.55)continue
     const before=s.people[cook.id].mood
     adjust(s,cook,'cupMess',{mood:-4})
     c.noticed={id:cook.id,loss:before-s.people[cook.id].mood}
@@ -247,7 +253,7 @@ function finishTidy(s,h){
 export function tidyCups(s,w,p,go,sink){
   const h=w.people[p.id],cups=s.life.drinking.cups
   const carried=heldCup(s,p)
-  const c=carried??cups.find(c=>c.place==='floor'&&c.noticed?.id===p.id)
+  const c=carried??cups.find(c=>c.place==='floor'&&c.noticed?.id===p.id&&c.pickupUntil==null)
   if(!c||c.noticed?.id!==p.id){
     if(p.tidying)finishTidy(s,h)
     return false
