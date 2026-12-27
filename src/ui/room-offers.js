@@ -2,8 +2,8 @@ import {msg} from '../languages.js'
 import {jarOption} from './seasoning.js'
 import {atGate} from '../core/grounds.js'
 import {seats} from '../core/furniture.js'
-import {wateringCup} from '../core/tree-work.js'
-import {treeHint} from './tree-work.js'
+import {treeChoices} from './tree-work.js'
+import {availableAction} from './action-button.js'
 
 export function single(key,id,shape,label,run,anchor){
   return {key,rows:[{id,shape,label,run}],anchor}
@@ -56,9 +56,8 @@ export function selfOffer(field,torch){
 }
 
 export function treeOffer(s,p,tree,run){
-  const shape=tree.fruit?'sprout':!tree.rack&&wateringCup(s,p,tree)?'drop':
-    tree.tree?.fruit&&(tree.crown||!s.life.timber?.axe)?'walk':'axe'
-  return single('tree:'+(tree.fruit?.id??tree.tree?.id??'rack'),tree.fruit?'harvest':'tree',shape,treeHint(s,tree,p),run)
+  const rows=treeChoices(s,p,tree,run)
+  return {key:'tree:'+(tree.fruit?.id??tree.tree?.id??'rack')+':'+rows.map(row=>row.id).join(','),rows}
 }
 
 export function placeOffer(life,hero,id){
@@ -76,9 +75,9 @@ export function placeOffer(life,hero,id){
     }}
   }
   const rows=menu.choices(id).flatMap(row=>{
-    if(row.done)return []
+    if(!availableAction(row))return []
     if(!row.children||row.children.some(child=>child.id==='confirm'))return [choice(row)]
-    return row.blocked?[]:row.children.filter(child=>!child.done).map(child=>choice(child,row.id))
+    return row.children.filter(availableAction).map(child=>choice(child,row.id))
   })
   return {key,rows}
 }
@@ -90,7 +89,7 @@ export function pinOffer(mark,life,p){
   if(!command||!title)return
   if(command.startsWith('life-cup-')){
     const key=command.replace(/^life-cup-(show|pick)-/,'cup-pick-')
-    return single(key,'pickUp','hand',title,()=>life.command(key))
+    return single(key,'cup-take','cup',title,()=>life.command(key))
   }
   if(!command.startsWith('life-farm-'))return
   const id=command.slice('life-farm-'.length)

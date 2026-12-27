@@ -6,6 +6,7 @@ import {initLife,advanceLife} from '../src/core/daily-life.js'
 import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {moveZone,sites} from '../src/core/grounds.js'
 import {stops} from '../src/core/room.js'
+import {cupSource} from '../src/core/cup-sources.js'
 import {handsBusy,heldCup,useWater,stepCups,handleWater,strokesLeft,waterBlock} from '../src/core/drinking.js'
 
 function game(){
@@ -18,22 +19,31 @@ function game(){
   return {s,w,hero,mom,use,hall,tick,cups:s.life.drinking.cups}
 }
 const snapshot=(s,w)=>JSON.parse(JSON.stringify(checkpoint(s,w,{box:{},soup:{}},{})))
-test('接水喝只扣一份，装满后中断或读档仍保留水，满水分不取新杯',()=>{
+test('拿第四只空杯后不自动接水，装满后中断或读档仍保留水，满水分不继续喝',()=>{
   const {s,w,hero,hall,tick}=game()
   hall(stops.mother)
-  const stock=s.stock.water,results=[],fills=[]
-  const drink=()=>handleWater(s,w.player,'quench',null,r=>results.push(r),()=>fills.push(snapshot(s,w)))
+  const stock=s.stock.water,results=[]
+  const drink=()=>handleWater(s,w.player,'drink',null,r=>results.push(r))
   s.people.zhou.water=100
-  assert.equal(drink(),'full')
+  assert.equal(drink(),'empty')
   assert.equal(heldCup(s,hero),undefined)
   s.people.zhou.water=60
-  assert.equal(drink(),null)
+  assert.equal(handleWater(s,w.player,'take','cup4',r=>results.push(r)),null)
   assert.equal(drink(),'busy')
-  for(let i=0;i<70&&!fills.length;i++)tick(1)
-  assert.equal(fills.length,1)
-  const restored=restoreWorld(fills[0])
-  assert.equal(heldCup(fills[0].estate,restored.player.person).ml,300)
+  tick(70)
+  assert.equal(heldCup(s,hero).id,'cup4')
+  assert.equal(heldCup(s,hero).ml,0)
+  assert.equal(s.stock.water,stock)
+  assert.equal(hero.active,null)
+  hall(cupSource('basin').at)
+  assert.equal(handleWater(s,w.player,'fill','basin',r=>results.push(r)),null)
+  tick(70)
+  assert.equal(hero.active,null)
+  assert.deepEqual(results.splice(0),[null,null])
+  const save=snapshot(s,w),restored=restoreWorld(save)
+  assert.equal(heldCup(save.estate,restored.player.person).ml,300)
   assert.equal(restored.player.person.active,null)
+  assert.equal(drink(),null)
   assert.equal(hero.active.cupAction,'drink')
   assert.equal(drink(),'busy')
   w.player.stop()
@@ -48,15 +58,17 @@ test('接水喝只扣一份，装满后中断或读档仍保留水，满水分�
   assert.equal(s.stock.water,stock-1)
   assert.equal(heldCup(s,hero).ml,0)
   s.people.zhou.water=99.99
+  assert.equal(drink(),'empty')
+  assert.equal(useWater(s,hero,'fill','basin'),null)
   assert.equal(drink(),'full')
-  assert.equal(s.stock.water,stock-1)
+  assert.equal(s.stock.water,stock-2)
 })
 test('可以改走去接水，未到位不结算，端菜和交接不被打断',()=>{
   const {s,w,hero,hall,tick}=game()
   const n=s.stock.water
   w.player.go(stops.mother)
   assert.equal(waterBlock(hero),null)
-  const drink=()=>handleWater(s,w.player,'quench',null,()=>assert.fail('unexpected drink'))
+  const drink=()=>handleWater(s,w.player,'take','cup1',()=>assert.fail('unexpected pickup'))
   assert.equal(drink(),'busy')
   hall(stops.mother)
   for(const flag of ['serving','heatGear','transfer','holding','reserved','rising']){
@@ -72,7 +84,9 @@ test('可以改走去接水，未到位不结算，端菜和交接不被打断',
   assert.equal(s.stock.water,n)
   assert.equal(heldCup(s,hero),undefined)
   s.stock.water=0
-  assert.equal(drink(),'emptyStock')
+  assert.equal(useWater(s,hero,'take','cup1'),null)
+  hall(cupSource('basin').at)
+  assert.equal(useWater(s,hero,'fill','basin'),'emptyStock')
 })
 test('井边才能打水，体力、每日取水量和隔天恢复',()=>{
   const {s,w,use}=game(),p=s.people.zhou
@@ -98,7 +112,10 @@ test('拿杯、接水、中断、吞咽分开结算，杯、碗占手',()=>{
   assert.equal(use('take'),'near')
   hall(stops.mother)
   const done=[]
-  const act=key=>handleWater(s,w.player,key,null,r=>done.push(r))
+  const act=key=>handleWater(s,w.player,key,key==='fill'?'basin':null,r=>done.push(r))
+  assert.equal(act('fill'),'empty')
+  assert.equal(use('take'),null)
+  hall(cupSource('basin').at)
   assert.equal(act('fill'),null)
   assert.equal(act('fill'),'busy')
   assert.ok(handsBusy(hero))
@@ -106,9 +123,9 @@ test('拿杯、接水、中断、吞咽分开结算，杯、碗占手',()=>{
   w.player.stop()
   tick(50)
   assert.deepEqual(done,[])
-  assert.ok(!handsBusy(hero))
+  assert.ok(handsBusy(hero))
   assert.equal(s.stock.water,stock)
-  assert.equal(use('take'),null)
+  assert.equal(heldCup(s,hero).ml,0)
   assert.equal(use('drink'),'empty')
   assert.equal(act('fill'),null)
   tick(65)
@@ -129,13 +146,15 @@ test('拿杯、接水、中断、吞咽分开结算，杯、碗占手',()=>{
   assert.equal(use('take'),'busy')
   hero.holding=false
   s.stock.water=0
-  assert.equal(use('fill'),'emptyStock')
+  assert.equal(use('fill','basin'),'empty')
   assert.ok(!heldCup(s,hero))
 })
 test('餐桌暂放不扣心情，读档保留手中同一只杯及水量，老存档补杯架',()=>{
   const {s,w,hero,use,hall,tick,cups}=game()
   hall(stops.mother)
-  assert.equal(use('fill'),null)
+  assert.equal(use('take','cup1'),null)
+  hall(cupSource('basin').at)
+  assert.equal(use('fill','basin'),null)
   hall(stops.map)
   assert.equal(use('table'),null)
   tick(15)
@@ -156,7 +175,9 @@ test('母亲要看见才扣心情，亲自捡起送回水槽洗净，回升少�
   const {s,w,hero,mom,use,hall,tick,cups}=game()
   const before=s.people.mom.mood
   hall(stops.mother)
-  assert.equal(use('fill'),null)
+  assert.equal(use('take','cup1'),null)
+  hall(cupSource('basin').at)
+  assert.equal(use('fill','basin'),null)
   hall([1020,674])
   assert.equal(use('floor'),null)
   const cup=cups[0]
@@ -192,7 +213,9 @@ test('母亲要看见才扣心情，亲自捡起送回水槽洗净，回升少�
 test('脚边的杯子落地变脏，自行捡回必须先洗，远程拾取无效',()=>{
   const {s,w,use,hall,cups}=game()
   hall(stops.mother)
-  assert.equal(use('fill'),null)
+  assert.equal(use('take','cup1'),null)
+  hall(cupSource('basin').at)
+  assert.equal(use('fill','basin'),null)
   hall([935,652])
   assert.equal(use('floor'),null)
   const c=cups[0]

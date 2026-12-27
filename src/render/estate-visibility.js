@@ -15,7 +15,7 @@ export function actorVisibility(){
     if(p.onLoft||p.active?.ladder)return true
     const [x,y]=onEstate(p.zone,p.x,feet(p))
     const level=grade(x,y,p.zone)
-    body.center.set(x,level+110,(y+level*vertical)/depth)
+    body.center.set(x,level+110+(p.active?.treeClimb?.lift??0),(y+level*vertical)/depth)
     return frustum.intersectsSphere(body)
   }
   // Preserve depth and illumination beyond the viewer's perception.

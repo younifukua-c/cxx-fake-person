@@ -1,3 +1,4 @@
+import {cupSource} from '../src/core/cup-sources.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newHousehold} from '../src/core/household.js'
@@ -111,7 +112,9 @@ test('接水和喝水分开结算，进食和饮水压力延迟增长，旧存�
   const {s,w,p,stats}=home()
   moveZone(w.player,'hall',stops.mother,0)
   Object.assign(stats,{water:35,full:20,bladder:4,bowel:4,tolerance:0})
-  assert.equal(useWater(s,p,'fill'),null)
+  assert.equal(useWater(s,p,'take','cup1'),null)
+  moveZone(w.player,'hall',cupSource('basin').at,0)
+  assert.equal(useWater(s,p,'fill','basin'),null)
   assert.equal(stats.liquidLoad,undefined)
   assert.equal(useWater(s,p,'drink'),null)
   assert.ok(feed(s,p.id,'food'))

@@ -81,7 +81,7 @@ export function cleaningTools(scene){
   return life=>{
     for(const [id,{group}] of Object.entries(result)){
       const state=life.housekeeping?.tools[id]
-      group.visible=!state?.holder
+      group.visible=!state?.holder&&!state?.placed
       if(!group.visible)continue
       const [x,y]=state?.at??cleaningRack[id].at
       group.position.set(x,0,feet({x,y,zone:'hall'})/depth)

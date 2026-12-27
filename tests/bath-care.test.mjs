@@ -105,8 +105,9 @@ test('用品不足禁用对应动作，清水和剩余品种正常可用',()=>{
 test('水槽保留杯具入口，主卧另有洗脸。到位空手才洗，中断不结算',t=>{
   const {s,w,p}=home()
   const controls={water:{options:key=>[{id:key}]}}
-  assert.deepEqual(placeOptions('basin',s.life,p,controls).map(r=>r.id),['care-hands','cups'])
-  assert.deepEqual(placeOptions('familyBasin',s.life,p,controls).map(r=>r.id),['care-hands','care-face'])
+  assert.deepEqual(placeOptions('basin',s.life,p,controls).map(r=>r.id),['care-hands','basin'])
+  assert.deepEqual(placeOptions('familyBasin',s.life,p,controls).map(r=>r.id),['care-hands','care-face','familyBasin'])
+  assert.deepEqual(placeOptions('bathVanity',s.life,p,controls).map(r=>r.id),['wash','bathVanity','mirror'])
   assert.equal(target(...familyBasinStation.icon.slice(2))[0],'familyBasin')
   assert.ok(!washAtBasin(s,p,'basin','hands'))
   const prior=globalThis.document

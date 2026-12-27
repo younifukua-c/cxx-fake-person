@@ -34,6 +34,11 @@ export function restoreHouseItems(life,people){
   if(!life)return
   for(const p of people){
     p.houseCarry=[...shelfItems,...Object.keys(hooks)].find(id=>location(life,id)?.carrier===p.id)
+    const kept=life.keptLeaf
+    if(!p.houseCarry&&kept?.item?.kind==='leaf'&&kept.holder===p.id){
+      p.houseCarry='leaf'
+      p.heldLeaf=kept.item
+    }else delete p.heldLeaf
   }
 }
 export function atHome(life,id){

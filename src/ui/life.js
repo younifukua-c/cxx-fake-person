@@ -39,7 +39,7 @@ export function lifeUI(s,w,hooks){
   const meal=()=>[l.supper,...l.plan.meals].find(m=>m?.ready&&m.collected==null&&!m.ate.includes(hero.id)&&s.minute<m.ready+52)
   const gatePending=()=>l.gate&&s.guest==='waiting'
   const addressed=()=>gatePending()&&!atGate(hero)
-  const free=()=>!hero.bed&&!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
+  const free=()=>!hero.active?.treeClimb&&!hero.bed&&!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
   const status=lifeStatus(s,hero,root,hooks,panel,free)
   const chat=residentChat(s,w,root,hooks)
   const water=waterUI(s,w,hooks,reach,move)
@@ -204,6 +204,7 @@ export function lifeUI(s,w,hooks){
   }
   function choose(id,key){
     if(!free()||!visiblePlace(hero,id))return
+    if(key.startsWith('cup-'))return water.command(key.slice(4))
     if(key.startsWith('care-'))return useCare(s,w,id,key,hooks,move,interactSite)
     if(id==='bathVanity')id='indoor'
     if(id==='indoor'&&key==='mirror')return visitMirror(s,w,move,hooks)
@@ -223,7 +224,6 @@ export function lifeUI(s,w,hooks){
         if(hero.active)Object.assign(hero.active,{fixture:'fridge',homeReach:{moving:true}})
       })
     }
-    if(key.startsWith('cup-'))return water.command(key.slice(4))
     if(key==='seat'&&seats[id])return hooks.sit(id)
     if((hero.houseCarry||hero.cupId)&&(['indoor','shed','drawer','store','garden','fishing'].includes(id)||/^(serve-|work-)/.test(key)))return toast(msg('cup.hands'))
     if(key==='eat'){joinMeal();return}

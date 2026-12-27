@@ -45,6 +45,11 @@ function leafForm({width,aspect,cup},cell,roll,bend){
   return bladeContact(g,.08)
 }
 
+export function orchardLitterShape(species){
+  const profile=blade[species]
+  return profile&&leafForm(profile,1,.81,.16).scale(profile.aspect,1,1)
+}
+
 export function orchardFoliage(a){
   const cache=new Map()
   const material=leafSurface(a,'orchard')

@@ -4,6 +4,7 @@ import {noise} from './garden-craft.js'
 import {woodlandU} from './leaf-surface.js'
 import {woodlandCrown} from './forest-specimens.js'
 import {bladeContacts} from './leaf-contact.js'
+import {registerStem} from './climb-surface.js'
 
 // The yard elm leans over its pasture. The younger shelter tree has a
 // straighter leader and a low fork on the opposite side. Each bough starts
@@ -126,7 +127,9 @@ function shoot(seed){
 function crown(a,tree,form,sprays,seed){
   const rng=noise(seed),wood=branches()
   const spine=form.spine.map(p=>v(...p))
-  wood.grow(spine,[54,37,29,26,21,16,9],15)
+  const girth=[54,37,29,26,21,16,9]
+  registerStem('elm'+forms.indexOf(form),spine,girth,825)
+  wood.grow(spine,girth,15)
   for(let i=0;i<9;i++){
     const angle=i*2.4,reach=67+rng()*65
     wood.grow([spine[1],radial(v(),angle,35,12),radial(v(),angle+.08,reach*.73,1),

@@ -146,7 +146,7 @@ export function canopyWeather(s,out={}){
   return out
 }
 
-function seasonalWeather(s,out,seasonOverride){
+export function seasonalWeather(s,out,seasonOverride){
   if(!Number.isFinite(s?.day)||!Number.isFinite(s.minute)){
     s={...s,day:Number.isFinite(s?.day)?s.day:1,minute:Number.isFinite(s?.minute)?s.minute:1247}
   }

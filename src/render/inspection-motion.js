@@ -107,7 +107,7 @@ export function inspectionMotion(person){
     const correction=person.gazePitch??(person.face?.isMesh ? .165 : .092)
     rig.head.rotation.x+=correction*(1-smoothstep(pitch,.01,.33))
     const action=p.gesture||actions[p.task].pose
-    const tool=p.active?.treePick||p.active?.started&&p.active?.chore
+    const tool=p.active?.treePick||p.active?.treeClimb||p.active?.started&&p.active?.chore
     props.finish(frame,dt)
     // The jacket pose owns only the free arm. Keep the wrist that just
     // positioned the carried prop, including its fingers under the cuff.

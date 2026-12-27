@@ -310,7 +310,7 @@ export function actorRig(scene,id){
     }
     initialized=true
     if(tool)gripTool(rig,tool)
-    if(p.active?.treePick||rig.harvest)harvestPose(rig,p)
+    if(p.active?.treePick||p.active?.treeClimb||rig.harvest)harvestPose(rig,p)
     if(p.active?.homeReach||rig.returnGrip)touchFixture(rig,p,stage,dt)
     farmPose(rig,p,stage)
     if(p.housework||p.active?.floorTool||rig.cleaners)cleaningPose(rig,p,t,dt)

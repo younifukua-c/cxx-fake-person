@@ -1,5 +1,5 @@
 import {W,H,clamp} from '../render/lens.js'
-import {actionGlyph} from './action-glyph.js'
+import {actionButton,availableAction} from './action-button.js'
 
 const pinSelector='#places button'
 const bridgeMs=225
@@ -50,7 +50,8 @@ export function actionBubbles(enabled,resolve,available){
   }
   function read(u,v,mark){
     const hit=resolve(u,v,mark)
-    return hit&&{...hit,u,v,mark}
+    const rows=hit?.rows.filter(availableAction)
+    if(rows?.length)return {...hit,rows,u,v,mark}
   }
   function choose(id){
     const row=current&&fresh(current)?.rows.find(a=>a.id===id)
@@ -82,22 +83,10 @@ export function actionBubbles(enabled,resolve,available){
     if(hit.person)hit.seen=lastRead
     root.dataset.target=hit.key
     root.dataset.many=String(hit.rows.length>3)
-    const buttons=hit.rows.map(({id,shape,label,glyph,hint,blocked,done},i)=>{
-      const button=document.createElement('button')
-      button.type='button'
-      button.dataset.action=id
-      button.style.setProperty('--i',i)
-      button.innerHTML=actionGlyph(done?'check':shape,done?'check':glyph??id)
-      const text=document.createElement('span')
-      text.textContent=label
-      if(blocked||done)button.disabled=true
-      if(hint){
-        const note=document.createElement('small')
-        note.textContent=hint
-        text.append(note)
-      }
-      button.append(text)
-      button.onclick=()=>choose(id)
+    const buttons=hit.rows.map((row,i)=>{
+      const button=actionButton(row,i)
+      button.dataset.action=row.id
+      button.onclick=()=>choose(row.id)
       return button
     })
     root.replaceChildren(...buttons)
@@ -137,9 +126,9 @@ export function actionBubbles(enabled,resolve,available){
     lastRead=performance.now()
     const hit=fresh(current)
     if(!hit)return close()
-    if(hit.rows.length!==current.rows.length||hit.rows.some(({id,label,blocked,hint},i)=>{
+    if(hit.rows.length!==current.rows.length||hit.rows.some(({id,label,glyph,shape},i)=>{
       const old=current.rows[i]
-      return id!==old.id||label!==old.label||blocked!==old.blocked||hint!==old.hint
+      return id!==old.id||label!==old.label||glyph!==old.glyph||shape!==old.shape
     }))show(hit)
   }
 
@@ -159,7 +148,7 @@ export function actionBubbles(enabled,resolve,available){
     const hit=resolve(...coords(e),mark)
     if(!hit?.precise)return
     e.stopImmediatePropagation()
-    hit.tap()
+    if(hit.rows.some(availableAction))hit.tap()
   })
   listen(document,'pointerdown',e=>{if(!root.contains(e.target))close()})
   listen(document,'pointerout',e=>{if(!e.relatedTarget)close()})

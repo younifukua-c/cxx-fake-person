@@ -106,7 +106,7 @@ export function positions(frame,world,pointed,panel,elapsed){
   }
   const p=world.player.person
   const work=$('#work')
-  if(p.active&&p.active.chore!=='spear'){
+  if(p.active&&!p.active.treeClimb&&p.active.chore!=='spear'){
     if(!work.firstChild)work.innerHTML='<span></span>'
     const el=work.firstChild
     el.textContent=p.active.floorTool?.cleaning?msg(p.active.floorTool.tool==='mop'?'house.拖地':'house.扫地'):

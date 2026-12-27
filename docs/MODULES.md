@@ -1,5 +1,11 @@
 # 雾松庄园模块索引
 
+## 手中物与场景动作
+
+- `src/ui/action-button.js` 和 `action-glyph.js` 生成动画按钮，`room-pointer.js` 负责命中。`src/core/hand-placement.js` 验证手中物及落点，`src/ui/hand-placement.js` 负责走近和中断，`src/render/placed-items.js` 显示放下的物件。
+- `src/core/cup-sources.js`、`drinking.js` 管供水与杯子，`src/ui/cup-target.js` 命中实物，`src/render/cup-motion.js` 驱动握持。`src/core/leaf-litter.js` 与 `leaf-gather.js` 管落叶和拾扫。详见[手持物与直接操作](requests/手持物与直接操作.md)。
+- `src/ui/tree-work.js` 区分爬树、持斧伐木、取放、浇水和采果。`walking-keys.js` 传递攀爬方向，`src/core/tree-climb.js` 计算接触、负荷、失足和着地，`src/render/climb-surface.js` 复用树干截面，`tree-climb-pose.js` 驱动手脚。用 `node --test tests/tree-climb.test.mjs tests/tree-work.test.mjs` 核对。
+
 ## 日常与观察人物同源
 
 - `src/render/resident-model.js` 与 `portrait-studio/game-cast.js` 按造型编号构建人物，`keeper-model.js` 装配主角的头、身体和服饰。`plan-figures.js` 负责开场装配和日常可见人物，`plan-resident.js` 绑定日常动作和观察小窗。`plan-player-hands.js`、`plan-forearm.js` 和 `wrist-seam.js` 对齐手掌与袖口。`inspection-tool-grip.js` 处理长柄工具。

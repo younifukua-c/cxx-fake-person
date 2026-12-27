@@ -1,5 +1,5 @@
 import {icon} from '../icons.js'
-import {actionGlyph} from './action-glyph.js'
+import {actionButton,availableAction} from './action-button.js'
 import {onBathPanel} from './door-target.js'
 import {onPorchPanel} from './porch-ground.js'
 import {kitchenLayout,kitchenStations,pantryIcon,counterHeight,fridgeHeight,hoodLift,counterLift} from '../core/kitchen-layout.js'
@@ -17,7 +17,6 @@ import {television} from '../core/estate-layout.js'
 import {furniture,seats} from '../core/furniture.js'
 import {shelfFoot,tableFoot,diningTableHeight} from '../render/cup-positions.js'
 import {cushionPoint} from '../render/actor-contacts.js'
-import {surface} from '../core/temperature.js'
 import {height} from '../core/gait.js'
 import {feet} from '../core/room.js'
 import {W,H,clamp} from '../render/lens.js'
@@ -47,6 +46,7 @@ const buildings={
   gate:['gate','heat.gate'],well:['well','cup.well']
 }
 const objects={...fixtures,...buildings}
+const directTargets=new Set(['familyDoor','twinDoor','primaryDoor','cups','pantry'])
 const rise=Math.sqrt(1-depth*depth)
 const surfaceHeight={
   kitchen:counterHeight,basin:counterHeight,board:counterHeight+3,cups:counterHeight,
@@ -68,12 +68,11 @@ function pinRise(id){
   return (item?.grip?.h??bedroomHeight[item?.kind]??surfaceHeight[id]??0)*rise
 }
 const t=k=>msg('place.'+k)
-const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
 export function placeMenu(s,w,actions,run){
   const hero=w.player.person,root=$('#placeMenu'),places=$('#places'),props=$('#props')
   const markers=new Map()
-  let current='',category='',signature='',options=[],anchor,lastTemp=''
+  let current='',category='',signature='',options=[],anchor
   let panelWidth=0,panelHeight=0,keeperX=0,lastSize=''
   root.hidden=true
   places.replaceChildren()
@@ -112,6 +111,7 @@ export function placeMenu(s,w,actions,run){
     const scroll=root.querySelector('.placeRows').scrollTop
     signature=''
     fill()
+    if(!current)return
     position()
     root.querySelector('.placeRows').scrollTop=scroll
     if(focus)root.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true})
@@ -131,30 +131,42 @@ export function placeMenu(s,w,actions,run){
     root.hidden=true
     root.replaceChildren()
   }
+  function choices(id){
+    return markers.has(id)?(actions(id)??[]).filter(availableAction):[]
+  }
+  function navigation(command,shape,label){
+    const button=document.createElement('button')
+    button.type='button'
+    button.dataset.do='life-'+command
+    button.ariaLabel=t(label)
+    button.innerHTML=icon(shape)
+    return button
+  }
   function fill(){
-    const [shape,label]=anchor.ready?['bowl','heat.table']:objects[current]
-    const groups=actions(current)
+    const groups=choices(current)
+    if(!groups.length)return close()
     const group=category&&groups.find(row=>row.id===category&&row.children)
     if(!group)category=''
-    options=group?group.children:groups
-    const name=msg(label),temp=surface(s,anchor.ready?'table':current).toFixed(1)+' °C'
-    const state=JSON.stringify([current,category,options])
-    if(state===signature){
-      if(lastTemp!==temp)root.querySelector('small').textContent=lastTemp=temp
-      return
-    }
+    options=group?group.children.filter(availableAction):groups
+    const name=group?group.label:msg(anchor.ready?'heat.table':objects[current][1])
+    const state=JSON.stringify([current,category,name,options,hero.seat])
+    if(state===signature)return
     signature=state
-    lastTemp=temp
     lastSize=''
-    const title=group?esc(group.label):esc(name)
-    const head=group?'<button data-do="life-up" aria-label="'+t('back')+'">'+icon('back')+'</button>':icon(shape)
-    root.innerHTML='<div class="placeHead">'+head+'<strong id="placeTitle">'+title+'</strong><small>'+temp+
-      '</small><button data-do="life-dismiss" aria-label="'+t('close')+'">'+icon('close')+'</button></div>'+
-      '<div class="placeRows">'+options.map(({id,shape,label,hint,children,done,blocked})=>
-        '<button data-do="life-'+(children?'group-':'choose-')+id+'"'+(done?' disabled':'')+
-        (blocked?' aria-disabled="true"':'')+'>'+actionGlyph(done?'check':shape,done?'check':id==='seat'&&hero.seat===current?'stand':id)+'<span>'+esc(label)+
-        (hint?'<em>'+esc(hint)+'</em>':'')+'</span>'+(children?'<b aria-hidden="true">›</b>':'')+'</button>'
-      ).join('')+'</div>'
+    root.removeAttribute('aria-labelledby')
+    root.ariaLabel=name
+    const head=document.createElement('div'),rows=document.createElement('div')
+    head.className='placeHead'
+    rows.className='placeRows'
+    if(group)head.append(navigation('up','back','back'))
+    head.append(navigation('dismiss','close','close'))
+    options.forEach((row,i)=>{
+      const stand=row.id==='seat'&&hero.seat===current
+      const button=actionButton(stand?{...row,glyph:'stand'}:row,i)
+      button.dataset.do='life-'+(row.children?'group-':'choose-')+row.id
+      rows.append(button)
+    })
+    root.replaceChildren(head,rows)
   }
   function open(id,group=''){
     close()
@@ -164,10 +176,12 @@ export function placeMenu(s,w,actions,run){
     if(eyeAvailable){anchor.x=W*.54;anchor.y=H*.51}
     anchor.el.setAttribute('aria-expanded','true')
     fill()
+    if(!current)return
     root.hidden=false
     position()
   }
   function position(){
+    if(!current)return
     const size=window.innerWidth+'x'+window.innerHeight
     if(lastSize!==size){
       if(!places.clientWidth)return
@@ -187,11 +201,11 @@ export function placeMenu(s,w,actions,run){
   }
   function invoke(id,key,group){
     if(hiddenByWall(id)||!markers.has(id))return
-    const rows=actions(id)
+    const rows=choices(id)
     const parent=group&&rows.find(row=>row.id===group)
     if(group&&(!parent?.children||parent.blocked||parent.done))return
     const row=(parent?parent.children:rows).find(row=>row.id===key)
-    if(!row||row.done||row.blocked)return
+    if(!availableAction(row))return
     if(row.children)open(id,key)
     else run(id,key)
   }
@@ -199,8 +213,11 @@ export function placeMenu(s,w,actions,run){
     if(!current)return
     if(key==='dismiss'){close();return}
     if(key==='up'){back();return}
+    const before=category
+    fill()
+    if(!current||before!==category)return
     const row=options.find(r=>key===(r.children?'group-':'choose-')+r.id)
-    if(!row||row.done||row.blocked)return
+    if(!row)return
     if(row.children){category=row.id;fill();position();return}
     const target=current
     close()
@@ -235,7 +252,8 @@ export function placeMenu(s,w,actions,run){
     const used=[]
     for(const [id,mark] of markers){
       const {el,at,appliance}=mark
-      if(id==='familyDoor'||id==='twinDoor'||id==='primaryDoor'){el.hidden=true;continue}
+      // Door handles, mugs and jars own their projected hit area in the plan view.
+      if(directTargets.has(id)){el.hidden=true;continue}
       const f=frame[placeZone(id)]
       const ownSeat=seats[id]&&hero.seat===id
       const pin=ownSeat&&hero.seatContact&&hero.gait?.seat?cushionPoint(hero):at
@@ -247,9 +265,8 @@ export function placeMenu(s,w,actions,run){
         appliance.style.setProperty('--size',f.scale)
       }
       mark.x=x
-      const raised=id==='cups'?12*f.scale+radius:0
       const minY=x>W*.38&&x<W*.59?128:96
-      mark.y=clamp(y-raised,minY+radius,H-85-radius)
+      mark.y=clamp(y,minY+radius,H-85-radius)
       el.hidden=!(x>0&&x<W&&y>0&&y<H&&available(id))||covered(x,y)
       if(el.hidden)continue
       // Keep the marker off the keeper's face and out of other hit areas.
@@ -287,6 +304,6 @@ export function placeMenu(s,w,actions,run){
     return used
   }
   return {open,close,command,invoke,back,update,setMeal,hiddenByWall,showing:()=>!!current,
-    selected:id=>id===current,known:id=>markers.has(id),choices:id=>markers.has(id)?actions(id):[],
+    selected:id=>id===current,known:id=>markers.has(id),choices,
     shown:id=>eyeAvailable?markers.has(id)&&eyeAvailable(id):markers.get(id)?.el.hidden===false}
 }

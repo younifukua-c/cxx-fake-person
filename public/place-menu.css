@@ -41,56 +41,12 @@ body:has(#stage[data-world=estate]) #props [data-appliance]{display:none}
 .murmur.invite svg,.serveOptions svg{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em}
 .serveOptions svg{margin-right:.3em}
 .serveOptions button{white-space:normal}
-#placeMenu{
-  position:absolute;z-index:6;pointer-events:auto;color:var(--bone);
-  width:clamp(204px,18.5cqw,325px);max-width:77%;max-height:76%;
-  display:flex;flex-direction:column;overflow:hidden;padding:.48em .82em .61em;
-  font-size:clamp(12px,1.08cqw,21px);
-  background:url(/book-grain.svg),radial-gradient(ellipse at top left,#242e2bf9,#0a1417f7 74%);
-  background-blend-mode:soft-light;
-  border-block:1px solid #c9a77485;box-shadow:0 .65em 2em #020709a6;
-}
-.placeHead,.placeRows button{display:flex;align-items:center;gap:.64em}
-.placeHead{padding:.37em .17em .57em;color:#efce91;border-bottom:1px solid #d5b27455}
-.placeHead strong{font:400 1.23em/1.24 var(--heading);flex:1;letter-spacing:.055em}
-.placeHead:lang(en) strong{font-size:1.08em;letter-spacing:.01em}
-.placeHead small{color:#bba990;font-size:.76em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.placeHead button{display:grid;place-items:center;min-width:1.85em;min-height:1.95em}
-.placeRows{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c39f60 transparent}
-.placeRows button{
-  width:100%;padding:.61em .57em;min-height:2.78em;white-space:normal;text-align:start;
-  border-bottom:1px solid #f8cd8122;line-height:1.35;position:relative;isolation:isolate;
-}
-.placeRows button:last-child{border:none}
-.placeRows button::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(95deg,#d1a05540,#b2833b1f 60%,transparent);
-  box-shadow:inset 2px 0 #f9d694;opacity:0;transform-origin:left;scale:.65 1;
-}
-.placeRows button:enabled:not([aria-disabled]):is(:hover,:focus-visible){
-  color:#ffe8b5;outline-offset:-2px;
-  &::before{opacity:1;scale:1}
-  & svg{color:#ffe1a2}
-}
-.placeRows button span{flex:1}
-.placeRows button em{display:block;font-size:.83em;font-style:normal;color:#dabb87;margin-top:.27em}
-.placeRows button b,.placeRows button svg{color:#e0be84}
-.placeRows button b{font-size:1.35em;font-weight:400}
-.placeRows button:disabled,.placeRows button[aria-disabled]{cursor:default;color:#a6a297}
-.placeRows button[aria-disabled] em{color:#e0aa83}
+#placeMenu{flex-direction:column;max-height:76%}
+.placeHead,.placeRows{display:flex;align-items:center;justify-content:center;gap:.35em}
+.placeHead{flex:none;align-self:end}
+.placeRows{flex-wrap:wrap;max-width:100%;min-height:0}
 #game:has(#placeMenu:not([hidden])) #places button[aria-expanded=false]{opacity:.48}
 body:not([data-view=room]) #placeMenu{display:none}
-@media(prefers-reduced-motion:no-preference){
-  body:not(.still) #placeMenu{
-    animation:inkReveal .19s ease-out;
-    & .placeRows button::before,& svg,& b{transition:color .14s,translate .18s,opacity .16s,scale .25s}
-    & button:enabled:not([aria-disabled]):is(:hover,:focus-visible){
-      & b{translate:.22em 0}
-      & svg{scale:1.1}
-    }
-    & button:active svg{scale:.92}
-  }
-}
 body.still #lifeHud button:is(.placeMark,.floorCup,.invite){
   &::before,& svg{animation:none!important;transition:none!important}
 }

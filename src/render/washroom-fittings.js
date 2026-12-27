@@ -160,7 +160,8 @@ function fittings(a,layout,key){
     const use=life?.plan?.[key],ritual=bathMode(use?.mode)
     const progress=use?T.MathUtils.clamp(((life.bodyMinute??use.started)-use.started)/(use.until-use.started||1),0,1):0
     sink.water.visible=!!use&&!ritual&&(use.mode==='wash'||progress>.76)||
-      master&&people.some(p=>p.active?.washing==='familyBasin'&&p.active.started)
+      master&&people.some(p=>p.active?.washing==='familyBasin'&&p.active.started)||
+      people.some(p=>p.active?.cupSource===(master?'familyBasin':'bathVanity')&&p.cupProgress>.36&&p.cupProgress<.86)
     tub.stream.visible=!!ritual&&(progress<.26||progress>.76&&progress<.9)
     tub.water.visible=!!ritual&&progress>0
     const full=ritual?.uses.includes('gel')

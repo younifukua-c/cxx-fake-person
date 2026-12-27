@@ -18,7 +18,7 @@ export function seasonedDish(s){
 export function seasoningIssue(s,p,action,id){
   if(!spices.includes(id)||!['take','return','add'].includes(action))return 'missing'
   const held=s.life.pantry?.held
-  if(action==='take'?!!held:held!==id)return 'missing'
+  if(action==='take'?!!held||!!s.life.placed?.[id]:held!==id)return 'missing'
   if(handsBusy(p)||p.bed||p.private||p.active||p.recovery||p.jump)return 'hands'
   if(action==='add'){
     const m=seasonedDish(s)

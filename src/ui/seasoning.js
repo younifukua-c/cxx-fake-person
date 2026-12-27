@@ -19,7 +19,7 @@ export function seasoningMenu(s,w,move,save){
   const p=w.player.person
   function options(id,original){
     const held=s.life.pantry?.held
-    if(id==='pantry')return (held?[held]:spices).map(k=>jarOption(s,p,k))
+    if(id==='pantry')return (held?[held]:spices).filter(k=>!s.life.placed?.[k]).map(k=>jarOption(s,p,k))
     if(id!=='kitchen')return original()
     const rows=original()
     const used=seasonedDish(s)?.seasonings
@@ -41,7 +41,6 @@ export function seasoningMenu(s,w,move,save){
         const error=season(s,p,verb,id)
         if(error)return toast(t(error))
         save()
-        toast(t(verb+'Done')+' · '+t(id))
       })
       if(slot&&p.active)Object.assign(p.active,{spiceJar:id,homeReach:{moving:true}})
     })

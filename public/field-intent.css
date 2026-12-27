@@ -1,6 +1,15 @@
-#fieldIntent {transform:translate(-50%,-50%)}
-#fieldIntent.edge {transform:translate(-94%,-50%)}
-#fieldIntent.west {transform:translate(-6%,-50%)}
+/* Keep the anchored action inside the playable area, including a four-icon self menu. */
+#fieldIntent {
+  --safe-x:1.75em;
+  --safe-y:1.75em;
+  left:clamp(var(--safe-x),var(--aim-x,50%),calc(100% - var(--safe-x))) !important;
+  top:clamp(calc(9% + var(--safe-y)),var(--aim-y,50%),calc(90% - var(--safe-y))) !important;
+  transform:translate(-50%,-50%);
+  &:has(> button:nth-child(2)) {--safe-x:3.5em}
+  &:has(> button:nth-child(3)) {--safe-x:5.25em}
+  &:has(> button:nth-child(4)) {--safe-x:7em}
+  &:has(> button:nth-child(5)) {--safe-y:3.5em}
+}
 body:not([data-view="room"]) #fieldIntent {display:none}
 @media(prefers-reduced-motion:no-preference) {
   body:not(.still) #fieldIntent {animation:field-rise .22s ease-out}

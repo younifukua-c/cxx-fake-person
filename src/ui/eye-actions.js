@@ -106,6 +106,11 @@ export function eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,
     return [x+u*scale,y+v*scale]
   }
   function direct(hit){
+    if(hit.yard&&(hit.object?.userData?.litter||hit.names.includes('Fallen leaves')||
+      hit.floor&&field?.leaves?.aiming())){
+      const leaf=field?.leaves?.offer(...at(hit),hit.object?.userData?.leafIds?.[hit.instanceId])
+      if(leaf){leaf.tap();return true}
+    }
     if(hit.id){
       walkTo(hit.id==='gu'?'visitor':hit.id)
       return true
@@ -117,6 +122,19 @@ export function eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,
     const lamp=lampAt(hit,props.fixtures??[])
     if(lamp){home.approach(lamp);return true}
     for(const name of hit.names){
+      if(name.startsWith('Mug_')){
+        const cup=run.life?.drinking?.cups[Number(name.slice(4))]
+        if(cup)life.water.command((cup.place==='kitchen'?'take-':'pick-')+cup.id)
+        return true
+      }
+      if(name==='Drinking kettle'&&actor.person.cupId){
+        life.water.command('fill-kitchen')
+        return true
+      }
+      if(name.startsWith('Rain cask ')&&actor.person.cupId){
+        const action=life.water.options(name.slice('Rain cask '.length))[0]
+        if(action){action.run();return true}
+      }
       if(name==='South window ivy')return tendWindowIvy(run,actor,life,visit,props)
       const stop=name.startsWith('Hay allowance ')?'straw':name.startsWith('Loft hay ')?'loft':
         Object.hasOwn(stocks,name)&&stocks[name]
@@ -159,12 +177,13 @@ export function eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,
     return !hit.yard||hit.names.includes('Entry porch')
   }
   function context(u,v){
+    if(field?.leaves?.cancel())return
     const hit=eyes.hit(u,v)
     if(hit?.id){
       walkTo(hit.id==='gu'?'visitor':hit.id)
       return
     }
-    if(hit?.yard)return field.context(...at(hit))
+    if(hit?.yard)return field.context(...at(hit),hit.object?.userData?.leafIds?.[hit.instanceId])
     if(!hit||v>H*.75)field.self()
   }
   return {at,direct,context}

@@ -106,6 +106,7 @@ export function finishChore(s,w,p,id,day,strike){
   const before=Math.round(stats.energy)
   if(job.cost)change(s,job.cost,-1)
   if(job.give)change(s,job.give)
+  if(id==='boil'&&s.life.drinking)s.life.drinking.boiled=job.give.water
   if(id==='draw'||id==='boil')s.life.riverBucket=id==='draw'
   spendEnergy(stats,job.effort)
   recordChange(s,p,'chore',[{key:'energy',from:before,to:Math.round(stats.energy)}])

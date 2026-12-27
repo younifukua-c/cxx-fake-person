@@ -5,6 +5,7 @@ import {surface} from './estate-surfaces.js'
 import {branchSprays} from './pine-sprays.js'
 import {woodlandLeaf,woodlandU} from './leaf-surface.js'
 import {bladeContacts} from './leaf-contact.js'
+import {registerStem} from './climb-surface.js'
 
 // Each specimen is two indexed meshes. The wood follows the branch axes.
 // A deciduous blade folds around its own midrib and pivots at the petiole.
@@ -251,13 +252,15 @@ function specimen(kind,materials,seed){
     return v((rand()-.5)*lean,h,(rand()-.5)*lean*1.48)
   })
   roots(wood,r,rand)
-  limb(wood,[spine[0],v(0,0,0),spine[1],v(0,46,0),...spine.slice(2)],
-    [1.56,1.32,1.17,1.035,1,.93,.78,.61,.4,.071].map(n=>r*n),color,16)
+  const path=[spine[0],v(0,0,0),spine[1],v(0,46,0),...spine.slice(2)]
+  const radii=[1.56,1.32,1.17,1.035,1,.93,.78,.61,.4,.071].map(n=>r*n)
+  limb(wood,path,radii,color,16)
   if(needle)evergreen(kind,wood,leaves,spine,r,rand)
   else broadleaf(kind,wood,leaves,spine,r,rand)
   const parts=[wood.finish(materials.bark),leaves.finish(needle?materials.fir:materials.leaf)]
   const top=Math.max(...parts.map(([geo])=>new T.Box3().setFromBufferAttribute(geo.attributes.position).max.y))
   for(const [geo] of parts)geo.scale(1,height/top,1)
+  registerStem(kind,path,radii,height,height/top)
   if(!needle)attachBlades(parts[1][0])
   return {height,radius:r,parts}
 }

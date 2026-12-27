@@ -84,7 +84,81 @@ function grain(pour){
   return svg(arrow(5,pour?12:18,!pour)+move(pour?'tilt':'lift',scoop)+(pour?move('pour',seed):seed)+line('M6 21h15'))
 }
 
+// The shelf and direction remain readable even when the player disables motion.
+const mug=(x,y)=>line('M'+x+' '+y+'h10v6q0 2-2 2h-6q-2 0-2-2zM'+(x+10)+' '+(y+1)+'h1a2.5 2.5 0 0 1 0 5h-1')
+const palm=line('M2 14h1l3 2h5q2 0 2 1l2-1q2-1 2 1l-5 3H6l-3-2H2')
+const parcel=line('M5 9l5-2 5 2v4l-5 2-5-2zm0 0 5 2 5-2m-5 2v4')
+const leaf=line('M4 18q-3-9 11-12 1 12-9 12m-4 2 9-9')
+function carry(item,take){
+  return svg(line('M2 22h16')+arrow(20,take?13:7,take)+move(take?'hoist':'place',item))
+}
+
+const equipment={
+  flashlight:line('M2 18l9-8-1-2 1-1 6 6-1 1-2-1-8 7zM8 16l3-3'),
+  umbrella:line('M2 13a7 6 0 0 1 14 0Q13 11 9 13q-4-2-7 0M9 13v5a2 2 0 0 1-4 0M9 7v6'),
+  raincoat:line('M6 9q3-5 6 0l3 1 2 7-3 1-2-6 1 8H5l1-8-2 6-3-1 2-7zM6 9l3 2 3-2M9 11v8')
+}
+
+function fan(speed){
+  const blade=line('M8 12C1 8 9 1 10 7q0 2-2 5 7-6 7 1-2 3-7-1 1 8-4 6-4-4 4-6z')+dot(8,12)
+  if(!speed)return svg(move('stopFan',blade)+line('M17 10h5v5h-5z'))
+  const air=speed===1?'M17 12h4':'M17 9h3m-3 3h5m-5 3h3'
+  return svg(move(speed===1?'slowFan':'fastFan',blade)+line(air))
+}
+
+function fillCup(){
+  const tap=line('M2 5h5q4 0 4 4H8Q8 8 6 8H2M5 5V2M3 2h4')
+  return svg(tap+mug(5,13)+move('stream',line('M9.5 10v3'))+move('level',line('M7 16q1.5-1 3 0t3 0')))
+}
+
+function sip(){
+  const profile=line('M5 2v3l3 4H5v3h2m-2 3v1q0 2-3 2')+dot(3,5,.85)
+  return svg(profile+move('sip',mug(9,12)+line('M11 15h6')))
+}
+
+function climb(){
+  const trunk=line('M16 22V7l-3-4m8 19V2M16 15l2-1')
+  const climber=dot(8,7,2.35)+line('M8 11l4-1 3-4M8 11l-2 5 6-1 2 2M6 16l-3 5h3')
+  return svg(trunk+move('clamber',climber))
+}
+
+function fell(){
+  const trunk=line('M16 2v7l3 2-3 2v9M21 2v20')
+  const axe=line('M3 21 12 8m-3-1 2-3 3 2 1 7q-4 0-6-3l1-2z')
+  return svg(trunk+move('strike',axe)+move('chips',line('M15 15l-2 2m1-3h-2')))
+}
+
+function rake(pile){
+  const scatter=move('gather',line('M2 18q1-4 5-2-1 4-5 2zm5 3 2-1'))
+  if(pile)return svg(scatter+line('M10 21q4-13 12 0zM15 19l1-2M10 14l-2-2m2 2-2 2m2-2H2'))
+  const broom=line('M14 13 20 3M11 11l6 4M11 11l-3 6 8 4 1-6M12 16l-1 2m3-1-1 2')
+  return svg(scatter+move('brush',broom))
+}
+
+function bath(mode){
+  const spray=move('pour',line('M6 7v2m4-2v2m4-2v2'))
+  const shower=line('M2 2h6q6 0 8 3H5l2-3')+spray
+  const tub=line('M2 15h20q-1 6-5 6H7q-4 0-5-6zM6 21l-1 1m13-1 1 1')
+  const foam=move('suds',line('M6 14q-1-5 3-4 3-6 6 0 5-1 4 4')+dot(10,5))
+  if(mode==='hair')return svg(foam+line('M3 21q2-12 14-6l4 4h-4v3m-4-3-2-2'))
+  if(mode==='rinse')return svg(shower+line('M4 16v4m5-5v6m5-6v3m5-5v5'))
+  return svg(tub+(mode==='full'?shower:foam))
+}
+
 const actions={
+  'hood-off':fan(0),'hood-low':fan(1),'hood-high':fan(2),
+  'hood-auto':svg(line('M8 14c0-2-2-2-2-5a5 5 0 0 1 10 0c0 3-2 3-2 5zM9 17h4')+
+    move('glow',line('M20 6A10 10 0 1 1 3 5m0 5V5h5'))),
+  climb:climb(),fell:fell(),pickUp:carry(parcel+palm,true),dropHeld:carry(parcel+palm,false),
+  pickLeaf:carry(leaf,true),dropLeaf:carry(leaf,false),sweepLeaves:rake(false),pileHere:rake(true),
+  'cup-take':carry(mug(3,11),true),'cup-drop':carry(mug(3,11),false),'cup-fill':fillCup(),drink:sip(),
+  'cup-wash':svg(move('swayCup',mug(5,10))+move('suds',dot(9,6,1.7)+dot(14,3)+dot(17,6))+
+    line('M2 21q2-2 5 0t5 0t5 0t5 0')),
+  'cup-pump':svg(line('M8 21V7h6v14M5 21h12M14 9h5v3M8 13h6')+
+    move('pump',line('M11 7V3L2 8'))+move('pour',dot(19,15)+dot(19,18))),
+  waterRoots:svg(line('M11 14v5l-4 3m4-3 4 3M10 14q-6 0-6-6 6 0 6 6m2-3q0-7 7-7 0 7-7 7')+
+    move('pour',dot(18,13)+dot(20,16)+dot(4,16))),
+  'care-hair':bath('hair'),'care-bathe':bath('bathe'),'care-rinse':bath('rinse'),'care-full':bath('full'),
   switchOn:switchLamp(true),switchOff:switchLamp(false),light:candle(true),blow:candle(false),
   torchOn:torch(true),torchOff:torch(false),dropTorch:torch(false,true),
   takeBottle:bottle(true),returnBottle:bottle(false),addSpice:season(),
@@ -104,12 +178,9 @@ const actions={
     move('scan',line('M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0')+dot(12,12))),
   pull:svg(line('M2 21q8-2 16 0')+arrow(20,14,true)+
     move('lift',line('M10 16V9M10 13q-7 0-7-7 7 0 7 7M10 9q0-6 7-6 0 6-7 6M7 18l3-3 3 3'))),
-  drink:svg(move('sip',line('M3 7h14v10q0 3-3 3H6q-3 0-3-3zM17 9h2a3 3 0 1 1 0 6h-2M4 11h12'))),
   mop:svg(move('lift',line('M13 16 19 5M7 13l11 6M8 14 3 17l10 5 4-4M10 16 7 18m6-1-3 3'))),
   eat:svg(line('M2 13h20c-1 5-4 7-10 7s-9-2-10-7zM8 22h8')+
     move('lift',line('M4 9h8q-4 5-8 0zm8 0 9-4'))),
-  'cup-fill':svg(line('M3 11h14v7q0 3-3 3H6q-3 0-3-3zM17 13h2a3 3 0 1 1 0 6h-2M4 16h12')+
-    move('pour',line('M10 2Q5 8 10 8 15 8 10 2z'))),
 }
 
 const verbs={
@@ -118,6 +189,7 @@ const verbs={
   pick:'pull',pluck:'pull',flower:'pull',grass:'pull',
   scoop:'grain',returnGrain:'scatter',pour:'scatter',stack:'wood',manger:'feed',
   sit:'seat',pass:'openDoor','care-cross':'openDoor','cup-drink':'drink','cup-quench':'drink',
+  'cup-table':'cup-drop','cup-floor':'cup-drop','cup-pick':'cup-take',takeItem:'pickUp',
   speak:'talk',chat:'talk',look:'observe',torch:'torchOn'
 }
 const illustrations={heart:'status',eye:'observe',talk:'talk',door:'openDoor',chair:'seat'}
@@ -128,11 +200,10 @@ const gestures={
   stove:'glow',lamp:'glow',bowl:'lift',crate:'lift',screen:'glow',book:'sway',rice:'sway'
 }
 const motions={
-  'hood-off':'coast','hood-high':'fast','cup-table':'lower','cup-floor':'lower','cup-take':'lift',
-  broom:'lift',takeItem:'lift',dropHeld:'lower',returnItem:'lower',useHeld:'reach',
+  broom:'lift',returnItem:'lower',useHeld:'reach',
   rinse:'sweep',serve:'lift',fieldaxe:'lift',rackAxe:'lower',takeAxe:'lift',eggs:'lift',
   straw:'lift',loft:'lift',returnHay:'lower',descend:'lower',
-  pickUp:'lift',takeTool:'lift',open:'lift',close:'lower'
+  takeTool:'lift',open:'lift',close:'lower'
 }
 
 function stock(shape,motion){
@@ -151,9 +222,12 @@ export function actionGlyph(shape,id){
   if(key.startsWith('spice-add-'))return actions.addSpice
   if(Object.hasOwn(actions,key))return actions[key]
   if(Object.hasOwn(verbs,key))return actions[verbs[key]]
-  if(key.startsWith('cup-pick-'))return stock('cup','lift')
-  if(key.startsWith('take-'))return stock('hand','lift')
-  if(key.startsWith('store-'))return stock('hand','lower')
+  if(key.startsWith('cup-pick-')||key.startsWith('cup-take-'))return actions['cup-take']
+  if(key.startsWith('cup-fill-'))return actions['cup-fill']
+  if(key.startsWith('take-')||key.startsWith('store-')){
+    const gear=key.slice(key.indexOf('-')+1)
+    return carry(Object.hasOwn(equipment,gear)?equipment[gear]:parcel+palm,key.startsWith('take-'))
+  }
   if(key==='hangTool')return stock('broom','lower')
   if(key==='cleanFloor')return stock('broom','sweep')
   if(typeof shape!=='string')shape='hand'

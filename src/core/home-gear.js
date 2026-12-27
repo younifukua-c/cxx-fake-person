@@ -6,6 +6,7 @@ import {treesIn} from './woodland.js'
 import {treeGrowth,treeDistance} from './timber.js'
 import {handsBusy} from './drinking.js'
 import {soakClothes} from './clothing-weather.js'
+import {settleLeaves} from './leaf-litter.js'
 import {rainfallAt} from './rain-cycle.js'
 import {catchRain} from './farm-fixtures.js'
 import {fillPenWater} from './pen-water.js'
@@ -113,6 +114,7 @@ export function homeWeather(s,people,dt){
     loss.loss=Math.min(.045,loss.loss+Math.min(dt,life.sheetRain-6)*(rain-.8)*.006)
   }
   tendFlowers(s,rain)
+  if(Number.isFinite(s.day)&&Number.isFinite(s.minute))settleLeaves(s,dt)
   for(const p of people){
     const stats=s.people[p.id]
     if(!stats)continue

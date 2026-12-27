@@ -43,7 +43,7 @@ export function verge(a,yard){
   loadSet('cask',geos=>{
     for(const {id,x,y,scale,turn} of casks){
       const barrel=ground(yard,x,y)
-      barrel.name='Rain cask '+x
+      barrel.name='Rain cask '+id
       for(const g of geos)piece(barrel,g,'cask',0xffebd7,0,0,0,scale,scale,scale,0,turn)
       const h=scale*.54
       a.rod(barrel,'brass',0x98723d,[0,h,30],[0,h,49],5)
@@ -93,12 +93,18 @@ export function verge(a,yard){
   }
   beam(stack,'wood',0x67422e,0,49,-9,104,6,58,-.2)
   for(const x of [-44,44])beam(stack,'wood',0x594528,x,24,-10,7,49,40)
-  return (life,action,amount)=>{
+  return (life,action,amount,cupProgress=0)=>{
     rows.forEach((row,i)=>{row.visible=i<woodBundles(life)})
     for(const tap of taps){
-      const rotation=action?.farmFixture===tap.id?amount:0
+      const fill=action?.cupSource===tap.id
+      const rotation=fill?T.MathUtils.smoothstep(cupProgress,.38,.49)*(1-T.MathUtils.smoothstep(cupProgress,.76,.84)):
+        action?.farmFixture===tap.id?amount:0
       tap.handle.rotation.y=rotation*1.48
       tap.flow.visible=rotation>.1
+      const h=tap.handle.position.y
+      const length=fill?7:h-8
+      tap.flow.scale.y=length/(h-8)
+      tap.flow.position.y=h-7-length/2
       tap.flow.scale.x=tap.flow.scale.z=rotation
       if(action?.farmFixture===tap.id){
         // Open the tap, lower the wrist into the stream, then shut it.

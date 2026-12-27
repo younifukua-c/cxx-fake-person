@@ -10,6 +10,7 @@ export function jarTarget(lifeState,frame,u,v){
   const pad=Math.min(1.5,2/f.scale)
   let nearest=null,front=-Infinity
   for(const slot of spiceSlots){
+    if(lifeState.placed?.[slot.id])continue
     const [x,y]=planPoint(f,slot.x,slot.floor,slot.floor-slot.y)
     const dx=(u-x)/f.scale,dy=Math.max(slot.top-slot.y+(y-v)/f.scale,0,slot.y-slot.bottom+(v-y)/f.scale)
     const distance=(dx/(6.1+pad))**2+(dy/(6.1*depth+pad))**2

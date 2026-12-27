@@ -46,7 +46,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     if(tubAt(x,y))return ''
     if(inside(p)){
       const key=barnHit(x,y)
-      if(key)return key
+      if(key)return key==='fieldaxe'&&s.life.placed?.axe?'':key
     }
     const food=feedAt(x,y)
     if(food)return food==='grain'?'scatter':food==='hay'?'manger':'eggs'
@@ -75,7 +75,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     for(const [id,el] of marks){
       const exterior=penParts.includes(id)
       const here=p.zone==='yard'&&(exterior||inside(p)&&(id!=='loft'||p.onLoft))
-      if(!idle||!here||p.doorAction||p.onLoft&&!['loft','ladder'].includes(id)||
+      if(!idle||!here||p.doorAction||id==='fieldaxe'&&s.life.placed?.axe||p.onLoft&&!['loft','ladder'].includes(id)||
         id==='patrol'&&!hooks.patrolAt?.('barn')){el.hidden=true;continue}
       const at=stations[id].at
       if(proximity(p,at)>540||id!=='patrol'&&perception(p,{x:at[0],y:at[1]},true)<.42){
@@ -137,6 +137,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     else move(doorStand(p,id).at,end)
   }
   function use(id){
+    if(id==='fieldaxe'&&s.life.placed?.axe)return
     if(doors.includes(id))return operate(id,true)
     if(busy())return
     menu.close()

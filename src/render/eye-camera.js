@@ -38,7 +38,7 @@ export function eyePosition(person,point){
     const [dx,lift,dz]=barnOffset(person)
     point.x+=dx;point.y+=lift;point.z+=dz
   }
-  if(person.active?.treePick)point.y+=harvestLift(person)
+  if(person.active?.treePick||person.active?.treeClimb)point.y+=harvestLift(person)
   return point
 }
 

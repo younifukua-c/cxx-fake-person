@@ -38,17 +38,18 @@ export function movingCups(cups,people,placing,table){
       }
       placing.delete(p)
     }
-    if(!['take','fill','set','wash'].includes(action)||p.absent||p.private)continue
+    if(!['take','set','wash'].includes(action)||p.absent||p.private)continue
     const near=([x,y],r)=>p.zone==='hall'&&Math.hypot(p.x-x,p.y-y)<r
     let cup=cups.find(c=>c.holder===p.id)
     if(action==='set'||action==='wash'){
       if(!cup)continue
       const destination=action==='wash'?'kitchen':p.active?.cupAction||
         (p.seat?.startsWith('dining-')||near(stops.map,55)?'table':'floor')
-      const contact=destination==='floor'?null:destination==='table'?table:cupFoot(cup,cups,table)
-      if(destination==='floor')placing.set(p,{time:p.elapsed,id:cup.id})
+      const landing=p.active?.cupLanding
+      const contact=landing?[landing.x,landing.y]:destination==='floor'?null:destination==='table'?table:cupFoot(cup,cups,table)
+      if(destination==='floor'&&!landing)placing.set(p,{time:p.elapsed,id:cup.id})
       if(result===cups)result=cups.slice()
-      result[cups.indexOf(cup)]={...cup,destination,contact}
+      result[cups.indexOf(cup)]={...cup,destination,contact,height:landing?.height}
       continue
     }
     if(cup)continue
@@ -105,7 +106,7 @@ export function waterModels(render,clip,layout){
     if(zone==='yard'){
       well??=render(stoneWell(),true,false)
       well.paint(c,...wellFoot)
-      const angle=crankPhase(people?.find(p=>p.zone==='yard'&&!p.absent&&p.cupMotion==='pump'))
+      const angle=crankPhase(people?.find(p=>p.zone==='yard'&&!p.absent&&(p.cupMotion==='pump'||p.active?.cupSource==='well')))
       crank??=crankHandle()
       if(!pin||angle!==crank.lever.rotation.x){
         crank.lever.rotation.x=angle

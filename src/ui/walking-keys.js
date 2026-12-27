@@ -8,17 +8,20 @@ const modifier=code=>code==='ShiftLeft'||code==='ShiftRight'
 function blocked({world,run,life,visit,props,panels,review}){
   const p=world.player.person
   return visit.focus.view!=='room'||visit.pending||visit.focus.gesture||panels.occupied||review||
-    run.ending||life.gardening()||life.menu.showing()||life.work.current()||!life.free()||
-    props.pass||p.active||p.transfer||p.cupMotion||p.reserved||p.absent||p.fishing
+    run.ending||life.gardening()||life.menu.showing()||life.work.current()||
+    (!p.active?.treeClimb&&(!life.free()||p.active))||
+    props.pass||p.transfer||p.cupMotion||p.reserved||p.absent||p.fishing
 }
 
 // Keep the physical key state outside the simulation and save file.
 // An interrupted hold cannot resume after a popup, focus change or reset.
 export function walkingKeys(walking,suspended){
   const held=new Set()
-  let controller,owner,shift=false
+  let controller,owner,climbing,shift=false
   function clear(){
     held.clear()
+    if(climbing)climbing.up=climbing.side=0
+    climbing=null
     controller?.stop()
     controller=owner=null
     shift=false
@@ -57,6 +60,16 @@ export function walkingKeys(walking,suspended){
     const scene=walking()
     if(!scene||suspended()||blocked(scene)||owner&&scene.world!==owner)return clear()
     const {world,run,props,visit}=scene
+    const climb=world.player.person.active?.treeClimb
+    if(climbing&&climbing!==climb)return clear()
+    if(climb){
+      if(controller)return clear()
+      owner=world
+      climbing=climb
+      const [x,z]=direction({},0)
+      climb.side=x;climb.up=-z
+      return
+    }
     if(world.player.person.jump?.vault)return
     if(!controller){
       visit.showActions(false)
@@ -71,7 +84,7 @@ export function walkingKeys(walking,suspended){
   }
   function jump(){
     const scene=walking?.()
-    if(!scene||suspended()||blocked(scene))return false
+    if(!scene||suspended()||blocked(scene)||scene.world.player.person.active?.treeClimb)return false
     return jumpFromStride(scene.world,...direction(scene.props,scene.angle))
   }
   return {down,up,step,clear,jump}

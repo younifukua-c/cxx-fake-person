@@ -9,32 +9,27 @@
 }
 body:not([data-view=room]) #actionBubbles,
 #game:has(#scrim:not([hidden]),#opening:not([hidden])) #actionBubbles {display:none}
-#actionBubbles,#fieldIntent {
+#actionBubbles,#fieldIntent,#placeMenu {
   position:absolute;
   display:flex;
   flex-wrap:wrap;
   align-items:center;
   justify-content:center;
-  gap:.32em;
+  gap:.35em;
   width:max-content;
-  max-width:76%;
+  max-width:min(14.65em,76%);
   z-index:10;
   color:#ffebc3;
-  font:500 clamp(13px,1.04cqw,44px)/1.35 "Microsoft YaHei UI",sans-serif;
+  font:500 clamp(14px,1.04cqw,80px)/1 "Microsoft YaHei UI",sans-serif;
   pointer-events:auto;
 }
-#actionBubbles[data-many=true] {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  max-width:min(41em,77%);
+#actionBubbles[data-many=true],#placeMenu .placeRows {
   max-height:36cqw;
   overflow:auto;
   overscroll-behavior:contain;
   scrollbar-width:thin;
-  scrollbar-color:#d8be8b #080909;
+  scrollbar-color:#d8be8b transparent;
   padding:.36em;
-  background:#050606d9;
-  border-radius:1.45em;
 }
 #actionBubbles:not([data-many=true]) {
   &::before,&::after {
@@ -47,31 +42,27 @@ body:not([data-view=room]) #actionBubbles,
   &.below::before {top:auto;bottom:calc(100% + .13em)}
   &.below::after {top:auto;bottom:calc(100% + .94em)}
 }
-#actionBubbles button,#fieldIntent button {
-  display:flex;align-items:center;justify-content:flex-start;
-  gap:.55em;padding:.46em 1em .46em .68em;
-  min-height:2.84em;min-width:0;
-  background:linear-gradient(170deg,#181918,#070808 62%);
-  border-radius:2em;
+#actionBubbles button,#fieldIntent button,#placeMenu button {
+  display:grid;place-items:center;flex:none;
+  width:3.1em;height:3.1em;padding:0;
+  background:radial-gradient(ellipse at 42% 15%,#1b1b1a,#050606 70%);
+  border-radius:50%;
   border:1px solid #ddbe836b;
   box-shadow:0 .2em .65em #0007,inset 0 1px #ffedcf15;
-  text-align:start;white-space:normal;overflow-wrap:anywhere;
-  max-width:22em;
-  & .actionGlyph {color:#f7cc81;width:1.75em;height:1.75em;flex:none}
-  & small {display:block;font-size:.79em;color:#cdbd9e;line-height:1.45}
+  color:#f9d491;
+  outline-offset:2px;
+  & .actionGlyph {width:1.87em;height:1.87em}
   &:is(:hover,:focus-visible):enabled {
-    color:white;border-color:#ffdc96;background:#231e15;
+    color:#fff1ce;border-color:#ffdc96;background:#231e15;
     box-shadow:0 .2em .75em #0009,inset 0 0 .7em #ddad531f;
   }
-  &:disabled {cursor:default;color:#c6bcab;filter:saturate(.45)}
-  &:disabled small {color:#ffb496}
 }
-#placeMenu {border:1px solid #ddb46f55;background:#080909f7;border-radius:1.25em}
-#placeMenu .placeRows .actionGlyph {width:1.52em;height:1.52em}
+#placeMenu {flex-wrap:nowrap;z-index:6}
+#placeMenu .placeHead button {width:2.2em;height:2.2em}
 @media(prefers-reduced-motion:no-preference){
-  body:not(.still) #actionBubbles button {
+  body:not(.still) :is(#actionBubbles,#placeMenu .placeRows) button {
     animation:offerRise .21s cubic-bezier(.2,.82,.34,1.17) both;
-    animation-delay:calc(min(var(--i),5) * 24ms);
+    animation-delay:calc(min(var(--i,0),5) * 24ms);
     transform-origin:50% 100%;
   }
   body:not(.still) #actionBubbles.below button {transform-origin:50% 0}

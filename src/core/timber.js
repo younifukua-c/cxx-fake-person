@@ -17,7 +17,7 @@ export function treeGrowth(life,day,tree){
 }
 export const treeDistance=(p,tree)=>Math.hypot(tree.x-p.x,(tree.y-p.y)/depth)
 export function canFell(s,p,tree){
-  if(!s.life.timber?.axe)return '先到谷仓内右侧取斧头'
+  if(!s.life.timber?.axe||s.life.placed?.axe)return '手里没有斧头'
   if(p.zone!=='yard'||treeDistance(p,tree)>(tree.radius??23)+112)return '靠近树干再挥斧'
   if(treeGrowth(s.life,s.day,tree)<.85)return '让幼树再长一阵'
   if(s.people[p.id].energy<=5)return '先歇一歇再伐木'

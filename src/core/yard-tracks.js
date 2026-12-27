@@ -56,3 +56,33 @@ export function pathAt(x,z){
   if(x<0||x>4200||z< -500||z>2020)return 0
   return Math.fround(trackWear(Math.round(x/12)*12,Math.round((z+500)/12)*12-500).traffic)
 }
+
+// The soil plane lies three units below the walking datum. Sample the
+// same triangle as the track mesh so a dry blade rests on the wheel rut.
+export function trackHeight(traffic,hollow){
+  return -4+smoothstep(traffic,0,.42)*(4.1-.83*hollow)
+}
+const grades=new Map()
+function grade(i,j){
+  const id=j*351+i
+  if(!grades.has(id)){
+    const {traffic,hollow}=trackWear(i*12,j*12-500)
+    grades.set(id,trackHeight(traffic,hollow))
+  }
+  return grades.get(id)
+}
+export function leafBed(x,y,rise){
+  if(rise!==0)return 0
+  const z=y/depth
+  if(x<0||x>=4200||z< -500||z>=2020)return -3
+  const i=Math.floor(x/12),j=Math.floor((z+500)/12)
+  const u=x/12-i,v=(z+500)/12-j
+  const across=grade(i+1,j),down=grade(i,j+1)
+  return Math.max(-3,u+v<1?grade(i,j)*(1-u-v)+u*across+v*down:
+    grade(i+1,j+1)*(u+v-1)+(1-v)*across+(1-u)*down)
+}
+
+// Centre of a resting blade relative to the walking plane.
+export function leafRest(x,y,rise,angle=0,age=0){
+  return leafBed(x,y,rise)+.52+.09*sin(angle)-.61*smoothstep(age,.8,1)
+}

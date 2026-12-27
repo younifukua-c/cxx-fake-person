@@ -75,7 +75,8 @@ async function cupboardVisit(){
   }
   await use('firstAid','takeItem','houseItems.firstAid.carrier','zhou')
   await open('firstAid')
-  assert.equal(await page.locator('[data-do="life-choose-useHeld"]').getAttribute('aria-disabled'),'true')
+  assert.equal(await page.locator('[data-do="life-choose-useHeld"]').count(),0)
+  assert.ok(await page.locator('[data-do="life-choose-returnItem"]').isEnabled())
   await choose(page,'returnItem')
   await saved('houseItems.firstAid',undefined)
   const drawer='twinDrawer',lid='bedrooms.open.'+drawer

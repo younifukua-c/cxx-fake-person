@@ -6,6 +6,7 @@ import {pantry} from './spice-rack.js'
 import {kitchenFinishes,cabinet,kitchenWall} from './kitchen-joinery.js'
 import {refrigerator,drainingRack} from './kitchen-storage.js'
 import {range} from './kitchen-range.js'
+import {waterKettle} from './drinking-kettle.js'
 import {doubleSink} from './plumbing.js'
 import {washroomFittings,familyMirrorLamp} from './washroom-fittings.js'
 
@@ -179,6 +180,7 @@ export function kitchenAndBath(craft){
   run.rotation.y=counterYaw
   kitchenFinishes(a,run)
   const cooking=range(a,run)
+  const pourFromKettle=waterKettle(a,run)
   kitchenWall(a,run)
   for(const [x,w,n] of [[-66,50,1],[82,82,2],[229,20,1]]){
     cabinet(a,run,x,w,54,85,n)
@@ -230,9 +232,11 @@ export function kitchenAndBath(craft){
   return (on,held,people=[],hood,life)=>{
     bathing(people,life)
     stream.visible=people.some(p=>p.zone==='hall'&&!p.walking&&
-      (p.active?.washing==='basin'&&p.active.started||['fill','wash'].includes(p.cupMotion)||p.task==='dishes'))
+      (p.active?.washing==='basin'&&p.active.started||p.cupMotion==='wash'||p.task==='dishes'||
+        p.active?.cupSource==='basin'&&p.cupProgress>.36&&p.cupProgress<.86))
+    pourFromKettle(people)
     cooking(on,hood)
-    shelve(held,people)
+    shelve(held,people,life?.placed)
     open(people)
     knife.visible=!people.some(p=>p.zone==='hall'&&(p.gesture||p.task)==='cut')
   }

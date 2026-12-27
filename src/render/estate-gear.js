@@ -8,6 +8,8 @@ import {coatRack,fieldTorch,walkingUmbrella} from './gear-models.js'
 import {oilskin} from './gear-raincoat.js'
 import {fitInCabinet} from './bedroom-rack.js'
 import {carryHousehold} from './house-carry.js'
+import {spiceJar} from './spice-rack.js'
+import {handleSocket} from './house-reach.js'
 
 export {gearHeight}
 const {PI,sin}=Math
@@ -74,10 +76,21 @@ export function estateGear(a){
   const motion={}
   const cover=new T.Vector4(),canopyAxis=new T.Vector3()
   let time=0,wet=0
-  let owner
+  const jars=new Map()
+  let owner,jar
   function step(life,player,t){
     time=t??0
     owner=player
+    if(jar)jar.visible=false
+    const held=life.pantry?.held
+    if(held&&!jars.has(held)){
+      const grip=new T.Group()
+      grip.visible=false
+      a.scene.add(grip)
+      spiceJar(a,grip,held).position.y=-8
+      jars.set(held,grip)
+    }
+    jar=jars.get(held)
     cover.set(0,0,0,0)
     canopyAxis.set(0,1,0)
     flashlight.light(false)
@@ -106,7 +119,7 @@ export function estateGear(a){
   step.cover=cover
   step.canopyAxis=canopyAxis
   step.mount=(node,p)=>{
-    if(!node.visible||!p.houseCarry&&!motion.raincoat?.carry&&!motion.flashlight?.carry&&!motion.umbrella?.carry)return
+    if(!node.visible||!jar&&!p.houseCarry&&!motion.raincoat?.carry&&!motion.flashlight?.carry&&!motion.umbrella?.carry)return
     const rig=joints(node)
     if(!rig)return
     rig.spine.updateWorldMatrix(true,true)
@@ -115,6 +128,12 @@ export function estateGear(a){
     const yaw=rig.root.rotation.y
     const sway=sin(time*2.14)*(p.walking?.026:.008)
     const free=!p.active&&!p.holding&&!p.transfer&&!p.cupMotion
+    if(jar){
+      jar.visible=true
+      jar.rotation.y=yaw
+      if(free)grasp(rig,jar,1,175,625,236,new T.Vector3(0,1,0),1,true)
+      else jar.position.copy(handleSocket(rig.limbs[1].hand))
+    }
     if(motion.umbrella?.carry){
       const state=motion.umbrella
       const {root,frame}=umbrella

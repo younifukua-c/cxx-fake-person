@@ -3,11 +3,12 @@ import {countryHeight,cellSize,woodland,depth} from '../core/country-space.js'
 import {countryPlants} from '../core/plant-country.js'
 import {rollingGrass} from './plant-stands.js'
 import {treeGrowth} from '../core/timber.js'
-import {noise,group} from './garden-craft.js'
+import {group} from './garden-craft.js'
 import {vertical} from './actor-contacts.js'
 import {W,H} from './lens.js'
 import {minEstateScale} from './manor-camera.js'
 import {forestSpecimens} from './forest-specimens.js'
+import {countryTints} from './climb-surface.js'
 import {loadSet} from './estate-surfaces.js'
 import {meadowPoint,meadow} from './estate-soil.js'
 
@@ -133,9 +134,7 @@ export function countryView(a,yard){
     const g=woodland(i,j)
     if(g?.tree&&Math.abs(g.x-plants.position.x)<=lastW*cellSize+g.tree.height*.61&&
        g.z<=plants.position.z+lastH*cellSize+g.tree.height*1.13/depth){
-      const rand=noise(g.seed+131)
-      const yaw=rand()*2*Math.PI,color=[0xc9dac4,0xffe2b7,0xfcfbef,0xd7e6da][Math.floor(rand()*4)]
-      nearby.push({tree:g.tree,yaw,color})
+      nearby.push({tree:g.tree,...countryTints(g.seed)})
     }
     if(!near)return
     if(g?.rock&&stones.length){

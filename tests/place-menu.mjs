@@ -62,7 +62,9 @@ try{
   assert.equal((await markerStyle(first)).glyph,0)
   assert.ok(await menu.isVisible())
   assert.ok(await menu.locator('.placeRows button svg').count()>0)
-  assert.ok((await menu.locator('.placeRows button span').first().innerText()).length>0)
+  assert.equal(await menu.innerText(),'')
+  assert.ok(await menu.locator('button').evaluateAll(nodes=>nodes.every(b=>
+    !!b.ariaLabel&&!b.title&&b.offsetWidth===b.offsetHeight&&getComputedStyle(b).borderRadius==='50%')))
   await snap('icon')
   await p.keyboard.press('Escape')
   await menu.waitFor({state:'hidden'})
@@ -131,7 +133,8 @@ try{
   const rect=await menu.boundingBox()
   assert.ok(rect.x>0&&rect.y>0&&rect.x+rect.width<800&&rect.y+rect.height<450)
   assert.equal(await menu.locator('.placeRows button').count(),2)
-  assert.match(await menu.innerText(),/family/)
+  assert.equal(await menu.innerText(),'')
+  assert.match(await menu.locator('[data-do=life-choose-use]').getAttribute('aria-label'),/family/)
   assert.deepEqual(faults,[])
   console.log('PASS sight, turning, icons, approach, hygiene, barn ledger, one wood collection, returning home and English at small size')
 }catch(e){

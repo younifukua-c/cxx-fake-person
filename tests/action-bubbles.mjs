@@ -22,6 +22,10 @@ const over=async([x,y],id)=>{
   await button.waitFor({timeout:7000})
   await p.waitForTimeout(240)
   assert.equal(await button.locator('svg.actionGlyph').count(),1)
+  assert.equal(await button.textContent(),'')
+  assert.ok(await button.getAttribute('aria-label'))
+  assert.equal(await button.getAttribute('title'),null)
+  assert.ok(await button.evaluate(b=>b.offsetWidth===b.offsetHeight&&getComputedStyle(b).borderRadius==='50%'))
   return button
 }
 async function press(button){
@@ -49,7 +53,7 @@ async function frontDoor(zone){
   if(await p.evaluate(()=>probe().front===1)){
     const [u,v]=await aim([1451,671])
     const close=await over([u,v],'closeDoor')
-    assert.equal(await close.textContent(),'关门')
+    assert.equal(await close.getAttribute('aria-label'),'关门')
     const box=await close.boundingBox()
     await p.mouse.move(u,(v+box.y+box.height)*.5)
     await p.waitForTimeout(430)
@@ -71,11 +75,11 @@ async function frontDoor(zone){
   if(zone==='yard'){
     const x=await p.evaluate(()=>probe().x)
     await over(await groundPixel(p,'yard',[x,277]),'think')
-    assert.deepEqual(await buttons.allTextContents(),['思考','我的状态'])
+    assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(n=>n.ariaLabel)),['思考','我的状态'])
   }
   const button=await over(knob,'openDoor')
   assert.equal(await buttons.count(),1)
-  assert.equal(await button.textContent(),'开门')
+  assert.equal(await button.getAttribute('aria-label'),'开门')
   assert.equal(await p.evaluate(()=>probe().front),0)
   await shot('door-'+zone)
   if(zone==='yard')await press(button)

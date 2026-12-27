@@ -220,7 +220,7 @@ export function courtyard(a,yard){
     const amount=lift*lift*(3-2*lift)
     const silo=action?.farmFixture==='siloHatch'
     hatch(silo?amount:0,silo?action.homeReach:null)
-    rack(life,action,amount)
+    rack(life,action,amount,hero?.cupProgress)
     const hidden=action?.started&&action.treePick&&hero.phase>=action.duration*.64?action.treePick.fruitId:null
     crops(life,life.plan?.day??1,hidden)
     axe(life,hero)
@@ -234,7 +234,7 @@ export function courtyard(a,yard){
     privy(plan.using,!eyes&&!exterior&&hero?.zone==='hall')
     barn(hero,doorAmount(life,'barn'),hero?barnOffset(hero)[1]:0,{
       ...barnSupply(life,plan.day??1,hero),wood:!plan.chores?.wood,
-      parcel:!!life.parcel,fieldaxe:!life.timber?.axe
+      parcel:!!life.parcel,fieldaxe:!life.timber?.axe&&!life.placed?.axe
     },eyes)
     animals(t,life,action,reach);gate(t,open)
   }

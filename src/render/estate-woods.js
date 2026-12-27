@@ -3,6 +3,7 @@ import {estateTrees,nearby} from '../core/woodland.js'
 import {treeGrowth} from '../core/timber.js'
 import {depth,vertical,group} from './estate-craft.js'
 import {forestSpecimens} from './forest-specimens.js'
+import {groveYaw} from './climb-surface.js'
 import {woodlandGrass} from './estate-woodgrass.js'
 import {W,H} from './lens.js'
 import {primaryOutline} from '../core/primary-bath.js'
@@ -54,7 +55,7 @@ export function estateWoods(a,yard,interactive){
       }
       const kind=f?t.kind:'stump'
       const size=f?f*t.height/shapes[kind].height:t.radius/shapes.stump.radius
-      const angle=t.x*.0131+t.y*.075
+      const angle=groveYaw(t)
       pose.position.set(t.x,t.altitude,(t.y+t.altitude*vertical)/depth)
       pose.scale.set(size*(1+.1*Math.cos(angle)),size,size*(1+.1*Math.sin(angle)))
       pose.rotation.y=angle

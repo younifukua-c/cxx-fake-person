@@ -3,6 +3,7 @@ import {actorScale,depth,smooth,solveLeg} from '../core/gait.js'
 import {treeById} from '../core/orchard-branches.js'
 import {fruitInHand} from './orchard-fruit.js'
 import {reach,socket} from './arm-reach.js'
+import {climbPose} from './tree-climb-pose.js'
 
 const {sin,cos,PI}=Math
 const {clamp}=T.MathUtils
@@ -22,6 +23,7 @@ function crotch(pick){
 // World-space elevation, independent of rig scale. Shoulders and feet
 // alternate on the ascent, settle to pick, then descend in reverse.
 export function harvestLift(p){
+  if(p.active?.treeClimb)return p.active.treeClimb.lift
   const pick=p.active?.treePick
   if(!pick?.lift||!p.active.started)return 0
   const fork=crotch(pick)
@@ -125,6 +127,7 @@ export function harvestPose(rig,p){
   const pick=p.active?.started&&p.active.treePick
   const u=pick?progress(p):0
   if(rig.harvest&&(rig.harvest.pick!==pick||u<.64||u>=.94))release(rig)
+  if(p.active?.started&&p.active.treeClimb)return climbPose(rig,p,p.active.treeClimb)
   if(!pick)return
   const tree=treeById.get(pick.treeId)
   const fruit=tree?.fruit.find(f=>f.id===pick.fruitId)

@@ -15,7 +15,7 @@ svg.actionGlyph {
   body:not(.still) svg.actionGlyph {
     &[class*=" ag-"] > path, & g[class^="ag-"] {
       transform-origin:var(--ag-pivot,12px 12px);
-      animation:var(--ag-motion,ag-focus) var(--ag-time,1.9s) var(--ag-curve,ease-in-out) var(--ag-delay,0s) infinite;
+      animation:var(--ag-motion,ag-focus) var(--ag-time,1.9s) var(--ag-curve,ease-in-out) var(--ag-delay,0s) infinite var(--ag-direction,normal);
     }
     & .ag-on {--ag-motion:ag-toggle;--ag-y:9px}
     & .ag-off {--ag-motion:ag-toggle;--ag-y:-9px}
@@ -34,7 +34,19 @@ svg.actionGlyph {
     & .ag-word:last-child {--ag-delay:.28s}
     & .ag-beat {--ag-motion:ag-beat}
     & .ag-scan {--ag-motion:ag-scan;--ag-time:2.8s}
-    & .ag-sip {--ag-motion:ag-sip;--ag-pivot:6px 8px}
+    & .ag-hoist {--ag-motion:ag-hoist}
+    & .ag-place {--ag-motion:ag-hoist;--ag-direction:reverse}
+    & .ag-stream {--ag-motion:ag-stream;--ag-pivot:9.5px 10px}
+    & .ag-level {--ag-motion:ag-level}
+    & .ag-sip {--ag-motion:ag-sip;--ag-pivot:9px 12px}
+    & .ag-swayCup {--ag-motion:ag-sway}
+    & .ag-suds {--ag-motion:ag-suds}
+    & .ag-pump {--ag-motion:ag-pump;--ag-pivot:11px 3px}
+    & .ag-clamber {--ag-motion:ag-clamber}
+    & .ag-strike {--ag-motion:ag-strike;--ag-pivot:3px 21px}
+    & .ag-chips {--ag-motion:ag-chips}
+    & .ag-brush {--ag-motion:ag-brush;--ag-pivot:20px 3px}
+    & .ag-gather {--ag-motion:ag-gather}
     & .ag-sit {--ag-motion:ag-sit}
     & .ag-stand {--ag-motion:ag-stand}
     & .ag-open, & .ag-close {--ag-motion:ag-door;--ag-pivot:4px 12px}
@@ -46,9 +58,10 @@ svg.actionGlyph {
     &.ag-sway {--ag-motion:ag-sway}
     &.ag-sweep {--ag-motion:ag-sweep;--ag-pivot:16px 6px}
     &.ag-chop {--ag-motion:ag-chop;--ag-pivot:6px 20px}
-    &.ag-spin, &.ag-fast, &.ag-coast {--ag-motion:ag-spin;--ag-curve:linear}
-    &.ag-fast {--ag-time:.8s}
-    &.ag-coast {--ag-curve:cubic-bezier(0,.72,.08,1);--ag-time:2.5s}
+    &.ag-spin {--ag-motion:ag-spin;--ag-curve:linear}
+    & .ag-fastFan, & .ag-slowFan, & .ag-stopFan {--ag-motion:ag-spin;--ag-curve:linear;--ag-pivot:8px 12px}
+    & .ag-fastFan {--ag-time:.8s}
+    & .ag-stopFan {--ag-curve:cubic-bezier(0,.72,.08,1);--ag-time:2.5s}
     &.ag-reach {--ag-motion:ag-reach}
     &.ag-ring {--ag-motion:ag-ring}
     &.ag-step, &.ag-back {--ag-motion:ag-step;--ag-x:2px}
@@ -70,7 +83,28 @@ svg.actionGlyph {
 @keyframes ag-word {0%,35%{transform:none}17%{transform:translateY(-1.8px)}}
 @keyframes ag-beat {0%,23%,55%{transform:none}13%{transform:scale(1.1)}37%{transform:scale(1.06)}}
 @keyframes ag-scan {20%,36%{transform:translateX(-3px)}60%,76%{transform:translateX(3px)}}
-@keyframes ag-sip {0%,14%{transform:none}44%,64%{transform:translateY(-1.5px) rotate(-13deg)}}
+@keyframes ag-hoist {
+  0%,13%{transform:translateY(1px)}
+  10%,74%{opacity:1}
+  52%,86%{transform:translateY(-4.8px)}
+  0%,86%,100%{opacity:0}
+}
+@keyframes ag-stream {0%,78%,100%{transform:scaleY(0)}18%{transform:scaleY(3)}60%{transform:scaleY(1.8)}}
+@keyframes ag-level {0%,14%{transform:translateY(3px);opacity:0}26%{opacity:1}60%,88%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes ag-sip {0%,12%{transform:translateY(2px)}31%,72%{transform:translateX(-2px)}50%,62%{transform:translateX(-2px) rotate(-34deg)}}
+@keyframes ag-suds {0%,100%{opacity:0}23%,76%{opacity:1}82%{transform:translateY(-1.5px)}}
+@keyframes ag-pump {0%,44%,86%{transform:rotate(25deg)}22%,65%{transform:rotate(-12deg)}}
+@keyframes ag-clamber {
+  0%,100%{transform:translateY(1px);opacity:0}
+  12%,82%{opacity:1}
+  35%,42%{transform:translate(-1px,-1.4px)}
+  72%,93%{transform:translateY(-3.9px)}
+  93%{opacity:0}
+}
+@keyframes ag-strike {0%,20%,100%{transform:rotate(-27deg)}35%,60%{transform:none}42%{transform:rotate(-3deg)}}
+@keyframes ag-chips {0%,35%,70%,100%{opacity:0}35%{transform:none}42%{opacity:1}70%{transform:translate(-4px,4px)}}
+@keyframes ag-brush {0%,20%,100%{transform:rotate(-17deg)}57%,77%{transform:rotate(10deg)}}
+@keyframes ag-gather {0%,23%,100%{opacity:0}25%{transform:none}32%,56%{opacity:1}70%,88%{transform:translate(5px,0);opacity:0}}
 @keyframes ag-sit {0%,12%{transform:translate(1px,-2px)}48%,83%{transform:none}}
 @keyframes ag-stand {10%{transform:none}52%,84%{transform:translate(1px,-2px)}}
 @keyframes ag-door {0%,14%{transform:scaleX(var(--ag-width))}55%,87%{transform:none}}

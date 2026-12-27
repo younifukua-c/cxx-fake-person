@@ -1,6 +1,8 @@
 import * as T from '/three/three.module.js'
 import {actorScale,depth,smooth} from '../core/gait.js'
 import {cleaningRack} from '../core/house-stations.js'
+import {walkingHeight,groundDepth} from '../core/terrain.js'
+import {leafBed} from '../core/yard-tracks.js'
 import {feet} from '../core/walk-plane.js'
 import {gearHeight} from '../core/coat-hooks.js'
 import {gripTool,reach,socket} from './arm-reach.js'
@@ -33,18 +35,31 @@ export function cleaningPose(rig,p,t,dt){
   const scale=actorScale(p),yaw=Math.PI/2-p.heading
   const tool=id?((rig.cleaners??={})[id]??=cleaningTool(root.parent,id)):null
   const active=state.cleaning&&!p.walking?1:0
+  const pass=state.leafSweep
+  const time=pass?p.phase/p.active.duration:0
+  const progress=smooth(.22,.87,time)
+  const pushing=pass?smooth(0,.2,time)*(1-smooth(.87,1,time)):0
   if(tool){
-    tool.press=toward(tool.press??0,active,dt)
+    tool.press=pass?pushing:toward(tool.press??0,active,dt)
     tool.contact=state.reach?1:toward(tool.contact??0,0,dt)
   }
   const contact=state.reach?1:Math.max(tool.contact,smooth(0,1,state.park??0))
   const work=tool?.press??0
   const mop=id==='mop',phase=t*(mop?3.8:4.7)
-  const swing=Math.sin(phase),stroke=Math.cos(phase)
+  const side=pass?Math.sign((pass.to.x-pass.from.x)*Math.sin(p.heading)-
+    (pass.to.y-pass.from.y)/depth*Math.cos(p.heading)):1
+  const swing=pass?side*(2*progress-1):Math.sin(phase),stroke=pass?side:Math.cos(phase)
   const x=work*(mop?7:34)*swing
   const z=work*(33+(mop?21:5)*stroke)
   const turn=point=>point.applyAxisAngle(up,yaw)
   const floor=turn(v(-4+x,12*(1-work),35+z))
+  if(pass){
+    const {from,to}=pass
+    const at={x:from.x+(to.x-from.x)*progress,y:from.y+(to.y-from.y)*progress}
+    const h=walkingHeight(at.x,at.y)
+    const lift=h+leafBed(at.x,at.y,h)-walkingHeight(p.x,p.y)
+    floor.lerp(v(at.x-p.x,lift,groundDepth(at)-groundDepth(p)),pushing)
+  }
   floor.lerp(v(rack[0]-p.x,0,(rack[1]-p.y)/depth),contact)
   const joint=floor.clone().addScaledVector(up,tool?.height??18)
   const top=turn(v(-11+x*.18,p.height*.69,28+z*.25))

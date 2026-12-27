@@ -3,11 +3,11 @@ import {joint,oval,seam} from './sculpt.js'
 import {block,contact,finish,turned,ring} from './interior-craft.js'
 import {depth,smooth} from '../core/gait.js'
 import {vertical} from './actor-contacts.js'
-import {wellFoot} from '../core/well-site.js'
+import {wellFoot,wellTurn,wellScale,wellPail} from '../core/well-site.js'
 
 const {PI,sin,cos}=Math
 export {wellFoot}
-const yaw=-1.07,size=.83,axleHeight=115,throwRadius=23,gripX=82
+const yaw=wellTurn,size=wellScale,axleHeight=115,throwRadius=23,gripX=82
 export const gripYaw=PI/2+yaw
 const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw)
 const project=v=>[wellFoot[0]+v.x,wellFoot[1]+depth*v.z-vertical*v.y]
@@ -58,9 +58,12 @@ function course(parent,y,h,r,count,row){
 }
 
 function pail(parent){
-  const base=joint(parent,23,67,43)
+  const base=joint(parent,...wellPail)
+  base.name='Well pail'
   const dark=finish('oak',0x3c261d)
   turned(base,dark,0,0,0,[[0,0],[11,0],[13,20],[11,20],[9,3],[0,3]])
+  const water=new T.MeshStandardMaterial({color:0x486365,roughness:.12,metalness:.13})
+  turned(base,water,0,16,0,[[0,-1],[10.5,-1],[10.5,.1],[0,0]],32)
   for(let i=0;i<13;i++){
     const a=2*PI*i/13
     const stave=block(base,i%3?oak:wood,sin(a)*12.1,10,cos(a)*12.1,5.9,20,1.6,.3)

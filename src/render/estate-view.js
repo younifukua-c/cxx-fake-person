@@ -28,9 +28,7 @@ import {furniture} from '../core/furniture.js'
 import {buildInterior} from './interior-models.js'
 import {placeChair} from './interior-pass.js'
 import {stoneWell,wellFoot,crankHandle,axleFoot,crankPhase} from './stone-well.js'
-import {enamelCup,fraction} from './enamel-cup.js'
-import {diningTableHeight,tableFoot} from './cup-positions.js'
-import {movingCups,cupFoot} from './water-models.js'
+import {stationaryCups} from './stationary-cups.js'
 import {vapor} from './kitchen-heat.js'
 import {drawClock} from './clock.js'
 import {estateCraft,locate,group,ground,project,depth,vertical,v} from './estate-craft.js'
@@ -41,6 +39,8 @@ import {doorAmount} from '../core/doorways.js'
 import {barnOffset} from '../core/barn-ladder.js'
 import {grove,kitchenGarden} from './estate-grove.js'
 import {gardenWeather} from './estate-wind.js'
+import {fallenLeaves} from './fallen-leaves.js'
+import {placedItems} from './placed-items.js'
 import {roomSections} from './estate-section.js'
 import {estateLamps,rainFinish,forestMist} from './estate-weather.js'
 import {bankAngle} from './river-camera.js'
@@ -83,7 +83,7 @@ function furnishings(scene,yard,interactive){
   well.name='Well';crank.root.name='Crank'
   locate(well,...wellFoot)
   locate(crank.root,...axleFoot,115*.83)
-  const mugs=[],placing=new WeakMap()
+  const {mugs,update}=stationaryCups(scene)
   function supply(people,props,t){
     const {heat,box}=props
     const worn=people.map(p=>p.heatGear).filter(Boolean)
@@ -99,23 +99,8 @@ function furnishings(scene,yard,interactive){
       p.cook?.(!!heat?.cooking,t)
       p.hang?.(worn)
     }
-    const cups=movingCups(props.life.drinking?.cups,people,placing,tableFoot())
-    crank.lever.rotation.x=crankPhase(people.find(p=>p.zone==='yard'&&!p.absent&&p.cupMotion==='pump'))
-    for(const mug of mugs)mug.root.visible=false
-    cups?.forEach((cup,i)=>{
-      if(cup.place==='hand')return
-      const [x,y]=cupFoot(cup,cups,tableFoot())
-      if(!Number.isFinite(x+y))return
-      const mug=mugs[i]??=enamelCup(scene)
-      mug.root.visible=true
-      mug.root.name='Mug_'+i
-      const floor=cup.place==='floor'
-      const [u,w]=floor?onEstate(cup.zone,x,y):[x,y]
-      locate(mug.root,u,w,floor?grade(u,w,cup.zone):cup.place==='table'?diningTableHeight:counterHeight)
-      mug.root.scale.setScalar(.208);mug.root.rotation.y=.47
-      mug.fill(fraction(cup),cup.dirty)
-    })
-    return cups
+    crank.lever.rotation.x=crankPhase(people.find(p=>p.zone==='yard'&&!p.absent&&(p.cupMotion==='pump'||p.active?.cupSource==='well')))
+    return update(props.life,people)
   }
   function steam(c,t,heat){
     if(!heat)return
@@ -262,9 +247,10 @@ export function createEstate(interactive=false,firstPerson=false){
   const gear=interactive?estateGear(a):null
   const fill=firstPerson&&interactive?cameraLight(scene,a.surfaces.plaster):null
   const cleaners=interactive?cleaningTools(scene):null
+  const placed=interactive?placedItems(a):null
   const trees=estateWoods(a,yard,interactive)
   const landscape=interactive?countryView(a,yard):null
-  const weather=interactive?gardenWeather(a,yard):null
+  const weather=interactive?gardenWeather(a,yard):null,litter=interactive?fallenLeaves(a,yard):null
   const reflect=rainFinish(a,lamps?.lights,weather?.soil)
   const halo=new T.Mesh(new T.RingGeometry(45,46.5,72),new T.MeshBasicMaterial({
     color:0xffda90,transparent:true,opacity:.82,depthWrite:false,side:T.DoubleSide}))
@@ -296,7 +282,9 @@ export function createEstate(interactive=false,firstPerson=false){
     }
     gear?.(props.life,hero,t)
     cleaners?.(props.life)
+    placed?.(props.life)
     weather?.step(t,cx-yardOrigin[0],cy-yardOrigin[1],props.heat?.air?.intensity??0,!exterior,darkness,props.life,props.heat?.canopy,scale)
+    litter?.(props.life,hero,cx-yardOrigin[0],cy-yardOrigin[1],scale,props.eyes)
     haze(t,weather?.wet.value,weather?.wind)
     const nearRiver=right>yardOrigin[0]+valleyOffset
     farm(t,props.life,doorAmount(props.life,'gate'),hero,nearRiver,scale,exterior,!!props.eyes)
@@ -327,7 +315,7 @@ export function createEstate(interactive=false,firstPerson=false){
         if(p.id==='zhou')halo.position.copy(o.position).y+=2
       }
       onMattress(o,p)
-      if(p.active?.treePick)o.position.y+=harvestLift(p)
+      if(p.active?.treePick||p.active?.treeClimb)o.position.y+=harvestLift(p)
       if(weather&&p.zone==='yard'){
         const pos=o.position
         if(p.id==='zhou')weather.walker.set(pos.x,pos.y+p.height*.5,pos.z,p.height*.35)

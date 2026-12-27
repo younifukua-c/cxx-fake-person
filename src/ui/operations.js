@@ -14,7 +14,7 @@ export function inventory(s,id,playerId){
   const actions=[['food','进食','full'],['water','喝水','water'],['med','包扎','health']].map(([k,label,v])=>{
     if(k==='water'&&id===playerId){
       const held=s.life.drinking.cups.find(c=>c.holder===id)
-      return held?pick('cup',msg('cup.held'),'cup','action'):'<small class="muted">'+msg('cup.supply')+'</small>'
+      return held?.ml&&(!held.dirty||held.user===id)&&Math.round(p.water)<100?pick('cup',msg('cup.held'),'cup','action'):''
     }
     return pick('feed '+k,m('give.'+k,label)+'　−1',goods[k].icon,'action',!s.stock[k]?m('empty','已用完'):p[v]===100?m('max','已经满了'):'')
   }).join('')

@@ -12,16 +12,16 @@ export function placeOptions(id,l,hero,controls){
   return options
 }
 
-function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
+function siteActions(id,l,hero,{meal,gatePending,work,water={options:()=>[]},heat}){
   const action=(key,shape,label)=>({id:key,shape,label:msg(label)})
   const use=(shape,label)=>action('use',shape,label)
   if(seats[id])return [action('seat','chair',hero.seat===id?'place.stand':'place.sit')]
   switch(id){
-    case 'basin':return [basinOptions()[0],...water.options('cups')]
-    case 'familyBasin':return basinOptions()
+    case 'basin':return [basinOptions()[0],...water.options(id)]
+    case 'familyBasin':return [...basinOptions(),...water.options(id)]
     case 'primaryDoor':return [action('care-cross','door','bedroom.pass')]
     case 'primaryWC':return [action('care-toilet','toilet','yard.use')]
-    case 'bathVanity':return [action('wash','soap','yard.hands')]
+    case 'bathVanity':return [action('wash','soap','yard.hands'),...water.options(id)]
     case 'primaryTub':case 'primaryShampoo':case 'primaryGel':
     case 'bathTub':case 'shampoo':case 'gel':return bathOptions(l,id).children
     case 'board':return [action('kitchen','bowl','place.meals'),action('open-warehouse','crate','yard.warehouse')]
@@ -38,7 +38,8 @@ function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
       return work.options(id)
     case 'garden':return [action('tend','sprout','place.garden')]
     case 'fishing':return [action('rack','fish','place.rack')]
-    case 'river':case 'woodlot':return work.options(id)
+    case 'river':return [...water.options(id),...work.options(id)]
+    case 'woodlot':return work.options(id)
     case 'cups':case 'well':return water.options(id)
     case 'drawer':return [use('drawer','place.search')]
     case 'store':return [use('crate','place.store')]

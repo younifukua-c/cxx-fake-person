@@ -125,7 +125,8 @@ export function manorCamera(){
   function step(dt){
     if(!hero)return
     if(angle!==goal)rotate(dt)
-    const moving=hero.walking||!!hero.active?.ladder
+    const climbing=hero.active?.treeClimb
+    const moving=hero.walking||!!hero.active?.ladder||!!climbing
     if(moving&&!walking){
       returning=!follow
       pivot=undefined
@@ -152,7 +153,7 @@ export function manorCamera(){
     const [u,v]=focus(hero,scale>=closeBodyScale)
     // Follow the body only at the edge of the frame. Turning, stopping or
     // redirecting a walk inside the frame must not yank the view around.
-    const [px,py]=planPoint(frame().hall,u,v,walkingLift)
+    const [px,py]=planPoint(frame().hall,u,v,walkingLift+(climbing?.lift??0)*vertical)
     const top=Math.min(H*.62,H*.13+(hero.height||220)*scale)
     const k=1-Math.exp(-dt*7)
     const trail=hero.zone==='yard'&&hero.x>1650

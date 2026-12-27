@@ -141,16 +141,6 @@ export function homeActions(s,actor,life,props,visit,save){
         const plant=item.kind==='grass'||item.kind==='flower'
         if(!(plant?pullPlant(s,p,item.id):takeHomeItem(s,p,item)))return toast(m('reach','够不到，或手上还拿着东西'))
         save()
-        if(item.kind==='loose')return toast(msg('house.inHand').replace('{item}',msg('house.'+item.id)))
-        if(item.kind==='grass')return toast(msg('field.pulled')+item.species)
-        if(item.kind==='flower')return toast(m('plucked','摘下了')+m('bloom.'+item.bloom,item.species??blooms[item.bloom]))
-        if(item.kind==='light'){
-          const lit=s.life.switches[item.id]
-          return toast(item.candle?(lit?m('lit','点燃了蜡烛'):m('extinguished','吹灭了蜡烛')):(lit?m('lightOn','灯已打开'):m('lightOff','灯已关闭')))
-        }
-        const key=Object.keys(slots).find(k=>slots[k]===item.id).slice(-1)
-        const hint=item.id==='flashlight'?msg('house.torchKeys'):m('useKeys','{key} 使用 · Shift + {key} 放下').replaceAll('{key}',key)
-        toast(m('pickUp','拿起')+gearName(item.id)+' · '+hint)
       }
     })
   }

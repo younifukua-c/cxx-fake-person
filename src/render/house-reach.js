@@ -59,6 +59,12 @@ export function touchFixture(rig,p,u,dt){
   const low=1-smooth(30,165,h)
   spine.rotation.y-=.16*strength
   head.rotation.x+=strength*(.34*low-.04)
+  // A leaf lies flat. Bring the shoulder low enough for a real grip
+  // instead of reaching the projected point with a hand above the soil.
+  if(grip.target.groundLeaf){
+    spine.rotation.x+=.46*strength
+    head.rotation.x-=.23*strength
+  }
   left.arm.rotation.z+=strength*low*.32
   left.arm.rotation.x-=strength*.17
   const point=new T.Vector3(x-p.x,h,(y-feet(p))/depth)

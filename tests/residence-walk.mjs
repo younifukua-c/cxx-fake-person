@@ -74,7 +74,11 @@ async function ivySurvey(page,out){
     const {eyePosition}=await import('/src/render/eye-camera.js')
     const s=farm.state(),p=farm.player(),eye=farm.room.eyes
     moveZone(farm.controller,'hall',stops.mother,0)
-    const error=useWater(s,p,'fill')
+    const {cupSource}=await import('/src/core/cup-sources.js')
+    const take=useWater(s,p,'take','cup1')
+    if(take)throw Error(take)
+    moveZone(farm.controller,'hall',cupSource('basin').at,0)
+    const error=useWater(s,p,'fill','basin')
     if(error)throw Error(error)
     moveZone(farm.controller,'hall',[sillPlant.x,744],Math.PI/2)
     eye.connect(p)

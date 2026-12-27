@@ -1,10 +1,17 @@
 import {treeGrowth,treeDistance,woodType,canFell,fellTree,storeAxe} from './timber.js'
 import {depth} from './country-space.js'
+import {turnPlane} from './plan-angle.js'
 import {walkingHeight} from './terrain.js'
 import {treesIn,axeRack,axeStand} from './woodland.js'
-import {fruitPoint,fruitStage,fruitAccess,fruitReach,treeStand,pickFruit} from './orchard.js'
+import {fruitStage,fruitAccess,fruitReach,treeStand,pickFruit} from './orchard.js'
 import {handsBusy,heldCup} from './drinking.js'
 import {irrigate,roomForWater} from './orchard-care.js'
+import {beginClimb,climbRadius} from './tree-climb.js'
+
+export function treeHandsBusy(s,p){
+  const {pantry,gear}=s.life
+  return handsBusy(p)||!!(pantry?.held||gear?.flashlight?.on||gear?.umbrella?.on)
+}
 
 export function wateringCup(s,p,hit){
   if(!p?.cupId||!hit?.tree?.fruit||hit.crown||hit.fruit||!hit.growth||!s.life.drinking)return
@@ -22,29 +29,59 @@ function pour(s,p,hit){
 }
 
 const edible=new Set(['ripe','overripe'])
+const vertical=Math.sqrt(1-depth*depth)
+function treesAtPointer(x,y,angle){
+  // The tallest farm elm projects 792 units above its roots. Search just
+  // the swath beneath the cursor in the current orientation.
+  const [u,v]=turnPlane(0,820,-angle)
+  const [w,h]=turnPlane(245,0,-angle)
+  const rx=Math.abs(w)+24,ry=Math.abs(h)+12
+  return treesIn(x+Math.min(0,u)-rx,y+Math.min(0,v)-ry,x+Math.max(0,u)+rx,y+Math.max(0,v)+ry)
+}
+
+function underCrown(tree,growth,dx,dy){
+  if(!growth)return false
+  // Keep the tall orchard leaders transparent to the back row of spurs.
+  if(tree.fruit){
+    const h=tree.bearingHeight*growth
+    return Math.hypot(dx/(tree.bearingRadius*growth),(dy-h*.53)/(h*.38))<1
+  }
+  const height=tree.height*growth
+  const t=dy/(height*vertical)
+  if(tree.kind==='pine'||tree.kind==='cedar'){
+    const base=tree.kind==='pine'?.38:.23
+    return t>base&&t<.95&&Math.abs(dx)<height*(.95-t)*.36
+  }
+  return Math.hypot(dx/(height*.25),(t-.69)/.25)<1
+}
+
 // Screen-anchored tests. The fruit closest to the pointer wins even when
 // several spurs overlap in the daily camera. Never select through a bare spur.
-export function treeAt(s,x,y,scale){
+export function treeAt(s,x,y,scale,angle=0){
   const [u,v]=axeRack
-  if(Math.abs(x-u)<26&&y<=v+8&&y>=v-81)return {rack:true}
-  let best=Infinity,pointed,trunk,crown
+  const [du,dv]=turnPlane(x-u,y-v,angle)
+  if(!s.life.placed?.axe&&Math.abs(du)<26&&dv<=8&&dv>=-81)return {rack:true}
+  let best=Infinity,trunkGap=Infinity,trunkLevel=0,crownLevel=0,pointed,trunk,crown
   const slop=Math.min(18,Math.max(8,8/scale))
-  for(const tree of treesIn(x-216,y-12,x+216,y+490)){
+  for(const tree of treesAtPointer(x,y,angle)){
+    const [dx,below]=turnPlane(x-tree.x,y-tree.y,angle)
+    if(below>12||Math.abs(dx)>245)continue
+    const dy=-below
     const growth=treeGrowth(s.life,s.day,tree)
-    const dx=x-tree.x,dy=tree.y-y
     const trunkHeight=(tree.bearingHeight??tree.height)*.45
-    if(Math.abs(dx)<(tree.radius??16)+slop&&dy>=-9&&dy<Math.max(33,trunkHeight*growth)){
-      if(!trunk||Math.abs(dx)<Math.abs(trunk.tree.x-x))trunk={tree,growth}
+    if(Math.abs(dx)<Math.min(trunkGap,(tree.radius??16)+slop)&&dy>=-9&&dy<Math.max(33,trunkHeight*growth)){
+      trunk={tree,growth}
+      trunkGap=Math.abs(dx)
+      trunkLevel=dy
+    }
+    if(dy>crownLevel&&underCrown(tree,growth,dx,dy)){
+      crown={tree,growth,crown:true}
+      crownLevel=dy
     }
     if(!tree.fruit||!growth)continue
-    // A tall foreground leader may project over the next row. Only let
-    // the bearing branches capture a request to approach the tree.
-    const h=tree.bearingHeight*growth
-    if(Math.hypot(dx/(tree.bearingRadius*growth),(dy-h*.53)/(h*.38))<1)
-      crown={tree,growth,crown:true}
     for(const fruit of tree.fruit){
-      const [fx,fy]=fruitPoint(fruit,growth)
-      const d=Math.hypot(x-fx,y-fy)
+      const [fx,fy]=turnPlane(fruit.dx,fruit.dz*depth,angle)
+      const d=Math.hypot(dx-fx*growth,below-(fy-fruit.height*vertical)*growth)
       if(d>=best||d>fruit.size+slop)continue
       const stage=fruitStage(s.life,s.day,fruit)
       if(stage==='gone'||stage==='picked')continue
@@ -52,11 +89,14 @@ export function treeAt(s,x,y,scale){
       pointed={tree,fruit,growth,stage}
     }
   }
-  return pointed??trunk??crown
+  if(pointed)return pointed
+  // A stem from the row behind must not steal a click in the foreground
+  // canopy. Keep the centreline and the visible roots directly selectable.
+  if(trunk&&(trunkGap<slop||trunkLevel<75||trunkLevel>=crownLevel))return trunk
+  return crown??trunk
 }
 
-function fellingStance(p,tree,area){
-  const r=tree.radius??17
+function treeStance(p,tree,area,r){
   const angle=p.zone==='yard'?Math.atan2((p.y-tree.y)/depth,p.x-tree.x):Math.PI/2
   // A level stance close to the bark lets the axe bite without stretching
   // the wrists. Try both sides if the first point is in a fence or cart.
@@ -64,7 +104,7 @@ function fellingStance(p,tree,area){
   const height=walkingHeight(tree.x,tree.y)
   for(const n of [0,1,-1,2,-2,3,-3,4]){
     const a=angle+n*Math.PI/4
-    const pt=[tree.x+Math.cos(a)*(r+83),tree.y+Math.sin(a)*(r+83)*depth]
+    const pt=[tree.x+Math.cos(a)*r,tree.y+Math.sin(a)*r*depth]
     if(!area.walkable(pt))continue
     const slope=Math.abs(walkingHeight(...pt)-height)
     if(!n&&slope<3)return pt
@@ -76,18 +116,21 @@ function fellingStance(p,tree,area){
 
 export function treeApproach(p,hit,area){
   if(hit.rack)return axeStand
-  return hit.tree.fruit&&!hit.cut?treeStand(hit.tree,hit.fruit):fellingStance(p,hit.tree,area)
+  if(hit.climb)return treeStance(p,hit.tree,area,climbRadius(hit.tree))
+  return hit.tree.fruit&&!hit.cut?treeStand(hit.tree,hit.fruit):treeStance(p,hit.tree,area,(hit.tree.radius??17)+83)
 }
 export const treeLabel=tree=>woodType(tree)[0]
 export function treeAction(s,p,hit){
   if(p.active||p.walking||p.recovery||s.ending)return {error:'busy'}
   if(wateringCup(s,p,hit))return pour(s,p,hit)
-  if(handsBusy(p))return {error:'busy'}
+  if(treeHandsBusy(s,p))return {error:'busy'}
   const {tree,fruit}=hit
   if(hit.rack){
+    if(s.life.placed?.axe)return {error:'gone'}
     if(p.zone!=='yard'||Math.hypot(p.x-axeStand[0],(p.y-axeStand[1])/depth)>110)return {error:'far'}
     return {seconds:.82,carry:!s.life.timber?.axe}
   }
+  if(hit.climb)return beginClimb(s,p,tree)
   if(!fruit){
     const error=canFell(s,p,tree)
     return error?{error}:{tree,seconds:4.2}
@@ -115,7 +158,7 @@ export function finishTreeAction(s,p,hit,action,day){
     }
     return
   }
-  if(day!==s.day||p.walking||handsBusy(p)||p.recovery||s.ending)return
+  if(day!==s.day||p.walking||treeHandsBusy(s,p)||p.recovery||s.ending)return
   if(hit.rack){
     if(treeAction(s,p,hit).carry!==action.carry)return
     storeAxe(s.life,action.carry)

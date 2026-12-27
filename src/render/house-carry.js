@@ -7,6 +7,7 @@ import {onEstate} from '../core/property-space.js'
 import {walkingHeight} from '../core/terrain.js'
 import {supply} from './house-supplies.js'
 import {handleSocket} from './house-reach.js'
+import {carryLeaf} from './fallen-leaves.js'
 import {smooth} from '../core/gait.js'
 
 const indexed=new WeakMap()
@@ -79,6 +80,7 @@ function carrySupply(item,id,rig,p,grasp){
 // A resident can carry one back to the hall without borrowing the player's rig.
 export function carryHousehold(scene,gear,rig,p,grasp,time){
   const id=p.houseCarry,item=indexed.get(scene)?.[id]
+  if(id==='leaf')return carryLeaf(scene,rig,p,grasp)
   if(item)return carrySupply(item,id,rig,p,grasp)
   const model=gear[id]
   if(!model)return

@@ -1,12 +1,12 @@
 import {furniture} from '../core/furniture.js'
 import {diningTable,tableMug} from './dining-layout.js'
-import {kitchenLayout} from '../core/kitchen-layout.js'
+import {shelfFoot} from '../core/cup-sources.js'
 
 export const diningTableHeight=diningTable.height
 
 // Projected contact points shared by the enamel models and the click targets.
 // Navigation still uses the open floor in front of the worktop or table.
-export const shelfFoot=slot=>[kitchenLayout.cup[0]+slot*20,kitchenLayout.cup[1]-slot*2]
+export {shelfFoot}
 export function tableFoot(layout=furniture){
   return tableMug(layout.dining.origin)
 }

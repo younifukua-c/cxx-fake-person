@@ -11,7 +11,8 @@ import {flowerTip} from '../core/wildflowers.js'
 import {plantById} from '../core/plant-index.js'
 import {think} from '../core/reflection.js'
 import {pocketActions} from './house-items.js'
-import {actionGlyph} from './action-glyph.js'
+import {leafGather} from './leaf-gather.js'
+import {actionButton} from './action-button.js'
 import {toast} from './paper.js'
 import {msg} from '../languages.js'
 
@@ -39,6 +40,7 @@ function plantAt(s,p,x,y){
 // A pinned menu follows its subject. Hover only reads the available actions.
 export function fieldIntent(run,room,actor,life,home,save){
   const p=actor.person
+  const leaves=leafGather(run,actor,life,room,save)
   document.getElementById('fieldIntent')?.remove()
   let root,anchor,touch,ownFocus
   function close(){
@@ -46,10 +48,15 @@ export function fieldIntent(run,room,actor,life,home,save){
     root=anchor=ownFocus=null
   }
   function refresh(frame,blocked=false){
+    leaves.refresh(blocked)
     if(!root)return
     if(blocked||p.active||!life.free()||life.work.valid()||life.menu.showing())return close()
     const pos=anchor??ownPosition(p),f=frame[pos.zone]
     if(!f||p.zone!==pos.zone)return close()
+    // A far click can bring the camera back to the walker before a
+    // second click lands. Keep the button within reach during that pan.
+    if(anchor?.pinAt&&f.angle===anchor.angle&&f.scale===anchor.scale&&
+      (performance.now()-anchor.pinAt<1600||root.matches?.(':hover')))return
     const tip=anchor?.tip?flowerTip(run.life,plantById(anchor.id)):pos
     const [x,y]=ownFocus?planPoint(f,pos.x+ownFocus.dx,pos.y+ownFocus.dy,ownFocus.lift):
       planPoint(f,tip.x,tip.y,tip.height*up*(anchor?.tip?1:anchor?.56:.58))
@@ -57,6 +64,8 @@ export function fieldIntent(run,room,actor,life,home,save){
     const pad=anchor?18:110
     root.style.left=Math.max(pad,Math.min(W-pad,x))/W*100+'%'
     root.style.top=Math.max(38,Math.min(H-32,y))/H*100+'%'
+    root.style.setProperty?.('--aim-x',root.style.left)
+    root.style.setProperty?.('--aim-y',root.style.top)
     root.className=x>W-115?'edge':x<115?'west':''
   }
   function create(item){
@@ -67,14 +76,9 @@ export function fieldIntent(run,room,actor,life,home,save){
     anchor=item
     document.getElementById('game').append(root)
   }
-  function action(name,label,runAction){
-    const button=document.createElement('button')
-    button.type='button'
+  function action(name,label,runAction,shape='hand',glyph=name){
+    const button=actionButton({shape,id:name,label,glyph:name==='torch'?(run.life.gear.flashlight.on?'torchOff':'torchOn'):glyph})
     button.dataset.intent=name
-    button.innerHTML=actionGlyph('hand',name==='torch'?(run.life.gear.flashlight.on?'torchOff':'torchOn'):name)
-    const text=document.createElement('span')
-    text.textContent=label
-    button.append(text)
     button.onclick=()=>{
       close()
       if(!p.active&&life.free()&&!life.work.valid())runAction()
@@ -99,7 +103,10 @@ export function fieldIntent(run,room,actor,life,home,save){
     return h>.09&&h<1&&Math.abs(u-x)<(h>.8?23:35)*f.scale
   }
   function ownActions(action){
-    pocketActions(run,actor,life,save,action)
+    if(p.cupId)for(const row of life.water.options('self')){
+      if(!row.blocked)action(row.id,row.label,()=>life.water.command(row.id.slice(4)))
+    }
+    if(!leaves.own(action))pocketActions(run,actor,life,save,action)
     const torch=run.life?.gear?.flashlight
     if(torch?.held&&!p.houseCarry){
       action('torch',msg(torch.on?'house.torchOff':'house.torchOn'),()=>home.use('KeyF',false))
@@ -136,10 +143,18 @@ export function fieldIntent(run,room,actor,life,home,save){
     if(Math.abs(p.x-x)>400||Math.abs(p.y-y)>290)return
     return plantAt(run,p,x,y)
   }
-  function context(u,v){
+  function context(u,v,leafId){
     close()
+    if(leaves.cancel())return
     if(p.active||p.transfer||!life.free()||life.work.valid())return
     if(onSelf(u,v))return self()
+    const offer=leaves.offer(u,v,leafId)
+    if(offer){
+      create(offer.item)
+      const [row]=offer.rows
+      action(row.id,row.label,row.run)
+      return refresh(room.frame())
+    }
     const item=plant(u,v)
     if(!item)return
     create(item)
@@ -148,5 +163,16 @@ export function fieldIntent(run,room,actor,life,home,save){
     button.dataset.plant=item.id
     refresh(room.frame())
   }
-  return {onSelf,ownActions,self,plant,context,refresh,close,showing:()=>!!root}
+  function pin(item,rows){
+    if(!rows?.length)return false
+    create(item)
+    for(const row of rows)action(row.id,row.label,row.run,row.shape,row.glyph)
+    refresh(room.frame())
+    if(root&&item.drop){
+      const {angle,scale}=room.frame()[item.zone]
+      Object.assign(item,{pinAt:performance.now(),angle,scale})
+    }
+    return true
+  }
+  return {onSelf,ownActions,self,plant,leaves,context,pin,refresh,close,showing:()=>!!root}
 }

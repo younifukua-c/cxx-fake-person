@@ -92,6 +92,7 @@ export function yardWork(s,w,hooks){
     held.aim=limitAim(waterPoint(hero,point,angle))
   }
   function step(time,dt){
+    if(hero.active?.treeClimb)return trees.step(dt)
     const held=hero.fishing
     if(hero.disturbance&&time-hero.disturbance.time>2.5)delete hero.disturbance
     if(!held||!valid())return

@@ -1,3 +1,4 @@
+import {cupSource} from '../src/core/cup-sources.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
@@ -305,7 +306,9 @@ test('南窗俯身时能看见盆口、杯沿、水流与触土的手，起身�
     for(const q of game.all)q.absent=q!==p
     if(pour){
       moveZone(actor,'hall',stops.mother,0)
-      assert.equal(useWater(s,p,'fill'),null)
+      assert.equal(useWater(s,p,'take','cup1'),null)
+      moveZone(actor,'hall',cupSource('basin').at,0)
+      assert.equal(useWater(s,p,'fill','basin'),null)
     }
     moveZone(actor,'hall',[719,744],Math.PI/2)
     eyes.connect(p)

@@ -1,6 +1,8 @@
 import * as T from '/three/three.module.js'
 import {smooth,actorScale,depth} from '../core/gait.js'
 import {feet} from '../core/room.js'
+import {cupSource} from '../core/cup-sources.js'
+import {counterHeight} from '../core/kitchen-layout.js'
 import {vertical} from './actor-contacts.js'
 import {reach,origin} from './arm-reach.js'
 import {waterJet} from './water-jet.js'
@@ -11,6 +13,8 @@ const v=(...a)=>new T.Vector3(...a)
 const dock=v(0,lip,-radius)
 // Match the shelf, table and floor mounts in both daily render passes.
 const vesselScale=.208
+const leanForFill={river:1.14,rain:.82,well:.52,tap:.42,boiled:.28}
+const vesselLowering={river:8,rain:26,well:9,tap:6,boiled:6}
 export function cupPose(p,cups){
   if(p.holding||p.transfer||p.phonePose||p.serving)return null
   const cup=cups?.find(c=>(c.place==='hand'||c.pickup)&&(c.holder===p.id||c.holder==null&&c.id===p.cupId))
@@ -30,11 +34,14 @@ export function cupPose(p,cups){
     cup.destination==='kitchen'?smooth(.72,.98,t):
     cup.settle!=null?1:motion==='set'?smooth(.05,.91,t):0
   const extend=Math.max(transfer,sink,wash,pour)
-  const bend=cup.pickup==='floor'||cup.destination==='floor'?transfer:pour*.76
+  const source=filling?cupSource(p.active?.cupSource):null
+  const bend=cup.pickup==='kitchen'?transfer*.11:
+    (cup.pickup==='floor'||cup.destination==='floor')?(cup.height?transfer*.49:transfer):
+    source?sink*leanForFill[source.kind]:pour*.76
   const amount=pouring?fraction({ml:cup.ml-pouring*smooth(.37,.72,t)}):
     motion==='fill'?smooth(.36,.86,t):motion==='drink'?fraction(cup)*(1-smooth(.43,.76,t)):
     motion==='wash'?fraction(cup)*(1-smooth(.12,.39,t)):fraction(cup)
-  return {cup,sip,tip,extend,wash,t,transfer,bend,amount,p,sink,pour}
+  return {cup,sip,tip,extend,wash,t,transfer,bend,amount,p,sink,pour,source}
 }
 
 // Resolve a surface position in the orthographic actor pass, keeping the
@@ -53,13 +60,17 @@ function contactPoint(body,p,base,point){
 function surfacePoint(body,{p,cup,bend}){
   const base=body.localToWorld(bend?v(-110,cup.destination==='floor'?82:0,163):v(-44,660,250))
   if(!cup.contact)return base
+  if(cup.pickup==='kitchen'||cup.height){
+    const [x,y]=cup.contact,h=cup.height||counterHeight
+    return v(x-p.x,h,(y+h*vertical-feet(p))/depth).divideScalar(actorScale(p)).add(origin(body))
+  }
   const start=base.clone()
   const end=contactPoint(body,p,base,cup.contact)
   return cup.settle!=null?start.lerp(end,cup.settle):end
 }
 
 export function turnCrank({limbs,root},p){
-  if(p.cupMotion!=='pump'||p.zone!=='yard')return
+  if(p.cupMotion!=='pump'&&p.active?.cupSource!=='well'||p.zone!=='yard')return
   const t=p.cupProgress
   const weight=smooth(0,.16,t)*(1-smooth(.82,1,t))
   if(!weight)return
@@ -123,12 +134,21 @@ export function drinkingHand(rig,thumb){
       root.position.lerp(spine.worldToLocal(surfacePoint(body,pose)),transfer)
     }
     if(sink){
-      const basin=contactPoint(body,p,body.localToWorld(v(-245,747,210)),[817,176])
+      const source=pose.source??cupSource('basin')
+      const [x,y]=source.spout??source.point
+      const height=source.height-vesselLowering[source.kind]
+      const basin=v(x-p.x,height,(y-feet(p))/depth).divideScalar(actorScale(p)).add(origin(body))
       root.position.lerp(spine.worldToLocal(basin),sink)
       if(!wash){
         const levelCup=spine.getWorldQuaternion(new T.Quaternion()).invert()
           .multiply(body.getWorldQuaternion(new T.Quaternion()))
         root.quaternion.slerp(levelCup,sink)
+        if(source.kind==='river'||source.kind==='well'){
+          const angle=source.kind==='river'?1:.62
+          const dip=sink*angle*(1-smooth(.52,.76,t))
+          root.rotateX(dip)
+          model.fill(amount,cup.dirty,dip)
+        }
       }
     }
     spine.updateWorldMatrix(true,true)

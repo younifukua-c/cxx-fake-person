@@ -1,3 +1,4 @@
+import {cupSource} from '../src/core/cup-sources.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
@@ -18,7 +19,9 @@ function start(fill=true,at=[1020,674],seed=0){
   for(const q of w.all)q.absent=q!==p
   if(fill){
     moveZone(actor,'hall',stops.mother,0)
-    assert.equal(useWater(s,p,'fill'),null)
+    assert.equal(useWater(s,p,'take','cup1'),null)
+    moveZone(actor,'hall',cupSource('basin').at,0)
+    assert.equal(useWater(s,p,'fill','basin'),null)
   }
   moveZone(actor,'hall',at,Math.PI/2)
   const notices=[],care=()=>careForIvy(s,actor,(...result)=>notices.push(result))

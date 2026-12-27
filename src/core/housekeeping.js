@@ -122,7 +122,7 @@ function patrol(s,w,state,p,go,dt){
       leave(s,w,state)
       return
     }
-    if(tool?.holder){release(s,h);r.time=0;return}
+    if(tool?.holder||tool?.placed){release(s,h);r.time=0;return}
     const take=nearby('take-'+r.tool,tool?.at??rack.stand,tool?.at?p.heading:rack.face,
       r.tool==='mop'?'取拖把':'取扫帚',.7)
     if(r.time>0)p.housework.reach=tool?.at??rack.at
@@ -174,6 +174,7 @@ export function housekeeping(s,w,free,go,sink,dt){
       if(s.minute>end-15||busy(p)||carriedItem(s.life,p))return true
       if(s.day===1&&['cut','stir','carry','serve'].includes(p.task))return true
       const tool=Object.keys(state.tools).find(key=>state.tools[key].at)??route.tool
+      if(state.tools[tool]?.placed)return true
       state.active={slot,tool,who:p.id,action:'look',time:0}
     }
     patrol(s,w,state,p,go,dt)

@@ -77,7 +77,6 @@ export function shelfAction(s,actor,place,key,hooks,move){
       const issue=useShelf(life,p,id,take)
       if(issue)return toast(msg('bedroom.'+issue))
       hooks.save()
-      if(take)toast(t('inHand').replace('{item}',t(id)))
     })
     if(p.active)p.active.homeReach=grip
   })
@@ -90,8 +89,8 @@ export function pocketActions(s,actor,life,save,action){
   const id=carriedItem(s.life,actor.person)
   if(!id)return
   for(const row of actions(s,actor.person,id)){
+    if(row.blocked)continue
     action(row.id,row.label,()=>{
-      if(row.blocked)return toast(row.hint)
       if(!life.stowCamera())return toast(msg('cup.recording'))
       use(s,actor,id,row.id,save,life.note)
     })

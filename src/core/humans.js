@@ -237,6 +237,7 @@ export function human(id,options={},routine){
         if(p.active.seat)sit(p,{seat:p.active.seat,action:p.task})
         p.active.started=true
       }
+      if(p.active.treeClimb)return
       p.phase+=dt
       if(p.phase>=p.active.duration){
         const {then,seat,stay}=p.active

@@ -95,12 +95,17 @@ function upstairs(state){
   const n=state.loftHay
   return Number.isInteger(n)?Math.min(state.stock.hay,Math.max(0,n)):Math.floor(state.stock.hay/2)
 }
+function availableStock(life,held,kind){
+  let count=feedLimit-Number(held===kind)
+  for(const item of Object.values(life.placed??{}))if(item.kind==='feed'&&item.id===kind)count--
+  return Math.max(0,count)
+}
 function stores(life,day){
   const old=life.livestock
   if(old?.day===day&&old?.stock)return old
   const held=old?.held??null
   return {day,held,hayTime:old?.hayTime??null,grainTime:old?.grainTime??null,skipBirds:old?.skipBirds??0,
-    stock:{hay:feedLimit-Number(held==='hay'),grain:feedLimit-Number(held==='grain')}}
+    stock:{hay:availableStock(life,held,'hay'),grain:availableStock(life,held,'grain')}}
 }
 export function feedStatus(life,day){
   const state=stores(life,day)
@@ -151,7 +156,7 @@ export function setFeedStock(life,day,kind,amount){
     return true
   }
   if(!valid(kind))return false
-  const limit=feedLimit-Number(state.held===kind)
+  const limit=availableStock(life,state.held,kind)
   state.stock[kind]=Math.max(0,Math.min(limit,Math.round(amount)))
   if(kind==='hay')state.loftHay=upstairs(state)
   life.livestock=state

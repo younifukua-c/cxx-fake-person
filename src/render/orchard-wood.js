@@ -6,6 +6,7 @@ import {noise} from './garden-craft.js'
 import {dressCrown} from './orchard-canopy.js'
 import {orchardFoliage} from './orchard-leaves.js'
 import {limbs,orchardBark} from './orchard-bark.js'
+import {registerStem} from './climb-surface.js'
 
 const {sin,cos,PI}=Math
 
@@ -39,6 +40,7 @@ export function orchardCrown(a,grove,apple,soil){
     const foliage=leaves(root,def,noise(4751+i*31))
     // Match the buttress roots of the standing trunk to its cut stump.
     const girth=[25,18.5,15.4,13.5,11,9,7,5,1.3].map(w=>w*wide)
+    registerStem(def.id,spine,girth,def.height)
     trunk.grow(spine,girth,24)
     const shoulder=spine[1].clone().lerp(spine[2],20/(spine[2].y-12))
     cut.grow([...spine.slice(0,2),shoulder],[girth[0],girth[1],16.5*wide],24)

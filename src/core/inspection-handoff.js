@@ -34,7 +34,7 @@ export function holdExchange(viewer,person){
   if(person.focus===viewer&&person.attention>0)person.attention=Math.max(3,person.attention)
 }
 export const handsUnavailable=p=>handsBusy(p)||p.exchange||p.reserved||p.recovery||p.rising||p.active?.homeReach||p.doorAction||
-  p.active?.treePick||p.gesture==='write'||p.gesture==='use'
+  p.active?.treePick||p.active?.treeClimb||p.gesture==='write'||p.gesture==='use'
 export function handoffBlock(viewer,person,sight=inspectionBearing(viewer,person),life){
   if(!sight.visible||!samePlace(viewer,person)||acrossEntrance(person)||sight.distance>transferReach||
     closedDoor(viewer,person,life))return 'reach'
