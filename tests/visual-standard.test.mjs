@@ -5,12 +5,23 @@ import {createHash} from 'node:crypto'
 import {renderParameters} from '../tools/ue-daily-profiles.mjs'
 import {dailyRoute} from '../tools/ue-daily-route.mjs'
 import {missingSurfaces} from '../tools/ue-daily-probes.mjs'
+import {fitsNative8K} from '../src/render/lens.js'
 
 const path = name => new URL('../'+name, import.meta.url)
 const json = async name => JSON.parse(await readFile(path(name),'utf8'))
 const standard = await json('Unreal/Content/Python/daily_standard.json')
 const measured = await json('docs/visual-daily-ue.json')
 const sources = await json('docs/visual-8k-sources.json')
+
+test('默认日常按留边后的物理尺寸识别 8K，较小窗口仍用普通画布',()=>{
+  const stage={width:7675.765625,height:4319.90625}
+  assert.ok(fitsNative8K(stage,1))
+  assert.ok(fitsNative8K({width:stage.width/2,height:stage.height/2},2))
+  assert.ok(fitsNative8K({width:7680,height:4322},1))
+  assert.equal(fitsNative8K(stage,.5),false)
+  assert.equal(fitsNative8K({width:7675,height:4319},1),false)
+  assert.equal(fitsNative8K({width:3840,height:4320},1),false)
+})
 
 test('已确认图保留原始 PNG、原生尺寸与独立来源', async () => {
   const {approved,viewport}=standard

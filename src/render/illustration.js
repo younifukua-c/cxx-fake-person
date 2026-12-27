@@ -7,7 +7,7 @@ import {yardOrigin,onEstate,gateDesk} from '../core/grounds.js'
 import {assetFor} from '../languages.js'
 import {prepareLodge} from './lodge-style.js'
 import {feet} from '../core/room.js'
-import {W,H,clamp} from './lens.js'
+import {W,H,clamp,fitsNative8K} from './lens.js'
 import {clipToRoom} from './lodge-occlusion.js'
 import {height} from '../core/gait.js'
 import {cushionPoint} from './actor-contacts.js'
@@ -50,7 +50,7 @@ export async function picture(canvas,campaign=false){
   function size(){
     const rect=canvas.getBoundingClientRect()
     const native=lodge.current.world||canvas.dataset.sculpt
-    if(native&&(params.get('resolution')==='8k'||rect.width*devicePixelRatio>=7680)){
+    if(native&&(params.get('resolution')==='8k'||fitsNative8K(rect,devicePixelRatio))){
       if(canvas.width!==7680)canvas.width=7680
       if(canvas.height!==4320)canvas.height=4320
       c.imageSmoothingQuality='high'

@@ -1,5 +1,11 @@
 // The same coordinate space is used for photography, gestures and hit testing.
 export const W=1672, H=941
+// A 16:9 display leaves four physical pixels outside the 1672:941 stage
+// at 8K. CSS rounds its fitted height down to a fraction below 4320.
+export function fitsNative8K({width,height},ratio){
+  const pixels=width*ratio
+  return pixels>=7680||Math.round(height*ratio)>=4320&&Math.round(pixels)>=Math.round(4320*W/H)
+}
 export const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
 const orbit=['gu','starboard','rear','port']
 export const shots=[...orbit,'eyes','counter','boots','palms','gu-action','signing','aside','mom','mom-hands','dad','dad-hands']

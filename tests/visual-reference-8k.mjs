@@ -1,6 +1,5 @@
 import {campaignReady} from './gate-input.mjs'
-// Isolated campaign reference, not a performance run. The original 1672x941
-// camera and its input mapping remain intact. Only the test canvas gets 8K.
+// Observe the default campaign buffer without overriding the resolution.
 import {chromium} from 'playwright-core'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -75,11 +74,6 @@ async function capture(browser){
   page.setDefaultTimeout(120000)
   page.on('pageerror',error=>report.errors.push(String(error)))
   page.on('response',response=>{if(response.status()>=400)report.errors.push(response.status()+' '+response.url())})
-  await intercept(page,'illustration',
-    'const scale=clamp(rect.width*devicePixelRatio/W,1,1.85)\n    canvas.width=Math.round(W*scale)\n    canvas.height=Math.round(H*scale)',
-    `const pixelX=${viewport.width}/W,pixelY=${viewport.height}/H
-    canvas.width=Math.round(W*pixelX)
-    canvas.height=Math.round(H*pixelY)`)
   const draw='renderer.render(world.scene,camera)'
   await intercept(page,'estate-view',draw,draw+';('+observe+')(renderer,c.canvas,camera,frame,darkness)')
   await page.goto(base+'?campaign=0&new=1')
