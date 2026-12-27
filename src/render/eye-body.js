@@ -16,7 +16,7 @@ export function bindEyeBody(node,rig){
   const neck=spine.children.filter(child=>child.isMesh)
   const shirt=spine.getObjectByName('body')?.parent
   const waist=pelvis?.children.filter(o=>o!==spine&&!limbs.some(l=>o===l.thigh))??[]
-  outfits.set(node,{head,neck,shirt,spine,limbs,waist,keeper:rig.model==='zhou'})
+  outfits.set(node,{root:rig.root,head,neck,shirt,spine,limbs,waist,keeper:rig.model==='zhou'})
 }
 
 // The walk camera is on the foot axis, behind the anatomical eye. Give
@@ -82,7 +82,9 @@ function bodyView(node){
   }
   // cast.world returns the figure to its portrait cell even on a failed
   // render. Restore before a portrait or a different camera uses it.
-  function restore(){
+  function restore(event){
+    // Portrait cells reuse the same rig after the estate draw.
+    if(event?.type==='removed'&&view.jumping)view.jumping.position.y=0
     view.hands?.restore()
     for(const [mesh,material] of originals)mesh.material=material
     originals.clear()
@@ -147,7 +149,7 @@ function planterView(view,head,person,follow){
     view.planter=active.rootWater?'pour':'touch'
     if(active.rootWater&&person.phase/active.duration>.6)view.poured=person.elapsed
   }
-  else if(active||person.walking||person.seat||person.bed||person.zone!==sillPlant.zone)view.planter=false
+  else if(active||person.walking||person.jump||person.seat||person.bed||person.zone!==sillPlant.zone)view.planter=false
   view.squat=0
   if(!view.planter)return 0
   const {camera}=view,eye=head.localToWorld(view.shoulder.set(0,85,85))
@@ -184,6 +186,7 @@ export function mountEyeBody(camera,node,person,life,follow=true){
   view.restore()
   node.addEventListener('removed',view.restore)
   const {offset,shoulder,hide}=view
+  view.jumping=person.jump&&outfit.root
   view.camera=camera
   const drop=planterView(view,outfit.head,person,follow)
   equipment(view,person,life?.gear)

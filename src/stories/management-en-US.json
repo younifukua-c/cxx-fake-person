@@ -34,7 +34,7 @@
   "management.guide": "Survival notes",
   "management.book": "Collection",
   "management.confirmText": "Restarting replaces your autosave. Your manual save and collection are safe.",
-  "management.walkHelp": "Click the ground to walk. At night, hold Shift and move the mouse to look around. Only nearby figures are visible in the dark.",
+  "management.walkHelp": "Move with WASD, run with Shift and jump with Space. Move the mouse to look and scroll to zoom at the pointer. Press Esc for settings and mouse sensitivity.",
   "management.watchHelp": "Click someone or press T to talk. Press E to observe, then drag or scroll for details. Press Q to answer a visitor. You can inspect them again after admission.",
   "management.keysHelp": "Map M　Stores I　Journal L　Collection B",
   "management.playHelp": "Discuss duties with residents in person. Choose your duties, rest or plan the night at your bed. Evacuation is available from day seven.",

@@ -2,6 +2,8 @@
 
 ## 正篇第一人称
 
+- `src/ui/mouse-sensitivity.js` 负责两处设置中的同一项设备偏好。`src/ui/walking-keys.js` 处理起跳意图，`src/core/player-jump.js` 管头顶净空与落地时间，`src/render/stride-pose.js` 与眼位共用缓冲曲线。输入验证用 `--eyes --jump`。
+
 - 鼠标自由转头和边缘转向速度见 `src/ui/eye-look.js`，画面外的留黑区及按钮边界由 `src/ui/input.js` 区分。以鼠标指向缩放的透视计算在 `src/render/eye-camera.js`。浏览器验证用 `--eyes --look`。
 
 - `render/eye-hands.js` 在原始握持控制点之间细分手指和手掌，`eye-body.js` 在眼高、镜面和离开场景时切换。接触点与闭拳形变见 `tests/first-person-hands.test.mjs`。

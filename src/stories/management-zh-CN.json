@@ -34,7 +34,7 @@
   "management.guide": "生存手记",
   "management.book": "收藏",
   "management.confirmText": "重新开始会替换自动存档，收藏册与手动存档保留。",
-  "management.walkHelp": "点击地面走动。夜里按住 Shift，移动鼠标转向。暗处只能看到近旁的身影。",
+  "management.walkHelp": "WASD 移动，Shift 奔跑，空格跳跃。移动鼠标转头，滚轮放大指向处。按 Esc 暂停，进入设置可调鼠标灵敏度。",
   "management.watchHelp": "点人或按 T 交谈，E 观察，拖动和滚轮看细节。Q 答复来客，放行后可以复查。",
   "management.keysHelp": "地图 M　仓库 I　记录 L　收藏册 B",
   "management.playHelp": "找住户当面商量分工。点自己的床安排工作、休息或过夜。第七天起可撤离。",

@@ -49,7 +49,7 @@ export function human(id,options={},routine){
     else p.target=target
   }
   function perform(task,seconds,then,seat){
-    if(p.recovery)return false
+    if(p.recovery||p.jump)return false
     if(!p.can(task)||seat&&!available(seat))return false
     p.phase=0
     p.active={task,duration:seconds*taskStyle(task).duration,then,seat,stay:!!seat&&p.seat===seat}

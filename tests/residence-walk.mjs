@@ -108,6 +108,10 @@ async function ivySurvey(page,out){
 export async function residenceWalk(page,out,report){
   await page.waitForFunction(()=>window.farm?.room.eyes?.scene)
   await page.waitForFunction(()=>document.querySelector('#opening')?.hidden||!document.querySelector('#opening'))
+  if(process.argv.includes('--jump')){
+    const {residenceJump}=await import('./residence-jump.mjs')
+    return residenceJump(page,out,report)
+  }
   if(process.argv.includes('--look')){
     const {residenceLook}=await import('./residence-look.mjs')
     return residenceLook(page,out,report)

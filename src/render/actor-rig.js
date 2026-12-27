@@ -18,25 +18,11 @@ import {homeBend,touchFixture} from './house-reach.js'
 import {farmPose,farmBend} from './farm-motion.js'
 import {workingArm} from './worktop-pose.js'
 import {cleaningPose} from './housekeeping-motion.js'
+import {ankleTarget,balanceArms,jumpPose} from './stride-pose.js'
 
 export {handAnatomy}
 
 const {sin,cos}=Math
-// Roll the ankle about the contact patch of the boot. Keep the footprint
-// in gait unchanged, including during the two-footed part of a slow step.
-function ankleTarget(leg,weight,setback,floorSit){
-  const {sign,forward,lift}=leg
-  const back=smooth(88,230,-forward),front=smooth(86,193,forward)
-  const rock=weight*(.265*back-.105*front)*(1-smooth(0,62,lift))
-  const pivot=rock>0?108:-46
-  const ankle=skeleton.ankleHeight
-  const c=cos(rock),s=sin(rock)
-  return {
-    side:leg.side+sign*floorSit*111,
-    forward:forward+setback+floorSit*(167+sign*42)+ankle*s+pivot*(1-c),
-    lift:lift+pivot*s-ankle*(1-c),tilt:leg.tilt+rock
-  }
-}
 export function actorRig(scene,id){
   const root=group(scene),pelvis=group(root,0,654),spine=group(pelvis)
   const head=group(spine,0,412)
@@ -65,7 +51,10 @@ export function actorRig(scene,id){
   }
   function update(p,dt){
     const g=p.gait
+    root.position.y=p.jump?.height?p.jump.height/actorScale(p):0
     if(!g)return
+    const jump=p.jump?jumpPose(p.jump):null
+    const land=jump?.land??0
     const t=p.elapsed+g.style.offset,motion=p.gesture||actions[p.task].pose
     const cup=rig.cupPose
     const crank=p.cupMotion==='pump'?(p.cupProgress??0):0
@@ -121,11 +110,11 @@ export function actorRig(scene,id){
     const bend=stoop||smooth(0,1,floorReach)
     const rise=step*(1-jog)*(1-.6*tired)*(1-sitting)*(1-floorSit)*(1-narrow)
     const hip=strideHeight(g)+rise*(4+4*g.roll)-4*relaxed+2*breath-drop-188*crouch-362*bend-toolDrop
-      -tired*(9+8*step)-floorSit*(528-13*tired)
+      -tired*(9+8*step)-floorSit*(528-13*tired)-58*land
     lean=mix(lean,cup ? .08+.17*cup.extend-.08*cup.tip : rummaging?.48*crouch:eating?.14+.06*lift:working?(isSeated?.32:.29):motion==='wait'?.095:.036)
     root.rotation.y=Math.PI/2-p.heading
     root.scale.x=p.frameWidth??1
-    const setback=112*crouch+back+165*bend+toolDrop*(tool?.chore==='split' ? .22 : .055)+floorSit*154+36*frontLoad
+    const setback=112*crouch+back+165*bend+toolDrop*(tool?.chore==='split' ? .22 : .055)+floorSit*154+36*frontLoad+37*land
     pelvis.position.set(shift,hip,-setback)
     pelvis.rotation.y=hipYaw
     const compression=step*(.5-g.roll)
@@ -135,6 +124,7 @@ export function actorRig(scene,id){
     spine.rotation.y=shoulderYaw-hipYaw
     spine.rotation.z=-(.034+.015*jog)*g.weight-.023*drift+(.06+.08*step)*g.turn+.138*sideLoad
     spine.rotation.z+=.31*(cup?.sink||0)-.09*pump
+    if(jump)spine.rotation.x+=.18*land+.055*jump.tuck
     if(pump)spine.rotation.x+=pump*(.15+.046*sin(4*Math.PI*crank))
     const glanceTarget=(.58-.18*step)*ahead+.18*step*followGaze
     turn=initialized?turn+clamp((glanceTarget-turn)*damping,-dt*3.8,dt*3.8):glanceTarget
@@ -192,7 +182,7 @@ export function actorRig(scene,id){
     for(const [index,{sign,thigh,shin,boot,arm,elbow,hand,fingers}] of limbs.entries()){
       const leg=g.legs[index]
       // Keep both soles on their planted marks while the hips move back.
-      const foot=ankleTarget(leg,rollWeight,setback,floorSit)
+      const foot=ankleTarget(leg,rollWeight,setback,floorSit,jump)
       // At ground level the ankle and hip are nearly level. Open the knees
       // around the vertical axis instead of rolling the leg through the floor.
       const hipX=thigh.position.x+shift
@@ -316,6 +306,7 @@ export function actorRig(scene,id){
       }
       elbow.rotation.order='YXZ'
       elbow.rotation.set(-j.flex,-sign*j.inward,0)
+      if(jump&&free&&!propPose&&!p.houseCarry&&!p.feedCarry)balanceArms(limbs[index],jump)
     }
     initialized=true
     if(tool)gripTool(rig,tool)

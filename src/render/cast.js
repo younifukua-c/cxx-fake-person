@@ -77,7 +77,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
     if(figure!==person&&figure.palms)person.palms=figure.palms
     if(person.gait){
       pelvis.updateMatrix()
-      shoes.forEach((plant,i)=>plant(person.gait.legs[i].lift))
+      shoes.forEach((plant,i)=>plant(person.gait.legs[i].lift+root.position.y))
     }
     fit()
     phone.finish()

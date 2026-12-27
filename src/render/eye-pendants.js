@@ -1,19 +1,16 @@
 import * as T from '/three/three.module.js'
-import {furniture} from '../core/furniture.js'
+import {ceilingHeight,pendants as fixtures} from '../core/ceiling-layout.js'
 import {mainPassage,sparePassage} from '../core/bedroom-passages.js'
-import {ceilingHeight} from './eye-enclosure.js'
 import {ground} from './estate-craft.js'
 
-// Positions are floor coordinates. The table has a long suspension over
-// fixed furniture. Hallways and beds use short semi-flush fittings.
-const fixtures=[
-  ['dining',furniture.dining.origin,261,1.17,68400,428,['Hearth room',541,130,-16,true]],
-  ['lounge',[495,646],302,1.21,84600,523,[mainPassage.name,-74,129,-14,true]],
-  ['kitchen',[771,253],307,.98,72600,436,['Scullery',238,129,1]],
-  ['entry',[1448,729],310,.94,52400,376,['Porch threshold',96,129,-19,true]],
-  ['family',[311,390],317,.91,47300,390,[mainPassage.name,-74,129,14]],
-  ['twin',[1231,238],317,.91,45500,375,[sparePassage.name,106,129,-14,true]]
-]
+const fittings={
+  dining:[68400,428,['Hearth room',541,130,-16,true]],
+  lounge:[84600,523,[mainPassage.name,-74,129,-14,true]],
+  kitchen:[72600,436,['Scullery',238,129,1]],
+  entry:[52400,376,['Porch threshold',96,129,-19,true]],
+  family:[47300,390,[mainPassage.name,-74,129,14]],
+  twin:[45500,375,[sparePassage.name,106,129,-14,true]]
+}
 
 function turned(points){
   // A lathe's outside is on the right of the profile travelling up the
@@ -31,7 +28,8 @@ const collarProfile=[[.1,21.5],[4,21.5],[4,20],[6.8,19],[7,18],[8,17],[9,16.6],[
 export function pendants(a){
   const cap=turned(capProfile),collar=turned(collarProfile),bowl=turned(shadeProfile)
   const ring=new T.TorusGeometry(1,.048,8,48)
-  for(const [room,[x,y],h,s,power,reach,mount] of fixtures){
+  for(const [room,[x,y],h,s] of fixtures){
+    const [power,reach,mount]=fittings[room]
     const id='pendant:'+room
     const base=ground(a.scene,x,y)
     base.name='Pendant '+room

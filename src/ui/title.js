@@ -33,7 +33,7 @@ export function titleScreen(muted=false){
   cover.innerHTML='<div class="coverPanel"></div><div class="entryKeys"></div>'
   cover.style.setProperty('--count',ids.length)
   const panel=cover.querySelector('.coverPanel'),art=titleArt(cover,ids)
-  const buttons=()=>[...panel.querySelectorAll('button:enabled')]
+  const buttons=()=>[...panel.querySelectorAll('button:enabled,[data-look-speed]')]
   function mark(button,focus=false){
     if(!button||button.disabled||!panel.contains(button))return
     const current=panel.querySelector('[data-selected]')
@@ -92,6 +92,7 @@ export function titleScreen(muted=false){
     }
     function press(e){
       if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||translating)return
+      if(e.target.matches?.('[data-look-speed]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
       const keyboard=cover.hasAttribute('data-keyboard')
       if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End','Tab'].includes(e.key))cover.dataset.keyboard=''
       if(reading()){
@@ -137,7 +138,7 @@ export function titleScreen(muted=false){
       art.press(true)
     },options)
     for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>art.press(false),options)
-    cover.addEventListener('focusin',e=>mark(e.target.closest('button')),options)
+    cover.addEventListener('focusin',e=>mark(e.target.closest('button,[data-look-speed]')),options)
     let hovered,bounds
     for(const event of ['resize','blur'])window.addEventListener(event,()=>{
       hovered=null

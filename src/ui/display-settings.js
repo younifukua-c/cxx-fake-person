@@ -3,6 +3,7 @@ import {refreshViews} from './localized-view.js'
 import {toggleMute} from '../ambience.js'
 import {pick,toast} from './paper.js'
 import {translateOverlay} from './overlay.js'
+import {installSensitivity,sensitivityRow} from './mouse-sensitivity.js'
 
 // Device preferences outlive the current story and are never part of a save.
 function preference(key){
@@ -17,6 +18,7 @@ export function rememberSound(muted){
 }
 // Called once at boot, before the first animation or audio unlock.
 export function restorePreferences(){
+  installSensitivity(preference('lookSpeed'),value=>remember('lookSpeed',value))
   document.body.classList.toggle('still',preference('still')==='true')
   return preference('muted')==='true'&&toggleMute()
 }
@@ -34,7 +36,8 @@ export function displaySettings(muted){
     label(on?'on':'off')+'</small>','','row')
   const language=currentDescriptor().name
   return pick('language',label('language')+'<small class="settingValue">'+language+'</small>','','row')+
-    row('sound',!muted)+row('full',!!document.fullscreenElement)+row('motion',!document.body.classList.contains('still'))
+    row('sound',!muted)+row('full',!!document.fullscreenElement)+row('motion',!document.body.classList.contains('still'))+
+    sensitivityRow(label('lookSpeed'))
 }
 
 export const isSetting=id=>['language','sound','full','motion'].includes(id)

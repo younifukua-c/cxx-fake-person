@@ -8,6 +8,7 @@ import {barnOffset} from '../core/barn-ladder.js'
 import {harvestLift} from './harvest-motion.js'
 import {eyeTarget} from './eye-target.js'
 import {mountEyeBody} from './eye-body.js'
+import {jumpCompression} from './stride-pose.js'
 
 const wrap=r=>Math.atan2(Math.sin(r),Math.cos(r))
 const eyeRatio=.932
@@ -48,6 +49,7 @@ export function eyeCamera(){
   const aim=new T.Vector3(),origin=new T.Vector3(),nodes=new Map()
   const pick=eyeTarget(camera)
   let anchor
+  let jumpOffset=0
   let yaw=0,pitch=-.15,zoom=1,hero,subject,last,trackSubject=false,ignoredReach,stoop=0
   function reset(){
     anchor=null
@@ -58,6 +60,7 @@ export function eyeCamera(){
   }
   function connect(person){
     hero=person
+    jumpOffset=0
     nodes.clear()
     last=subject=null
     reset()
@@ -89,10 +92,14 @@ export function eyeCamera(){
     // eye height independently when sitting, climbing or stepping down.
     origin.y+=2.5*(hero.gait?.stepRise||0)-1.7*Math.abs(hero.gait?.squeeze||0)
     // The previous frame may have followed a bend after the rig was posed.
-    const old=camera.position.y+stoop
+    const old=camera.position.y+stoop-jumpOffset
     stoop=0
     camera.position.copy(origin)
     if(last!==null)camera.position.y=T.MathUtils.damp(old,origin.y,12,dt)
+    // Apply the foot trajectory after smoothing the terrain so the camera
+    // follows takeoff and landing on the same frame as the visible body.
+    jumpOffset=hero.jump?hero.jump.height-11*jumpCompression(hero.jump):0
+    camera.position.y+=jumpOffset
     const reach=hero.active?.homeReach
     if(trackSubject||(!subject&&reach&&reach!==ignoredReach)){
       if(trackSubject)eyePosition(subject,aim).y-=24

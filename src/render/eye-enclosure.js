@@ -3,7 +3,8 @@ import {finishSurface} from './estate-surfaces.js'
 import {batchFittings} from './estate-batches.js'
 import {homeWindows} from '../core/home-windows.js'
 import {porchEntry} from '../core/door-space.js'
-import {wallHeight,centimeters} from '../core/home-scale.js'
+import {wallHeight} from '../core/home-scale.js'
+import {ceilingHeight} from '../core/ceiling-layout.js'
 import {mainPassage,sparePassage} from '../core/bedroom-passages.js'
 import {primaryOutline,primaryPassage} from '../core/primary-bath.js'
 import {hearth} from '../core/hearth.js'
@@ -15,7 +16,7 @@ import {windowPlanter,dampenPlanter} from './eye-planter.js'
 
 export {upperLights}
 
-export const ceilingHeight=centimeters(304.8)
+export {ceilingHeight}
 const south=homeWindows.loungeWindow.wall
 const plaster=0xc39b6e,walnut=0x71402a,oak=0x955f37
 const wings=new WeakMap()

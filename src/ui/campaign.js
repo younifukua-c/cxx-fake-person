@@ -278,6 +278,7 @@ export function campaign(s,world,saveData,hooks,muted){
     else if(command&&!e.composedPath().includes(el('album'))&&!e.composedPath().includes(el('cover')))handle(command)
   })
   document.addEventListener('keydown',e=>{
+    if(e.target.matches?.('[data-look-speed]')&&e.code!=='Escape'){e.stopImmediatePropagation();return}
     if(e.target.closest?.('.bookSearch')&&!ui.page&&!reading())return
     if(e.repeat)return
     if(!reading()&&!busy&&!ui.page&&!hotkeys[e.code]&&e.code!=='KeyB')return
@@ -287,7 +288,7 @@ export function campaign(s,world,saveData,hooks,muted){
     if(reading()){
       if(e.code==='KeyB'||e.code==='Escape')toggleBook()
     }else if(e.code==='KeyB')handle('book')
-    else if(e.code==='Escape'||e.code==='Space'&&ui.page==='pause')handle('close')
+    else if(e.code==='Escape'||(e.code==='Pause'||e.code==='Space'&&!document.body.dataset.eyes)&&ui.page==='pause')handle('close')
     else if(hotkeys[e.code]&&document.body.dataset.view==='room')handle('page '+hotkeys[e.code])
   },true)
   window.addEventListener('pagehide',()=>save())

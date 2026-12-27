@@ -3,7 +3,7 @@ import {unlockAudio} from '../ambience.js'
 import {walkingKeys} from './walking-keys.js'
 
 const shortcuts={Escape:'escape',KeyP:'life-nature',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
-  KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause'}
+  KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause',Pause:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
 export function bindInput(stage,{active,paused,act,hover,point,context,moveCamera,identify,working,swing,aim,release,walking,useGear}){
@@ -41,8 +41,14 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(e.target.matches?.('input,select,textarea,[contenteditable]'))keys.clear()
   })
   document.addEventListener('keydown',e=>{
-    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.isComposing||e.target.matches?.('input,select,textarea,[contenteditable]')&&e.code!=='Escape')return
+    if(e.code==='Space'&&document.body?.dataset.eyes){
+      e.preventDefault()
+      if(!e.repeat&&!paused()){unlockAudio();keys.jump()}
+      return
+    }
+    if(e.repeat)return
     unlockAudio()
     if(keys.down(e)){lastTap=null;e.preventDefault();return}
     if(['KeyF','KeyU','KeyY'].includes(e.code)&&!paused()&&!drag){

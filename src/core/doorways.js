@@ -66,6 +66,7 @@ export function canOperateDoor(s,p,id){
 }
 
 function launch(room,p,id,closing,approaching=false){
+  if(p.jump)return false
   room.life.doors??={}
   const start=doorAmount(room.life,id)
   const action={id,closing,progress:0,height:doorHeight(id),target:doorHandle(p,id,start)}

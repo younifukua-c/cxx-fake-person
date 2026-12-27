@@ -184,6 +184,7 @@
     "front.sound": "Ambience",
     "front.full": "Fullscreen",
     "front.motion": "Menu motion",
+    "front.lookSpeed": "Mouse sensitivity",
     "front.on": "On",
     "front.off": "Off",
     "front.failure": "The manor could not load. Check the local files and try again.",

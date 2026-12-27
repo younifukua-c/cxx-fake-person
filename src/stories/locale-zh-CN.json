@@ -184,6 +184,7 @@
     "front.sound": "环境音",
     "front.full": "全屏显示",
     "front.motion": "界面动效",
+    "front.lookSpeed": "鼠标灵敏度",
     "front.on": "开",
     "front.off": "关",
     "front.failure": "庄园载入失败，请检查本地资源后重试。",

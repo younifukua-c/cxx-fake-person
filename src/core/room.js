@@ -11,6 +11,7 @@ import {hearthBoundary,hearthMarks} from './hearth.js'
 import {mainPassage,sparePassage} from './bedroom-passages.js'
 import {doorTravel} from './doorways.js'
 import {turnShoulders} from './passage-stride.js'
+import {advanceJump,jumpHeadroom} from './player-jump.js'
 import {bathroomFloor,primaryFloor,primaryHits} from './wash-layout.js'
 export {feet}
 
@@ -100,6 +101,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
   }
   function tick(dt,footstep){
     const p=person
+    if(p.jump)advanceJump(p,dt,footstep)
     p.gait??=makeGait(p,feet(p))
     if(hold>0){
       hold-=dt
@@ -155,7 +157,11 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
       if(Math.abs(dx)>1)p.dir=Math.sign(dx)
-      const travel=Math.min(distance,dt*p.speed)
+      let travel=Math.min(distance,dt*p.speed)
+      // A turn in midair can introduce a lower header after takeoff.
+      if(p.jump?.height&&travel>0&&p.jump.height>jumpHeadroom(p,p.x+dx*travel/distance,p.y+dy*depth*travel/distance)){
+        travel=p.speed=0
+      }
       remaining=Math.max(0,remaining-travel)
       p.pace+=travel
       // Distance on the floor, independent of clicks, frame rate and door transitions.
@@ -166,14 +172,18 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
         p.y+=dy*depth*travel/distance
       }else{
         p.x=goal[0];p.y=goal[1]
-        route.shift()
-        if(bay===goal){hold=2.4;bay=null;p.speed=0}
-        if(!route.length){const fn=next;stop();fn?.()}
+        // Feet can arrive before the hands may start the requested action.
+        if(p.jump&&route.length===1&&next)p.speed=0
+        else{
+          route.shift()
+          if(bay===goal){hold=2.4;bay=null;p.speed=0}
+          if(!route.length){const fn=next;stop();fn?.()}
+        }
       }
     }
     const yaw=angle(p.target-p.heading)*(1-Math.exp(-dt*10))
     p.heading+=Math.max(-dt*5.6,Math.min(dt*5.6,yaw))
-    advanceGait(p,feet(p),dt,remaining,footstep)
+    advanceGait(p,feet(p),dt,remaining,p.jump?undefined:footstep)
   }
   // A scripted relocation can target the seat itself (e.g. tablePlace).
   // Only free placement / loading an unseated actor uses standingPoint.

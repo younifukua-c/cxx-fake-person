@@ -137,4 +137,27 @@ test('按键、鼠标、弹窗和失焦切换不会续走或抢走观察操作',
   tick()
   assert.ok(!p.walking)
   assert.deepEqual(acted,['pause','up'])
+  env.body={dataset:{eyes:'true'}}
+  let consumed=0
+  const space=repeat=>dispatch('keydown','Space',{repeat,preventDefault:()=>consumed++})
+  scene.panels.occupied=true
+  space(false)
+  assert.ok(!p.jump)
+  scene.panels.occupied=false
+  dispatch('keydown','KeyW')
+  tick()
+  space(false)
+  assert.ok(p.jump&&p.walking)
+  const jump=p.jump
+  space(true)
+  assert.equal(p.jump,jump)
+  dispatch('keyup','KeyW')
+  for(let i=0;i<80;i++)tick()
+  assert.ok(!p.jump)
+  space(true)
+  assert.ok(!p.jump)
+  assert.equal(consumed,4)
+  assert.deepEqual(acted,['pause','up'])
+  dispatch('keydown','Pause')
+  assert.equal(acted.at(-1),'pause')
 })

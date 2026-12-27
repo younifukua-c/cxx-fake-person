@@ -1,4 +1,5 @@
 import {manualWalk} from '../core/manual-walk.js'
+import {tryJump} from '../core/player-jump.js'
 
 const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]}
@@ -60,5 +61,10 @@ export function walkingKeys(walking,suspended){
     if(!controller.steer(dx,dz,shift))return clear()
     if(zone!==world.player.person.zone)visit.overlay.hud()
   }
-  return {down,up,step,clear}
+  function jump(){
+    const scene=walking?.()
+    if(!scene||suspended()||blocked(scene))return false
+    return tryJump(scene.world.player.person)
+  }
+  return {down,up,step,clear,jump}
 }
