@@ -3,6 +3,7 @@ import {H,W} from './lens.js'
 import {inspectionPerson} from '/studio/game-cast.js'
 import {detailOrbit,sightLine} from './inspection-orbit.js'
 import {inspectionGesture} from './inspection-gesture.js'
+import {inspectionPresentation} from './inspection-presentation.js'
 import {socialPose} from './social-pose.js'
 import {focusBackdrop} from './inspection-focus.js'
 import {inspectionComplexion} from './inspection-complexion.js'
@@ -96,6 +97,7 @@ export function inspectionStage(canvas,field){
       return true
     }
     scene.add(person.root)
+    current.study=inspectionPresentation(person,lens)
     ambient.color.setHex(porch?0xd5e5f7:0xfaf1e4)
     ambient.intensity=1.05
     key.color.setHex(porch?0xffe7ce:0xffe4c7)
@@ -144,7 +146,8 @@ export function inspectionStage(canvas,field){
         const grippingThumb=!!(object.userData.gripping&&thumb&&face&&
           (thumb.getX(face.a)+thumb.getX(face.b)+thumb.getX(face.c))>1.5)
         const anchor=part==='face'?current.person.rig.head:bone??object
-        return {part:part||'body',point,bone,grippingThumb,anchor}
+        const region=part==='hand'?current.study?.identify(object):undefined
+        return {part:part||'body',point,bone,grippingThumb,anchor,region}
       }
     }
   }
@@ -162,6 +165,7 @@ export function inspectionStage(canvas,field){
       person.neck.rotation.y+=beat.yaw
     }
     person.handoff.pose(exchange)
+    current.study?.pose()
     person.coat?.userData.fitTrim?.()
     person.shirt?.userData.fitTrim?.()
   }
@@ -255,6 +259,7 @@ export function inspectionStage(canvas,field){
     return {focus:reading?'reading':'idle',distance}
   }
   return {lens,show,paint,portrait,prepareSubject:loadActor,phoneView,hit:(x,y)=>cast(x,y)?.part,
+    get study(){return current?.study},
     hasPack:()=>current?.person.handoff.hasPack(),
     grippingThumb:(x,y)=>cast(x,y)?.grippingThumb,
     get origin(){return current?.person.origin},cancel(){revision++;release()}}

@@ -1,8 +1,10 @@
 import {treeAt} from '../core/tree-work.js'
+import {planPicker} from './plan-pick.js'
+import {planPoint} from '../core/plan-angle.js'
 import {actionBubbles} from './action-bubbles.js'
 import {jarTarget} from './jar-target.js'
 import {doorTarget,interiorHandle,onBathPanel} from './door-target.js'
-import {single,doorOffer,passageOffer,homeOffer,spiceOffer,treeOffer,selfOffer,pinOffer,placeOffer} from './room-offers.js'
+import {single,doorOffer,passageOffer,homeOffer,spiceOffer,treeOffer,selfOffer,personOffer,pinOffer,placeOffer} from './room-offers.js'
 import {rackAt} from '../render/river-camera.js'
 import {siteAt,yard} from '../core/grounds.js'
 import {bathFixtureAt} from '../core/wash-layout.js'
@@ -21,7 +23,7 @@ import {eyeActions} from './eye-actions.js'
 
 // Resolve hits against the active room. A second click can upgrade only
 // the walk begun by the first click, never a new actor after a restart.
-export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo,save}){
+export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo,watch,save}){
   const actor=world.player
   const home=life&&homeActions(run,actor,life,props,visit,save)
   const field=life&&fieldIntent(run,room,actor,life,home,save)
@@ -29,6 +31,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
   const atHome=(u,v)=>home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
   const {focus,orbiting}=visit
   const p=actor.person
+  const pick=planPicker(world,room)
   const ready=()=>focus.view==='room'&&!focus.gesture&&!orbit.pending&&!visit.pending&&!panels.occupied&&
     !p.active&&!p.doorAction&&!p.transfer&&!p.holding&&life.free()&&!life.work.valid()&&!life.menu.showing()&&
     !life.gardening()&&!field.showing()&&!document.querySelector('#scrim:not([hidden]),#heatPanel:not([hidden]),#naturePanel:not([hidden])')
@@ -79,7 +82,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     const direct=precise(u,v,item)
     if(direct)return direct
     if(mark)return screened(u,v)?undefined:pinOffer(mark,life,p)
-    if(field.onSelf(u,v))return selfOffer(field,run.life.gear?.flashlight)
+    if(field.onSelf(u,v)&&!pick.foreground(u,v,field)?.npc)return selfOffer(field,run.life.gear?.flashlight)
     if(screened(u,v))return
     const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
     const outside=zone==='yard'
@@ -88,14 +91,16 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     if(item)return homeOffer(item,()=>handle(item))
     const tool=outside&&rackAt(x,y,p,run.life)
     if(tool)return single('rack:'+tool,'takeTool','fish',msg('place.rack'),()=>life.inspect('fishing',tool))
-    const npc=world.pick(...room.point(u,v))
+    const npc=pick(...room.point(u,v))
     const prop=zone==='hall'&&visibleTarget(x,y)?.[0]
     const site=placeAt(zone,x,y)
     if(zone==='hall'&&onShelf(x,y))return placeOffer(life,p,'cups')
     const tree=outside&&treeAt(run,x,y,room.frame().scale)
     if(tree&&site!=='barn'&&(tree.fruit||tree.rack||!npc&&!site))return treeOffer(run,p,tree,()=>workTree(tree))
-    if(npc&&prop!=='ledger')return {...single('person:'+npc.id,'talk','talk',msg('talk'),
-      ()=>walkTo(npc.id==='gu'?'visitor':npc.id)),person:npc.id}
+    if(npc&&prop!=='ledger')return personOffer(npc,p,walkTo,id=>{
+      visit.select(id,true)
+      watch()
+    })
     const furnishing=zone==='hall'&&furnishingAt(x,y)
     if(furnishing&&!site)return placeOffer(life,p,furnishing)
     const chair=zone==='hall'&&seatAt(x,y)
@@ -117,7 +122,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
       visit.overlay.highlight('')
       return 'default'
     }
-    const pointed=offer?offer.person??'':world.pick(...room.point(u,v))?.id||''
+    const pointed=offer?offer.person??'':pick(...room.point(u,v))?.id||''
     visit.overlay.highlight(pointed)
     if(offer)return 'pointer'
     if(life&&actor.person.zone!==zone)return 'pointer'
@@ -171,7 +176,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     }else if(!first&&life){
       const direct=precise(u,v,atHome(u,v))
       if(direct)return direct.tap()
-      if(field.onSelf(u,v))return field.self()
+      if(field.onSelf(u,v)&&!pick.foreground(u,v,field)?.npc)return field.self()
       if(screened(u,v))return
     }
     const {local:[x,y],zone}=outside??groundPoint(room.frame(),u,v)
@@ -180,7 +185,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
       // first-person camera has moved with the climber.
       if(outside)return pickPoint(u,v,outside)
       const f=room.frame()[zone]
-      point(f.x+x*f.scale,f.y+y*f.scale)
+      point(...planPoint(f,x,y))
     }))return
     const item=atHome(u,v)
     if(item&&(!first||item.zone==='yard'))return home.approach(item)
@@ -188,7 +193,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     if(tool)return life.inspect('fishing',tool)
     const furnishing=life&&zone==='hall'&&furnishingAt(x,y)
     const prop=zone==='hall'&&visibleTarget(x,y)
-    const npc=!first&&world.pick(...room.point(u,v))
+    const npc=!first&&pick(...room.point(u,v))
     const site=life&&placeAt(zone,x,y)
     if(life&&zone==='hall'&&onShelf(x,y)){life.inspect('cups');return}
     if(life?.menu.showing()&&!site&&!life.menu.known(prop?.[0]))life.menu.close()

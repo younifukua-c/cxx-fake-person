@@ -1,4 +1,3 @@
-import {icon} from '../icons.js'
 import {btn} from './controls.js'
 import {time,toast} from './paper.js'
 import {messageLine,msg} from '../languages.js'
@@ -6,10 +5,8 @@ import {recall} from './spoken.js'
 import {samePlace} from '../core/grounds.js'
 import {quickExchange,agree,agreement,demonstrate,signs} from '../core/recollections.js'
 import {canMeet,dailyAnswer} from '../core/conversation.js'
-import {smallTalk,overhear,invitation} from '../core/small-talk.js'
-import {feet} from '../core/room.js'
-import {height} from '../core/gait.js'
-import {positionLabel} from './life-status.js'
+import {smallTalk} from '../core/small-talk.js'
+import {nearbySpeech} from './nearby-speech.js'
 import {askOpinion} from './self-talk.js'
 
 const partOfDay=n=>n<450?'清早':n<660?'上午':n<820?'中午':n<1060?'下午':'晚上'
@@ -19,13 +16,7 @@ const term=value=>msg('house.'+value,value)
 
 export function residentChat(s,w,root,hooks){
   const player=w.player,hero=player.person,l=s.life
-  const bubble=new Map()
-  const invite=document.createElement('button')
-  invite.className='murmur invite'
-  let offered=null
-  invite.dataset.do='life-offer'
-  invite.hidden=true
-  root.append(invite)
+  const speech=nearbySpeech(s,w,root,hooks)
   function reply(target,question,text){
     const mode=quickExchange(s,hero,target,question,text)
     if(!mode)return toast(msg('book.left'))
@@ -33,15 +24,7 @@ export function residentChat(s,w,root,hooks){
     hooks.save()
   }
   function social(key,target){
-    if(key==='offer'){offered=invitation(s,w);return}
-    if(key==='invite'){
-      const npc=invitation(s,w)
-      if(npc&&npc===offered&&smallTalk(s,w,npc,hero)){
-        hooks.clear()
-        hooks.select(npc.id)
-      }
-      return
-    }
+    if(key==='invite')return speech.continueLine()
     if(!target||target.absent||target.private||!samePlace(hero,target))return toast(msg('book.left'))
     if(key==='assess'||key.startsWith('assess-'))return askOpinion(s,hero,target,key,hooks,reply)
     if(key==='duty'){
@@ -108,43 +91,5 @@ export function residentChat(s,w,root,hooks){
       if(!demonstrate(s,w,w.people[record.performer].person,w.people[record.witness].person,key.slice(7)))toast(term('等双方站稳后，重新约定或核对'))
     }
   }
-  function update(frame,blocked){
-    const npc=invitation(s,w)
-    invite.hidden=!npc||npc.visibility<.42||blocked
-    if(invite.hidden)offered=null
-    else{
-      const expanded=npc===offered
-      const label=role(npc)+' · '+msg('book.idle')
-      if(invite.getAttribute('aria-label')!==label||invite.getAttribute('aria-expanded')!==String(expanded)){
-        invite.setAttribute('aria-label',label)
-        invite.setAttribute('aria-expanded',String(expanded))
-        invite.dataset.do=expanded?'life-invite':'life-offer'
-        invite.innerHTML=icon('talk')+(expanded?' '+escapeText(label):'')
-      }
-      positionLabel(invite,frame,npc.x,feet(npc)-height(npc)-34)
-    }
-    for(const p of w.all){
-      const talk=p.exchange
-      const speaking=talk&&(talk.phase===1?talk.b:talk.a)===p
-      let el=bubble.get(p)
-      if(!speaking||hero.zone!==p.zone||hero!==p&&hero.exchange!==talk&&p.visibility<.42){
-        if(el)el.hidden=true
-        continue
-      }
-      if(!el){
-        el=document.createElement('span')
-        el.className='murmur'
-        root.append(el)
-        bubble.set(p,el)
-      }
-      el.hidden=false
-      const clear=talk.phase>=0&&(hero.exchange===talk||overhear(hero,p))
-      const line=clear?talk.lines[talk.phase]:null
-      const words=clear?msg('house.said.'+line,line):'•••'
-      if(el.textContent!==words)el.textContent=words
-      el.classList.toggle('muted',!clear)
-      positionLabel(el,frame,p.x,feet(p)-height(p)-25)
-    }
-  }
-  return {update,social,reply}
+  return {update:speech.update,social,reply}
 }

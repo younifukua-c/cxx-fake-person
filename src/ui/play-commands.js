@@ -89,11 +89,18 @@ export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,
     if(id==='speed'){playback.setSpeed(value);return}
     if(id==='item'){if(life)life.inspect(value);else items.walkTo(value);return}
     if(id==='observe')id=view==='room'?'watch':'back'
+    if(id.startsWith('plan-')){
+      if(view!=='room'||eyes||!life||panels.occupied||life.work.valid()||!$('#stage').dataset.world)return
+      const turn={'plan-turnLeft':-1,'plan-turnRight':1,'plan-north':0}[id]
+      if(turn!=null)playback.turnPlan(turn)
+      return
+    }
     if(id==='style'){
       if(document.body.dataset?.eyes)return
       if(view!=='room')return
       draw.switchStyle(world.all).then(style=>{
         if(!style)return
+        playback.turnPlan?.(0,true)
         for(const p of world.all)forgetPortrait(p)
         visit.overlay.invalidate()
         // Settings may have changed while loading the other renderer.

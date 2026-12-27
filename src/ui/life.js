@@ -309,7 +309,7 @@ export function lifeUI(s,w,hooks){
     water.update(frame,blocked||!free()||menu.showing()||!sheet.hidden||!$('#heatPanel').hidden,occupiedMarks)
     farm.update(frame,free()&&!hero.active&&!hero.holding&&!blocked&&!menu.showing()&&sheet.hidden&&
       $('#heatPanel').hidden&&!work.valid(),occupiedMarks)
-    chat.update(frame,blocked||menu.showing())
+    chat.update(frame,blocked||!free()||menu.showing()||!sheet.hidden||!$('#heatPanel').hidden||!!$('#line[data-speaker]:not([hidden])'))
     panel.update(frame,t)
     return occupiedMarks
   }

@@ -1,5 +1,11 @@
 # 雾松庄园模块索引
 
+## 正篇转向、人物近看与附近说话
+
+- `src/core/plan-angle.js` 是地面正反投影。`src/render/manor-camera.js` 处理机位与复位，`estate-plan.js` 同步三维相机，`plan-cutaway.js` 只在当前帧移开遮挡。按钮、人物命中见 `src/ui/plan-compass.js` 和 `plan-pick.js`。验收用 `node tests/plan-turn.mjs`。
+- `src/render/inspection-presentation.js` 控制抬手和放下，`inspection-pad.js` 在当前手模上定位指腹，`inspection-orbit.js` 跟踪目标，`src/ui/inspection-guide.js` 显示位置、方向和倍率。验收用 `node tests/inspection-close.mjs --native`。
+- `src/core/nearby-speech.js` 处理时机、去重和回应，`src/ui/nearby-speech.js` 与 `visit-panels.js` 将原句放到说话人附近。验收用 `node tests/nearby-speech.mjs`。
+
 ## 正篇斜俯视与眼高测试
 
 - `src/ui/mouse-sensitivity.js` 负责两处设置中的同一项设备偏好。`src/ui/walking-keys.js` 处理起跳意图，`src/core/player-jump.js` 管头顶净空与落地时间，`src/render/stride-pose.js` 与眼位共用缓冲曲线。输入验证用 `--eyes --jump`。

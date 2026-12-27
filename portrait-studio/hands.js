@@ -148,11 +148,25 @@ function makeHand(hand,sign,mesh,map,normalMap,roughnessMap){
         roughnessFactor=mix(roughnessFactor,.71,backMask);
      `)
  }
- const print=palmSurface(geo,mat,mesh.xyz,rays,sign)
+ // The graft has its own axis in the neutral scan. Sharing the little
+ // finger's axis would project its edge onto the entire additional pad.
+ const axes=mesh.base?[...rays,['sixth',4,-51,-37,-11,-80,-42]]:rays
+ const print=palmSurface(geo,mat,mesh.xyz,axes,sign)
  const flexWeights=new Float32Array(pos.count)
  geo.setAttribute('tendon',new T.BufferAttribute(flexWeights,1))
  const pads=fingerPads(geo)
  const skin=new T.Mesh(pads.geometry,mat)
+ skin.userData.palmFlex=flex
+ // Three's raycaster and the close-up lens must address the same point
+ // that the vertex shader displays, including while taking off a coat.
+ skin.getVertexPosition=(i,target)=>{
+   const {position,tendon}=skin.geometry.attributes
+   target.fromBufferAttribute(position,i)
+   const grasp=ramp(-target.y,56,106)*fabricGrip.value
+   target.y+=grasp*18
+   target.x+=T.MathUtils.lerp(flex.value,-1.42,grasp)*tendon.getX(i)
+   return target
+ }
  skin.castShadow=skin.receiveShadow=true
  skin.userData.part='hand'
  hand.add(skin)

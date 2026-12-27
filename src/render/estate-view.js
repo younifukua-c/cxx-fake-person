@@ -5,6 +5,7 @@ import {bathMirrors} from './eye-mirrors.js'
 import {outdoorCulling} from './eye-outdoor-culling.js'
 import {actorVisibility} from './estate-visibility.js'
 import {projectPlan} from './estate-plan.js'
+import {planCutaway} from './plan-cutaway.js'
 import {valleyOffset} from '../core/valley-space.js'
 import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
 import {countryView} from './estate-country.js'
@@ -387,6 +388,7 @@ export function estateView(main,actors){
   const world=createEstate(true,!!main.canvas.ownerDocument?.body.dataset.eyes)
   let mirrors,cullOutside
   const {silhouette,update,visible,mask}=actorVisibility()
+  const cutaway=planCutaway(world.scene)
   const plan=new T.OrthographicCamera(0,W,0,-H,1,11000)
   let turn=0,last=0
   const pivot=v()
@@ -406,7 +408,7 @@ export function estateView(main,actors){
     const angle=props.bankAngle=bankAngle*T.MathUtils.smoothstep(turn,0,1)
     if(!eyes)projectPlan(frame,camera,world.scene.fog,pivot,angle,hero,cx,cy)
     update(camera)
-    let shown
+    let shown,restore
     actors.world(people,cups,(renderer,nodes,subset)=>{
       shown=subset
       world.place(subset,nodes,eyes)
@@ -416,6 +418,7 @@ export function estateView(main,actors){
         renderer.setSize(c.canvas.width,c.canvas.height,false)
       const masked=[]
       try{
+        if(!eyes&&!angle&&frame.angle)restore=cutaway(frame.angle,hero,people)
         mask(nodes,subset,masked)
         if(eyes){
           mirrors??=bathMirrors(world.scene)
@@ -426,6 +429,7 @@ export function estateView(main,actors){
         renderer.render(world.scene,camera)
         estateDetail(renderer,world.scene,camera,detail)
       }finally{
+        restore?.()
         cullOutside?.restore()
         for(const [o,m] of masked)o.material=m
       }
@@ -434,7 +438,7 @@ export function estateView(main,actors){
       c.drawImage(renderer.domElement,0,0)
       c.restore()
     },visible)
-    if(eyes)return
+    if(eyes||frame.angle)return
     if(props.clock!=null)drawClock(c,props.clock)
     world.steam(c,t,props.heat)
     for(const p of shown)if(p.bowlRim&&props.heat?.portions[p.id])

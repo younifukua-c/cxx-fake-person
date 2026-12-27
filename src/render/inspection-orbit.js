@@ -1,7 +1,7 @@
 import * as T from '/three/three.module.js'
 import {clamp,H,W} from './lens.js'
 
-const full=.37,limit=4.6
+const full=.37,limit=32
 const standing=new T.Vector3(0,603,0)
 const wideAt=z=>1-T.MathUtils.smoothstep(z,full,.68)
 
@@ -20,7 +20,7 @@ export function detailOrbit(camera,cast){
   const pivot=new T.Vector3()
   const face=new T.Vector3(0,1042,0)
   const plane=new T.Plane(),ray=new T.Raycaster()
-  let includeArms=false,standingEye=1109,bearing,follow
+  let includeArms=false,standingEye=1109,bearing,follow,region
   const last=new T.Vector3(),local=new T.Vector3(),nextPoint=new T.Vector3()
   const fullTarget=standing.clone()
   let closeGrip=false
@@ -32,6 +32,7 @@ export function detailOrbit(camera,cast){
   function cut(rear=false,offset,roomForArms=includeArms,eye=standingEye){
     standingEye=eye
     follow=null
+    region='full'
     fullTarget.copy(standing)
     includeArms=roomForArms
     if(offset!=null)face.y=1042+offset
@@ -105,29 +106,51 @@ export function detailOrbit(camera,cast){
       pivot.add(nextPoint).sub(fullTarget)
       fullTarget.copy(nextPoint)
     }else if(follow){
-      follow.localToWorld(nextPoint.copy(local))
-      if(!tween)pivot.add(nextPoint).sub(last)
+      if(!follow(nextPoint))return
+      const amount=tween?.progress??1
+      pivot.addScaledVector(nextPoint,amount).addScaledVector(last,-amount)
+      if(tween)tween.target.copy(nextPoint)
       last.copy(nextPoint)
     }else return
     place()
   }
-  function animate(end){
+  function animate(end,duration=270){
     const start=performance.now(),from=[yaw,pitch,zoom,dx,dy,...pivot.toArray()]
-    tween=()=>{
-      const k=T.MathUtils.smoothstep(performance.now()-start,0,270)
-      const next=from.map((v,i)=>T.MathUtils.lerp(v,end[i],k))
-      ;[yaw,pitch,zoom,dx,dy]=next
-      pivot.fromArray(next,5)
+    const origin=pivot.clone(),target=new T.Vector3().fromArray(end,5)
+    const step=()=>{
+      const k=duration?T.MathUtils.smoothstep(performance.now()-start,0,duration):1
+      step.progress=k
+      yaw=T.MathUtils.lerp(from[0],end[0],k)
+      pitch=T.MathUtils.lerp(from[1],end[1],k)
+      zoom=from[2]*(end[2]/from[2])**k
+      dx=T.MathUtils.lerp(from[3],end[3],k)
+      dy=T.MathUtils.lerp(from[4],end[4],k)
+      pivot.lerpVectors(origin,target,k)
       if(k>=1)tween=null
     }
+    tween=Object.assign(step,{target,progress:0})
+    if(!duration)step()
+  }
+  // Follow a joint or a particular deformed vertex. This changes only
+  // the lens, never the subject's evidence or the observer's bearing.
+  function seek(name,sample,scale,duration=420){
+    const target=sample?sample(nextPoint):fullTarget
+    if(!target)return false
+    region=name
+    follow=sample
+    last.copy(target)
+    animate([yaw,0,scale??full,0,0,...target.toArray()],duration)
+    return true
   }
   function measure(x,y){
     place()
     const hit=cast(x,y)
-    follow=bearing&&hit?.anchor
-    if(follow){
+    const anchor=bearing&&hit?.anchor
+    follow=anchor?out=>anchor.localToWorld(out.copy(local)):null
+    if(anchor){
       last.copy(hit.point)
-      follow.worldToLocal(local.copy(last))
+      anchor.worldToLocal(local.copy(last))
+      region=hit.region??hit.part
     }
     if(!hit){
       ray.setFromCamera(new T.Vector2(2*x/W-1,1-2*y/H),camera)
@@ -143,7 +166,7 @@ export function detailOrbit(camera,cast){
       if(bone.userData.cuff)axis.z=-32*T.MathUtils.smoothstep(-axis.y,268,543)
       bone.localToWorld(axis)
     }else if(follow&&part==='face'){
-      follow.getWorldPosition(axis)
+      anchor.getWorldPosition(axis)
       axis.y=point.y
     }else{
       axis.x=0;axis.z=0
@@ -156,6 +179,7 @@ export function detailOrbit(camera,cast){
     if(next===zoom)return
     if(next===full){
       follow=null
+      region='full'
       pivot.copy(fullTarget);zoom=full;dx=dy=pitch=0
       return
     }
@@ -164,17 +188,17 @@ export function detailOrbit(camera,cast){
     // Blend only on the way back to the establishing shot. Zooming in
     // from the boots must never pull focus up to the chest.
     const fit=next<zoom?clamp((wideAt(next)-wideAt(zoom))/Math.max(.000001,1-wideAt(zoom)),0,1):0
-    pivot.copy(axis).lerp(standing,fit)
+    pivot.copy(axis).lerp(point,T.MathUtils.smoothstep(next,1.5,4)).lerp(fullTarget,fit)
     zoom=next;dx=dy=0
     place()
     point.project(camera)
     dx=(u-(point.x+1)*W/2)*(1-fit)
     dy=(v-(1-point.y)*H/2)*(1-fit)
   }
-  function focus(x,y,part){
-    const {axis}=measure(x,y)
-    const next=Math.min(limit,Math.max(part==='hand'?2.1:1.42,zoom*1.53))
-    animate([yaw,0,next,0,0,...axis.toArray()])
+  function focus(x,y,part,duration){
+    const {point}=measure(x,y)
+    const next=Math.min(limit,Math.max(part==='hand'?3.25:1.42,zoom*1.53))
+    animate([yaw,0,next,0,0,...point.toArray()],duration)
   }
   function pan(x,y){
     tween=null
@@ -213,6 +237,6 @@ export function detailOrbit(camera,cast){
     }
     return [edgeAt(1),edgeAt(-1)]
   }
-  return {cut,track,apply,followPose,exchangeFocus,zoom:dolly,rotate,pan,focus,turn,framing,point:(u,v)=>[u,v],
-    frame:()=>({shot:'orbit',scale:zoom,x:dx,y:dy,yaw:yaw+(bearing?.yaw??0),pitch,standingEye,eye:camera.position.y})}
+  return {cut,track,apply,followPose,exchangeFocus,zoom:dolly,rotate,pan,focus,seek,turn,framing,point:(u,v)=>[u,v],
+    frame:()=>({shot:'orbit',scale:zoom,x:dx,y:dy,yaw:yaw+(bearing?.yaw??0),pitch,standingEye,eye:camera.position.y,region,ratio:zoom/full})}
 }

@@ -1,4 +1,5 @@
 import {depth} from '../core/country-space.js'
+import {planPoint} from '../core/plan-angle.js'
 import {spiceSlots,shelfHeights} from '../core/spice-layout.js'
 
 // Project each upright jar as a cylinder with elliptical end caps. Keep
@@ -6,13 +7,19 @@ import {spiceSlots,shelfHeights} from '../core/spice-layout.js'
 export function jarTarget(lifeState,frame,u,v){
   const f=frame?.hall
   if(!lifeState||!f||!(f.scale>0))return null
-  const x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
   const pad=Math.min(1.5,2/f.scale)
+  let nearest=null,front=-Infinity
   for(const slot of spiceSlots){
-    const dx=x-slot.x,dy=Math.max(slot.top-y,0,y-slot.bottom)
-    if((dx/(6.1+pad))**2+(dy/(6.1*depth+pad))**2<=1)
-      return {id:slot.id,x:f.x+slot.x*f.scale,y:f.y+slot.y*f.scale,
-        below:slot.local[1]===shelfHeights[0],clearance:(slot.bottom-slot.top)*.65*f.scale}
+    const [x,y]=planPoint(f,slot.x,slot.floor,slot.floor-slot.y)
+    const dx=(u-x)/f.scale,dy=Math.max(slot.top-slot.y+(y-v)/f.scale,0,slot.y-slot.bottom+(v-y)/f.scale)
+    const distance=(dx/(6.1+pad))**2+(dy/(6.1*depth+pad))**2
+    if(!(distance<=1))continue
+    // End-on shelves can stack the jars in screen space. Only the
+    // nearest label in the row is accessible through that pixel.
+    const z=y+(slot.floor-slot.y)*f.scale
+    if(z<=front)continue
+    front=z
+    nearest={id:slot.id,x,y,below:slot.local[1]===shelfHeights[0],clearance:(slot.bottom-slot.top)*.65*f.scale}
   }
-  return null
+  return nearest
 }

@@ -1,4 +1,5 @@
 import {feet} from '../core/room.js'
+import {planPoint} from '../core/plan-angle.js'
 import {stoveBack,vapor} from './kitchen-heat.js'
 import {smooth} from '../core/gait.js'
 
@@ -118,24 +119,31 @@ function provisionTin(c,models,x,y,s){
 }
 
 export function carriedObjects(c,print,source){
-  function objects(props,all,time){
+  function objects(props,all,time,frame){
     const {box,soup,pass}=props
     const lifting=box.phase>=.56&&box.phase<.8
     if(!lifting&&!soup.owner)return
     const models=typeof source==='function'?source():source
     const player=all.find(p=>p.id==='zhou')
+    function projected([x,y],base){
+      if(!frame?.angle)return [x,y]
+      const [u,v]=planPoint(frame,x,base,base-y)
+      return [(u-frame.x)/frame.scale,(v-frame.y)/frame.scale]
+    }
+    const hands=p=>projected(palms(p),feet(p))
     if(lifting){
       const lift=smooth(.56,.69,box.phase)
-      const pos=between(models?.pickup?.length?models.pickup:[376,728],point(player,0),lift)
+      const pickup=models?.pickup?.length?models.pickup:[376,728]
+      const pos=between(projected(pickup,pickup[1]+82),projected(point(player,0),feet(player)),lift)
       pos[1]+=smooth(.68,.8,box.phase)*21
       provisionTin(c,models,...pos,(models?mix(.86,1,lift):1)-smooth(.735,.8,box.phase)*.94)
     }
     if(!soup.owner)return
     let owner=all.find(p=>p.id===soup.owner)
-    let center=palms(owner)
+    let center=hands(owner)
     if(pass?.t){
       const other=pass.partner.person
-      center=between(palms(pass.pickup?other:player),palms(pass.pickup?player:other),soup.blend)
+      center=between(hands(pass.pickup?other:player),hands(pass.pickup?player:other),soup.blend)
     }
     const [x,y]=center
     const scale=owner.height/221

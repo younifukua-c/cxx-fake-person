@@ -3,6 +3,7 @@ import {freeLook,overToolbelt} from './eye-look.js'
 import {sensitivity} from './mouse-sensitivity.js'
 import {eyeCamera} from '../render/eye-camera.js'
 import {manorCamera} from '../render/manor-camera.js'
+import {planCompass} from './plan-compass.js'
 
 export function faceCursor(stage,room,current){
   stage.addEventListener('pointermove',e=>{
@@ -18,7 +19,10 @@ export function faceCursor(stage,room,current){
 // The camera and all physical clicks use the walker's own line of sight.
 export function estateCamera(stage,firstPerson){
   const plan=manorCamera()
-  if(!firstPerson)return plan
+  if(!firstPerson){
+    if(stage?.parentNode)planCompass(stage,plan)
+    return plan
+  }
   const eyes=eyeCamera()
   const pan=(dx,dy)=>eyes.pan(dx*sensitivity,dy*sensitivity)
   const {move:look,stop:clear,step:turn,edge}=freeLook({pan})

@@ -3,7 +3,9 @@ import {phoneSide} from '../core/actor-spec.js'
 import {$,btn} from './controls.js'
 import {inspectionItems} from './inspection-items.js'
 import {inspectionBearing} from '../core/inspection-bearing.js'
+import {holdExchange} from '../core/inspection-handoff.js'
 import {bearingGuide,detailCrops} from './inspection-guide.js'
+import {previewPalm} from '../render/inspection-preview.js'
 
 const label=id=>msg('inspect.'+id)
 const transitionsEnabled=()=>!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -85,7 +87,7 @@ export function inspection(canvas,controls){
     if(!part)return
     if(part==='strap'&&session.place&&controls.strap())return
     if(['face','hand','shoe','leg','phone'].includes(part)){
-      renderer.lens.focus(x,y,part)
+      renderer.lens.focus(x,y,part,transitionsEnabled()?270:0)
       if(session.place&&part==='hand'){controls.inspectHand(renderer.grippingThumb(x,y));return}
       if(session.place||part==='leg'||part==='phone')return
     }
@@ -105,6 +107,12 @@ export function inspection(canvas,controls){
       return false
     }
     if(!live())return false
+    if(id.startsWith('study-')&&renderer.study){
+      if(session.items.busy||controls.occupied())return true
+      if(id==='study-showPalm'&&(renderer.study.status!=='free'||controls.attend()===false))return true
+      renderer.study.focus(id.slice(6),!transitionsEnabled())
+      return true
+    }
     if(id==='surroundings'&&session.crops.available){
       open(session.crops.open())
       return true
@@ -124,11 +132,14 @@ export function inspection(canvas,controls){
     if(exchange)exchange.still=!transitionsEnabled()
     if(exchange?.view)exchange.view.still=exchange.still
     const progress=exchange?.remove?Math.min(1,exchange.progress/.67):0
-    if(guide)s.items.preview(guide,sight,t)
+    const study=renderer.study
+    const palm=study?.step(s.person,t,exchange,!transitionsEnabled())
+    if(study?.status==='open'||study?.status==='lifting')holdExchange(controls.viewer(),s.person)
+    if(guide)previewPalm(s.person,palm,()=>s.items.preview(guide,sight,t))
     renderer.paint(s.person,t,talking,progress===1,progress===1?0:progress,s.display,lit,props,exchange)
     if(eyes)return
     const frame=renderer.lens.frame()
-    guide(sight,frame.yaw,sight&&renderer.lens.framing())
+    guide(sight,frame.yaw,sight&&renderer.lens.framing(),frame,study?.status)
     canvas.toggleAttribute('data-full',frame.scale<.66)
     if(s.first){
       s.first=false

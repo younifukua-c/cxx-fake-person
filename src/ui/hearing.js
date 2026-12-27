@@ -1,4 +1,5 @@
 import {listening} from '../core/hearing.js'
+import {planPoint} from '../core/plan-angle.js'
 import {kitchenStations} from '../core/kitchen-layout.js'
 import {visiblePlace} from '../core/interaction-range.js'
 import {mixHousehold} from '../ambience.js'
@@ -67,7 +68,7 @@ function stamp(el,signal,frame,u,v){
   el.style.top=v/H*100+'%'
   el.style.width='max(19px,'+(size/W*100).toFixed(2)+'cqw)'
   el.style.opacity=((.22+.78*strength)*(1-t*t)).toFixed(2)
-  el.style.setProperty('--lean',(.23*Math.cos(yaw)).toFixed(2)+'rad')
+  el.style.setProperty('--lean',(.23*Math.cos(yaw+(frame.angle??0))).toFixed(2)+'rad')
   el.style.setProperty('--press',(1+.17*Math.max(0,1-t*4)).toFixed(2))
 }
 
@@ -84,7 +85,7 @@ export function soundField(root,s,w){
       const f=(zone==='hall'?frame.hall:frame.yard)??frame
       if(signal.foot!=null&&!signal.latest)continue
       if(signal.foot!=null&&type!=='unknown'){
-        const u=f.x+x*f.scale,v=f.y+y*f.scale
+        const [u,v]=planPoint(f,x,y)
         if(u<0||u>W||v<0||v>H)continue
         live.add(key)
         let el=shown.get(key)
@@ -97,15 +98,13 @@ export function soundField(root,s,w){
         stamp(el,signal,f,u,v)
         continue
       }
-      let u=f.x+x*f.scale
       const lift=['cut','serve','eat','dishes'].includes(type)?18:type==='stir'?44:signal.foot!=null?0:95
-      let v=f.y+(y-lift)*f.scale
+      let [u,v]=planPoint(f,x,y,lift)
       // Keep the audible fan running even when its switch is in view. Only
       // the off-screen or out-of-sight appliance needs another mark.
       if(type==='hood'){
         const [,,sx,sy]=kitchenStations.hood.icon
-        u=f.x+sx*f.scale
-        v=f.y+sy*f.scale
+        ;[u,v]=planPoint(f,sx,sy)
         if(u>=0&&u<=W&&v>=0&&v<=H&&visiblePlace(w.player.person,'hood'))continue
       }
       const label=caption(signal),tagged=!!label

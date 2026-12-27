@@ -24,7 +24,7 @@ function fixture(source){
   const candle=bulb.distance===96&&bulb.color.getHex()===0xffad53
   const id=bulb.userData?.id??(candle?'wick':'lamp')+':'+[u,v,at.y].map(Math.round).join(':')
   const light={id,kind:'light',zone:yard?'yard':'hall',x,y,u,v,candle,washroom,porch,kitchen,
-    height:at.y+(yard?21:0),reach:yard?196:185}
+    lampHeight:at.y,height:at.y+(yard?21:0),reach:yard?196:185}
   if(washroom&&!yard)[light.x,light.y]=bathroomEntry.at
   else light.y=walkY(x,y,light.zone)
   const power=bulb.userData.applyPower
@@ -112,7 +112,10 @@ function associate(a,fixtures){
           if(owner!==o&&owner!==o.parent&&owner!==o.parent.parent)continue
           // Point lights sit in front of the glass to prevent self-shadow.
           // Keep their original coordinates for saves and eye-level picking.
-          if(!f.light.candle)f.light.lampAt=project(point)
+          if(!f.light.candle){
+            f.light.lampAt=project(point)
+            f.light.lampHeight=point.y
+          }
         }
         if(f.light.candle){
           if(!o.boundingSphere)o.computeBoundingSphere()

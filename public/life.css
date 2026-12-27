@@ -84,9 +84,30 @@ body.still #aside .phoneList .yardChoice,body.still #aside .phoneList .yardChoic
 .murmur{position:absolute;transform:translate(-50%,-100%);text-align:center;padding:.46em .9em;max-width:19em;border-radius:9px;background:#0e191bf2;color:#f8edd8;border:1px solid #c6b48a85;box-shadow:0 3px 9px #0005;z-index:2}
 .murmur:after{content:"";position:absolute;bottom:-.34em;left:50%;width:.61em;height:.61em;transform:rotate(45deg);background:#0e191b;border:solid #c6b48a85;border-width:0 1px 1px 0}
 .murmur.muted{padding:0 .54em;border-radius:1.4em;font-weight:bold;letter-spacing:.12em;color:#dfcfb2}
-.murmur.invite{color:#ffe4a4;border-color:#e9c281}
-.murmur.invite:hover{background:#513a1e}
-#game:has(#aside:not([hidden]),#choices:not([hidden])) .murmur.invite{visibility:hidden}
+.murmur[data-unseen],#line[data-unseen]{visibility:hidden}
+#game #line[data-speaker]{
+  transform:translate(-50%,-100%);bottom:auto;z-index:3;max-width:min(30em,45cqw);
+  padding:.48em .9em;background:#0c0d0ef2;color:#fff4dc;border:1px solid #dabc817a;
+  border-radius:.8em;box-shadow:0 .3em 1.4em #0006;font-size:clamp(12px,1.07cqw,26px)
+}
+#game #line[data-speaker]::before,#line[data-speaker] b::before,#line[data-speaker] b::after{display:none}
+#line[data-speaker] b{display:inline;font:inherit;color:#ebc587;margin-right:.66em}
+#line[data-speaker] button{font:inherit;line-height:inherit;text-align:inherit;padding:0;background:none;color:inherit;border:0}
+#line[data-speaker]::after{content:"";position:absolute;left:50%;bottom:-.32em;width:.58em;height:.58em;
+  background:#0c0d0e;transform:rotate(45deg);border:solid #dabc817a;border-width:0 1px 1px 0}
+#lifeHud .murmur{width:max-content;max-width:min(21em,30cqw);background:#0c0d0ef2;font:inherit;text-wrap:balance}
+#lifeHud .murmur::after{background:#0c0d0e}
+#game #line[data-speaker]::after,#lifeHud .murmur::after{left:clamp(.7em,calc(50% + var(--speaker-offset,0px) - .3em),100% - 1.3em)}
+#game #line[data-speaker][data-below],#lifeHud .murmur[data-below]{transform:translate(-50%,0)}
+#game #line[data-speaker][data-below]::after,#lifeHud .murmur[data-below]::after{bottom:auto;top:-.32em;transform:rotate(225deg)}
+#lifeHud .asideLine:enabled,#line[data-speaker] button{pointer-events:auto;cursor:pointer}
+#lifeHud .asideLine:disabled{opacity:1;pointer-events:none}
+#lifeHud .asideLine:enabled:is(:hover,:focus-visible),#line[data-speaker] button:is(:hover,:focus-visible){color:#f6cb78}
+body:not(.still) #lifeHud .asideLine:enabled,body:not(.still) #line[data-speaker] button{animation:utter .23s ease-out}
+@keyframes utter{from{opacity:0;translate:0 .36em}}
+@media(prefers-reduced-motion:reduce){
+  body:not(.still) #lifeHud .asideLine:enabled,body:not(.still) #line[data-speaker] button{animation:none}
+}
 @media(prefers-reduced-motion:no-preference){
   .murmur.muted{animation:murmur 1.7s ease-in-out infinite}
   @keyframes murmur{50%{letter-spacing:.21em;color:#fff8df}}

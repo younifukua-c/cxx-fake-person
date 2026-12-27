@@ -1,4 +1,5 @@
 import {drawClock} from './clock.js'
+import {planPoint} from '../core/plan-angle.js'
 import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
 import {lamp,estateSight} from './sight.js'
@@ -154,11 +155,16 @@ export async function picture(canvas,campaign=false){
       c.restore()
     }
   }
-  function footprints(){
+  function footprints(f){
     c.save()
     c.fillStyle='rgba(22,12,5,.59)'
     for(const [x,y,r] of [[1344,693,1.18],[1316,718,1.36],[1269,710,1.41],[1225,732,1.21]]){
-      c.save();c.translate(x,y);c.scale(1,.58);c.rotate(r)
+      c.save()
+      if(f?.angle){
+        const [u,v]=planPoint(f,x,y)
+        c.translate((u-f.x)/f.scale,(v-f.y)/f.scale)
+      }else c.translate(x,y)
+      c.scale(1,.58);c.rotate(r+(f?.angle??0))
       c.beginPath();c.ellipse(0,-7,7,11,0,0,Math.PI*2);c.fill()
       c.fillRect(-6,7,12,8);c.restore()
     }
@@ -173,15 +179,17 @@ export async function picture(canvas,campaign=false){
       if(!canvas.dataset.world)canvas.dataset.world='estate'
       lodge.current.world()(frame.hall,t,person,facts,props,darkness)
       if(props.eyes)return
-      if(facts.has('printsInside'))footprints()
-      lodge.current.furnishingsLayer.objects(props,person,t)
-      const [x,y]=onEstate(observer.zone,observer.x,observer.y)
+      if(facts.has('printsInside'))footprints(frame.hall)
+      lodge.current.furnishingsLayer.objects(props,person,t,frame.hall)
+      const [sx,sy]=planPoint(frame,observer.x,observer.y)
+      const x=(sx-frame.hall.x)/scale,y=(sy-frame.hall.y)/scale
       // Keep the sight cone at walking scale, even kilometres from home.
       const left=Math.floor(-frame.hall.x/scale/256)*256,top=Math.floor(-frame.hall.y/scale/256)*256
       c.save()
       c.translate(left,top)
       const maskWidth=W/scale+257
-      coverNight(c,{...observer,x:x-left,y:y-top},estateSight(darkness,maskWidth),maskWidth,H/scale+257)
+      const gaze=(observer.gaze??observer.heading)+(frame.angle??0)
+      coverNight(c,{...observer,gaze,x:x-left,y:y-top},estateSight(darkness,maskWidth),maskWidth,H/scale+257)
       c.restore()
       return
     }

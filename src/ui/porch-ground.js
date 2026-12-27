@@ -3,6 +3,18 @@ import {doorLocal,porchEntry} from '../core/door-space.js'
 import {doorAmount} from '../core/doorways.js'
 import {depth} from '../core/country-space.js'
 import {door,groundPoint,yardOrigin} from '../core/property-space.js'
+import {planPoint} from '../core/plan-angle.js'
+
+// A leaf is a vertical rectangle. Project both bottom corners so a
+// reversed view swaps the near and far ends without changing its height.
+export function onPanel(f,u,v,x0,y0,x1,y1,height){
+  const [left,start]=planPoint(f,x0,y0),[right,end]=planPoint(f,x1,y1)
+  if(Math.abs(right-left)<.001)return false
+  const t=(u-left)/(right-left)
+  if(t<0||t>1)return false
+  const above=start+(end-start)*t-v
+  return above>=0&&above<=height*f.scale
+}
 
 // The hall cutaway keeps the lower leaf and knob. Only visible wood
 // occludes a click, so an open doorway remains walkable from either side.
@@ -13,6 +25,8 @@ const panelHeight={yard:267*rise,hall:123*rise}
 export function onPorchPanel(life,person,frame,u,v){
   if(!frame.hall||frame.eyes)return false
   const f=frame.hall,bearing=yaw-angle*doorAmount(life,'front')
+  if(f.angle)return onPanel(f,u,v,hingeX,hingeY,hingeX-2*half*Math.cos(bearing),
+    hingeY+depth*2*half*Math.sin(bearing),panelHeight[person.zone])
   const along=(hingeX-(u-f.x)/f.scale)/Math.cos(bearing)
   if(along<0||along>half*2)return false
   const above=hingeY+along*depth*Math.sin(bearing)-(v-f.y)/f.scale

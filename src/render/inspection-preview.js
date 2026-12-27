@@ -4,6 +4,14 @@ import {faceTransfer,receivePack} from './inspection-receive.js'
 
 let inset
 
+export function previewPalm(person,palm,draw){
+  if(!palm)return draw()
+  const previous=inset,frame={person,palm}
+  inset=frame
+  try{return draw()}
+  finally{inset=previous;frame.restore?.()}
+}
+
 // The guide draws synchronously using the ordinary cast. Keep overrides
 // strictly inside this draw, including when the guide skips or aborts it.
 export function previewHandoff(person,exchange,draw){
@@ -92,6 +100,14 @@ function posePack({person,exchange,rig,receiver}){
 
 export function posePreviewPack(person,rig){
   if(!inset||!rig)return
+  if(inset.palm){
+    if(person!==inset.person)return
+    const limb=rig.limbs.find(l=>l.sign===inset.palm.sign)
+    const joints=[limb.arm,limb.elbow,limb.hand],before=joints.map(j=>j.quaternion.clone())
+    inset.restore=()=>joints.forEach((joint,i)=>joint.quaternion.copy(before[i]))
+    inset.palm.apply(limb)
+    return
+  }
   if(person===inset.person)inset.rig=rig
   else if(person===inset.exchange.viewer)inset.receiver=rig
   else return

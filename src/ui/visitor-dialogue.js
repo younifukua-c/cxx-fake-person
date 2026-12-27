@@ -21,7 +21,7 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
     const {topic}=data,{subject}=focus
     world.events.apply(data.effects,subject)
     if(run){learn(run,person(),topic);camp.save()}
-    panels.speak(caption(person(),data),displayName(person()),{length:data.text.length,duration:topic==='contact'?7:6})
+    panels.speak(caption(person(),data),displayName(person()),{duration:topic==='contact'?7:6,person:person()})
     person().attention=Math.max(6,person().attention)
     if(topic==='sign'){
       fx('page')
@@ -83,7 +83,7 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
         chat(run,p,hero,response,true)
         camp.save()
       }
-      panels.speak(text,displayName(p),{duration:5,voice:2.3})
+      panels.speak(text,displayName(p),{duration:5,voice:2.3,person:p})
     }
     if(brief){
       if(!life.free()||p.serving||p.exchange&&p.exchange!==hero.exchange)return toast(word('busy'))
@@ -117,7 +117,7 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
     if(focus.subject==='gu')return showLine(data)
     if(data.topic==='leave')panels.departing()
     else if(panels.panel)return
-    subtitle(caption(guest,data),msg('visitor'))
+    subtitle(caption(guest,data),msg('visitor'),6,guest)
   }
   return {ask,awaken,respondTo,talkMenu,offer,examine,showLine,wait}
 }

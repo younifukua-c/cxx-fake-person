@@ -2,15 +2,20 @@ import {icon} from '../icons.js'
 import {actionGlyph} from './action-glyph.js'
 import {onBathPanel} from './door-target.js'
 import {onPorchPanel} from './porch-ground.js'
-import {kitchenLayout,kitchenStations,pantryIcon} from '../core/kitchen-layout.js'
-import {bedroomItems} from '../core/bedroom-layout.js'
-import {bathFixtures,primaryFixtures} from '../core/wash-layout.js'
+import {kitchenLayout,kitchenStations,pantryIcon,counterHeight,fridgeHeight,hoodLift,counterLift} from '../core/kitchen-layout.js'
+import {bedroomItems,mattressTop,bedsideTop,drawerGrip} from '../core/bedroom-layout.js'
+import {bathFixtures,primaryFixtures,bathCaddy,vanityRim} from '../core/wash-layout.js'
+import {homeWindows} from '../core/home-windows.js'
+import {centimeters} from '../core/home-scale.js'
+import {depth} from '../core/country-space.js'
+import {wellFoot} from '../core/well-site.js'
+import {planPoint} from '../core/plan-angle.js'
 import {msg} from '../languages.js'
 import {visiblePlace,placeZone,roomPoints} from '../core/interaction-range.js'
 import {sites} from '../core/grounds.js'
 import {television} from '../core/estate-layout.js'
-import {seats} from '../core/furniture.js'
-import {shelfFoot,tableFoot} from '../render/cup-positions.js'
+import {furniture,seats} from '../core/furniture.js'
+import {shelfFoot,tableFoot,diningTableHeight} from '../render/cup-positions.js'
 import {cushionPoint} from '../render/actor-contacts.js'
 import {surface} from '../core/temperature.js'
 import {height} from '../core/gait.js'
@@ -42,6 +47,26 @@ const buildings={
   gate:['gate','heat.gate'],well:['well','cup.well']
 }
 const objects={...fixtures,...buildings}
+const rise=Math.sqrt(1-depth*depth)
+const surfaceHeight={
+  kitchen:counterHeight,basin:counterHeight,board:counterHeight+3,cups:counterHeight,
+  pantry:counterHeight+30,fridge:fridgeHeight/2,hood:179+hoodLift+counterLift,
+  bathTub:bathCaddy.height,primaryTub:bathCaddy.height,primaryWC:centimeters(43),
+  bathVanity:10/rise,familyBasin:vanityRim,map:diningTableHeight,tv:television.height,
+  phone:(furniture.desk?.shape?.height??100)+12,ledger:(furniture.desk?.shape?.height??100)+6,
+  drawer:60,radio:65,well:(wellFoot[1]-sites.well.iconAt[1])/rise,shed:130
+}
+const bedroomHeight={closet:107,light:bedsideTop+40,drawer:drawerGrip,bed:mattressTop+7,tools:85}
+
+// The old illustration markers already include a vertical offset.
+// Restore the footprint before rotating, then apply that same offset.
+function pinRise(id){
+  const opening=homeWindows[id],seat=seats[id],item=bedroomItems[id]
+  if(opening)return (opening.facade?opening.low:(opening.low+opening.high)/2)*rise
+  if(seat)return (seat.surface??(id==='stool'?63:57.5))*rise
+  if(primaryFixtures[id]?.mode||bathFixtures[id]?.mode)return (bathCaddy.height+15)*rise
+  return (item?.grip?.h??bedroomHeight[item?.kind]??surfaceHeight[id]??0)*rise
+}
 const t=k=>msg('place.'+k)
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
@@ -200,11 +225,11 @@ export function placeMenu(s,w,actions,run){
       return []
     }
     const fHero=frame[hero.zone]
-    const px=fHero.x+hero.x*fHero.scale,py=fHero.y+feet(hero)*fHero.scale
+    const [px,py]=planPoint(fHero,hero.x,feet(hero))
     keeperX=px
     const margin=22+42*fHero.scale,top=py-height(hero)*fHero.scale-18
     const faces=w.all.filter(p=>p!==hero&&!p.absent&&!p.private&&p.zone===hero.zone&&p.visibility>=.42)
-      .map(p=>[fHero.x+p.x*fHero.scale,fHero.y+(feet(p)-height(p)*.86)*fHero.scale])
+      .map(p=>planPoint(fHero,p.x,feet(p),height(p)*.86))
     const radius=Math.max(19,Math.min(36,27*W/(2*Math.min(window.innerWidth,window.innerHeight*W/H))))
     const covered=(x,y)=>onBathPanel(hero,frame,x,y)||onPorchPanel(s.life,hero,frame,x,y)
     const used=[]
@@ -214,7 +239,8 @@ export function placeMenu(s,w,actions,run){
       const f=frame[placeZone(id)]
       const ownSeat=seats[id]&&hero.seat===id
       const pin=ownSeat&&hero.seatContact&&hero.gait?.seat?cushionPoint(hero):at
-      const x=f.x+pin[0]*f.scale,y=f.y+pin[1]*f.scale
+      const lift=f.angle?pinRise(id):0
+      const [x,y]=planPoint(f,pin[0],pin[1]+lift,lift)
       if(appliance){
         appliance.style.left=x/W*100+'%'
         appliance.style.top=y/H*100+'%'

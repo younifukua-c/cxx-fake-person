@@ -44,6 +44,7 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
   }
   function hud(){
     const {view,rounds,gesture}=focus
+    if(view!=='room')panels.leaveRoom?.()
     if(view==='patrol'){
       describeVisit(rounds.current(),rounds.next,run?(run.clock?time(run.minute):''):undefined)
       orbit.decorate()
@@ -75,6 +76,7 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
   }
   function position(frame){
     positions(frame,world,pointed,panels.panel,focus.elapsed)
+    panels.position?.(frame)
   }
   return {align,hud,update,position,highlight(id){pointed=id},invalidate(){cardOwner=null}}
 }

@@ -1,11 +1,24 @@
 import {msg} from '../languages.js'
 import {jarOption} from './seasoning.js'
+import {atGate} from '../core/grounds.js'
 import {seats} from '../core/furniture.js'
 import {wateringCup} from '../core/tree-work.js'
 import {treeHint} from './tree-work.js'
 
 export function single(key,id,shape,label,run,anchor){
   return {key,rows:[{id,shape,label,run}],anchor}
+}
+
+export function personOffer(person,hero,walkTo,watch){
+  const {id}=person
+  const hit=single('person:'+id,'talk','talk',msg('talk'),()=>walkTo(id==='gu'?'visitor':id))
+  // An outside visitor can only be examined from the iron gate.
+  if(person.zone!=='outside'||atGate(hero)){
+    hit.rows.push({id:'watch',shape:'eye',label:msg('watch'),run:()=>watch(id)})
+  }
+  const zone=person.zone,side=hero.zone
+  return {...hit,person:id,reachable:()=>!person.private&&!person.absent&&!(person.visibility<.42)&&
+    person.zone===zone&&hero.zone===side&&(zone!=='outside'||!hit.rows[1]||atGate(hero))}
 }
 
 export function doorOffer({id,open,anchor},farm){
@@ -78,12 +91,6 @@ export function pinOffer(mark,life,p){
   if(command.startsWith('life-cup-')){
     const key=command.replace(/^life-cup-(show|pick)-/,'cup-pick-')
     return single(key,'pickUp','hand',title,()=>life.command(key))
-  }
-  if(command==='life-offer'||command==='life-invite'){
-    return single(command,'talk','talk',title,()=>{
-      if(command==='life-offer')life.command('offer')
-      life.command('invite')
-    })
   }
   if(!command.startsWith('life-farm-'))return
   const id=command.slice('life-farm-'.length)

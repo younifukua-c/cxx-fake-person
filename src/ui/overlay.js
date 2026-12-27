@@ -1,7 +1,9 @@
 import {msg} from '../languages.js'
+import {planPoint} from '../core/plan-angle.js'
 import {icon} from '../icons.js'
 import {tasks} from '../core/actions.js'
 import {feet} from '../core/room.js'
+import {seatedPosition} from '../core/seat-projection.js'
 import {television} from '../core/estate-layout.js'
 import {height} from '../core/gait.js'
 import {W,H,clamp} from '../render/lens.js'
@@ -85,15 +87,19 @@ export function positions(frame,world,pointed,panel,elapsed){
     el.hidden=!!p.absent||!!p.private||p.visibility<.42||
       (world.player.person.zone==='yard')!==['yard','outside'].includes(p.zone)
     if(el.hidden)continue
-    el.style.left=(x+p.x*scale)/W*100+'%'
-    el.style.top=(y+feet(p)*scale)/H*100+'%'
+    const [px,py]=planPoint(frame,p.x,feet(p))
+    el.style.left=px/W*100+'%'
+    el.style.top=py/H*100+'%'
     el.style.width=82*scale/W*100+'%'
     el.style.height=height(p)*scale/H*100+'%'
     const selected=pointed===p.id
     const label=p.reactionLabel||p.dailyLabel
     const reason=label?msg('house.'+label,label):p.walking?msg('walking'):msg('action.'+p.task,tasks[p.task])
     const name=displayName(p)
-    if(showNames)badge(el,p,x+p.x*scale,y+(feet(p)-1.08*height(p))*scale,occupied)
+    if(showNames){
+      const body=p.seatContact?seatedPosition(p):{x:p.x,y:feet(p),height:height(p)}
+      badge(el,p,...planPoint(frame,body.x,body.y,1.08*body.height),occupied)
+    }
     const title=showNames?name:p.id==='zhou'?msg('player'):name+' · '+reason
     if(el.firstChild.textContent!==title)el.firstChild.textContent=title
     el.classList.toggle('show',selected||!frame.hall&&p.id==='zhou'&&elapsed<5.5||!!p.reactionLabel&&!panel&&!p.focus)
@@ -109,7 +115,8 @@ export function positions(frame,world,pointed,panel,elapsed){
       p.active.cupAction==='fill'?msg('cup.filling'):p.active.cupAction?msg('cup.'+p.active.cupAction):
       p.active.chore?msg('yard.'+p.active.chore):msg('action.'+p.active.task,tasks[p.active.task])
     const height=p.active.treePick?Math.max(p.height+38,p.active.treePick.height+62):226
-    el.style.left=(x+p.x*scale)/W*100+'%';el.style.top=(y+(p.y-height)*scale)/H*100+'%'
+    const [px,py]=planPoint(frame,p.x,p.y,height)
+    el.style.left=px/W*100+'%';el.style.top=py/H*100+'%'
     el.style.setProperty('--done',100*p.phase/p.active.duration+'%')
   }else if(work.firstChild)work.innerHTML=''
 }
@@ -117,12 +124,14 @@ export function positions(frame,world,pointed,panel,elapsed){
 export function alignToPerson(frame,p,hideStore){
   const {x,y,scale}=(p.zone==='hall'?frame.hall:frame.yard)??frame
   const verbs=$('#verbs')
-  const u=(x+p.x*scale)/W*100
+  const body=p.seatContact?seatedPosition(p):p
+  const [px,py]=planPoint((p.zone==='hall'?frame.hall:frame.yard)??frame,body.x,body.y,p.seatContact?body.height*.55:110)
+  const u=px/W*100
   const left=u>48
   const gap=clamp(80*scale/W*100,5,14)
   verbs.classList.toggle('atLeft',left)
   verbs.style.setProperty('--menu-x',(left?clamp(u-gap,36,96):clamp(u+gap,4,64))+'%')
-  verbs.style.setProperty('--menu-y',clamp((y+(p.y-110)*scale)/H*100,32,68)+'%')
+  verbs.style.setProperty('--menu-y',clamp(py/H*100,32,68)+'%')
   if(frame.hall)return
   const hall=frame
   for(const [id,,,u,v] of icons){
@@ -147,8 +156,9 @@ export function describeView(view,rounds,canDecide=true){
 
 export function markDestination(frame,[endX,dest]){
   const mark=$('#aim')
-  mark.style.left=(frame.x+endX*frame.scale)/W*100+'%'
-  mark.style.top=(frame.y+dest*frame.scale)/H*100+'%'
+  const [x,y]=planPoint(frame,endX,dest)
+  mark.style.left=x/W*100+'%'
+  mark.style.top=y/H*100+'%'
   mark.animate([{opacity:1,scale:.65},{opacity:0,scale:1.35}],520)
 }
 

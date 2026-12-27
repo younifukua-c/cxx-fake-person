@@ -33,7 +33,10 @@ function mount(scene,light,bulb){
     const main=parent.parent.name==='Main bedroom'
     const id=main?'familyLight':'twinLight'
     const grip=parent.getObjectByName(id+' grip')
-    if(grip)light.pull={id,at:project(grip.getWorldPosition(new T.Vector3()))}
+    if(grip){
+      const point=grip.getWorldPosition(new T.Vector3())
+      light.pull={id,at:project(point),height:point.y}
+    }
     const passage=main?mainPassage:sparePassage
     const frame=scene.getObjectByName(passage.name)
     return [frame?.children[0],main?-95:86,129,main?14:-14,!main]
@@ -82,7 +85,7 @@ function panelTest(scene){
 
 // The linen shade can still extend past a jamb that covers the bulb.
 // Sample the outline once, keeping the target on its exposed side.
-function exposedShade(parent,inFront){
+function exposedShade(parent,inFront,light){
   const shade=parent.children.find(o=>o.isInstancedMesh&&o.material.name==='Reading lamp • pleated linen')
   if(!shade)return
   const matrix=new T.Matrix4(),point=new T.Vector3(),sum=new T.Vector3()
@@ -94,7 +97,11 @@ function exposedShade(parent,inFront){
     point.fromBufferAttribute(vertices,i).applyMatrix4(matrix)
     if(!inFront(point)){sum.add(point);count++}
   }
-  if(count)return project(sum.divideScalar(count))
+  if(count){
+    sum.divideScalar(count)
+    light.edgeHeight=sum.y
+    return project(sum)
+  }
 }
 
 // Preserve the saved lamp key. The wall plate and bedside pull have their
@@ -105,7 +112,7 @@ export function fitSwitches(a,fixtures){
   for(const f of fixtures){
     const {light,source:{bulb}}=f
     if(light.zone==='hall')f.lampScreen=inFront(f.at)
-    if(f.lampScreen)f.edge=exposedShade(bulb.parent,inFront)
+    if(f.lampScreen)f.edge=exposedShade(bulb.parent,inFront,light)
     const mounting=mount(a.scene,light,bulb)
     if(!mounting?.[0])continue
     if(light.porch)f.source.cutawayRoot=a.scene.getObjectByName('Porch uprights')
@@ -127,6 +134,7 @@ export function fitSwitches(a,fixtures){
     const [x,y]=ground(5)
     Object.assign(light,{x,y,height:pt.y+(yard?21:0)})
     f.switchAt=project(pt)
+    light.switchHeight=pt.y
     if(!yard)f.plateScreen=inFront(pt)
     f.plate=plate
     pending=true

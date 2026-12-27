@@ -94,6 +94,7 @@ function end(result){
 }
 const playback={
   pause,setSpeed,
+  turnPlan:(turn,instant=false)=>room.turnPlan(turn,instant||!orbit.transitionsEnabled()),
   get paused(){return paused},
   get ended(){return ended},
   resume(){paused=false;scrim.hidden=true},
@@ -112,7 +113,7 @@ function reset(entering=false){
   history.replaceState(null,'',query)
   paused=ended=false
   scrim.hidden=true
-  panels=visitPanels(now,()=>life?.menu.close())
+  panels=visitPanels(now,()=>life?.menu.close(),p=>{if(!paused&&!ended&&!camp?.blocked()&&fieldReady()){visit.select(p.id,true);act('talk')}})
   panels.hidePanel();panels.clearLine()
   delete document.body.dataset.gesture
   world=start.save?restoreWorld(start.save):newHousehold(seed,classic)
@@ -131,7 +132,7 @@ function reset(entering=false){
     advanceClock:minute=>{clock=Math.max(clock,minute)}})
   items=roomObjects(world,run,props,flags,{camp,life,visit,panels})
   rainSound(homeWeather(run,world.all,0))
-  pointer=roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo:items.walkTo,save:()=>camp.save()})
+  pointer=roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo:items.walkTo,watch:()=>act('watch'),save:()=>camp.save()})
   act=playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback,eyes:room.eyes})
   visit.showActions(!visit.focus.left&&!life?.addressed())
   items.stock();setSpeed(1)
@@ -195,7 +196,7 @@ function beginCampaign(saved,flags){
       hidePanel()
       if(mode==='call')visit.showActions(false)
       const speaker=mode==='call'?word('calledBack').replace('{name}',displayName(p)):displayName(p)
-      panels.speak(text,speaker)
+      panels.speak(text,speaker,{person:p})
     }
   })
 }
@@ -203,7 +204,7 @@ function beginCampaign(saved,flags){
 const fieldReady=()=>visit.focus.view==='room'&&!panels.occupied&&!device.review()&&!life?.gardening()&&!visit.focus.gesture
 const keys=bindInput(stage,{
   useGear:(code,drop)=>fieldReady()&&pointer.useGear?.(code,drop),
-  walking:()=>run?{world,run,life,visit,props,panels,review:device.review()}:null,
+  walking:()=>run?{world,run,life,visit,props,panels,angle:room.frame().angle,review:device.review()}:null,
   active:()=>visit.orbiting()?orbit.lens:room,identify,
   context:(u,v)=>fieldReady()&&pointer.context?.(u,v),
   paused:()=>paused||orbit.pending||visit.pending||camp?.blocked(),

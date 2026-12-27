@@ -4,24 +4,35 @@ import {samePlace} from './grounds.js'
 import {distance,present,chat,remember,witness} from './recollections.js'
 import {nameOf} from './nature.js'
 import {affinity,bondFor,adjust,disposition} from './relationships.js'
+import {inEarshot,nearbyRemarks} from './nearby-speech.js'
 export {affinity}
 
 const pair=(a,b)=>[a.id,b.id].sort().join('/')
 const connected=(a,b)=>present(a)&&present(b)&&samePlace(a,b)&&distance(a,b)<=250
 const available=p=>!p.recovery&&!p.reserved&&!p.walking&&!p.active&&!p.rising&&!p.signal&&!p.gesture&&!p.exchange
 
+function topic(s,a,b,exclude=[]){
+  const bond=bondFor(s,a,b)
+  const choices=topics.map((_,i)=>i).filter(i=>!bond.recent.includes(i)&&!exclude.includes(i))
+  return choices[Math.floor(draw(s.seed,'chat',pair(a,b),s.day,bond.count)*choices.length)]
+}
 // Only completed conversations affect closeness. The active exchange belongs
 // to the live actors and is deliberately absent from a save.
-export function smallTalk(s,w,a,b){
+export function smallTalk(s,w,a,b,prompt){
   if(a===b||!connected(a,b)||![a,b].every(p=>available(p)&&s.people[p.id].home))return false
-  const id=pair(a,b),bond=bondFor(s,a,b)
-  const choices=topics.map((_,i)=>i).filter(i=>!bond.recent.includes(i))
-  const i=choices[Math.floor(draw(s.seed,'chat',id,s.day,bond.count)*choices.length)]
+  if(prompt&&(!invitation(s,w)||a!==b.inviter||prompt!==b.inviteLine))return false
+  const bond=bondFor(s,a,b),i=prompt?.i??topic(s,a,b)
   const lines=topics[i]
   const exchange={a,b,bond,i,time:0,phase:-1,lines:[lines[a.nature.talk<40?2:0],lines[b.nature.talk<40?3:1]]}
   for(const p of [a,b]){
     p.exchange=exchange
     w.people[p.id].attend(p===a?b:a,8)
+  }
+  if(prompt){
+    b.inviter=null
+    exchange.lines[0]=prompt.text
+    tell(s,w,exchange,0)
+    exchange.time=3.18
   }
   return true
 }
@@ -91,10 +102,11 @@ export function stepTalk(s,w,dt){
 // control of the character. An invitation is local, brief and non-blocking.
 export function invitation(s,w){
   const p=w.player.person.inviter
-  return p&&available(p)&&available(w.player.person)&&!p.focus&&connected(w.player.person,p)?p:null
+  return p&&available(p)&&available(w.player.person)&&!p.focus&&inEarshot(w.player.person,p)&&connected(w.player.person,p)?p:null
 }
 export function inviteNeighbor(s,w,dt){
   const hero=w.player.person
+  if(nearbyRemarks(s,w,dt))return
   const busy=hero.focus||!available(hero)||!present(hero)||hero.holding
   if(busy){hero.inviter=null;hero.idleTime=0;return}
   hero.idleTime=(hero.idleTime||0)+dt
@@ -106,12 +118,17 @@ export function inviteNeighbor(s,w,dt){
   const plan=s.life.plan
   const last=plan.lastInvitation
   if(last!=null&&s.minute-last<(s.day===1?2:88))return
-  const candidates=w.all.filter(p=>p!==hero&&s.people[p.id].home&&connected(hero,p)&&available(p)&&!p.focus&&
+  const candidates=w.all.filter(p=>p!==hero&&s.people[p.id].home&&inEarshot(hero,p)&&connected(hero,p)&&available(p)&&!p.focus&&
     !p.reserved&&!p.reaction&&['idle','look','rest','watch','warm','inspect'].includes(p.task))
   const interest=p=>p.nature.talk+affinity(s,p,hero)+disposition(s,p,hero)+(p.nature.ties[hero.id]?p.nature.family:0)
   const speaker=candidates.sort((a,b)=>interest(b)-interest(a))[0]
   if(!speaker||interest(speaker)<67)return
+  const recent=plan.invitedTopics??=[]
+  const i=topic(s,speaker,hero,recent)
   plan.lastInvitation=s.minute
+  if(i==null)return
+  recent.push(i)
+  hero.inviteLine={speaker,i,text:topics[i][speaker.nature.talk<40?2:0]}
   hero.inviter=speaker
   hero.inviteEnds=hero.idleTime+7
   w.people[speaker.id].face(hero)

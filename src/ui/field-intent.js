@@ -1,4 +1,5 @@
 import {W,H} from '../render/lens.js'
+import {planPoint,planLocal} from '../core/plan-angle.js'
 import {depth} from '../core/country-space.js'
 import {feet} from '../core/walk-plane.js'
 import {seatedPosition} from '../core/seat-projection.js'
@@ -48,7 +49,7 @@ export function fieldIntent(run,room,actor,life,home,save){
     const pos=anchor??ownPosition(p),f=frame[pos.zone]
     if(!f||p.zone!==pos.zone)return close()
     const tip=anchor?.tip?flowerTip(run.life,plantById(anchor.id)):pos
-    const x=f.x+tip.x*f.scale,y=f.y+(tip.y-tip.height*up*(anchor?.tip?1:anchor?.56:.58))*f.scale
+    const [x,y]=planPoint(f,tip.x,tip.y,tip.height*up*(anchor?.tip?1:anchor?.56:.58))
     if(x<0||y<0||x>W||y>H)return close()
     const pad=anchor?18:110
     root.style.left=Math.max(pad,Math.min(W-pad,x))/W*100+'%'
@@ -82,8 +83,9 @@ export function fieldIntent(run,room,actor,life,home,save){
     if(p.active||p.transfer||life.work.valid())return false
     const pos=ownPosition(p),f=room.frame()[p.zone]
     if(!f)return false
-    const h=(pos.y-(v-f.y)/f.scale)/(pos.height*up)
-    return h>.09&&h<1&&Math.abs((u-f.x)/f.scale-pos.x)<(h>.8?23:35)
+    const [x,y]=planPoint(f,pos.x,pos.y)
+    const h=(y-v)/(pos.height*up*f.scale)
+    return h>.09&&h<1&&Math.abs(u-x)<(h>.8?23:35)*f.scale
   }
   function ownActions(action){
     pocketActions(run,actor,life,save,action)
@@ -110,7 +112,7 @@ export function fieldIntent(run,room,actor,life,home,save){
   function plant(u,v){
     const f=room.frame().yard
     if(!f||p.zone!=='yard'||p.onLoft)return
-    const x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
+    const [x,y]=planLocal(f,u,v)
     if(Math.abs(p.x-x)>400||Math.abs(p.y-y)>290)return
     return plantAt(run,p,x,y)
   }

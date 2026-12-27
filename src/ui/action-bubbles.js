@@ -1,8 +1,9 @@
 import {W,H,clamp} from '../render/lens.js'
 import {actionGlyph} from './action-glyph.js'
 
-const pinSelector='#places button,#lifeHud .invite'
+const pinSelector='#places button'
 const bridgeMs=225
+const walkingGraceMs=1050
 let detach
 
 // The pointer can cross a sibling object on its way to a button. Keep the
@@ -39,7 +40,13 @@ export function actionBubbles(enabled,resolve,available){
   function fresh(hit){
     if(!available()||hit.mark?.hidden||hit.mark&&!hit.mark.isConnected)return
     const target=read(hit.u,hit.v,hit.mark)
-    if(target?.key===hit.key)return target
+    if(target?.key===hit.key){
+      if(hit.person)hit.seen=performance.now()
+      return target
+    }
+    // The walker may have stepped away from the original pixel while the
+    // mouse travels to the bubble. Keep its identity, never retarget a click.
+    if(hit.person&&hit.reachable?.()&&performance.now()-hit.seen<walkingGraceMs*(inside?2:1))return hit
   }
   function read(u,v,mark){
     const hit=resolve(u,v,mark)
@@ -72,6 +79,7 @@ export function actionBubbles(enabled,resolve,available){
     if(!hit?.rows.length||!available())return close()
     current=hit
     lastRead=performance.now()
+    if(hit.person)hit.seen=lastRead
     root.dataset.target=hit.key
     root.dataset.many=String(hit.rows.length>3)
     const buttons=hit.rows.map(({id,shape,label,glyph,hint,blocked,done},i)=>{

@@ -56,7 +56,7 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
       return
     }
     if(e.code==='KeyC'&&!paused()){identify(true);return}
-    const command=e.code==='Home'?'homestead':shortcuts[e.code]
+    const command=({Home:'homestead',BracketLeft:'plan-turnLeft',BracketRight:'plan-turnRight'})[e.code]??shortcuts[e.code]
     if(command){keys.clear();e.preventDefault();act(command)}
   })
   document.addEventListener('keyup',e=>{keys.up(e);if(e.code==='KeyC')identify(false)})
@@ -69,7 +69,8 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
   let lastTap=null,ran=false
   stage.onmousedown=e=>{if(drag&&e.button===0)drag.second=e.detail===2}
   stage.ondblclick=()=>{
-    if(!ran&&!paused()&&!active().frame().hall)act('reset-camera')
+    const frame=active().frame()
+    if(!ran&&!paused()&&!frame.hall&&frame.shot!=='orbit')act('reset-camera')
   }
   stage.onwheel=e=>{
     e.preventDefault()

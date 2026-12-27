@@ -11,14 +11,15 @@ async function setup(t,stage,eyes){
   const stub='data:text/javascript,export const inspectionStage=canvas=>canvas.stage'
   const hook=registerHooks({resolve:(id,ctx,next)=>next(id==='../render/inspection-stage.js'?stub:id,ctx)})
   const settings={still:false,reduced:false}
-  const nodes={g:{setAttribute(){}},rect:{setAttribute(id,value){this[id]=value}},b:{},small:{}}
+  const nodes={g:{setAttribute(){}},rect:{setAttribute(id,value){this[id]=value}},b:{},small:{},
+    '.region':{style:{},setAttribute(){}},output:{}}
   const animate=t.mock.fn()
   const canvas={stage,animate,dataset:{},toggleAttribute(){}}
   globalThis.document={
     addEventListener(){},documentElement:{lang:'zh-CN'},
     body:{dataset:{},classList:{contains:id=>id==='still'&&settings.still}},
     querySelector:id=>id==='#blend'?{animate}:{append(){}},
-    createElement:()=>({querySelector:id=>nodes[id]})
+    createElement:()=>({querySelector:id=>nodes[id],querySelectorAll:()=>[]})
   }
   globalThis.location={pathname:'/'}
   globalThis.matchMedia=()=>({matches:settings.reduced})

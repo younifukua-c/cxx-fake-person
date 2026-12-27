@@ -4,10 +4,13 @@ import {shelfItems} from '../core/house-items.js'
 import {wildflowers,flowerState,flowerTip} from '../core/wildflowers.js'
 import {pullPlant} from '../core/foot-plants.js'
 import {onEstate} from '../core/property-space.js'
+import {planPoint,planLocal} from '../core/plan-angle.js'
 import {areas} from '../core/grounds.js'
 import {depth} from '../core/country-space.js'
 import {feet} from '../core/walk-plane.js'
-import {fixtureAt,fixtureAction,useFixture} from '../core/farm-fixtures.js'
+import {fixtureAt,fixtureAction,useFixture,farmFixtures} from '../core/farm-fixtures.js'
+import {penValve,tubAt} from '../core/pen-water.js'
+import {channel} from '../core/pen-sips.js'
 import {toast,m} from './paper.js'
 import {msg} from '../languages.js'
 
@@ -17,15 +20,32 @@ const names={flashlight:'手电筒',raincoat:'雨衣',umbrella:'雨伞'}
 export const gearName=id=>m('gear.'+id,names[id])
 const blooms={daisy:'雏菊',flax:'亚麻花',buttercup:'毛茛'}
 
+// A point on a standing object moves with the floor beneath it. Undo
+// projection at its actual height before testing the existing footprint.
+function yardTarget(f,u,v){
+  if(!f.angle)return fixtureAt(...planLocal(f,u,v))
+  for(const h of [27,channel.level]){
+    const [x,y]=planLocal(f,u,v,h*vertical)
+    if(tubAt(x,y-h*vertical))return penValve
+  }
+  for(const item of farmFixtures){
+    const rise=item.height*vertical
+    const [x,y]=planLocal(f,u,v,rise)
+    if(fixtureAt(x,y-rise)===item)return item
+  }
+}
+
 export function homeTarget(state,fixtures,frame,u,v){
   if(!frame.hall||!state)return
-  const f=frame.hall,x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
+  const f=frame.hall
   let hit,best=1
-  function match(a,b,rx,ry,item,part){
-    const d=((x-a)/rx)**2+((y-b)/ry)**2
-    if(d>=best)return
+  function match(a,b,rx,ry,item,part,height=0){
+    const h=f.angle?height*vertical:0
+    const anchor=planPoint(f,a,b+h,h)
+    const d=((u-anchor[0])/(rx*f.scale))**2+((v-anchor[1])/(ry*f.scale))**2
+    if(!(d<best))return
     best=d
-    hit={...item,anchor:[f.x+a*f.scale,f.y+b*f.scale]}
+    hit={...item,anchor}
     if(part){
       const on=state.switches?.[item.id]??item.on
       hit.part=part
@@ -33,44 +53,47 @@ export function homeTarget(state,fixtures,frame,u,v){
       hit.hint=item.candle?(on?m('blow','吹灭蜡烛'):m('light','点燃蜡烛')):(on?m('switchOff','关灯'):m('switchOn','开灯'))
     }
   }
+  const floor=zone=>zone==='yard'?((frame.yard?.rise??0)-(f.rise??0))/vertical:0
   for(const item of Object.values(state.gear??{})){
     if(item.held||item.carrier||item.storedIn)continue
     const [a,b]=onEstate(item.zone,item.x,item.y)
     const h=gearHeight(item.id,item.hanging)
     const small=item.id==='flashlight'
     match(a,b-vertical*h,small?17:25,item.hanging?(small?23:56):19,
-      {...item,hint:m('pickUp','拿起')+gearName(item.id)})
+      {...item,hint:m('pickUp','拿起')+gearName(item.id)},null,h+floor(item.zone))
   }
   for(const id of shelfItems){
     const item=state.houseItems?.[id]
     if(!item?.zone||item.carrier)continue
     const [a,b]=onEstate(item.zone,item.x,feet(item))
-    match(a,b-5,21,17,{...item,id,kind:'loose',height:6,hint:msg('house.take').replace('{item}',msg('house.'+id))})
+    match(a,b-5,21,17,{...item,id,kind:'loose',height:6,hint:msg('house.take').replace('{item}',msg('house.'+id))},
+      null,5/vertical+floor(item.zone))
   }
   for(const flower of wildflowers){
     if(flowerState(state,flower.id)!=='fresh')continue
     const tip=flowerTip(state,flower)
     const [a,b]=onEstate('yard',tip.x,tip.y)
     match(a,b-vertical*tip.height*.86,23,19,
-      {...flower,kind:'flower',zone:'yard',bloom:flower.kind,hint:m('pluck','采摘')+m('bloom.'+flower.kind,blooms[flower.kind])})
+      {...flower,kind:'flower',zone:'yard',bloom:flower.kind,hint:m('pluck','采摘')+m('bloom.'+flower.kind,blooms[flower.kind])},
+      null,tip.height*.86+floor('yard'))
   }
   // Keep the device easy to tap from a distance without letting the
   // extra margin grow over a neighbouring object as the player zooms.
   const pad=Math.min(8,12/f.scale)
   for(const lamp of fixtures??[]){
     if(!lamp.hidden){
-      if(lamp.edgeAt)match(...lamp.edgeAt,8,14,lamp,'lamp')
-      else match(...(lamp.lampAt??[lamp.u,lamp.v]),21,23,lamp,'lamp')
-      if(lamp.pull)match(...lamp.pull.at,4+pad,7+pad,lamp,'lamp')
+      if(lamp.edgeAt)match(...lamp.edgeAt,8,14,lamp,'lamp',lamp.edgeHeight??lamp.height)
+      else match(...(lamp.lampAt??[lamp.u,lamp.v]),21,23,lamp,'lamp',lamp.lampHeight??lamp.height)
+      if(lamp.pull)match(...lamp.pull.at,4+pad,7+pad,lamp,'lamp',lamp.pull.height)
     }
-    if(lamp.switchAt)match(...lamp.switchAt,7+pad,10+pad,lamp,'switch')
+    if(lamp.switchAt)match(...lamp.switchAt,7+pad,10+pad,lamp,'switch',lamp.switchHeight??lamp.height)
   }
   if(hit||!frame.yard)return hit
   const yard=frame.yard
-  const fixture=fixtureAt((u-yard.x)/yard.scale,(v-yard.y)/yard.scale)
+  const fixture=yardTarget(yard,u,v)
   if(fixture){
     const action=fixtureAction(state,fixture)
-    const anchor=[yard.x+fixture.x*yard.scale,yard.y+(fixture.y-vertical*fixture.height)*yard.scale]
+    const anchor=planPoint(yard,fixture.x,fixture.y,vertical*fixture.height)
     return {...fixture,fixture,action,anchor,hint:m('farm.'+action)}
   }
 }

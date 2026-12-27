@@ -1,6 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {doorOffer,homeOffer,placeOffer,pinOffer,selfOffer,spiceOffer} from '../src/ui/room-offers.js'
+import {doorOffer,homeOffer,personOffer,placeOffer,pinOffer,selfOffer,spiceOffer} from '../src/ui/room-offers.js'
+import {gate} from '../src/core/grounds.js'
+import {actionGlyph} from '../src/ui/action-glyph.js'
+
+test('悬停人物只展示交谈与观察，点眼睛才按当前人物发起观察',()=>{
+  for(const id of ['mom','dad','gu']){
+    const calls=[]
+    const hit=personOffer({id,zone:'hall'},{zone:'hall'},who=>calls.push(['talk',who]),who=>calls.push(['watch',who]))
+    assert.equal(hit.key,'person:'+id)
+    assert.equal(hit.person,id)
+    assert.deepEqual(hit.rows.map(row=>row.id),['talk','watch'])
+    const [talk,watch]=hit.rows
+    assert.equal(watch.label,'观察')
+    assert.equal(actionGlyph(watch.shape,watch.id),actionGlyph('eye','observe'))
+    assert.deepEqual(calls,[])
+    watch.run()
+    assert.deepEqual(calls,[['watch',id]])
+    talk.run()
+    assert.deepEqual(calls.at(-1),['talk',id==='gu'?'visitor':id])
+  }
+})
+
+test('院外来客在院门前才有观察气泡',()=>{
+  const [x,y]=gate
+  const options=hero=>personOffer({id:'gu',zone:'outside'},hero,assert.fail,assert.fail).rows.map(row=>row.id)
+  assert.deepEqual(options({x,y,zone:'hall'}),['talk'])
+  assert.deepEqual(options({x:x+100,y,zone:'yard'}),['talk'])
+  assert.deepEqual(options({x,y,zone:'yard'}),['talk','watch'])
+})
 
 test('地点本身、不可见物件、失去视野的旧气泡都不能发出指令',()=>{
   let visible=false

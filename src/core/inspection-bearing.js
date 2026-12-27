@@ -1,4 +1,5 @@
-import {actorScale,angle,depth} from './gait.js'
+import {angle,depth} from './gait.js'
+import {seatedPosition} from './seat-projection.js'
 import {feet,walkY} from './walk-plane.js'
 import {areas,atGate,onEstate,samePlace} from './grounds.js'
 import {level,porch,walkingArea} from './room.js'
@@ -9,11 +10,9 @@ import {sightRange} from './senses.js'
 // Feet stay planted as the pelvis settles onto a chair. Measure the bearing
 // to the seated torso, but still use the feet for the walkable area.
 function position(p){
-  const [x,y]=onEstate(p.zone,p.x,feet(p))
-  const setback=p.seatContact?.setback && p.gait?.seat && p.height
-    ? p.seatContact.setback*p.gait.seat*actorScale(p) : 0
-  if(!setback)return [x,y]
-  return [x-setback*Math.cos(p.heading),y-depth*setback*Math.sin(p.heading)]
+  if(!p.seatContact||!p.gait?.seat||!p.height)return onEstate(p.zone,p.x,feet(p))
+  const torso=seatedPosition(p)
+  return onEstate(p.zone,torso.x,torso.y)
 }
 
 // A drag follows one continuous arc. Check the chord as well as the line

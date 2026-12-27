@@ -1,9 +1,13 @@
 import {msg} from '../languages.js'
 import {$,btn,heading} from './controls.js'
 import {W,H} from '../render/lens.js'
+import {icon} from '../icons.js'
 
 const label=id=>msg('inspect.'+id)
 const angles=['front','oblique','profile','turned','back']
+const shots=['full','face','rightHand','leftHand','showPalm','print','lowerPalm']
+const shotIcons=['<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M9 18l3-6 3 6M8 11l4-2 4 2"/><circle cx="12" cy="6" r="2"/></svg>',
+  icon('face'),icon('hand'),icon('hand'),icon('hand'),icon('eye'),icon('back')]
 
 // Draw the two sides about the spine. The crown and soles share the
 // same 54-unit vertical scale as the camera's projected framing.
@@ -32,33 +36,56 @@ export function bearingGuide(inset){
       <ellipse cx="25" cy="22" rx="13" ry="5.5" opacity=".5"/>
       <circle cx="25" cy="24" r="6.4"/>
       <path d="M21 30 L25 36 L29 30Z"/>
-    </g></svg><div><b></b><small></small></div>
+    </g></svg><div class="bearing-angle"><b></b><small></small></div>
     <canvas width="512" height="288" aria-hidden="true"></canvas>
     <svg class="outline" viewBox="0 0 30 58" aria-hidden="true">
       <path d="M12 4 Q12 1 15 1 Q18 1 18 4 Q17.5 8 15 8 Q12.5 8 12 4Z
         M12 4.6H18 M15 2V7 M15 12.5V24"/>
       <g>${figureSide}</g><g transform="translate(30 0) scale(-1 1)">${figureSide}</g>
       <rect x="1" width="28" rx="1.8" stroke-width=".7" fill="currentColor" fill-opacity=".24"/>
-    </svg>`
+      <circle class="region" cx="15" cy="4" r="2.2"/>
+    </svg>
+    <div class="study-rail">
+      ${shots.map((id,i)=>btn('study-'+id,shotIcons[i]+'<span></span>')).join('')}
+    </div>
+    <output aria-live="off"></output>`
   $('#game').append(dial)
   const arrow=dial.querySelector('g'),name=dial.querySelector('b'),help=dial.querySelector('small')
-  const band=dial.querySelector('rect')
+  const band=dial.querySelector('rect'),dot=dial.querySelector('.region')
+  const buttons=[...dial.querySelectorAll('.study-rail button')],power=dial.querySelector('output')
+  let labels
   let previous,last=-Infinity,actor
-  function update(sight,yaw,framing){
+  function update(sight,yaw,framing,frame={},palm=''){
     dial.hidden=!sight
     if(!sight){actor=undefined;return}
     const degrees=Math.round(yaw*180/Math.PI)
     const mode=sight.max===sight.min?'fixed':'arc'
     const top=Math.round(framing[0]*54),bottom=Math.round(framing[1]*54)
-    const key=[degrees,mode,document.documentElement.lang,top,bottom].join('/')
+    const lang=document.documentElement.lang
+    if(labels!==lang){
+      labels=lang
+      buttons.forEach((button,i)=>{button.querySelector('span').textContent=label(shots[i])})
+    }
+    const ratio=(frame.ratio??1).toFixed(1)
+    const key=[degrees,mode,lang,top,bottom,frame.region,ratio,palm].join('/')
     if(previous===key)return
     previous=key
     band.setAttribute('y',String(top+1))
-    band.setAttribute('height',String(Math.max(0,bottom-top)))
+    band.setAttribute('height',String(Math.max(1,bottom-top)))
     arrow.setAttribute('transform','rotate('+degrees+' 25 24)')
     const angle=Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)))
     name.textContent=label(angles[Math.round(angle*4/Math.PI)])
     help.textContent=label(mode)
+    power.textContent=ratio+'×'
+    const side=frame.region==='rightHand'?-1:frame.region==='leftHand'?1:0
+    dot.style.display=side||frame.region==='face'?'':'none'
+    dot.setAttribute('cx',15+side*12)
+    dot.setAttribute('cy',side?29:4)
+    for(const [i,button] of buttons.entries()){
+      const id=shots[i]
+      if(i<4)button.setAttribute('aria-pressed',String(id===frame.region))
+      else button.hidden=!(id==='showPalm'?palm==='free':id==='print'?palm==='open':palm==='open'||palm==='lifting')
+    }
   }
   const canvas=dial.querySelector('canvas')
   update.preview=(sight,p,t)=>{

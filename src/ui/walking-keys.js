@@ -40,13 +40,17 @@ export function walkingKeys(walking,suspended){
     if(modifier(e.code))shift=e.shiftKey
     if(held.delete(e.code)&&!held.size)clear()
   }
-  function direction(props){
+  function direction(props,angle){
     let x=0,z=0
     for(const key of held){
       x+=directions[key][0]
       z+=directions[key][1]
     }
-    return props.eyes?.direction(x,z)??[Math.sign(x),Math.sign(z)]
+    if(props.eyes)return props.eyes.direction(x,z)
+    x=Math.sign(x);z=Math.sign(z)
+    if(!angle)return [x,z]
+    const c=Math.cos(angle),s=Math.sin(angle)
+    return [x*c+z*s,z*c-x*s]
   }
   function step(){
     if(!held.size)return
@@ -61,14 +65,14 @@ export function walkingKeys(walking,suspended){
       controller=manualWalk(world,run)
     }
     const zone=world.player.person.zone
-    const [dx,dz]=direction(props)
+    const [dx,dz]=direction(props,scene.angle)
     if(!controller.steer(dx,dz,shift))return clear()
     if(zone!==world.player.person.zone)visit.overlay.hud()
   }
   function jump(){
     const scene=walking?.()
     if(!scene||suspended()||blocked(scene))return false
-    return jumpFromStride(scene.world,...direction(scene.props))
+    return jumpFromStride(scene.world,...direction(scene.props,scene.angle))
   }
   return {down,up,step,clear,jump}
 }

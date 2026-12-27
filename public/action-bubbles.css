@@ -1,8 +1,8 @@
 /* Draw attention to the thing being considered, not to every hotspot. */
 @media (hover:hover) {
-  body:not([data-eyes]) #lifeHud button:is(.placeMark,.floorCup,.invite)[aria-expanded=false]:not(:hover,:focus-visible)::before,
+  body:not([data-eyes]) #lifeHud button:is(.placeMark,.floorCup)[aria-expanded=false]:not(:hover,:focus-visible)::before,
   body:not([data-eyes]) #lifeHud button.placeMark:not(:hover,:focus-visible)::before {opacity:0}
-  body:has(#actionBubbles:not([hidden])) #lifeHud :is(.placeMark,.floorCup,.invite):not(:focus-visible):not([aria-expanded=true]) {
+  body:has(#actionBubbles:not([hidden])) #lifeHud :is(.placeMark,.floorCup):not(:focus-visible):not([aria-expanded=true]) {
     &::before {opacity:0}
     & svg:not(.actionGlyph) {visibility:hidden}
   }
