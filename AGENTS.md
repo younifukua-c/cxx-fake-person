@@ -20,7 +20,7 @@
 | --- | --- |
 | [卧室、餐桌与厨房](docs/卧室与餐厨.md) | `src/core/bedroom-layout.js`、`bedroom-life.js`、`kitchen-layout.js`、`seasoning.js` 管家具与操作。餐厨表现从 `src/render/estate-kitchen.js`、`kitchen-range.js`、`kitchen-hood.js`、`dining-chair.js` 进入。 |
 | 启动、当前局、时钟与输入 | `src/vigil.js`、`src/ui/game-start.js`、`play-commands.js` |
-| [正篇第一人称](docs/requests/第一人称正篇.md) | `src/ui/estate-eyes.js`、`src/ui/eye-actions.js`、`src/render/eye-camera.js`、`src/render/eye-target.js`。网页正篇默认眼高，旧斜俯视在 `view=plan` 诊断。 |
+| [正篇机位与缩放](docs/requests/正篇机位与缩放.md) | `src/ui/game-start.js` 选择机位。网页正篇默认 `src/render/manor-camera.js` 斜俯视，`src/ui/input.js` 转换鼠标位置。仅 `view=eyes` 走 `src/ui/estate-eyes.js` 的眼高分支。 |
 | 点地走路、场景物件与家务 | `src/ui/room-pointer.js`、`room-objects.js`、`life.js`、`place-options.js` |
 | 选人、交谈、观察与复查 | `src/ui/visit-session.js`、`visitor-dialogue.js`、`resident-chat.js`、`inspection.js` |
 | 模拟、碰撞、剧情与存档 | `src/core/`、`src/stories/`，剧本见[编剧指南](docs/出演与剧本.md) |

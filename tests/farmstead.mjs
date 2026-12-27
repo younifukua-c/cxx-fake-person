@@ -209,7 +209,7 @@ try{
       }
     }`:nativeHook}`))
   if(!family){
-    await p.goto(url+'?campaign=0&new=1'+(eyes?'':'&view=plan')+(full?'&resolution=8k':'')+(work||process.argv.includes('--parameters')||process.argv.includes('--storm')||process.argv.includes('--look')?'&stats=edit':''))
+    await p.goto(url+'?campaign=0&new=1'+(eyes?'&view=eyes':'')+(full?'&resolution=8k':'')+(work||process.argv.includes('--parameters')||process.argv.includes('--storm')||process.argv.includes('--look')?'&stats=edit':''))
     await p.waitForSelector('canvas[data-world=estate],.entryStatus [role=alert]')
     if(report.errors.length)console.log(await p.evaluate(()=>Array.from(document.querySelectorAll('path[d="undefined"]'),o=>o.parentElement.parentElement.outerHTML.slice(0,340))))
     assert.deepEqual(report.errors,[])

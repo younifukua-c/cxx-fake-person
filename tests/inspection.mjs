@@ -123,9 +123,8 @@ try{
   assert.equal(await p.locator('[data-do=ask-mirrorTalk]:visible').count(),0)
   await btn('surroundings');await btn('trace-0');await btn('ask-mirrorTalk');await live()
   await key('Escape');await room()
-  // The detached viewer survives only in the plan diagnostic. Regular
-  // first-person campaigns exercise their live close-ups in residence-input.
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&view=plan')
+  // Start the default campaign and verify its full inspection and return.
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0')
   await visible('body[data-view=title]')
   await p.locator('[data-cmd=new]:visible').first().click()
   await room()

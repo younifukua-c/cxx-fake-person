@@ -37,7 +37,7 @@ export function displaySettings(muted){
   const language=currentDescriptor().name
   return pick('language',label('language')+'<small class="settingValue">'+language+'</small>','','row')+
     row('sound',!muted)+row('full',!!document.fullscreenElement)+row('motion',!document.body.classList.contains('still'))+
-    sensitivityRow(label('lookSpeed'))
+    (document.body.dataset.eyes?sensitivityRow(label('lookSpeed')):'')
 }
 
 export const isSetting=id=>['language','sound','full','motion'].includes(id)

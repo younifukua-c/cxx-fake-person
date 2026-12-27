@@ -114,7 +114,7 @@ async function work(region,task,inputs){
 }
 async function week(){
   await p.setViewportSize({width:1280,height:720})
-  await p.goto(playURL+'/?campaign=1&view=plan');await mode('title')
+  await p.goto(playURL+'/?campaign=1');await mode('title')
   await click('settings');await click('sound');await click('back')
   await click('new');await click('enter');await mode('room')
   assert.equal((await state()).seed,1)
@@ -185,7 +185,7 @@ try{
   assert.doesNotMatch(await p.locator('#album').innerText(),/顾卫东/)
   await close()
   await click('new');await mode('room')
-  assert.equal(await p.locator('body').getAttribute('data-eyes'),'true')
+  assert.equal(await p.locator('body').getAttribute('data-eyes'),null)
   assert.equal((await state()).minute,540)
   assert.equal(await p.locator('#folio:visible,#dock [data-cmd="page jobs"],#dock [data-cmd="page night"]').count(),0)
   assert.equal(await p.locator('#time').isVisible(),false)
@@ -211,16 +211,15 @@ try{
   await key('b');await click('tab skills');await snap('campaign-book')
   await click('close');await sheet('plots');await close()
   assert.equal((await state()).land.length,3)
-  // This part of the legacy route drags the plan to projected furniture
-  // and resident marks. Continue the same run in the diagnostic lens.
-  // The eye-level route has its own physical click tests in residence-input.
+  // Reload without a view override. Both new and continued games must
+  // expose the same map, furniture and resident controls.
   const afterTrade=await state()
-  await p.goto(playURL+'/?campaign=0&view=plan');await mode('title')
+  await p.goto(playURL+'/?campaign=0');await mode('title')
   await click('continue');await mode('room')
   assert.equal(await p.locator('body').getAttribute('data-eyes'),null)
   assert.equal((await state()).guest,afterTrade.guest)
   assert.deepEqual((await state()).land,afterTrade.land)
-  console.log('PASS first-person entry through trade and building. Continuing on the plan.')
+  console.log('PASS default point-and-click entry, trade, building and resume.')
   await assignResident('mom','grow')
   await snap('campaign-team');await close()
   await bedside(p);await click('sleep');await p.locator('#folio.black').waitFor()

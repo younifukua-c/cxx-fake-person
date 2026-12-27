@@ -11,6 +11,7 @@ assert.ok(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostnam
   '请将 CAMERA_URL 指向使用独立 PINEVEIL_MEDIA 的本机测试端口，避开 2050')
 url.searchParams.set('new','1')
 url.searchParams.set('campaign','0')
+url.searchParams.set('view','eyes')
 const out=resolve(outputFor('field-camera-play'))
 if(process.platform==='win32')assert.match(out,/^E:[\\/]/i)
 await mkdir(out,{recursive:true})

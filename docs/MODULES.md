@@ -1,6 +1,6 @@
 # 雾松庄园模块索引
 
-## 正篇第一人称
+## 正篇斜俯视与眼高测试
 
 - `src/ui/mouse-sensitivity.js` 负责两处设置中的同一项设备偏好。`src/ui/walking-keys.js` 处理起跳意图，`src/core/player-jump.js` 管头顶净空与落地时间，`src/render/stride-pose.js` 与眼位共用缓冲曲线。输入验证用 `--eyes --jump`。
 
@@ -13,7 +13,7 @@
 - 两个浴室的镜片共用 `render/eye-mirrors.js` 的离轴相机。人物本体和镜中姿势见 `eye-body.js`，主卫取景、照镜和灯具分开核对。
 - `render/hay-roll.js` 和 `feed-portions.js` 生成谷仓储料与小捆，`ui/eye-actions.js` 将货架、草卷、柴堆等实体连接到 `farm-use.js`。用 `--eyes --bale --native` 核对贴图、取料和库存。
 
-- [房间尺度与验收边界](requests/第一人称正篇.md)。`game-start.js` 选择入口，`ui/estate-eyes.js` 组装镜头。`render/eye-camera.js` 根据脚点、地势、人物身高给出眼位。`eye-target.js` 拾取可见模型，`ui/eye-actions.js` 分派交互。
+- [默认机位与鼠标缩放](requests/正篇机位与缩放.md)由 `ui/game-start.js` 选择，`ui/input.js` 换算画布坐标，`render/manor-camera.js` 保持鼠标下的场景点，`ui/room-pointer.js` 处理点击和寻路。显式传 `view=eyes` 时使用[第一人称](requests/第一人称正篇.md)的 `render/eye-camera.js`、`eye-target.js` 和 `ui/eye-actions.js`。
 - 房屋剖面从 `eye-enclosure.js` 进入。墙体与檐顶在 `eye-lining.js` 和 `eye-roof.js`，窗位见 `home-windows.js`，固定上亮与间接采光分别见 `eye-transoms.js` 和 `eye-daylight.js`，六盏室内吊灯由 `eye-pendants.js` 接入原开关系统。
 - 人物近景使用 `eye-detail.js`、`eye-detail-nearby.js` 和 `inspection-stage.js`。转肩、跨步与门洞通行见 `core/passage-stride.js`、`step-over.js`、`manual-walk.js`。键鼠验收执行 `node tests/farmstead.mjs 独立英文目录名 --eyes --controls`，眼高原帧使用 `--eyes --native`。这两项各用一个新目录。
 

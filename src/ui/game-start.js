@@ -16,6 +16,11 @@ export async function gameStart(query,stage){
   await applyLanguage(query)
   prepareAudio()
   const classic=query.searchParams.has('seed')&&!query.searchParams.has('campaign')
+  // The regular campaign uses the original point-and-click camera.
+  // Resolve the diagnostic view before the title builds its settings.
+  const eyes=!classic&&query.searchParams.get('view')==='eyes'&&query.searchParams.get('style')!=='woodcut'
+  if(eyes)document.body.dataset.eyes='true'
+  else delete document.body.dataset.eyes
   // Fetch code only. prepareLodge starts both asset loads in parallel after
   // the loading view is painted. Padding wardrobe textures blocks input here.
   if(!classic&&query.searchParams.get('style')!=='woodcut'){
@@ -27,8 +32,6 @@ export async function gameStart(query,stage){
   }
   const start=classic||query.searchParams.has('new')?{muted}:await titleScreen(muted)
   query.search=location.search
-  const eyes=!classic&&query.searchParams.get('view')!=='plan'&&query.searchParams.get('style')!=='woodcut'
-  if(eyes)document.body.dataset.eyes='true'
   mountOverlay(Object.keys(night.cast))
   if(query.searchParams.has('new')){query.searchParams.delete('new');history.replaceState(null,'',query)}
   if(start.save)seed=start.save.estate.seed
