@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -56,14 +57,14 @@ async function pick(id,name){
 }
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await usePlace(p,'radio')
   await p.waitForSelector('#aside')
   assert.ok((await read()).life.broadcasts.zhou.includes('radio'))
   await esc()
   // Finish the arrival first. A resident heading out to the gate can
   // legitimately leave earshot while the player browses actions.
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.waitForSelector('#verbs')
   await p.keyboard.press('q')
   await act('refuse')

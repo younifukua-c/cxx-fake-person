@@ -56,8 +56,7 @@ async function preferences(){
   await p.locator('#stage[data-world=estate][width="7680"][height="4320"]').waitFor()
   assert.equal(state('lang'),'en-US')
   assert.match(await p.locator('#lifeTools').textContent(),/My status|People/)
-  const bell=p.locator('[data-cue=bell]')
-  assert.match(await bell.getAttribute('aria-label'),/The bell.*Click to answer/)
+  assert.equal(await p.locator('#sounds [data-cue=bell],#sounds [data-sound=bell]').count(),0)
   const labels=await p.locator('#help,#lifeTools,#sounds,#heatChip,#line .manorGuide').allTextContents()
   assert.doesNotMatch(labels.join(' '),/[\u4e00-\u9fff]/)
   assert.ok(await p.evaluate(()=>{

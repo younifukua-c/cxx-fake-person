@@ -3,7 +3,6 @@ import {shareActivity} from './relationships.js'
 import {places,pursuits,members,condition,change,drain} from './provisions.js'
 
 export function tripIssue(s,region,task,crew,mode){
-  if(s.guest==='waiting')return 'waiting'
   if(s.ending||!places[region]||!pursuits[task]||!['assist','guard'].includes(mode))return 'invalid'
   if(!crew.length||crew.length>3||new Set(crew).size!==crew.length)return 'crew'
   if(crew.some(id=>!members(s).includes(id)||s.people[id].job==='isolate'))return 'absent'

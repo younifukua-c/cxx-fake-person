@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -61,7 +62,7 @@ try{
     assert.ok(result[0]>.3&&result[1]>=1600&&result[2]>=900&&result[3],String(result))
   }
   await enter('campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await snap('pocket')
   await click('open')
   await snap('active')
@@ -87,7 +88,7 @@ try{
   await p.locator('.camMeter').waitFor()
   await snap('minimized')
   await p.waitForTimeout(600)
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.locator('#verbs:visible').waitFor()
   await key('e');await live()
   await key('g');await snap('ranger')
@@ -157,7 +158,8 @@ try{
   await enter('campaign=0&lang=en-US&new=1')
   await click('open');await snap('compact')
   assert.equal(await p.locator('[data-cam=video] span').innerText(),'Film')
-  assert.ok(await p.locator('[data-cue=bell] span').evaluate(el=>{
+  assert.equal(await p.locator('#sounds [data-cue=bell],#sounds [data-sound=bell]').count(),0)
+  assert.ok(await p.locator('#fieldCamera [data-cam=roll]').evaluate(el=>{
     const r=el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
   }))

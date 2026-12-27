@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 // Record the actual daily game canvas at normal simulation speed, without
 // seeking or inserting poses. The test hook only reads the live camera and gait.
 import {chromium} from 'playwright-core'
@@ -40,7 +41,7 @@ try{
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('canvas[data-world=estate]')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const click=async(x,y,run=false)=>{
     const {hall}=await p.evaluate(()=>playerStride())
     const b=await p.locator('#stage').boundingBox()

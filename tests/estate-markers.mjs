@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 // Prepare a stand point in an isolated run, then use real pointer events.
 // Do not grant items, force marker visibility, or invoke action handlers.
 import assert from 'node:assert/strict'
@@ -16,12 +17,6 @@ export async function markerAudit(p,report){
       const {moveZone}=await import('/src/core/grounds.js')
       const zone=placeZone(id),at=placePoint(id)
       farm.dismiss()
-      // A waiting guest replaces the gate menu with direct conversation.
-      // Exercise the gate's ordinary actions once that guest has left.
-      if(id==='gate'){
-        const {decision}=await import('/src/core/estate.js')
-        decision(farm.state(),'leave')
-      }
       moveZone(farm.controller,zone,at,0)
       farm.room.homestead()
       const camera=farm.room.frame()[zone]
@@ -38,6 +33,11 @@ export async function markerAudit(p,report){
     await p.mouse.click(x,y)
     await p.evaluate(()=>new Promise(requestAnimationFrame))
     row.expanded=await target.getAttribute('aria-expanded')
+    if(id==='gate'&&position.guest==='waiting'){
+      for(const action of ['gate','work-latch','open-map']){
+        assert.ok(await p.locator('#placeMenu:visible [data-do="life-choose-'+action+'"]').isVisible(),action)
+      }
+    }
     row.options=await p.locator('#placeMenu:visible [data-do^="life-choose-"],#placeMenu:visible [data-do^="life-group-"]').allTextContents()
     row.status=row.expanded==='true'&&row.options.length?'opened':'check'
   }
@@ -57,7 +57,7 @@ async function checkFarm(p,report){
   const speed=()=>p.locator('[data-speed="4"]').click()
   if(process.argv.includes('--patrol')){
     await speed()
-    await p.locator('[data-cue=bell]').dblclick()
+    await walkToGate(p)
     await p.locator('[data-do=sign]').click()
     await p.waitForSelector('body[data-gesture=write]')
     await p.keyboard.press('Escape')

@@ -95,7 +95,7 @@ export function invitation(s,w){
 }
 export function inviteNeighbor(s,w,dt){
   const hero=w.player.person
-  const busy=s.guest==='waiting'||hero.focus||!available(hero)||!present(hero)||hero.holding
+  const busy=hero.focus||!available(hero)||!present(hero)||hero.holding
   if(busy){hero.inviter=null;hero.idleTime=0;return}
   hero.idleTime=(hero.idleTime||0)+dt
   if(hero.inviter){

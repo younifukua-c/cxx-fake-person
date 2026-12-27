@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -21,7 +22,7 @@ const wait=async (place,ml)=>p.waitForFunction(([place,ml])=>{
 },[place,ml])
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const start=await state()
   await p.keyboard.press('p')
   await p.locator('#naturePanel').waitFor({state:'visible'})

@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -16,7 +17,7 @@ const canvas=p.locator('#garden canvas')
 p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||30000))
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await snap('start')
   await usePlace(p,'garden','tend')
   await canvas.waitFor()

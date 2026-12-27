@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 // Isolated campaign reference, not a performance run. The original 1672x941
 // camera and its input mapping remain intact. Only the test canvas gets 8K.
 import {chromium} from 'playwright-core'
@@ -83,7 +84,7 @@ async function capture(browser){
   await intercept(page,'estate-view',draw,draw+';('+observe+')(renderer,c.canvas,camera,frame,darkness)')
   await page.goto(base+'?campaign=0&new=1')
   await page.waitForSelector('canvas[data-world=estate]')
-  await page.waitForSelector('[data-cue=bell]')
+  await campaignReady(page)
   await page.waitForLoadState('networkidle')
   async function shot(name){
     const ref=baseline.captures[name]

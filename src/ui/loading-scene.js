@@ -6,7 +6,7 @@ import {icon} from '../icons.js'
 const phases=['cast','estate','materials','lights','render']
 const stops=[.04,.27,.73,.92,1]
 const timings=[3200,7600,3600,1700,180]
-const tips=['walk','talk','look','bell']
+const tips=['walk','talk','look']
 const views=['porch','manor']
 const tipTime=6100
 const viewTime=5500

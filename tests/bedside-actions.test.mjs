@@ -47,7 +47,7 @@ test('bedside plans open on arrival, keep weather visible and allow a pending vi
     assert.ok(options.every(row=>!row.blocked&&!row.label.startsWith('bedroom.')))
     assert.deepEqual(menu.options('familyBed').map(row=>row.id),['sleep'])
     const summary=nightPlan(s)
-    assert.ok(summary.includes(msg('management.waiting')))
+    assert.equal(summary,nightPlan({...s,guest:'leave'}))
     assert.match(summary,/data-cmd="sleep"/)
     assert.match(summary,/data-cmd="evening"/)
     assert.doesNotMatch(summary,/data-cmd="(decide|page jobs)"/)

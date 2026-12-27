@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -36,7 +37,7 @@ const markerStyle=mark=>mark.evaluate(async el=>{
 })
 try{
   await p.goto(url)
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.waitForTimeout(640)
   await snap('first')
   assert.equal(await p.locator('#places').innerText(),'')
@@ -109,8 +110,8 @@ try{
   await snap('outside')
   await p.setViewportSize({width:800,height:450})
   await p.goto(url+'&lang=en-US')
-  await p.waitForSelector('[data-cue=bell]')
-  assert.match(await p.locator('[data-cue=bell]').innerText(),/Who could it be/)
+  await campaignReady(p)
+  assert.equal(await p.locator('#sounds [data-cue=bell]').count(),0)
   await openPlace(p,'phone')
   await snap('small')
   const rect=await menu.boundingBox()

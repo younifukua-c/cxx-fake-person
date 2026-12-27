@@ -29,7 +29,8 @@ export function decision(s,result){
   if(result==='admit'){
     s.people.gu.home=true;s.stock.cash+=90
     discover(s,'ranger','shelter')
-  }else discover(s,'shut')
+  }else if(result==='refuse')discover(s,'shut')
+  else if(s.life)s.life.gate=false
   record(s,{kind:result})
   return true
 }
@@ -44,11 +45,7 @@ export function dawn(s){
   if(s.ending)return
   // A visitor left outside departs overnight. No lodging fee, claim of a
   // refusal, or discovery about the latch the player never examined.
-  if(s.guest==='waiting'){
-    s.guest='leave'
-    if(s.life)s.life.gate=false
-    record(s,{kind:'leave'})
-  }
+  if(s.guest==='waiting')decision(s,'leave')
   const before={...s.stock}
   const weather=weatherLoss(s)
   const detail=incident(s)

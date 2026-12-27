@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 // Reproduce the playable, pre-migration reference. Never use the player's server or profile.
 import {chromium} from 'playwright-core'
 import {spawn,execFileSync} from 'node:child_process'
@@ -78,7 +79,7 @@ async function capture(){
     console.log('Loading',base,source)
     await page.goto(base+'?campaign=0&new=1')
     await page.waitForSelector('canvas[data-world=estate]')
-    await page.waitForSelector('[data-cue=bell]')
+    await campaignReady(page)
     await page.waitForLoadState('networkidle')
     const shots={}
     async function shot(name){

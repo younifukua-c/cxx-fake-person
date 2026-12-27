@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {bedside,enterBarn,useFarm,usePlace} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
@@ -15,7 +16,7 @@ const act=key=>p.locator('[data-do="life-town-'+key+'"]:visible').first().click(
 const estate=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.locator('[data-speed="4"]').click()
   await usePlace(p,'phone','directory')
   await p.waitForSelector('#phoneSearch')
@@ -35,7 +36,7 @@ try{
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life.plan.sent)
   assert.equal((await estate()).stock.food,start.stock.food-1)
   await p.keyboard.press('Escape')
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.waitForSelector('#verbs')
   await p.keyboard.press('q')
   await p.locator('[data-do=refuse]').click()

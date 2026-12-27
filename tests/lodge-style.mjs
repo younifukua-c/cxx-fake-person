@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 import {usePlace} from './place-input.mjs'
 import {groundPixel} from './ground-input.mjs'
 import {placePoint,placeZone} from '../src/core/interaction-range.js'
@@ -43,7 +44,7 @@ async function switchView(print){
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=686347844&style=woodcut')
   await click('new');await mode('room')
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.locator('#verbs:visible').waitFor()
   await p.waitForTimeout(520)
   const start=await position()

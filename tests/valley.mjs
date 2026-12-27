@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {survey} from './ground-input.mjs'
 import {choose} from './place-input.mjs'
@@ -126,7 +127,7 @@ try{
     await route.fulfill({response,body:film})
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.click('[data-speed="4"]')
   await snap('house')
   const initial=await sample()

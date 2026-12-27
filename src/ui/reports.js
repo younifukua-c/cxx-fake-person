@@ -20,11 +20,9 @@ export function nightPlan(s){
   const warningLine=Object.keys(shortage).length?
     '<p class="warn" data-ration-gap>'+m('rationGap')+' '+sum(shortage)+'</p>':''
   const roster=members(s).map(id=>'<div class="goodsRow">'+who(s,id)+'<small>'+duty(s.people[id].job)+'　·　'+(s.people[id].rations?m('fed','配给开启'):m('unfed','无配给'))+'</small></div>').join('')
-  const waiting=s.guest==='waiting'
   const watch=s.people.zhou.job==='watch'?'<p>'+m('watchHelpNight','今晚守在哪里？守住卧室可以及时救援，守住仓库能保全物资。')+'</p><div class="crew">'+
     ['bed','store','hall'].map(k=>pick('watch '+k,place(k),'eye',k===s.watch?'chosen':'')).join('')+'</div>':''
   return '<div class="feature">'+art('veil')+'<div>'+title(m('heading.night').replace('{day}',s.day),m('nightfall','夜幕降临'),sum({food:s.stock.food,water:s.stock.water,ammo:s.stock.ammo}))+roster+
-    (waiting?'<p class="warn">'+m('waiting','门外的旅客还在等答复。过夜后，他会自行离开。')+'</p>':'')+
     '<p>'+(s.people.zhou.job==='rest'?m('sleepHint','睡着后只能听见附近的动静。留一个人守夜，也许能救下同伴。'):m('onDuty','你今晚有值守任务，无法充分休息。夜间活动会消耗补给。'))+'</p>'+
     warningLine+warning(s)+watch+pick('sleep',m('sleep','度过这一夜'),'moon','solid')+
     (s.minute<1200?pick('evening',m('evening','等到入夜，回屋走动'),'clock','link'):'')+(s.day>=7?pick('depart',m('depart','搭上撤离车，结束旅程'),'flag','action'):'')+'</div></div>'
@@ -64,8 +62,10 @@ export function evidence(s,c){
       pick('inspectScene',m('inspect','检查')+place(c.place),'eye','action'))+'<hr>'+pick('page log',m('allLogs','查看所有记录'),'list','link')+'</div><div>'+title(m('heading.statements'),m('statements','分别询问'))+(testimony||'<p>'+m('nobody','暂时没有可以询问的人。')+'</p>')+'</div></div>'
 }
 export function logbook(s){
-  const text={leave:'来客离开了',refuse:'拒绝留宿',admit:'旅客入住　+90 钱币',supply:'在木箱里找到口粮',deal:'与商队交易',build:'开拓地块'}
-  const journal=s.journal.map(r=>'<div class="goodsRow"><small>'+m('dayNo','第 {n} 天').replace('{n}',r.day)+'</small>'+(r.kind==='prepare'?m('preparedFor','应对')+m('hazard.'+r.hazard,hazards[r.hazard].name):r.kind==='night'?outcome(r.outcome):r.kind==='trip'?m('place.'+r.region,places[r.region].name)+' · '+m('task.'+r.task,pursuits[r.task].name):m('log.'+r.kind,text[r.kind]))+(r.amount?sum(r.amount,true):'')+'</div>').join('')
+  const text={refuse:'拒绝留宿',admit:'旅客入住　+90 钱币',supply:'在木箱里找到口粮',deal:'与商队交易',build:'开拓地块'}
+  // Departures belong to the simulation. Only the keeper's own decisions go in the logbook.
+  const entries=s.journal.filter(r=>r.kind!=='leave')
+  const journal=entries.map(r=>'<div class="goodsRow"><small>'+m('dayNo','第 {n} 天').replace('{n}',r.day)+'</small>'+(r.kind==='prepare'?m('preparedFor','应对')+m('hazard.'+r.hazard,hazards[r.hazard].name):r.kind==='night'?outcome(r.outcome):r.kind==='trip'?m('place.'+r.region,places[r.region].name)+' · '+m('task.'+r.task,pursuits[r.task].name):m('log.'+r.kind,text[r.kind]))+(r.amount?sum(r.amount,true):'')+'</div>').join('')
   return '<div class="pageSplit"><div>'+title(m('heading.logbook'),m('journal','庄园日志'))+(journal||m('emptyLog','雨还没停。第一笔记录要从哪里开始？'))+'</div><div>'+title(m('heading.inquiries'),m('cases','夜间事件'),m('caseTip','分别询问当晚在场者，留意时间和地点。'))+
     (s.cases.filter(c=>c.outcome!=='quiet').map(c=>pick('case '+c.day,night(c.day)+'　·　'+outcome(c.outcome),'eye','row')).join('')||m('noCases','暂无异常事件'))+'</div></div>'
 }

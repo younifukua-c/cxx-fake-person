@@ -304,6 +304,6 @@ export function campaign(s,world,saveData,hooks,muted){
     handle('question '+id)
   },blocked:()=>busy||reading()||!!ui.page,
     resolve(result){
-      if(decision(s,result))changed(result==='admit'?m('income','房费已入账　+90'):m('leftGate','门已关上，来客离开了'))
+      if(decision(s,result))changed(result==='admit'?m('income','房费已入账　+90'):null)
     }}
 }

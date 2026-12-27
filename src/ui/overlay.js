@@ -159,7 +159,7 @@ export function visitTime(time){
 }
 export const sceneMinute=(clock,minute)=>minute??openingMinute+Math.floor(clock/secondsPerMinute)
 export function updateTime(clock,state,minute){
-  if(state.started&&!state.admitted){
+  if(state?.started&&!state.admitted){
     const left=Math.max(0,240-Math.floor(state.seconds))
     const timer=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
     $('#hud').textContent=(state.patience>6?msg('impatient'):'')+timer

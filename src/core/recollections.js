@@ -44,12 +44,12 @@ function recordLine(s,a,b,line,reply,question){
   }
 }
 export const hearingThreshold=.025
-export function audible(p,event,rangeScale=1){
+export function audible(p,event,rangeScale=1,transmission){
   if(!present(p))return 0
-  const wall=p.zone!==event.zone?.34:0
+  const wall=transmission==null&&p.zone!==event.zone?.34:0
   const [a,b]=onEstate(p.zone,p.x,p.y),[x,y]=onEstate(event.zone,event.x,event.y)
   const d=Math.hypot(a-x,(b-y)*1.65)/1250+wall
-  return volume(d/rangeScale,event.type,p.nature?.hearing)
+  return volume(d/rangeScale,event.type,p.nature?.hearing)*(transmission??1)
 }
 // Recognising words over kitchen noise takes more than hearing a sound.
 // Check the quieter speaker and the poorer ear too, before recording either line.

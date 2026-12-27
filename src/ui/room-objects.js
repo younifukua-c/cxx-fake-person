@@ -51,7 +51,7 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
     if(life?.gatePending()){
       if(id==='visitor'&&life.addressed()){life.command('gate');return}
       if(id==='ledger'||id==='rates'){
-        if(life.addressed()){note(msg('ledger'),msg('place.registration'));return}
+        if(life.addressed()){camp.show('log');return}
         select('gu');awaken()
         if(id==='rates'){ask('price');return}
         openLedger()

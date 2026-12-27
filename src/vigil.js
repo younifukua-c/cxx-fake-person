@@ -80,7 +80,7 @@ function pause(){
 }
 function end(result){
   if(run){
-    visit.returnHome(true)
+    if(result!=='leave'||visit.focus.view!=='room')visit.returnHome(true)
     camp.resolve(result)
     $('#hud').textContent=''
     document.body.dataset.admitted='true'
@@ -253,7 +253,7 @@ function tick(now){
   props.tick(dt*rate)
   const news=world.events.tick(dt*rate,(!run||run.day===1&&run.guest!=='waiting')&&
     actor.person.zone!=='yard'&&focus.view==='room'&&panels.eventAllowed&&(!scene.state.over||focus.left))
-  if(news){
+  if(news&&(!run||news.id==='signal')){
     const notice=$('#incident')
     notice.textContent=msg('event.'+news.id,news.message)
     notice.hidden=false
@@ -283,7 +283,7 @@ function tick(now){
   if(world.people.gu.person.absent)$('#hud').textContent=''
 }
 function renderFrame(dt){
-  updateTime(clock,scene.state,sceneClock(run))
+  updateTime(clock,classic?scene.state:null,sceneClock(run))
   if(orbit.pending||visit.pending)return
   const talking=panels.articulation(dt)
   props.speaker=visit.focus.subject

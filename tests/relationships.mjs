@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {usePlace} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
@@ -18,7 +19,7 @@ const cmd=k=>p.locator('[data-cmd="'+k+'"]:visible').last().click()
 const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate)
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1&stats=edit')
-  await p.locator('[data-cue=bell]').first().waitFor({timeout:90000})
+  await campaignReady(p)
   for(const device of ['tv','radio']){
     await usePlace(p,device)
     await show('#aside')
@@ -26,7 +27,7 @@ try{
     assert.ok((await state()).life.broadcasts.zhou.includes(device))
     await key('Escape')
   }
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await show('#verbs')
   await key('q');await act('refuse')
   await usePlace(p,'home')

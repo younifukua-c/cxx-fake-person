@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from '../tests/gate-input.mjs'
 // Only launch a newly built executable with its own hidden window, profile,
 // album and ephemeral test endpoint. No access to existing browser sessions.
 import assert from 'node:assert/strict'
@@ -125,7 +126,7 @@ if(process.env.PINEVEIL_CAMERA_PROBE){
 const read=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')))
 const ready=async p=>{
   await p.waitForSelector('#stage[data-world=estate]',{timeout:260000})
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   assert.equal(await p.evaluate(()=>document.querySelector('#stage').width>=1200),true)
 }
 let save
@@ -141,11 +142,12 @@ await play(async p=>{
   await p.screenshot({path:join(out,'manor.jpg'),quality:92})
   console.log('3D room and save',save.estate.seed)
   await p.click('[data-cam=open]')
+  assert.equal(await p.locator('#sounds [data-cue=bell],#sounds [data-sound=bell]').count(),0)
   await p.waitForFunction(()=>{
-    const bell=document.querySelector('[data-cue=bell] span')
-    if(!bell)return false
-    const r=bell.getBoundingClientRect()
-    return bell.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    const shutter=document.querySelector('#fieldCamera [data-cam=photo]')
+    if(!shutter)return false
+    const r=shutter.getBoundingClientRect()
+    return shutter.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
   })
   await p.click('[data-cam=photo]')
   await p.waitForSelector('[data-cam=photo]:enabled')
@@ -169,7 +171,7 @@ await play(async p=>{
   assert.deepEqual([status,type],[206,'video/webm'])
   console.log('Photo, game recording and byte ranges')
   if(!process.env.PINEVEIL_QUICK){
-    await p.locator('[data-cue=bell]').dblclick()
+    await walkToGate(p)
     await p.waitForSelector('#verbs:visible')
     await p.keyboard.press('e')
     await p.waitForSelector('body[data-orbit=true] #stage[data-sculpt]')

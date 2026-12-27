@@ -3,7 +3,7 @@ import {icon} from '../icons.js'
 import {btn,$} from './controls.js'
 import {toast} from './paper.js'
 import {msg} from '../languages.js'
-import {atGate,sites} from '../core/grounds.js'
+import {sites} from '../core/grounds.js'
 import {recoverAt} from '../core/exertion.js'
 import {washing} from '../core/washroom.js'
 import {bathing} from '../core/bath-care.js'
@@ -15,7 +15,7 @@ export const positionLabel=(el,frame,x,y)=>{
 }
 export const lifeButton=(key,text,shape)=>btn('life-'+key,icon(shape)+text)
 
-export function lifeStatus(s,hero,root,{save,editStats},panel,free,gatePending){
+export function lifeStatus(s,hero,root,{save,editStats},panel,free){
   const tools=$('#lifeTools'),l=s.life
   let previous=''
   const status=document.createElement('div')
@@ -47,7 +47,7 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free,gatePending){
       hero.wind>.5&&hero.fatigue>.01?'pant':''
     const overnight=s.minute>=1200
     const key=[document.documentElement.lang,available,hero.zone,free(),tired,hero.bed?.id,overnight,hero.serving,
-      hero.private,air,purpose,ahead,primary,occupied?.id,atGate(hero),gatePending(),l.answered].join()
+      hero.private,air,purpose,ahead,primary,occupied?.id].join()
     const finished=!active&&tools.querySelector('.washProgress')
     if(finished){toast(msg(finished.dataset.bath?'bath.done':'yard.done'));save()}
     if(key!==previous){

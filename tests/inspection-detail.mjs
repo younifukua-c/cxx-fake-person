@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 // Native inspection runs separately from the longer input suite. Watch
 // real uploads and backing buffers without forcing the game's resolution.
 import assert from 'node:assert/strict'
@@ -159,7 +160,7 @@ async function inspect(){
   console.log('paper uploaded and released',pages)
   await p.goto(base+'/?campaign=0&resolution=8k&new')
   await p.waitForSelector('body[data-view=room]')
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.waitForSelector('#verbs:visible')
   await p.keyboard.press('e')
   await live()

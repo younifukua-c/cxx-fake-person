@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {bedside,usePlace,waitWash,joinTable} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -15,10 +16,9 @@ const show=s=>p.locator(s+':visible').first().waitFor()
 const act=id=>p.locator('[data-do="'+id+'"]:visible').first().click()
 const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')))
 const key=k=>p.keyboard.press(k)
-const bell=p.locator('[data-cue=bell]')
 async function enter(){
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1&stats=edit')
-  await show('[data-cue=bell]')
+  await campaignReady(p)
 }
 async function visit(id,u=.39,v=.5){
   const stage=await p.locator('#stage').boundingBox()
@@ -112,9 +112,8 @@ async function routine(){
   await p.waitForTimeout(650)
   await snap('hall')
   await key('q')
-  await show('#aside')
+  assert.ok(await p.locator('#aside').isHidden())
   assert.equal(await p.locator('[data-do=refuse]').count(),0)
-  await key('Escape')
   await key('p')
   await p.locator('[data-actor=dad]').click()
   await p.locator('[data-field=age]').fill('67')
@@ -125,9 +124,7 @@ async function routine(){
   assert.equal((await read()).estate.people.dad.tuning.hearing,9)
   await snap('tune')
   await key('Escape')
-  await bell.click()
-  await act('life-answer')
-  await act('life-gate')
+  await walkToGate(p)
   await show('body[data-zone=yard]')
   await snap('yard')
   await show('#verbs')
@@ -188,7 +185,7 @@ async function routine(){
   await snap('distant')
   assert.equal(await p.locator('.murmur:visible:not(.invite)').first().innerText(),'•••')
   await enter()
-  await bell.dblclick()
+  await walkToGate(p,{run:true})
   await show('#verbs')
   await key('q')
   await act('refuse')

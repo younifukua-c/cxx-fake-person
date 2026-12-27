@@ -55,10 +55,16 @@ export function newEncounter(spec){
     history.push(answer)
     return answer
   }
-  function wait(dt,busy){
+  function wait(dt,busy,quiet=false){
     if(resident||state.admitted||state.over||!state.started)return
     state.seconds+=dt
     if(busy)return
+    // In the campaign the traveller can leave naturally, without generating
+    // scripted reminders, testimony or a line the player never heard.
+    if(quiet){
+      if(state.seconds>=240)state.over=true
+      return
+    }
     for(const [at,id] of [[240,'leave'],[96,'last'],[52,'rush'],[23,'wait']]){
       if(state.seconds>=at&&!asked.has(id))return say(id,true)
     }

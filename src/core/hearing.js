@@ -1,6 +1,7 @@
 import {audible,hearingThreshold} from './recollections.js'
 import {affinity} from './relationships.js'
-import {atGate,gate,sites,onEstate} from './grounds.js'
+import {sites,onEstate} from './grounds.js'
+import {roomTransmission} from './room-acoustics.js'
 import {hoodState} from './range-hood.js'
 import {kitchenStations} from './kitchen-layout.js'
 import {bathroom,primaryBathroom} from './wash-layout.js'
@@ -25,20 +26,22 @@ const sounds={
   steps:   {power:.31,period:1.13},
   run:     {power:.53,period:.85}
 }
-const transientTime={flush:5.35,meal:5,call:3.8}
+// The gate recording lasts four seconds. Only a fresh strike can start it.
+const transientTime={bell:4.25,flush:5.35,meal:5,call:3.8}
 
 // Keep transient activity out of memory, saves and random channels. A listener
 // can approach a continuing sound even if they missed its beginning.
-export function atEar(listener,point,type,pressure=.5){
+export function atEar(listener,point,type,pressure=.5,path){
   const profile=sounds[type]
   if(!profile)return
   const {x,y,zone}=point
-  const strength=audible(listener,{x,y,zone,type},.74+.52*pressure)
-  if(strength<hearingThreshold)return
+  const strength=audible(listener,{x,y,zone,type},.74+.52*pressure,path?.gain)
+  if(strength<=0||type!=='bell'&&strength<hearingThreshold)return
   const [ear]=onEstate(listener.zone,listener.x,listener.y)
   const [source]=onEstate(zone,x,y)
   return {x,y,zone,type,proximity:strength,level:profile.power*strength*(.4+1.2*pressure),period:profile.period,
-    pan:Math.max(-.9,Math.min(.9,(source-ear)/685)),muffled:(zone==='hall')!==(listener.zone==='hall')}
+    pan:Math.max(-.9,Math.min(.9,(source-ear)/685)),transmission:path?.gain,cutoff:path?.cutoff,
+    muffled:path?path.cutoff<10000:(zone==='hall')!==(listener.zone==='hall')}
 }
 
 // A familiar rhythm can be recognised further away. Fixtures in the house
@@ -64,7 +67,7 @@ function strike(p,power){
   const careful=p.serving==='table'||p.task==='carry'
   const force=(.09+.82*weight+Number(!!p.running)*.15)*(.62+.38*power)
   const pressure=Math.min(1,force*(careful?.82:1))
-  return {x:leg.x,y:leg.y,zone:p.zone,yaw:leg.yaw,foot,pressure,type:p.running?'run':'steps'}
+  return {x:leg.x,y:leg.y,floorY:leg.y,zone:p.zone,yaw:leg.yaw,foot,pressure,type:p.running?'run':'steps'}
 }
 
 export function listening(life){
@@ -82,9 +85,12 @@ export function listening(life){
     // nearby activity while washing, through a closed door.
     const ear=listener.private?{...listener,private:false}:listener
     function add(key,point,type,extra,source=point){
-      const signal=atEar(ear,point,type,extra?.pressure)
+      let path=life&&!extra?.own?roomTransmission(listener,point,life,people):undefined
+      // A private stall can be inside one mapped room. Its screen still
+      // muffles outside activity, but don't count a closed partition twice.
+      if(listener.private&&!extra?.own&&(!path||path.gain===1))path={gain:.5,cutoff:2550}
+      const signal=atEar(ear,point,type,extra?.pressure,path)
       if(!signal)return
-      if(listener.private&&!extra?.own){signal.muffled=true;signal.level*=.5}
       result.push({...signal,key,recognised:recognise(s,ear,source,signal),...extra})
     }
     for(const [p,step] of pending){
@@ -114,17 +120,18 @@ export function listening(life){
       const [x,y]=kitchenStations.hood.at
       add('hood',{x,y,zone:'hall'},'hood',{speed,pressure:speed===2?.84:.26})
     }
-    if(life.gate&&s.guest==='waiting'&&life.rang!=null&&!life.answered&&!atGate(listener)){
-      add('bell',{zone:'yard',x:gate[0],y:gate[1]},'bell')
-    }
     for(const cue of life.cues){
       if(seen.has(cue))continue
       seen.add(cue)
-      if(transientTime[cue.type]&&(!cue.heard||cue.heard.includes(listener.id)))events.set(cue,now+transientTime[cue.type])
+      if(cue.familyOnly)continue
+      if(transientTime[cue.type]&&(cue.type==='bell'||!cue.heard||cue.heard.includes(listener.id)))events.set(cue,now+transientTime[cue.type])
     }
     for(const [cue,until] of events){
       if(now>=until||!life.cues.includes(cue)){events.delete(cue);continue}
-      add(cue,cue,cue.type,{text:cue.text})
+      if(cue.type==='bell'){
+        if(!life.gate||s.guest!=='waiting'||life.answered){events.delete(cue);continue}
+        add(cue,cue,'bell',{age:Math.max(0,now+transientTime.bell-until)})
+      }else add(cue,cue,cue.type,{text:cue.text})
     }
     for(const [site,active] of [['shed',life.plan.using],['indoor',life.plan.indoor],['primary',life.plan.primary]]){
       if(!active||(!active.mode||active.mode==='toilet')&&s.minute<active.started+(active.until-active.started)*.76)continue
@@ -133,7 +140,7 @@ export function listening(life){
       const [x,y]=site==='shed'?sites.shed.at:water.origin,zone=site==='shed'?'yard':'hall'
       const own=active.id===listener.id
       // Water is heard at the basin. Never expose a private occupant or their task.
-      add(active,{x,y,zone},'tap',{own})
+      add(active,{x,y,zone,floorY:site==='shed'?undefined:y},'tap',{own})
     }
     return result
   }

@@ -55,7 +55,7 @@ test('place options are resolved from the current meal and tools on every visit'
   const services={water:{options:()=>[{id:'cup'}]},meal:()=>meal,
     gatePending:()=>waiting,work:{options:()=>[{id:'work'}]}}
   const ids=place=>placeOptions(place,{}, {},services).map(o=>o.id)
-  assert.deepEqual(ids('gate'),['gate','run'])
+  assert.deepEqual(ids('gate'),['gate','run','work'])
   assert.deepEqual(ids('map'),['use','cup'])
   waiting=false
   meal={dish:'soup'}

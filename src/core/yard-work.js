@@ -10,7 +10,7 @@ import {barnStops,bundleHeight} from './barn-space.js'
 import {depth} from './country-space.js'
 import {canFeed,hasHens} from './animal-needs.js'
 import {gateNeedsClosing} from './doorways.js'
-import {doorSide,latchStand} from './door-space.js'
+import {doorSide,latchStand,inDoorSweep} from './door-space.js'
 
 // Shared outbuildings. A job is paid for only at its physical completion.
 export const chores={
@@ -36,7 +36,6 @@ export function hayGripHeight(s,p,id){
   return bundleHeight(id==='straw'?count-1:count)
 }
 export function latchBlock(s,p){
-  if(s.guest==='waiting')return 'waiting'
   if(gateNeedsClosing(s.life))return 'closeGateFirst'
   if(p?.zone==='yard'&&doorSide(p,'gate')>0)return 'latchInside'
   // Older saves recorded the check but had no separate physical bolt.
@@ -94,6 +93,7 @@ export function obstacle(s,p,id){
 }
 export function finishChore(s,w,p,id,day,strike){
   if(day!==s.day||obstacle(s,p,id))return false
+  if(id==='latch'&&w.all.some(other=>other!==p&&inDoorSweep(other,'gate',true)))return false
   const last=today(s)[id]
   if(id==='spear'&&(last?.quiet>0||strike?.caught!==true||!canSpear(strike.tool)||
     (strike.tool?.source==='sapling'&&!whittledTool(s.life,p))||

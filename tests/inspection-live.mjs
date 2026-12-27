@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -42,7 +43,7 @@ const go=q=>page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?'+q)
 const samples=[]
 async function fromHall(){
   await go('campaign=0&new=1')
-  await page.waitForSelector('[data-cue=bell]')
+  await campaignReady(page)
   const at=await survey(page,'hall',[765,232])
   await page.keyboard.down('Shift')
   await page.mouse.move(...at,{steps:4})
@@ -123,7 +124,7 @@ async function kitchen(){
 }
 async function manor(){
   await go('campaign=0&new=1')
-  await page.locator('[data-cue=bell]').dblclick()
+  await walkToGate(page)
   await page.waitForSelector('#verbs:visible')
   await page.waitForTimeout(950)
   await shot('arrival')

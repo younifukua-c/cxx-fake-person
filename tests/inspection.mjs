@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {storyRisk} from './story-risk.mjs'
 import {deniedKit,openPack,presentedPhone,selectResident,turnOver} from './inspection-actions.mjs'
@@ -128,7 +129,7 @@ try{
   await visible('body[data-view=title]')
   await p.locator('[data-cmd=new]:visible').first().click()
   await room()
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await visible('#verbs:visible')
   await key('e');await live()
   await shot('ranger')

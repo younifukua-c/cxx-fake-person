@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {enterBarn,useFarm,usePlace,openPlace,waitWash} from './place-input.mjs'
 import {kernels} from '../src/core/livestock.js'
 import {monitorRoom} from './room-audio.mjs'
@@ -21,7 +22,7 @@ const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto
 await p.addInitScript(monitorRoom,false)
 try{
   await p.goto(url+'/?campaign=0&new=1')
-  await see('[data-cue=bell]')
+  await campaignReady(p)
   await p.locator('[data-speed="4"]').click()
   await usePlace(p,'indoor')
   await see('.washProgress')
@@ -99,7 +100,7 @@ try{
   assert.equal(after.food,initial.food+2)
   assert.equal(after.water,initial.water-1)
   assert.equal(after.wood,initial.wood+1)
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await see('#verbs')
   await p.keyboard.press('q')
   await see('[data-do=refuse]')

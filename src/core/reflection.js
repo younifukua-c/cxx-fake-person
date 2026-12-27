@@ -73,7 +73,6 @@ function lesson(s,p,book){
   if(p.feedCarry==='hay')tips.push('这捆干草得放进牛槽。腾出手来，才能去拿碎谷。')
   if(p.feedCarry==='grain')tips.push('把碎谷撒在鸡鸭跟前，等它们啄一会儿再去捡蛋。')
   if(p.cupId)tips.push('杯子带在身上，喝完水还能拿到厨房水槽边再接。')
-  if(s.guest==='waiting')tips.push('先走到院门边，问问来客的来意，再决定留不留人。')
   if(p.zone==='yard')tips.push('谷仓里找找谷袋和草堆。鸡鸭吃碎谷，牛吃干草。')
   else tips.push('去卫生间照照镜子，再听听熟人眼里的我是什么样。')
   tips.push('累了坐下歇歇脚，犯困了才需要回床上补一觉。',

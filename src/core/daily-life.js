@@ -24,7 +24,8 @@ import {bedtime,endBedNight} from './bedroom-life.js'
 import {kitchenLayout} from './kitchen-layout.js'
 export {hurry} from './exertion.js'
 import {affinity,smallTalk,stepTalk,endTalk,inviteNeighbor} from './small-talk.js'
-import {door,gate,visitor,moveZone,enterZone,atGate,samePlace} from './grounds.js'
+import {door,visitor,moveZone,enterZone,atGate,samePlace} from './grounds.js'
+import {bellPost} from './property-line.js'
 import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
 import {washroom,personalCare,queued,washing} from './washroom.js'
 import {initNeeds,advanceNeeds,digest} from './body-needs.js'
@@ -100,9 +101,9 @@ export function newMorning(s,world){
 }
 export function ring(s,world){
   const life=s.life
-  if(!life.gate||s.guest!=='waiting')return
+  if(!life.gate||s.guest!=='waiting'||life.rang!=null)return
   life.rang=s.minute
-  sound(s,world,'bell',areaPoint(gate),'铁门外有人摇铃')
+  sound(s,world,'bell',areaPoint(bellPost),'铁门外有人摇铃')
   const home=residents(s,world)
   const guard=home.filter(p=>p!==world.player.person&&p.nature.family>=65&&p.nature.caution>=60)
     .sort((a,b)=>(b.nature.alert+b.nature.family)-(a.nature.alert+a.nature.family))[0]
@@ -138,7 +139,8 @@ function noticeFamily(s,w,p,spouse){
   const text=p.nature.talk<40?'你别动，我去看。':'你留在屋里，先别开门。我去看看是谁。'
   if(!quickExchange(s,p,spouse,text))return false
   s.life.warned=true
-  sound(s,w,'call',p,text,p.id)
+  // Keep the conversation in family memory, without a second arrival alert.
+  sound(s,w,'call',p,text,p.id).familyOnly=true
   return true
 }
 function checkBell(s,w){

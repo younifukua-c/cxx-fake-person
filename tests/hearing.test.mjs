@@ -26,8 +26,10 @@ test('mother at the cutting board hears the gate, even facing away from it',()=>
   assert.ok(s.life.memories.mom.some(e=>e.kind==='heard'&&e.text.includes('摇铃')&&!e.about))
   me.heading=me.gaze=1.45
   assert.equal(perception(me,mom,true),0)
+  ring(s,w)
+  assert.equal(s.life.cues.filter(e=>e.type==='bell').length,1)
   const snapshot=JSON.stringify(s.life)
-  for(let i=0;i<100;i++){
+  for(let i=0;i<16;i++){
     const signals=collect(i*.25)
     const bell=signals.find(e=>e.type==='bell'),kitchen=signals.find(e=>e.type==='cut')
     assert.ok(bell.level>kitchen.level&&bell.period<kitchen.period)
@@ -35,12 +37,10 @@ test('mother at the cutting board hears the gate, even facing away from it',()=>
     assert.equal(kitchen.text,undefined)
   }
   assert.equal(JSON.stringify(s.life),snapshot)
-  const hasBell=()=>collect(26).some(e=>e.type==='bell')
-  s.life.answered=true
-  assert.ok(!hasBell())
-  s.life.answered=false
+  assert.equal(listening(s.life).collect(s,me,w.all,0).some(e=>e.type==='bell'),false)
+  for(const time of [4.5,11,22,90])assert.equal(collect(time).some(e=>e.type==='bell'),false)
   Object.assign(me,{zone:'yard',x:gate[0],y:gate[1]})
-  assert.ok(!hasBell())
+  assert.equal(collect(100).some(e=>e.type==='bell'),false)
 })
 test('audibility, direction, dampening and urgency use the listener, not the camera',()=>{
   const ear={x:1300,y:838,zone:'hall',nature:{hearing:50}}

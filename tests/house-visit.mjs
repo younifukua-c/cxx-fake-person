@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 // Use a new browser context and the public campaign. Never load a user's save.
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -155,7 +156,7 @@ async function washVisit(){
 }
 try{
   await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await page.locator('[data-cue=bell]').first().waitFor()
+  await campaignReady(page)
   await page.locator('#speed [data-speed="4"]').click()
   console.log('ready')
   const only=process.env.HOUSE_TEST

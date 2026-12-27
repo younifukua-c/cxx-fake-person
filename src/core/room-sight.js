@@ -10,13 +10,15 @@ import {perception} from './senses.js'
 
 // All intersections use the uncompressed floor plane, including the stove
 // and reception aisles where the logical walk map is compressed.
-const fixed=[
-  [mainPassage.x,mainPassage.y,...hearth.wall.slice(2)],
-  [504,150,512,472],[947,92,1014,220],
-  [1170,366,1420,328],[1420,328,1555,389],
-  [852,544,1171,484]
-].map(line=>passage('',...line,0,0))
-const doors=[mainPassage,sparePassage,bathroomPassage,primaryPassage]
+const wall=(...ends)=>passage('',...ends,0,0)
+export const roomWalls={
+  hearth:wall(mainPassage.x,mainPassage.y,...hearth.wall.slice(2)),
+  pantry:wall(504,150,512,472),scullery:wall(947,92,1014,220),
+  washroom:wall(1170,366,1420,328),wetEnd:wall(1420,328,1555,389),
+  reception:wall(852,544,1171,484)
+}
+const fixed=Object.values(roomWalls)
+export const interiorDoors=[mainPassage,sparePassage,bathroomPassage,primaryPassage]
 export function passageStatus(wall,p,occupied=bathInUse(p,wall)){
   if(p.absent||p.private||p.zone&&p.zone!=='hall')return 0
   const [u,v]=wall.local(p.x,feet(p))
@@ -33,7 +35,7 @@ export function passageStatus(wall,p,occupied=bathInUse(p,wall)){
   return wall.local(x,feet({x,y,zone:'hall'}))[1]*v<=0?1:0
 }
 
-function hit(a,b,wall){
+export function wallHit(a,b,wall){
   const [u,v]=wall.local(...a),[s,t]=wall.local(...b)
   if(v*t>=0)return
   const x=u+(s-u)*v/(v-t)
@@ -41,9 +43,9 @@ function hit(a,b,wall){
 }
 
 export function throughWall(a,b,open){
-  for(const wall of fixed)if(hit(a,b,wall)!=null)return true
-  for(const wall of doors){
-    const x=hit(a,b,wall)
+  for(const wall of fixed)if(wallHit(a,b,wall)!=null)return true
+  for(const wall of interiorDoors){
+    const x=wallHit(a,b,wall)
     if(x!=null&&(Math.abs(x)>wall.width/2||open&&!open.has(wall)))return true
   }
   return false
@@ -64,7 +66,7 @@ function screened(viewer,p,open,life){
 }
 
 export function seeHousehold(observer,people,life,dark){
-  const open=new Set(doors.filter(w=>people.some(p=>passageStatus(w,p,bathInUse(p,w,life.plan)))))
+  const open=new Set(interiorDoors.filter(w=>people.some(p=>passageStatus(w,p,bathInUse(p,w,life.plan)))))
   const [u,v]=onEstate(observer.zone,observer.x,observer.y)
   for(const p of people){
     if(p.absent||p.private&&!p.bed||screened(observer,p,open,life)){p.visibility=0;continue}

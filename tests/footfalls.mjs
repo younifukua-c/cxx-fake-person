@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -41,7 +42,7 @@ const url='http://127.0.0.1:'+(process.env.PORT||2050)
 const snap=n=>p.screenshot({path:out+'/tread-'+n+'.jpg',quality:97})
 try{
   await p.goto(url+'/?campaign=0&new=1&stats=edit')
-  await p.locator('[data-cue=bell]').waitFor()
+  await campaignReady(p)
   await p.keyboard.down('Shift')
   await p.mouse.move(273,230)
   await p.keyboard.up('Shift')
@@ -51,14 +52,19 @@ try{
     if(!node||node.getBoundingClientRect().top<80)return
     return node.getAttribute('aria-hidden')==='true'&&!node.textContent.trim()&&getComputedStyle(node).pointerEvents==='none'
   },selector)
-  await sample('.landed:first-child')
-  await snap('left')
-  await sample('.landed:last-child')
-  await snap('right')
-  await p.waitForFunction(()=>window.impacts.length>=6&&window.score?.value<.88)
-  await p.waitForFunction(()=>[...document.querySelectorAll('.footfall')].some(el=>
-    parseFloat(el.style.opacity)>.78&&el.getBoundingClientRect().x>450))
-  await snap('near')
+  // A loud landing can be one of the first six impacts. Sample the same
+  // walk concurrently, even when recording a frame is slow.
+  await Promise.all([
+    sample('.landed:first-child').then(()=>snap('left')),
+    sample('.landed:last-child').then(()=>snap('right')),
+    p.waitForFunction(()=>window.impacts.length>=6&&window.score?.value<.88),
+    p.waitForFunction(()=>{
+      for(const el of document.querySelectorAll('.footfall')){
+        if(el.getBoundingClientRect().x>450)window.peak=Math.max(window.peak||0,Number(el.style.opacity))
+      }
+      return window.peak>.78
+    }).then(()=>snap('near'))
+  ])
   if(record)await p.waitForTimeout(13600)
   await p.keyboard.press('p')
   await p.locator('[data-actor=dad]').click()
@@ -84,7 +90,7 @@ try{
   console.log('PASS alternating contacts, quiet floor, score recovery, per-person weight and reset',hits.length,Math.min(...levels),Math.max(...levels))
 }catch(e){
   await snap('error')
-  console.error(errors,await p.evaluate(()=>[window.impacts?.slice(-3),window.score?.value]))
+  console.error(errors,await p.evaluate(()=>[window.impacts?.slice(-3),window.score?.value,window.peak]))
   throw e
 }finally{
   try{

@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -29,7 +30,7 @@ try{
       document.body.innerText.slice(0,200),performance.getEntriesByType('resource').slice(-3).map(r=>r.name)]))
     throw e
   })
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const read=()=>p.evaluate(()=>window.readWalk())
   const shot=name=>p.screenshot({path:out+'/walk-'+name+'.jpg',quality:93})
   const click=async(x,y,count=1)=>{

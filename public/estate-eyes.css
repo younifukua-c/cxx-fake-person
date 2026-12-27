@@ -22,4 +22,4 @@ body[data-eyes] #stage { cursor:default }
 .lookSpeed input {flex:1;min-width:5cqw;width:8cqw;accent-color:#e2bd80;cursor:pointer}
 .lookSpeed input:focus-visible {outline:1px solid #e2bd80;outline-offset:.28cqw}
 .lookSpeed output {min-width:3.5em;text-align:right;font:1.13cqw var(--ui);font-variant-numeric:tabular-nums;color:#efd2a0}
-body[data-eyes] #sounds :is(.soundMark:not([data-cue=bell]),.footfall) { display:none }
+body[data-eyes] #sounds { display:none }

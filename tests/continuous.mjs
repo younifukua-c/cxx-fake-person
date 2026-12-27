@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {usePlace,openPlace,choose,waitWash,enterBarn} from './place-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -15,7 +16,7 @@ p.on('response',r=>{if(r.status()>=400)faults.push(r.url())})
 p.setDefaultTimeout(Number(process.env.PINEVEIL_TEST_TIMEOUT||18000))
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.mouse.move(600,520)
 
   await p.waitForTimeout(450)
@@ -38,7 +39,7 @@ try{
   await p.mouse.move(406,321)
   await p.mouse.wheel(0,-250)
   await p.waitForTimeout(340)
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p,{run:true})
   await p.waitForSelector('body[data-zone=yard]')
   await snap('walking')
   await p.waitForSelector('#verbs')

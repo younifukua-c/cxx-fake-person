@@ -43,7 +43,6 @@ export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,
       if(!life.free()&&!['escape','pause','speed','reset-camera','close'].includes(id))return
       if(life.addressed()&&(['decide','admit','refuse','sign'].includes(id)||subject==='gu'&&
           (['talk','watch','observe','notes','actions'].includes(id)||id.startsWith('ask-')))){
-        toast(msg('place.registration'))
         return
       }
     }

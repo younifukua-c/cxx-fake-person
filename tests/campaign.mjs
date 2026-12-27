@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 import {playURL,outputFor} from './play-session.mjs'
 import {bedside,usePlace} from './place-input.mjs'
 import {groundPixel,survey} from './ground-input.mjs'
@@ -118,7 +119,7 @@ async function week(){
   await click('settings');await click('sound');await click('back')
   await click('new');await click('enter');await mode('room')
   assert.equal((await state()).seed,1)
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.locator('#verbs:visible').waitFor()
   await key('q');await p.locator('[data-do=refuse]').click()
   await usePlace(p,'drawer');await p.locator('[data-do=clock]').click();await close()
@@ -189,7 +190,7 @@ try{
   assert.equal((await state()).minute,540)
   assert.equal(await p.locator('#folio:visible,#dock [data-cmd="page jobs"],#dock [data-cmd="page night"]').count(),0)
   assert.equal(await p.locator('#time').isVisible(),false)
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.locator('#verbs:visible').waitFor()
   await key('t');await p.locator('#choices:visible').waitFor();await snap('chat');await close()
   await act('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await close();await act('decide');await act('admit')
@@ -251,7 +252,7 @@ try{
   await key('b');await click('tab cast')
   assert.match(await p.locator('#album').innerText(),/顾卫东/)
   await close()
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.locator('#verbs:visible').waitFor()
   await key('q');await act('refuse');await bedside(p);await click('sleep');await sheet('morning')
   const restarted=await state()

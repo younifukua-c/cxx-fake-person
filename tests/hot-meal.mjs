@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -26,7 +27,7 @@ const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto
 p.setDefaultTimeout(25000)
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
-  await p.locator('[data-cue=bell]').first().waitFor({timeout:90000})
+  await campaignReady(p)
   await act('life-heat')
   await act('life-season-winter')
   const cold=await p.locator('.weatherLine').innerText()
@@ -36,7 +37,7 @@ try{
   assert.equal((await state()).life.season,'winter')
   await snap('idle')
   await key('Escape')
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p,{run:true})
   await show('#verbs')
   await key('q');await act('refuse')
   await usePlace(p,'home')

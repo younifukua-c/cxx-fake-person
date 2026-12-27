@@ -69,7 +69,8 @@ export function visitOverlay(world,run,room,props,orbit,focus,panels){
     const {selectedFromFloor,showVerbs}=focus
     const scene=world.people.gu.person.memory
     const selected=selectedFromFloor&&!person().absent&&!person().private&&samePlace(actor.person,person())&&!(person().visibility<.42)
-    $('#verbs').hidden=!!life?.menu.showing()||!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||panels.occupied||scene.state.over&&!focus.left
+    const unavailable=focus.subject==='gu'&&focus.left
+    $('#verbs').hidden=unavailable||!!life?.menu.showing()||!!props.pass||!showVerbs||actor.person.walking||!selected&&!near()||panels.occupied||scene.state.over&&!focus.left
     selectedCard($('#verbs'))
   }
   function position(frame){

@@ -7,7 +7,6 @@ import {heatPanel} from './heat-panel.js'
 import {msg} from '../languages.js'
 import {atGate,gate,door,sites,enterZone} from '../core/grounds.js'
 import {hurry,requestWash,deodorize,tableSeat,takeMeal} from '../core/daily-life.js'
-import {remember} from '../core/recollections.js'
 import {endTalk} from '../core/small-talk.js'
 import {seats} from '../core/furniture.js'
 import {queued,leaveQueue} from '../core/washroom.js'
@@ -19,7 +18,7 @@ import {waterUI} from './drinking.js'
 import {handsBusy} from '../core/drinking.js'
 import {canGarden,gardenState} from '../core/garden.js'
 import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/interaction-range.js'
-import {lifeButton,lifeStatus} from './life-status.js'
+import {lifeStatus} from './life-status.js'
 import {residentChat} from './resident-chat.js'
 import {placeOptions} from './place-options.js'
 import {bedroomMenu} from './bedroom.js'
@@ -41,8 +40,7 @@ export function lifeUI(s,w,hooks){
   const gatePending=()=>l.gate&&s.guest==='waiting'
   const addressed=()=>gatePending()&&!atGate(hero)
   const free=()=>!hero.bed&&!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)
-  let delay
-  const status=lifeStatus(s,hero,root,hooks,panel,free,gatePending)
+  const status=lifeStatus(s,hero,root,hooks,panel,free)
   const chat=residentChat(s,w,root,hooks)
   const water=waterUI(s,w,hooks,reach,move)
   const bedroom=bedroomMenu(s,w,hooks,move)
@@ -103,19 +101,9 @@ export function lifeUI(s,w,hooks){
     })
     if(run)sprint()
   }
-  function respond(){
-    if(!addressed()||!free()||l.answered||!sounds.querySelector('[data-cue=bell]'))return
-    hooks.note(msg('yard.bell'),msg('place.ask'),
-      lifeButton('answer',msg('place.answer'),'talk')+lifeButton('gate',msg('place.approach'),'walk')+
-      lifeButton('run',msg('place.sprint'),'bolt'))
-  }
   sounds.addEventListener('click',e=>{
     const event=e.target.closest('[data-cue]')?.dataset.cue
-    if(event==='bell'){
-      clearTimeout(delay)
-      if(e.detail>1)approachGate(true)
-      else delay=setTimeout(respond,290)
-    }else if(event==='meal')joinMeal()
+    if(event==='meal')joinMeal()
     else if(event==='flush'&&l.plan.queue[0]===hero.id)deodorize(s,hero.id)
   })
   function joinMeal(){
@@ -180,7 +168,7 @@ export function lifeUI(s,w,hooks){
       reach(id,()=>work.equip(tool==='sapling'?whittledTool(l,hero):tool))
       return
     }
-    if(id==='gate'&&gatePending()&&(atGate(hero)||!menu.shown(id))){approachGate();return}
+    if(id==='gate'&&gatePending()&&!menu.shown(id)){approachGate();return}
     if(!menu.shown(id))id=browsingPoint(id,l.plan)
     const marked=menu.shown(id)
     const toggle=menu.selected(id)
@@ -228,8 +216,8 @@ export function lifeUI(s,w,hooks){
       command(key==='wash'?id==='indoor'?'wash':'wash-yard':id)
       return
     }
-    if(id==='gate'&&gatePending()){command(key);return}
     if(id==='gate'&&key==='work-latch')return move(latchStand.at,()=>command(key))
+    if(id==='gate'){command(key);return}
     if(Object.hasOwn(roomPoints,id)&&(key==='use'||key==='directory')){
       hooks.useItem(id,key)
       return
@@ -281,12 +269,6 @@ export function lifeUI(s,w,hooks){
     }
     if(key.startsWith('town-')){town.handle(key.slice(5));return}
     if(key.startsWith('work-')){work.start(key.slice(5));return}
-    if(key==='answer'&&addressed()&&!l.answered&&sounds.querySelector('[data-cue=bell]')){
-      l.answered=true
-      hooks.note(msg('yard.iron'),msg('place.replied'),lifeButton('gate',msg('place.approach'),'walk'))
-      remember(s,hero.id,null,'我应了铁门外的铃声。','self')
-      return
-    }
     if(key==='eat'){joinMeal();return}
     if(key==='run'){approachGate(true);return}
     if(key==='barn'||key==='pen')return farm.crossing(key)
@@ -307,7 +289,7 @@ export function lifeUI(s,w,hooks){
     status(frame)
     menu.setMeal(!!meal())
     const occupiedMarks=menu.update(frame,free()&&!work.valid(),hideStore,blocked||!sheet.hidden||!$('#heatPanel').hidden,
-      atGate(hero)&&gatePending()||visitor.arriving==='gate',hooks.hiddenPlaces?.(hero))
+      visitor.arriving==='gate',hooks.hiddenPlaces?.(hero))
     water.update(frame,blocked||!free()||menu.showing()||!sheet.hidden||!$('#heatPanel').hidden,occupiedMarks)
     farm.update(frame,free()&&!hero.active&&!hero.holding&&!blocked&&!menu.showing()&&sheet.hidden&&
       $('#heatPanel').hidden&&!work.valid(),occupiedMarks)
@@ -315,6 +297,6 @@ export function lifeUI(s,w,hooks){
     panel.update(frame,t)
     return occupiedMarks
   }
-  return {update,command,menu,work,farm,water,inspect,panel,free,cross,sprint,gatePending,addressed,joinMeal,respond,
+  return {update,command,menu,work,farm,water,inspect,panel,free,cross,sprint,gatePending,addressed,joinMeal,
     note:hooks.note,stowCamera:hooks.stowCamera,reply:chat.reply,gardening:()=>gardening}
 }

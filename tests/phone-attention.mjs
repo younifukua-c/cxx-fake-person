@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {bedside} from './place-input.mjs'
 import assert from 'node:assert/strict'
@@ -190,7 +191,7 @@ try{
   await p.locator('[data-cmd=new]').click()
   await visible('body[data-view=room]')
   assert.ok(Object.values((await save()).people).every(p=>p.traits.length===0))
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await visible('#verbs:visible')
   await key('e')
   await visible('body[data-orbit=true][data-view=close]')

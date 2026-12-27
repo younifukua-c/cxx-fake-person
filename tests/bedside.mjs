@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
@@ -18,8 +19,7 @@ const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto'
 const shot=name=>p.screenshot({path:out+'/'+name+'.jpg',quality:95})
 try{
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=1&new=1')
-  await p.waitForSelector('body[data-view=room] #opening[hidden]',{state:'attached',timeout:75000})
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   assert.equal((await save()).guest,'waiting')
   assert.equal(await p.locator('#folio').isVisible(),false)
   for(let day=1;day<=3;day++){

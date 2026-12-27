@@ -35,7 +35,7 @@ function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
       return actions
     }
     case 'gate':
-      if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint')]
+      if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint'),...work.options(id)]
       return work.options(id)
     case 'garden':return [action('tend','sprout','place.garden')]
     case 'fishing':return [action('rack','fish','place.rack')]

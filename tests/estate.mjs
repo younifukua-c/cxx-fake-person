@@ -1,3 +1,4 @@
+import {campaignReady,walkToGate} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -18,7 +19,7 @@ try{
   if(inventory)await instrumentMaterials(p)
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('canvas[data-world=estate]')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.waitForTimeout(1250)
   await shot('daily')
   await p.keyboard.press('Home')
@@ -42,7 +43,7 @@ try{
   await check('porch',920,447,565)
   await check('garden',748,711,626)
   await p.keyboard.press('r')
-  await p.locator('[data-cue=bell]').dblclick()
+  await walkToGate(p)
   await p.waitForSelector('body[data-zone=yard]',{timeout:36000})
   await p.waitForSelector('#verbs:visible')
   await check('gate',1420,644,530)

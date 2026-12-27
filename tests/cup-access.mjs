@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
@@ -40,7 +41,7 @@ const drink=async before=>{
 }
 try{
   await p.goto(url)
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const before=await state()
   const all=await p.locator('#places .placeMark').evaluateAll(els=>els.map(el=>
     [el.dataset.item||el.dataset.site,el.getAttribute('aria-label'),el.querySelector('path')?.getAttribute('d')]))
@@ -76,7 +77,7 @@ try{
   assert.equal((await state()).stock.water,before.stock.water-2)
   await p.setViewportSize({width:800,height:450})
   await p.goto(url+'&lang=en-US')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const small=await state()
   await p.mouse.click(...await survey(p,'hall',[659,417]))
   await p.waitForTimeout(200)
@@ -94,7 +95,7 @@ try{
   assert.equal((await state()).stock.water,small.stock.water-1)
   await p.setViewportSize({width:1440,height:810})
   await p.goto(url)
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const final=await state()
   await focusShelf()
   await rack.click()
@@ -139,7 +140,7 @@ try{
   await choose(p,'seat')
   await p.waitForSelector('#stage[data-seat=""]')
   await p.goto(url)
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   const kitchen=await state()
   await p.keyboard.press('i')
   await p.waitForSelector('#folio[data-page=warehouse]:visible')

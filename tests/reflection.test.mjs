@@ -103,7 +103,7 @@ test('线索优先时仍记下真实体验，调低智商后能继续使用教�
   assert.match(ponder(),/呼救声/)
   assert.equal(s.people[p.id].selfKnowledge.iq.experienced,s.day)
   assert.ok(setPersonControl(s,p,'iq',85))
-  assert.match(ponder(),/院门/)
+  assert.match(ponder(),/照照镜子/)
   assert.ok(setPersonControl(s,p,'iq',121))
   assert.match(ponder(),/枪声/)
 })

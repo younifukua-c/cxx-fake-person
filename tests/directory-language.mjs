@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -13,7 +14,8 @@ try{
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   const snap=id=>p.screenshot({path:out+'/'+id+'.jpg',quality:96})
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1&lang=en-US')
-  await p.locator('html[lang=en-US] [data-cue=bell]').waitFor({timeout:90000})
+  await campaignReady(p)
+  assert.equal(await p.locator('html').getAttribute('lang'),'en-US')
   await usePlace(p,'phone','directory')
   const input=p.locator('#phoneSearch'),entries=p.locator('.phoneList nav button')
   await input.waitFor()

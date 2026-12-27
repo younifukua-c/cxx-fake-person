@@ -1,3 +1,4 @@
+import {walkToGate} from './gate-input.mjs'
 import {bedside,usePlace} from './place-input.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -28,7 +29,7 @@ async function hear(pattern,name){
 }
 try{
   await page.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=2&new=1')
-  await page.locator('[data-cue=bell]').first().dblclick({timeout:90000})
+  await walkToGate(page,{run:true})
   await see('#verbs')
   await click('[data-do=sign]')
   await see('body[data-gesture=write]')

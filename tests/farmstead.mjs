@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 // Isolated campaign, same orthographic positions before and after the move.
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
@@ -213,7 +214,7 @@ try{
     await p.waitForSelector('canvas[data-world=estate],.entryStatus [role=alert]')
     if(report.errors.length)console.log(await p.evaluate(()=>Array.from(document.querySelectorAll('path[d="undefined"]'),o=>o.parentElement.parentElement.outerHTML.slice(0,340))))
     assert.deepEqual(report.errors,[])
-    if(!eyes)await p.waitForSelector('[data-cue=bell]')
+    if(!eyes)await campaignReady(p)
     await p.waitForLoadState('networkidle')
   }
   async function shot(name,x,y,k){

@@ -111,7 +111,8 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
   }
   function wait(seconds){
     const guest=world.people.gu.person
-    const data=!guest.absent&&scene.wait(seconds,focus.gesture==='write'||panels.justSpoke)
+    const engaged=run&&focus.subject==='gu'&&(focus.view!=='room'||panels.occupied||focus.gesture)
+    const data=!guest.absent&&scene.wait(seconds,engaged||panels.justSpoke,!!run)
     if(!data)return
     if(focus.subject==='gu')return showLine(data)
     if(data.topic==='leave')panels.departing()

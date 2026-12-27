@@ -129,7 +129,7 @@ test('已查门闩记录留存，铁门开启后必须手动合严才能再次�
   const [x,y]=doorHandle(p,'gate')
   assert.ok(Math.hypot(x-p.x,(y-p.y)/depth)<68)
   assert.ok(Math.abs(Math.atan2((y-p.y)/depth,x-p.x)-station.face)<1e-6)
-  assert.equal(obstacle(s,p,'latch'),'waiting')
+  assert.equal(obstacle(s,p,'latch'),'')
   assert.ok(decision(s,'refuse'))
   assert.equal(latchBlock(s,{zone:'yard',x:1650,y:763}),'latchInside')
   assert.ok(latch())

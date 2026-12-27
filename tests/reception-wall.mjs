@@ -1,3 +1,4 @@
+import {campaignReady} from './gate-input.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -23,7 +24,7 @@ try{
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
   await p.waitForSelector('canvas[data-world=estate]')
-  await p.waitForSelector('[data-cue=bell]')
+  await campaignReady(p)
   await p.mouse.move(18,345)
   async function capture([name,x,y,k]){
     const lens=await p.evaluate(([x,y,k])=>{

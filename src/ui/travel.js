@@ -10,7 +10,7 @@ export function expedition(s,plan,playerId){
   const tasks=Object.entries(pursuits).map(([k,p])=>pick('focus '+k,m('task.'+k,p.name)+(k===area?.best?' ✦':''),p.icon,task===k?'chosen':'')).join('')
   const team=members(s).map(k=>pick('join '+k,who(s,k)+(k===playerId?' · '+Math.round(s.people[k].energy):''),
     crew.includes(k)?'check':'',crew.includes(k)?'chosen':'',s.people[k].job==='isolate'?m('isolated','已留置'):'')).join('')
-  const issue=!area?t('pickArea'):!focus?t('pickTask'):s.guest==='waiting'?t('gateFirst'):reason(tripIssue(s,region,task,crew,mode))
+  const issue=!area?t('pickArea'):!focus?t('pickTask'):reason(tripIssue(s,region,task,crew,mode))
   const cost=focus?focus.hours+m('cost',' 小时　精力 −')+focus.effort+(task==='hunt'?m('ammoCost','　子弹 −1'):''):''
   return '<div class="chart"><div class="terrain">'+points+'<span>'+m('manor','雾松庄园')+'</span></div><div class="routePanel">'+
     (area?title(m('heading.fieldMap')+'　 /　 0'+(1+Object.keys(places).indexOf(region)),m('place.'+region,area.name),m('area.'+region,area.desc)):title(m('heading.fieldMap'),t('planTrip'),''))+

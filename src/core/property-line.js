@@ -4,6 +4,7 @@ export const ironEntry={x:1354,y:640,yaw:.82,post:159,pitch:117,left:9,right:3}
 export const enclosure={plinth:102,bar:305,point:330,pier:346,gateMin:289,gateCrown:335}
 const {x,y,yaw,left,right,pitch}=ironEntry
 const end=d=>[x+d*Math.cos(yaw),y-depth*d*Math.sin(yaw)]
+export const bellPost=end(ironEntry.post)
 // Both ends join masonry at the front. The west run encloses the orchard.
 export const perimeter=[end(-190-left*pitch),[555,2010],[-1960,2070],[-2290,990],[-2100,-1380],
   [1270,-1505],[3360,-1750],[5040,-1480],[5190,-96],[4930,520],
