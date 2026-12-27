@@ -293,3 +293,18 @@ test('主卫和卧室移门保留开合，视线剖切关闭，前门通向院�
     assert.ok(upper.visible)
   }
 })
+
+test('沙发落点看向南窗，护墙板前没有露出的旧支墩，窗台没有悬空灯罩',t=>{
+  const {scene,get}=fixture(t),front=get('FarmhouseFront')
+  const dir=new T.Vector3(0,0,1).transformDirection(front.matrixWorld)
+  const inward=(root,x,y)=>{
+    const a=front.localToWorld(new T.Vector3(x,y,-60))
+    const hits=ray(root,a.x,y,a.z*depth,dir,110)
+    return hits[0]?.distance-60
+  }
+  const {x,width,low}=homeWindows.loungeWindow
+  const cap=[425,625,813].map(u=>inward(scene,(u-150)/Math.cos(front.rotation.y),33))
+  const shade=inward(front,x-width/4,low+26)
+  assert.ok(cap.every(z=>z>=-16&&z<20),'护墙板内缘 '+cap)
+  assert.ok(!Number.isFinite(shade)||shade>=-3,'双扇窗内缘 '+shade)
+})

@@ -12,7 +12,7 @@ export const {low:sill,high:lintel}=homeWindows.loungeWindow
 
 export function casement(a,p,board,window,rng){
   const {x,width,count}=window
-  const {beam,rod,piece,glow}=a
+  const {beam,rod,glow}=a
   const h=lintel-sill,mid=(sill+lintel)/2
   for(const s of sides){
     const edge=x+s*width/2
@@ -35,7 +35,6 @@ export function casement(a,p,board,window,rng){
       for(const k of [5,14])rod(p,'iron',brass,[pin+s*k,y,28],[pin+s*k,y,29],1.5)
     }
   }
-  const bay=width/count
   if(count===2)board(ivory,x,mid,12,8,h,22)
   const lower=doubleHung(a,p,window)
   const inside=group(p,x,0,0)
@@ -43,12 +42,6 @@ export function casement(a,p,board,window,rng){
   const curtain=hangCurtains(a,inside,0,lintel+13,width,sill)
   const section=sillSection(a,p,window)
   fitWindow(a,p,window,lower,curtain,null,section)
-  if(count===2){
-    const left=x-bay/2
-    rod(p,'iron',brass,[left,sill,-8],[left,sill+30,-8],4)
-    piece(p,new T.CylinderGeometry(10,16,17,16),'bulb',0xffda96,left,sill+26,-8,1,1,1)
-    glow(p,left,sill+25,17,141,0xff9d3f,.47)
-  }
   glow(p,x,mid,19,width*1.9,0xffa65c,.18)
   if(count===1)flowerBox(a,p,board,x,width,rng)
 }

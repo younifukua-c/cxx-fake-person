@@ -55,6 +55,10 @@ export async function residenceAisle(page,out,report){
     results.push({vault:end})
     assert.ok(end[0]>600&&end[1]>680)
     await page.screenshot({path:out+'/land.jpg',quality:94})
+    if(process.argv.includes('--native')){
+      const {original}=await import('./estate-native.mjs')
+      await original(page,out,report,'south-window')
+    }
     await face([350,661],-.32)
     const box=await page.locator('#stage').boundingBox()
     const move=x=>page.mouse.move(box.x+box.width*x,box.y+box.height*.48)

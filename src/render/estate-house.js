@@ -89,11 +89,7 @@ export function house(a){
   }
   for(const [a,b] of [[[1497,599],[1677,776]],[[1677,776],[1306,854]],[[1306,854],[1192,738]]])
     beamBetween(a,b,-11,19,wood)
-  for(const x of [170,425,625,813,1226]){
-    const z=(938-(x-150)*.19)/depth
-    beam(scene,'wood',dark,x,5,z,32,52,33)
-    beam(scene,'stone',0x615045,x,33,z,45,9,44)
-  }
+  // The facade already owns a continuous three-course stone foundation.
   const hearthWall=scene.getObjectByName('Hearth room')
   const fire=group(hearthWall,hearth.center,46,42)
   const flame=glow(fire,0,2,16,168,0xff7e26,.32)

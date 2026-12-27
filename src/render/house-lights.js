@@ -69,8 +69,7 @@ function associate(a,fixtures){
   const point=new T.Vector3(),matrix=new T.Matrix4()
   const porch=fixtures.find(f=>f.light.porch)
   const barn=fixtures.find(f=>f.source.bulb.parent.name==='Hayloft'&&f.source.bulb.position.z<0)
-  // The front is cut away indoors. Its light pools and the silhouette of
-  // the lamp in the middle bay should still follow the touched fixture.
+  // Each front window follows the nearest interior fixture.
   function bay(){
     let winner,distance=Infinity
     for(const f of fixtures){
