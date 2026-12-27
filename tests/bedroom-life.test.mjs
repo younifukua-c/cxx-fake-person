@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newHousehold} from '../src/core/household.js'
 import {estate,advance,decision,dawn} from '../src/core/estate.js'
-import {sleepToNight} from '../src/core/bedtime-skip.js'
-import {initLife,advanceLife,newMorning} from '../src/core/daily-life.js'
+import {advanceClock,sleepToNight} from '../src/core/bedtime-skip.js'
+import {initLife,advanceLife,newMorning,catchUpLife} from '../src/core/daily-life.js'
 import {syncPeople,restoreWorld,checkpoint} from '../src/core/checkpoint.js'
 import {moveZone} from '../src/core/grounds.js'
 import {bedroomItems,bedroomHit,bedsideLampId} from '../src/core/bedroom-layout.js'
@@ -23,6 +23,83 @@ function reload(s,w){
   const saved=JSON.parse(JSON.stringify(checkpoint(s,w,{box:{},soup:{}},{})))
   return {s:saved.estate,w:restoreWorld(saved)}
 }
+function play(s,w,seconds){
+  for(let i=0;i<seconds*8;i++){
+    advanceClock(s,w.player.person,.125)
+    advanceLife(s,w,.125)
+    w.tick(.125)
+  }
+}
+test('正篇首日、交谈前后、次日和多年后都按同一时速，只有主动小睡加快',()=>{
+  const w=newHousehold(0),s=estate(w),p=w.player.person
+  initLife(s,w)
+  const ordinary=()=>{
+    const before=s.minute,stats=s.people.zhou
+    const expected=structuredClone(s)
+    advance(expected,60)
+    for(let i=0;i<320;i++)advanceClock(s,p,.125)
+    assert.equal(s.minute,before+60)
+    assert.equal(stats.energy,expected.people.zhou.energy)
+    for(const k of ['full','water'])assert.ok(Math.abs(stats[k]-expected.people.zhou[k])<1e-8)
+  }
+  ordinary()
+  assert.ok(decision(s,'refuse'))
+  p.exchange={}
+  ordinary()
+  delete p.exchange
+  ordinary()
+  for(const day of [2,90,365,3650]){
+    s.day=day
+    ordinary()
+  }
+  visit(w,'ownBed')
+  assert.equal(startSleep(s,w,'ownBed'),undefined)
+  const start=s.minute
+  play(s,w,15)
+  assert.equal(s.minute,start+60)
+  assert.ok(!p.bed)
+  ordinary()
+})
+test('首日门铃与端汤可续接旧档，跳到晚上不会重放或重复消耗',()=>{
+  const w=newHousehold(0),s=estate(w)
+  initLife(s,w)
+  const cook=w.people.mom.person
+  for(let i=0;i<240;i++){
+    play(s,w,.125)
+    if(cook.serving==='table'&&cook.serveProgress>.2)break
+  }
+  const {life}=s,m=life.supper
+  assert.ok(life.warned&&life.checked&&life.listenSeconds>0)
+  assert.equal(m.service.phase,'table')
+  assert.ok(cook.serveProgress>.2&&cook.serveProgress<1)
+  const start=s.minute,stock=s.stock.food
+  life.checkUntil=start+life.listenSeconds/18
+  delete life.listenSeconds
+  for(const key of ['since','until','blockedAt']){
+    if(m.service[key]!=null)m.service[key]=start+(m.service[key]-m.serviceMinutes)/18
+  }
+  delete m.serviceMinutes
+  const {s:loaded,w:world}=reload(s,w)
+  assert.equal(loaded.minute,start)
+  assert.ok(loaded.life.listenSeconds>0)
+  const resumed=world.people.mom.person
+  assert.equal(resumed.serving,cook.serving)
+  assert.ok(Math.abs(resumed.serveProgress-cook.serveProgress)<1e-8)
+  advanceLife(loaded,world,0)
+  assert.ok(Math.abs(resumed.serveProgress-cook.serveProgress)<1e-8)
+  play(loaded,world,20)
+  const dish=loaded.life.supper
+  assert.ok(dish.ready>start&&dish.ready<loaded.minute)
+  assert.equal(loaded.life.listenSeconds,0)
+  const before=loaded.minute
+  advance(loaded,1200-before)
+  catchUpLife(loaded,world,before)
+  assert.equal(loaded.life.bodyMinute,1200)
+  assert.equal(loaded.guest,'waiting')
+  assert.equal(loaded.life.cues.filter(c=>c.type==='bell').length,1)
+  assert.ok(dish.done&&dish.atSink>dish.ready)
+  assert.equal(loaded.stock.food,stock)
+})
 test('pending guests allow a daytime nap and an evening rest without changing saved time or guest traits',()=>{
   const w=newHousehold(2),s=estate(w),p=w.player.person
   initLife(s,w)

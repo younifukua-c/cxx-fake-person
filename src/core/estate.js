@@ -1,6 +1,7 @@
-import {jobs,goods,members,drain,prepareTrader,overnight,lossEnding} from './provisions.js'
+import {jobs,goods,members,drain,prepareTrader,overnight,lossEnding,openingMinute,morningMinute,daytimeNeeds} from './provisions.js'
 import {forecast,weatherLoss} from './weather.js'
 import {incident} from './inquiry.js'
+import {syncCalendar} from './temperature.js'
 
 export function estate(world){
   const people={}
@@ -11,7 +12,7 @@ export function estate(world){
       job:'rest',home:p.id!=='gu',alive:true,rations:true}
   }
   const stock=Object.fromEntries(Object.entries(goods).map(([id,item])=>[id,item.start]))
-  const s={seed:world.seed,day:1,minute:9*60,people,stock,guest:'waiting',land:[],cases:[],explored:[],
+  const s={seed:world.seed,day:1,minute:openingMinute,people,stock,guest:'waiting',land:[],cases:[],explored:[],
     clock:false,watch:'hall',ending:'',journal:[],discoveries:['prologue','ratio','keeper']}
   prepareTrader(s)
   return s
@@ -37,10 +38,10 @@ export function decision(s,result){
 export function advance(s,minutes){
   if(s.ending||!Number.isFinite(minutes)||minutes<=0)return
   const next=Math.min(1439,s.minute+minutes)
-  const hours=(next-s.minute)/60
+  const {food,water}=daytimeNeeds(next-s.minute)
   s.minute=next
   // The clock governs hunger and thirst. Movement, work and rest own energy.
-  for(const id of members(s))drain(s.people[id],0,hours*.85,hours*1.15)
+  for(const id of members(s))drain(s.people[id],0,food,water)
 }
 export function dawn(s){
   if(s.ending)return
@@ -62,8 +63,9 @@ export function dawn(s){
   if(!s.ending&&s.day===1)discover(s,'dawn')
   if(s.land.length===3&&lines.some(line=>line.amount))discover(s,'harvest')
   record(s,{kind:'night',outcome:detail.outcome,amount:delta})
-  s.day++;s.minute=s.life?325:420;s.explored=[]
+  s.day++;s.minute=morningMinute(s);s.explored=[]
   prepareTrader(s)
+  if(s.life)syncCalendar(s)
   s.weather=forecast(s)
   if(s.ending)discover(s,s.ending)
   return result

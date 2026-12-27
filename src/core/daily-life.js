@@ -1,4 +1,4 @@
-import {dayPlan,roll,residents} from './household-plan.js'
+import {dayPlan,roll,residents,minutesPerSecond,listenAtDoor,resumeDay} from './household-plan.js'
 export {dayPlan} from './household-plan.js'
 import {initDrinking,stepCups,tidyCups} from './drinking.js'
 import {housekeeping} from './housekeeping.js'
@@ -12,12 +12,12 @@ import {updateDoors} from './doorways.js'
 import {serveMeal,stopService,clearTable,pot} from './hot-dishes.js'
 import {kitchenRoutine,openingSoup} from './opening-soup.js'
 import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
-import {foodTemperature,climate} from './temperature.js'
+import {foodTemperature,climate,syncCalendar} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
 import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
 import {spareTime} from './leisure.js'
-import {clamp} from './provisions.js'
+import {clamp,mealShare} from './provisions.js'
 import {nameOf} from './nature.js'
 import {ageHousehold,refreshAge} from './life-years.js'
 import {exertion,restBreak} from './exertion.js'
@@ -42,8 +42,8 @@ const areaPoint=(xy,zone='yard')=>({x:xy[0],y:xy[1],zone})
 export function initLife(s,world,restored=false){
   const fresh=!s.life
   s.life??={memories:{},cues:[],agreements:{},gate:s.guest==='waiting'&&!world.people.gu.person.memory.state.started}
-  const life=s.life
-  life.bodyMinute=s.minute
+  const life=syncCalendar(s)
+  resumeDay(s)
   life.penWaterDay??=s.day
   for(const p of world.all){
     refreshAge(s,p)
@@ -62,7 +62,7 @@ export function initLife(s,world,restored=false){
     guest.person.daily=true
   }
   if(!life.plan)life.plan=dayPlan(s,world)
-  if(s.day===1)kitchenRoutine(world)
+  if(s.day===1)kitchenRoutine(world,life.supper)
   initDrinking(s,world)
   world.player.person.feedCarry=life.livestock?.held??null
   updateDoors(s,world)
@@ -112,7 +112,7 @@ export function ring(s,world){
     .sort((a,b)=>(b.nature.alert+b.nature.family)-(a.nature.alert+a.nature.family))[0]
   if(guard&&!life.guard){
     life.guard=guard.id
-    life.checkUntil=s.minute+1.75
+    life.listenSeconds=31.5
   }
 }
 
@@ -146,18 +146,18 @@ function noticeFamily(s,w,p,spouse){
   sound(s,w,'call',p,text,p.id).familyOnly=true
   return true
 }
-function checkBell(s,w){
-  const l=s.life,h=w.people[l.guard]
+function checkBell(s,w,dt){
+  const l=s.life,h=w.people[l.guard],listening=listenAtDoor(s,dt)
   if(!h||h.person.absent||h.person.bed||h.person.private||queued(l.plan,l.guard)||l.bedrooms?.plans?.[l.guard])return
   const p=h.person
-  if(s.minute>l.checkUntil||s.guest!=='waiting'){
+  if(!listening){
     if(p.daily&&!p.rising){p.daily=false;p.dailyLabel='';h.stop();h.resume()}
     return
   }
   const spouse=residents(s,w).find(q=>p.nature.ties[q.id]==='spouse')
   // A warning only needs to reach its listener. Try from here first and
   // keep checking on the way, so a clear call can end the detour early.
-  if(!l.warned&&spouse&&!spouse.private&&!spouse.serving&&samePlace(p,spouse)&&s.minute<l.rang+.85){
+  if(!l.warned&&spouse&&!spouse.private&&!spouse.serving&&samePlace(p,spouse)&&l.listenSeconds>16){
     if(p.focus||p.exchange||p.active||p.reserved||p.private)return
     if(noticeFamily(s,w,p,spouse))return
     const gap=distance(p,spouse)
@@ -290,8 +290,8 @@ export function takeMeal(s,w,p,meal){
   const room=climate(s).hall
   const portions=meal.portions??={}
   portions[p.id]={time:s.minute,value:room+.74*(foodTemperature(s,meal)-room)}
-  stats.full=clamp(stats.full+14)
-  digest(stats,'food',14)
+  stats.full=clamp(stats.full+mealShare)
+  digest(stats,'food',mealShare)
   adjust(s,p,'meal',{mood:3,strain:-2})
   remember(s,p.id,p.id,'我吃了'+meal.dish+'。','self')
   return true
@@ -346,7 +346,7 @@ export function advanceLife(s,w,dt){
   if(s.day===1){
     openingSoup(s,w,team,dt)
     if(l.gate&&s.guest==='waiting'&&!atGate(hero)&&l.rang==null)ring(s,w)
-    checkBell(s,w)
+    checkBell(s,w,dt)
     for(const p of team)personalCare(s,w,p)
     washroom(s,w,team,go,dt)
     housekeeping(s,w,team.filter(p=>p!==hero&&!p.private&&!queued(plan,p.id)),go,sink,dt)
@@ -377,7 +377,7 @@ export function advanceLife(s,w,dt){
 // Run the same routines while time passes on the map. Keep the travelling
 // party out of the house and hold back supplies until they return.
 export function catchUpLife(s,w,start,trip){
-  if(s.day===1||!s.life||s.minute<=start)return
+  if(!s.life||s.minute<=start)return
   const until=s.minute
   const crew=(trip?.crew||[]).map(id=>w.people[id].person)
   const food=trip?.amount.food||0
@@ -395,8 +395,8 @@ export function catchUpLife(s,w,start,trip){
     while(s.minute<until){
       const step=Math.min(.6,until-s.minute)
       s.minute+=step
-      advanceLife(s,w,step/1.5)
-      w.tick(step/1.5)
+      advanceLife(s,w,step/minutesPerSecond)
+      w.tick(step/minutesPerSecond)
     }
   }finally{
     s.minute=until

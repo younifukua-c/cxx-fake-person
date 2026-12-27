@@ -653,6 +653,8 @@
     "heat.stirSoup": "炉上温汤",
     "heat.warming": "喝汤前吹凉",
     "heat.title": "温度与厨房",
+    "heat.auto": "自然",
+    "heat.date": "第{year}年{month}月{date}日",
     "heat.spring": "春",
     "heat.summer": "夏",
     "heat.autumn": "秋",

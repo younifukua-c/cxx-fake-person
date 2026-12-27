@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 庄园日历与自给
+
+- `src/core/estate-calendar.js` 和 `aging.js` 共用一年长度。自然季节在 `temperature.js` 的 `syncCalendar` 按开局、读档和清晨接续，`sunlight.js` 用同一条年内曲线。`src/ui/heat-panel.js` 管日期与手动改季。
+- `src/core/bedtime-skip.js` 的 `advanceClock` 驱动正篇走时，`household-plan.js` 恢复旧档短动作。`provisions.js` 结算配给和日夜消耗。验收见 [庄园日历与自给](requests/庄园日历与自给.md)。
+
 ## 年龄与体力
 
 - `src/core/aging.js` 定义游戏日、白发和静息前倾曲线。`life-years.js` 在开局、调参、过夜和读档接入同一年龄。`stamina.js` 处理职业训练、体力上限与恢复。

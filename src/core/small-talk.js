@@ -117,7 +117,7 @@ export function inviteNeighbor(s,w,dt){
   if(hero.idleTime<3)return
   const plan=s.life.plan
   const last=plan.lastInvitation
-  if(last!=null&&s.minute-last<(s.day===1?2:88))return
+  if(last!=null&&s.minute-last<88)return
   const candidates=w.all.filter(p=>p!==hero&&s.people[p.id].home&&inEarshot(hero,p)&&connected(hero,p)&&available(p)&&!p.focus&&
     !p.reserved&&!p.reaction&&['idle','look','rest','watch','warm','inspect'].includes(p.task))
   const interest=p=>p.nature.talk+affinity(s,p,hero)+disposition(s,p,hero)+(p.nature.ties[hero.id]?p.nature.family:0)

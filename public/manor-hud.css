@@ -107,10 +107,12 @@ body[data-run=true][data-view=room] #game {
   & #heatChip {
     top: 2.72cqw;
     min-height: 1.82cqw;
-    font: 1.02cqw/1.4 var(--hud-serif);
+    font: .96cqw/1.4 var(--hud-serif);
+    letter-spacing: .025em;
     color: #e6d2af;
   }
   & #heatChip:empty { visibility: hidden }
+  &:lang(en) #heatChip { font-size: .84cqw; letter-spacing: 0 }
   & #heatChip::before {
     width: .24em;
     height: .75em;

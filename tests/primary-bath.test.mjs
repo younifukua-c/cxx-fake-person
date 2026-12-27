@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newHousehold} from '../src/core/household.js'
-import {estate,advance} from '../src/core/estate.js'
+import {estate} from '../src/core/estate.js'
+import {advanceClock} from '../src/core/bedtime-skip.js'
 import {initLife,advanceLife} from '../src/core/daily-life.js'
 import {restoreWorld,checkpoint} from '../src/core/checkpoint.js'
 import {requestWash,leaveQueue} from '../src/core/washroom.js'
-import {doses,washAtBasin} from '../src/core/bath-care.js'
+import {bathMode,doses,washAtBasin} from '../src/core/bath-care.js'
 import {moveZone,yard,yardOrigin} from '../src/core/grounds.js'
 import {groundPoint} from '../src/core/property-space.js'
 import {primaryBathroom,primaryFixtures,primaryLanding} from '../src/core/wash-layout.js'
@@ -26,7 +27,7 @@ function home(at=foyer){
 }
 function until(s,w,done,limit=400){
   for(let i=0;i<limit;i++){
-    advance(s,.1/18);advanceLife(s,w,.1);w.tick(.1)
+    advanceClock(s,w.player.person,.1);advanceLife(s,w,.1);w.tick(.1)
     if(done())return
   }
   const {x,y,task}=w.player.person
@@ -123,7 +124,7 @@ test('主卫占用中点地不能闯入，公卫照常使用，缺货和退出�
   assert.ok(requestWash(s,p.id,'primary','bathe'))
   assert.ok(leaveQueue(plan,p.id))
   assert.equal(doses(s.life,'gel','primary'),2)
-  plan.primary={id:'mom',mode:'rinse',started:s.minute,until:s.minute+2}
+  plan.primary={id:'mom',mode:'rinse',started:s.minute,until:s.minute+bathMode('rinse').minutes}
   assert.equal(browsingPoint('primaryTub',plan),'primaryDoor')
   assert.equal(browsingPoint('bathTub',plan),'bathTub')
   assert.ok(requestWash(s,p.id,true,'hair'))

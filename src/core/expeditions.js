@@ -1,4 +1,5 @@
 import {draw} from './random.js'
+import {advance} from './estate.js'
 import {shareActivity} from './relationships.js'
 import {places,pursuits,members,condition,change,drain} from './provisions.js'
 
@@ -51,7 +52,7 @@ export function travel(s,region,task,crew,mode,choice,work){
   for(const p of group)drain(p,pursuits[task].effort+(risk?7:0),8,12)
   change(s,amount)
   s.explored.push(region)
-  s.minute+=pursuits[task].hours*60
+  advance(s,pursuits[task].hours*60)
   const bonds=[]
   for(let i=1;i<crew.length;i++){
     for(let j=0;j<i;j++){

@@ -1,6 +1,7 @@
 import {msg} from '../languages.js'
 import {localized} from './localized-view.js'
 import {preview,setEnvironment} from '../core/environment-preview.js'
+import {dateOn,estateYear,followsCalendar} from '../core/estate-calendar.js'
 import {fixtures} from '../core/room.js'
 import {sites} from '../core/grounds.js'
 import {seasons,setSeason,climate,surface,currentMeal,foodTemperature,portionTemperature} from '../core/temperature.js'
@@ -15,6 +16,8 @@ const label=id=>({
   well:'cup.well',tv:'book.device.tv',radio:'book.device.radio',store:'supplyBox',exit:'latch',
   ledger:'ledger',drawer:'drawer',stove:'stove',kitchen:'kitchen',pantry:'spice.rack',
   basin:'cook.sink',board:'cook.board',fridge:'cook.fridge',hood:'hood.name',
+  primaryDoor:'bath.entry',primaryShampoo:'bath.shampoo',primaryGel:'bath.gel',
+  primaryTub:'bath.tub',primaryWC:'bath.toilet',familyBasin:'bath.familyBasin',
   river:'yard.river',fishing:'yard.fishing',woodlot:'yard.woodlot'
 }[id]||'heat.'+id)
 const objects=[...new Set([...fixtures.map(row=>row[0]),'desk','fire','sofa','tea','table','clock',...Object.keys(sites)])]
@@ -22,7 +25,7 @@ const stageName={rack:'rack',pot:'lift',table:'carry',return:'return'}
 
 export function heatPanel(s,w,save,soup){
   const hero=w.player.person,root=$('#heatPanel'),chip=$('#heatChip')
-  root.innerHTML='<div class="heatTitle"><span></span>'+btn('life-heat','×')+'</div>'+
+  root.innerHTML='<div class="heatTitle"><div><span></span><small></small></div>'+btn('life-heat','×')+'</div>'+
     '<div class="seasons"></div>'+
     '<div class="weatherLine"></div><div class="mealReading"></div><div class="serveOptions"></div>'+
     '<div class="kitReading"></div><div class="heatObjects"><h4></h4><div></div></div>'
@@ -53,7 +56,7 @@ export function heatPanel(s,w,save,soup){
     else if(key==='kitchen')root.hidden=false
     else if(key.startsWith('season-')){
       const season=key.slice(7)
-      if(!seasons.includes(season))return false
+      if(season!=='auto'&&!seasons.includes(season))return false
       if(preview(s)?.season)setEnvironment(s,'season',null)
       if(setSeason(s,season))save()
     }else if(key.startsWith('serve-')){
@@ -75,11 +78,15 @@ export function heatPanel(s,w,save,soup){
     if(now===last)return
     last=now
     const air=climate(s),where=hero.zone==='yard'?'yard':'hall'
-    chip.textContent=text(air.season)+' · '+degrees(air[where])+'C'
-    chip.title=text('title')
+    const {month,date}=dateOn(s.day)
+    const calendar=text('date').replace('{year}',estateYear(s.day)).replace('{month}',month).replace('{date}',date)
+    chip.textContent=month+'/'+date+' '+text(air.season)+' · '+degrees(air[where])+'C'
+    chip.title=calendar+' · '+text('title')
     chip.setAttribute('aria-expanded',!root.hidden)
     if(root.hidden)return
-    for(const el of root.querySelectorAll('.seasons button'))el.setAttribute('aria-pressed',el.dataset.do==='life-season-'+air.season)
+    root.querySelector('.heatTitle small').textContent=calendar
+    const selected=!edit?.season&&followsCalendar(s.life)?'auto':air.season
+    for(const el of root.querySelectorAll('.seasons button'))el.setAttribute('aria-pressed',el.dataset.do==='life-season-'+selected)
     atmosphere.innerHTML=['hall','yard','humidity'].map(k=>'<span>'+text(k)+'<b>'+
       (k==='humidity'?Math.round(air.humidity*100)+'%':degrees(air[k])+'C')+'</b></span>').join('')
     const free=availableGear(w)
@@ -118,7 +125,7 @@ export function heatPanel(s,w,save,soup){
     root.querySelector('.heatTitle button').setAttribute('aria-label',msg('place.close'))
     const picker=root.querySelector('.seasons')
     picker.title=text('season')
-    picker.innerHTML=seasons.map(k=>btn('life-season-'+k,text(k))).join('')
+    picker.innerHTML=['auto',...seasons].map(k=>btn('life-season-'+k,text(k))).join('')
     root.querySelector('.heatObjects h4').textContent=text('surface')
     for(const [id,row] of rows)row.firstChild.textContent=msg(label(id))
     last=''

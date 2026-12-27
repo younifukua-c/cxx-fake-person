@@ -196,6 +196,7 @@ try{
   await act('sign');await p.waitForSelector('body[data-view=room][data-gesture=write]');await close();await act('decide');await act('admit')
   await p.waitForSelector('body[data-admitted=true]')
   assert.equal((await state()).stock.cash,350)
+  const departure=(await state()).minute
   await work('pine','chop',['mark','mark','mark'])
   await click('page trade');await click('buy clock');await click('buy water')
   await click('sell med');await close()
@@ -203,7 +204,9 @@ try{
   await p.waitForTimeout(220)
   assert.equal(await p.locator('#time').isVisible(),true)
   const minute=Math.floor((await state()).minute)
-  assert.ok(minute>=660&&minute<720)
+  // Admission and the walk to the gate run on the normal campaign clock.
+  const returnAt=Math.floor(departure)+120
+  assert.ok(minute>=returnAt&&minute<returnAt+30)
   const [hours,minutes]=(await p.locator('time').innerText()).split(':').map(Number)
   assert.ok(Math.abs(hours*60+minutes-minute)<=1)
   await click('page plots')

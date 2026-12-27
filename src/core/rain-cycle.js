@@ -20,7 +20,7 @@ export function scheduledRain(s,t){
     const band=shower(t,510,795,50)+shower(t,1060,1335,68)
     return Math.min(1,(hazard==='flood'?.34:.12)+band*(.58+.10*Math.cos(t/9)))
   }
-  // The arrival scene advances one minute in eighteen seconds.
+  // The first evening has a fixed shower on the same clock as later days.
   if(s.day===1)return shower(t,1241,1253,4)*(.30+.06*Math.sin((t-1240)/5))
   if(draw(s.seed,'showers',s.day)>.44)return 0
   const start=345+draw(s.seed,'front',s.day)*884

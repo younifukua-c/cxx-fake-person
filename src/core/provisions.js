@@ -48,9 +48,18 @@ export function drain(p,effort,food,water){
   p.health=clamp(p.health-(p.full?0:food*1.15)-(p.water?0:water*1.3)-(p.energy?0:Math.max(0,effort*.6)))
   if(!p.health)p.alive=false
 }
+export const openingMinute=9*60
+export const morningMinute=s=>s.life?325:420
+const foodPerPortion=42
+const dailyMeals=3
+export const mealShare=foodPerPortion/dailyMeals
 export const waterPerPortion=46
+export function daytimeNeeds(minutes){
+  const hours=minutes/60
+  return {food:hours*.85,water:hours*1.15}
+}
 export function feed(s,id,key){
-  const p=s.people[id],item={food:['full',42],water:['water',waterPerPortion],med:['health',38]}[key]
+  const p=s.people[id],item={food:['full',foodPerPortion],water:['water',waterPerPortion],med:['health',38]}[key]
   if(s.ending||!item||!members(s).includes(id)||s.stock[key]<1||p[item[0]]>=100)return false
   s.stock[key]--
   p[item[0]]=clamp(p[item[0]]+item[1])
@@ -102,9 +111,13 @@ export function assign(s,id,job){
   s.people[id].job=job
   return true
 }
+function hasPortion(s,id){
+  const plan=s.life?.plan
+  return (plan?.day==null||plan.day===s.day)&&plan?.portions?.includes(id)
+}
 function rationDue(s,id,key){
   const p=s.people[id]
-  return p.rations&&(key==='water'?p.water<91:p.full<86&&!s.life?.plan?.portions?.includes(id))
+  return p.rations&&(key==='water'?p.water<91:p.full<86&&!hasPortion(s,id))
 }
 
 // Count only the current ration queue. Pump yield, garden use and a
@@ -115,9 +128,25 @@ export function rationShortfall(s){
   return missingGoods(s,{food:required('food'),water:required('water')})
 }
 
+// The first sitting already paid for three meals. A late return or early
+// bedtime can leave part of that person's ration for the night.
+function finishPortion(s,id){
+  const p=s.people[id],plan=s.life?.plan
+  if(!p.rations||!hasPortion(s,id))return
+  const eaten=[s.life.supper,...(plan.meals??[])].filter(meal=>meal?.ate?.includes(id)).length
+  if(!eaten||eaten>=dailyMeals)return
+  const remaining=mealShare*(dailyMeals-eaten)
+  p.full=clamp(p.full+remaining)
+  digest(p,'food',remaining)
+}
+
 export function overnight(s){
   const lines=[]
   const team=members(s)
+  // Skipping to dawn covers the rest of the same day. Expedition effort
+  // and extra food or drink taken voluntarily stay separate.
+  const elapsed=s.minute-(s.day===1?openingMinute:morningMinute(s))
+  const used=daytimeNeeds(Math.max(0,elapsed))
   // Producers run in dependency order so that water reaches the fields.
   for(const job of ['pump','grow','raise','cook']){
     const j=jobs[job]
@@ -132,8 +161,9 @@ export function overnight(s){
   for(const id of team){
     const p=s.people[id],rest=['rest','isolate'].includes(p.job)
     if(rationDue(s,id,'food'))feed(s,id,'food')
+    else finishPortion(s,id)
     if(rationDue(s,id,'water'))feed(s,id,'water')
-    drain(p,rest?-68*energyLimit(p)/100:p.job==='watch'?22:14,32,39)
+    drain(p,rest?-68*energyLimit(p)/100:p.job==='watch'?22:14,foodPerPortion-used.food,waterPerPortion-used.water)
     if(p.alive)nightNeeds(p,rest)
     if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)
     if(!p.alive)lines.push({id,starved:true})

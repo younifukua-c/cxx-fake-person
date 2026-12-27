@@ -5,10 +5,11 @@ import {localMinute,preview} from './environment-preview.js'
 import {daylight} from './sunlight.js'
 import {hoodState} from './range-hood.js'
 import {canopyWeather,changeCanopySeason} from './canopy-weather.js'
-const climates={
-  spring:[12,6,.72],summer:[25,6,.66],autumn:[10,7,.77],winter:[-3,5,.83]
-}
-export const seasons=Object.keys(climates)
+import {followsCalendar,seasonOf,seasonalValue} from './estate-calendar.js'
+const means={spring:12,summer:25,autumn:10,winter:-3}
+const ranges={spring:6,summer:6,autumn:7,winter:5}
+const moistureLevels={spring:.72,summer:.66,autumn:.77,winter:.83}
+export const seasons=Object.keys(means)
 const clamp=x=>Math.max(0,Math.min(1,x))
 const at=s=>1440*(s.day-1)+s.minute
 const outside=new Set(['garden','barn','pen','shed','gate','home','well','river','fishing','woodlot'])
@@ -18,8 +19,11 @@ const lag={stove:55,store:100,tea:42,desk:75,drawer:68,sofa:34,table:46,
   garden:180,barn:90,pen:60,shed:80,gate:12,exit:45,home:70,river:245,fishing:245,woodlot:90}
 export function climate(s,minute=s.minute){
   const edit=preview(s)
-  const season=edit?.season??(Object.hasOwn(climates,s.life?.season)?s.life.season:'autumn')
-  const [base,range,moisture]=climates[season]
+  const season=edit?.season??seasonOf(s)
+  const natural=!edit?.season&&followsCalendar(s.life)
+  const base=natural?seasonalValue(s.day,means):means[season]
+  const range=natural?seasonalValue(s.day,ranges):ranges[season]
+  const moisture=natural?seasonalValue(s.day,moistureLevels):moistureLevels[season]
   const sun=Math.cos((localMinute(s,minute)-870)*Math.PI/720)
   const frost=(edit?.weather??s.weather?.id)==='frost',intensity=rainfallAt(s,minute),rain=intensity>0
   const yard=edit?.yard??(base+range*sun-(frost?9:Math.min(3,intensity*10)))
@@ -28,11 +32,26 @@ export function climate(s,minute=s.minute){
   const humidity=edit?.humidity??clamp(moisture+Math.min(.1,intensity*.33)-.055*sun)
   return {season,yard,hall,rain,intensity,humidity,sun}
 }
+// Called once on entry (including old saves) and once per dawn. A weather
+// preview never enters this path or changes the saved growth cycle.
+export function syncCalendar(s){
+  const life=s.life
+  if(life.washedLeaves&&life.washedLeaves.season==null)life.washedLeaves.season='autumn'
+  const next=seasonOf(s)
+  if((life.season??'autumn')!==next)changeCanopySeason(s,next)
+  life.followCalendar=followsCalendar(life)
+  life.season=next
+  return life
+}
 export function setSeason(s,id){
-  if(!Object.hasOwn(climates,id)||!s.life||(s.life.season??'autumn')===id)return false
+  if(!s.life||id!=='auto'&&!seasons.includes(id))return false
+  const auto=id==='auto'
+  if(auto===followsCalendar(s.life)&&(auto||s.life.season===id))return false
   settleFood(s)
-  changeCanopySeason(s,id)
-  s.life.season=id
+  if(!auto&&seasonOf(s)!==id)changeCanopySeason(s,id)
+  s.life.followCalendar=auto
+  if(auto)syncCalendar(s)
+  else s.life.season=id
   return true
 }
 export function lightFire(s,on){

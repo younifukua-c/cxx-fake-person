@@ -6,6 +6,7 @@
 #heatPanel b{font-family:Georgia,serif;letter-spacing:.02em;font-variant-numeric:tabular-nums;font-weight:400}
 .heatTitle,.weatherLine,.seasons,.serveOptions,.heatObjects>div>div,.mealReading strong{display:flex;gap:.32em;justify-content:space-between;align-items:center}
 .heatTitle{font:1.3em var(--type);letter-spacing:.08em;margin-bottom:.52em}
+.heatTitle small{display:block;font-size:.72em;letter-spacing:.04em;color:#d9c6a2;margin-top:.28em}
 .heatTitle button{font:1.22em Georgia;color:#c3b297;line-height:1}
 .seasons button,.serveOptions button{flex:1;padding:.35em .16em;border:1px solid #d6bb8340;border-radius:3px;font-size:.91em}
 .seasons button[aria-pressed=true],.serveOptions button:first-child{color:#211810;background:#e5c28a}
@@ -18,7 +19,7 @@
 .mealReading small{display:block}
 .kitReading{padding:.64em 0;border-bottom:1px solid #dfc19344}
 .heatObjects h4{font:1em var(--type);margin:.72em 0 .36em}
-.heatObjects>div{display:grid;grid-template-columns:1fr 1fr;column-gap:1.32em;font-size:.85em;color:#d2c9b7;line-height:1.9}
-.heatObjects b{color:#ebe7df}
+.heatObjects>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));column-gap:1.32em;font-size:.85em;color:#d2c9b7;line-height:1.9}
+.heatObjects b{color:#ebe7df;white-space:nowrap}
 .heatObjects .hot b{color:#ffab67}
 @media(max-width:1100px){#heatChip{top:7cqw}#heatPanel{top:10.5cqw}}

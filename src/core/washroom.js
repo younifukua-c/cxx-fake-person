@@ -1,4 +1,5 @@
 import {toiletThreshold} from './body-needs.js'
+import {minutesPerSecond} from './household-plan.js'
 import {sites} from './grounds.js'
 import {bathroomEntry} from './estate-layout.js'
 import {primaryBathroom} from './wash-layout.js'
@@ -9,7 +10,7 @@ import {sound,remember,sceneFact} from './recollections.js'
 import {bathing,bathMode,finishBath,missingDose} from './bath-care.js'
 
 const close=(p,[x,y],r=8)=>Math.hypot(p.x-x,p.y-y)<r
-const duration=(s,minutes)=>s.day===1?minutes/30:minutes
+
 const facilities=['indoor','primary','using']
 // The entry is for approaching the menu. Start a private action only at the fixture.
 export function washStation(mode,room='indoor'){
@@ -27,10 +28,10 @@ export const queued=(plan,id)=>!!(plan.queue.includes(id)||plan.indoorQueue?.inc
 // Morning hand washing uses the same facilities as a later urgent visit.
 // Preserve player control, a scheduled first-night meeting and hot dishes.
 export function personalCare(s,w,p){
-  const {plan,guard,checkUntil}=s.life
+  const {plan,guard,listenSeconds}=s.life
   if(p===w.player.person||s.day===1&&p.daily||p.private||p.arriving||p.recovery||p.focus||p.reserved||p.exchange||
     p.cupId||p.cupMotion||p.tidying||p.serving||p.active||p.holding||p.transfer||p.signal||p.reaction||
-    p.rising||p.doorAction||queued(plan,p.id)||washing(plan,p.id)||guard===p.id&&s.minute<=checkUntil)return
+    p.rising||p.doorAction||queued(plan,p.id)||washing(plan,p.id)||guard===p.id&&listenSeconds>0)return
   const stats=s.people[p.id]
   const morning=s.day>1&&!plan.washed.includes(p.id)
   const urge=Math.max(stats.bladder,stats.bowel)
@@ -84,7 +85,7 @@ function finish(s,w,key,p){
   if(toilet){
     const [x,y]=inside?washStation('toilet',key):site.at
     sound(s,w,'flush',{x,y,zone:inside?'hall':'yard'},place+'传来冲水声',p.id)
-    if(!inside&&active.long)plan.airUntil=s.minute+duration(s,9)
+    if(!inside&&active.long)plan.airUntil=s.minute+9
   }
   const record=(plan.hygiene??={})[p.id]??={}
   const stats=s.people[p.id]
@@ -117,8 +118,10 @@ export function washroom(s,w,team,go,dt){
     const active=plan[key]
     if(active){
       const p=w.people[active.id].person
-      if(now>=1439)active.until-=dt*(s.day===1?1/18:1.5)
-      if(now>=active.until||p.absent)finish(s,w,key,p)
+      // Time skips count. A wash can still finish at its usual pace
+      // when the estate clock stops at the last minute of the day.
+      active.elapsed=Math.max(now-active.started,(active.elapsed??0)+dt*minutesPerSecond)
+      if(now>=active.until||active.elapsed>=active.until-active.started||p.absent)finish(s,w,key,p)
     }
     const line=primary?plan.primaryQueue:inside?plan.indoorQueue:plan.queue
     if(!line?.length)continue
@@ -157,7 +160,7 @@ export function washroom(s,w,team,go,dt){
       if(bathing(mode)&&(!inside||missingDose(s.life,mode,key)||p.cupId||p.holding||p.serving))break
       const stats=s.people[id]
       const long=mode==='toilet'&&stats.bowel>=toiletThreshold(stats)*.62
-      const span=duration(s,bathMode(mode)?.minutes??(mode==='wash'?4:long?14:8))
+      const span=bathMode(mode)?.minutes??(mode==='wash'?4:long?14:8)
       plan[key]={id,mode,started:now,until:now+span,long}
       p.private=true
       p.dailyLabel=bathMode(mode)?.label??(mode==='wash'?'正在洗手':'正在如厕')

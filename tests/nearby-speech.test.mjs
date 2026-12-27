@@ -104,6 +104,9 @@ test('同一场雨只说一次，隔墙与离开时不能回答，下场雨才�
 
 test('闲话即使没接也不再重复，不影响下一局',()=>{
   const {s,w,hero}=home()
+  // Isolate conversation from the scripted shower at minute 1241.
+  setEnvironment(s,'weather','clear')
+  s.minute=345
   const used=new Set()
   for(let i=0;i<topics.length;i++){
     inviteNeighbor(s,w,3.3)
@@ -112,6 +115,10 @@ test('闲话即使没接也不再重复，不影响下一局',()=>{
     used.add(hero.inviteLine.i)
     inviteNeighbor(s,w,8)
     s.minute+=3
+    // The ordinary 88-minute cooldown also applies on the opening day.
+    inviteNeighbor(s,w,3.3)
+    assert.equal(invitation(s,w),null)
+    s.minute+=85
   }
   inviteNeighbor(s,w,3.3)
   assert.equal(invitation(s,w),null)

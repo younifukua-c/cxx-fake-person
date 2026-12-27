@@ -657,6 +657,8 @@
     "heat.stirSoup": "Soup on stove",
     "heat.warming": "Cooling the soup",
     "heat.title": "Heat & kitchen",
+    "heat.auto": "Auto",
+    "heat.date": "Year {year} · {month}/{date}",
     "heat.spring": "Spring",
     "heat.summer": "Summer",
     "heat.autumn": "Autumn",

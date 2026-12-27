@@ -8,11 +8,10 @@ const smooth=x=>x*x*(3-2*x)
 const cache=new WeakMap()
 const clockOf=s=>dayLength*(s.day-1)+s.minute
 
-// A front lasts roughly 10–18 real seconds at normal speed. During the
-// slow arrival scene a game minute takes 18 s. Later it takes 2/3 s.
+// A front lasts roughly 10–14 seconds at normal speed on every day.
 function width(s){
   const variation=draw(s.seed,'wind rhythm',s.day)
-  return dayLength/Math.floor(s.day===1?1260+variation*310:68+variation*28)
+  return dayLength/Math.floor(68+variation*28)
 }
 
 function front(s,index,span,out){

@@ -2,6 +2,7 @@ import hazards from '../stories/hazards.json' with {type:'json'}
 import {draw} from './random.js'
 import {canPay,change,members,checkExhaustion} from './provisions.js'
 import {capEnergy} from './stamina.js'
+import {dateOn} from './estate-calendar.js'
 
 export {hazards}
 
@@ -11,7 +12,12 @@ export function forecast(s){
   const ids=Object.keys(hazards)
   const turn=s.day/2-1,block=Math.floor(turn/ids.length)
   const rank=id=>draw(s.seed,'weather',block,id)
-  return {id:ids.sort((a,b)=>rank(a)-rank(b))[turn%ids.length],prepared:false}
+  const id=ids.sort((a,b)=>rank(a)-rank(b))[turn%ids.length]
+  // A warm-season cold front passes without a freezing night. Preserve
+  // the deck position so the remaining hazards and their seeds do not move.
+  const {month}=dateOn(s.day)
+  if(id==='frost'&&month>=5&&month<=9)return
+  return {id,prepared:false}
 }
 export function prepare(s){
   const h=s.weather

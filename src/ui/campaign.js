@@ -10,7 +10,7 @@ import {question,inspectSite,compareBoots} from '../core/inquiry.js'
 import {syncPeople} from '../core/checkpoint.js'
 
 import {advanceLife,newMorning,catchUpLife} from '../core/daily-life.js'
-import {sleepClock,sleepToNight} from '../core/bedtime-skip.js'
+import {advanceClock,sleepToNight} from '../core/bedtime-skip.js'
 
 import {lightLevel} from '../render/sight.js'
 import {fx,nightSound,setAmbience} from '../ambience.js'
@@ -86,7 +86,7 @@ export function campaign(s,world,saveData,hooks,muted){
     save();show('end')
   }
   function step(dt){
-    advance(s,world.player.person.bed?dt*sleepClock(s):s.day>1||world.player.person.exchange&&s.guest!=='waiting'?dt*1.5:dt/18)
+    advanceClock(s,world.player.person,dt)
     // Only live cues created during this tick. Saves and time skips contain history.
     const cues=s.life.cues,last=cues.at(-1)
     const reply=advanceLife(s,world,dt)
