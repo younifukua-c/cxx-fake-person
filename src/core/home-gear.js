@@ -8,7 +8,7 @@ import {handsBusy} from './drinking.js'
 import {soakClothes} from './clothing-weather.js'
 import {rainfallAt} from './rain-cycle.js'
 import {catchRain} from './farm-fixtures.js'
-import {advancePenWater} from './pen-water.js'
+import {fillPenWater} from './pen-water.js'
 import {advanceRoots} from './orchard-care.js'
 import {flowerState,setFlowerState,wildflowers} from './wildflowers.js'
 import {lampReachable} from './lamp-use.js'
@@ -89,7 +89,7 @@ export function homeWeather(s,people,dt){
   if(!s?.life)return 1
   const {life}=s,gear=coatStand(life),rain=rainfallAt(s)
   catchRain(life,rain,dt)
-  advancePenWater(life,rain,dt,s.day)
+  fillPenWater(life,rain,dt)
   advanceRoots(life,s.day,rain,dt)
   const overnight=life.bloomDay!=null&&life.bloomDay!==s.day
   const water=overnight?0:life.soilWater??rain

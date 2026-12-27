@@ -46,8 +46,8 @@ export function poultry(parent,b,geometry,material){
   model.scale.setScalar(b.h)
   parent.add(model)
   const pitch=b.duck?[.61,1.142,-.672]:[.694,1.255,-.70]
-  return (time,age)=>{
-    const pose=poultryPose(b,age)
+  return (time,age,drink)=>{
+    const pose=drink??poultryPose(b,age)
     const {walk,step,neck:peck}=pose
     const sway=Math.sin(step)*walk
     const look=Math.sin(time*.82+b.x)*(1-peck)*(1-walk)

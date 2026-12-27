@@ -7,8 +7,9 @@ import {dairyCow,dairyPen} from './dairy-cow.js'
 import {cattlePose,flock} from '../core/livestock.js'
 import {feedingPlaces} from './feed-portions.js'
 import {poultry,poultryGeometry} from './poultry.js'
-import {drinkingTub} from '../core/pen-water.js'
+import {drinkingTub,tubLevel} from '../core/pen-water.js'
 import {alive} from '../core/animal-needs.js'
+import {waterPose} from '../core/pen-sips.js'
 import {troughSupply} from './pen-water.js'
 
 function finish(root){
@@ -42,14 +43,15 @@ function feedingGround(a,pen){
   const tub=group(pen,drinkingTub.x,3,drinkingTub.z)
   tub.rotation.y=drinkingTub.turn
   shade(tub,0,0,165,106,1)
+  const end=drinkingTub.depth/2
   for(const k of [-1,1]){
     for(let i=0;i<3;i++){
-      beam(tub,'wood',0xc0a575,k*48,11+i*11,0,5,10.8,48)
-      beam(tub,'wood',0xbc966b,0,11+i*11,k*24,101,10.8,5)
+      beam(tub,'wood',0xc0a575,k*48,11+i*11,0,5,10.8,drinkingTub.depth)
+      beam(tub,'wood',0xbc966b,0,11+i*11,k*(end+2.5),101,10.8,5)
     }
     for(const x of [-42,42]){
-      beam(tub,'iron',0x433c36,x,20,k*27,5,37,2)
-      for(const h of [6,33])rod(tub,'iron',0x9a7f54,[x,h,k*28],[x,h,k*29],2)
+      beam(tub,'iron',0x433c36,x,20,k*(end+6),5,37,2)
+      for(const h of [6,33])rod(tub,'iron',0x9a7f54,[x,h,k*(end+7)],[x,h,k*(end+8)],2)
     }
   }
   return troughSupply(a,pen,tub)
@@ -89,7 +91,7 @@ export function livestock(a,pen){
         a.shade(root,0,0,b.h*1.1,b.h*1.75,.8)
         const animate=poultry(root,b,geometry,mesh.material)
         animate(0,null)
-        turns.push({animate,root,id:b.id})
+        turns.push({animate,root,b})
       }
       a.flush()
     })
@@ -100,10 +102,15 @@ export function livestock(a,pen){
     water(t,life,action,phase)
     const {hayTime,grainTime}=meal(life??{})
     cow.visible=alive(life,'cow')
-    if(cow.visible)feed?.(t,cattlePose(hayTime))
-    for(const {animate,root,id} of turns){
-      root.visible=alive(life,id)
-      if(root.visible)animate(t,grainTime)
+    if(cow.visible){
+      const sip=waterPose(life)
+      cow.position.set(sip?.x??x,3,sip?.z??z)
+      cow.rotation.y=sip?.yaw??yaw
+      feed?.(t,sip?.bend??cattlePose(hayTime),sip?.walk,sip&&tubLevel(life.penWater.tub))
+    }
+    for(const {animate,root,b} of turns){
+      root.visible=alive(life,b.id)
+      if(root.visible)animate(t,grainTime,waterPose(life,b))
     }
   }
 }

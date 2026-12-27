@@ -34,6 +34,7 @@ const materials=process.argv.includes('--leaf-skin')
 const fieldStudy=process.argv.includes('--field-study')
 const returns=process.argv.includes('--return-scenes')
 const replay=process.argv.includes('--house-replay')
+const drinking=process.argv.includes('--pen-drink')
 const auditing=process.argv.includes('--sweep')
 const fieldCPU=fieldStudy&&process.argv.includes('--software')
 const diagnostic=wind&&process.argv.includes('--software')
@@ -59,7 +60,13 @@ try{
   })
   p.setDefaultTimeout(diagnostic?320000:160000)
   p.on('console',m=>{if(m.type()==='error'&&report.errors.length<16)report.errors.push(m.text().slice(0,wind||materials?2200:400))})
-  p.on('pageerror',e=>{console.error(e.message);report.errors.push(e.message)})
+  p.on('pageerror',e=>{if(report.errors.length<4)console.error(e.stack);report.errors.push(e.message)})
+  await p.addInitScript(()=>{
+    for(const type of ['webglcontextlost','webglcontextrestored']){
+      document.addEventListener(type,e=>console.warn(type,e.target.id,e.statusMessage),true)
+    }
+  })
+  p.on('console',m=>{if(/webglcontext|CONTEXT_LOST/i.test(m.text()))console.warn(m.text())})
   p.on('response',r=>{if(r.status()>=400)report.errors.push(r.url())})
   async function instrument(file,fn){
     await p.route('**/src/'+file+'.js*',async r=>{
@@ -119,7 +126,18 @@ try{
         }`)
     if(materials)s=s.replace('function tick(now){',
       'function tick(now){if(window.study&&!window.capturedNative){then=now;requestAnimationFrame(tick);elapsed=window.study;if(!window.cooling)renderFrame(0);return}')
-    if(replay||returns||fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
+    if(drinking)s=s.replace('function tick(now){',`function tick(now){
+      if(window.sipTrace){
+        const life=run.life,t=life.penSips?.time??0
+        if(t&&t>=window.stopSip){
+          then=now
+          requestAnimationFrame(tick)
+          if(!window.capturedNative)renderFrame(0)
+          return
+        }
+        window.sipTrace.push([t,life.penWater.tub,life.animals.cow.thirst])
+      }`)
+    if(drinking||replay||returns||fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
       'function tick(now){if(window.capturedNative){then=now;requestAnimationFrame(tick);return}')
     return s+'\nwindow.farm={room,state:()=>run,player:()=>actor.person,fixtures:()=>props.fixtures,day:()=>{run.minute=870}}'+
       (['--markers','--valve','--care'].some(arg=>process.argv.includes(arg))?';farm.controller=actor;farm.dismiss=()=>life.menu.close()':'')
@@ -230,6 +248,7 @@ try{
   })
   if(family)await (await import('./family-fit.mjs')).familyFit(p,url,out,report)
   else if(replay)await (await import('./house-replay.mjs')).houseReplay(p,out,report)
+  else if(drinking)await (await import('./pen-drink.mjs')).penDrink(p,out,report)
   else if(returns)await (await import('./return-scenes.mjs')).returnScenes(p,out,report)
   else if(process.argv.includes('--markers'))await (await import('./estate-markers.mjs')).markerAudit(p,report)
   else if(auditing)await sweep(p,out,report,measure)

@@ -143,14 +143,18 @@ export function dairyCow(scene,clips){
   const mixer=new T.AnimationMixer(scene)
   const play=name=>mixer.clipAction(pose(T.AnimationClip.findByName(clips,name),name==='graze')).play()
   const idle=play('idle'),graze=play('graze').setEffectiveWeight(0)
+  const stride=play('walk').setEffectiveWeight(0)
   let last
-  return (t,bend)=>{
+  return (t,bend,walk=0,waterY)=>{
     const phase=t%17
     // The model viewer retains its preview cycle. In the estate the meal
     // sets the pose, including zero weight when the trough is empty.
     const amount=bend??(smooth(phase,2.2,4.3)*(1-smooth(phase,10.8,13)))
-    idle.setEffectiveWeight(1-amount)
-    graze.setEffectiveWeight(amount)
+    // The rig raises its muzzle by about 110 units across the two clips.
+    const flex=amount*(1-(waterY==null?0:Math.max(0,waterY-21.6)/110))
+    idle.setEffectiveWeight((1-flex)*(1-walk))
+    graze.setEffectiveWeight(flex)
+    stride.setEffectiveWeight(walk*(1-flex))
     mixer.update(T.MathUtils.clamp(t-(last??t),0,.12))
     last=t
   }

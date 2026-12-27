@@ -36,14 +36,23 @@ export function swallow(life,id,portion){
 
 // One full day without water adds 50 thirst. A shared shortage is
 // prorated to each animal's remaining deficit, independent of list order.
-export function drink(life,tub){
-  if(tub<=0||!life.animals)return tub
+export function waterShares(life,tub){
+  if(tub<=0||!life.animals)return
   let total=0
   for(const a of herd)if(alive(life,a.id))total+=animal(life,a.id).thirst*a.water/50
-  if(!total)return tub
-  const left=Math.max(0,1-tub/total)
-  for(const a of herd)if(alive(life,a.id))mutable(life,a.id).thirst*=left
-  return Math.max(0,tub-total)
+  if(total<1e-8)return
+  const ratio=Math.min(1,tub/total),shares={}
+  for(const {id} of herd){
+    const need=animal(life,id).thirst
+    if(need>0&&alive(life,id))shares[id]=need*ratio
+  }
+  return {shares,litres:Math.min(tub,total)}
+}
+export function drink(life,tub){
+  const round=waterShares(life,tub)
+  if(!round)return tub
+  for(const [id,share] of Object.entries(round.shares))mutable(life,id).thirst-=share
+  return tub-round.litres
 }
 
 export function useReserves(life,tub,quarters){

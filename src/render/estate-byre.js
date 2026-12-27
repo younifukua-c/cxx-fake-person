@@ -103,8 +103,12 @@ function frontRails(a,p){
   for(const x of [-138,-6,128])beam(p,'wood',oak,x,52,front,12,112,12)
   for(const h of [27,71,98]){
     beam(p,'wood',0xb08b60,-201,h,front+4,128,8,8)
-    beam(p,'wood',0xa58157,130,h,front+4,272,8,8)
+    if(h>27)beam(p,'wood',0xa58157,130,h,front+4,272,8,8)
   }
+  // The poultry drinker is serviced through the lower rail.
+  beam(p,'wood',oak,130,7,front+4,272,7,7)
+  for(const h of [20,36,52])rod(p,'iron',dark,[-6,h,front+4],[265,h,front+4],1.3)
+  for(let x=8;x<260;x+=16)rod(p,'iron',dark,[x,8,front+4],[x,71,front+4],.96)
   // A hinged section above the feed pile faces the actual service spot.
   for(const h of [23,79]){
     beam(p,'wood',0xb1976d,-72,h,front,117,9,8)

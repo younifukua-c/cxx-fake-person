@@ -7,7 +7,7 @@
 ## 家庭作息与户外照料
 
 - `src/core/leisure.js` 记录到达后的闲时活动、时长和当日历史，`estate-controls.js` 在参数板显示最近三项。家庭行动由 `daily-life.js` 排程，忙碌和生理需要优先。
-- `src/core/animal-needs.js` 定义个体、摄食、饮水和健康，`livestock.js` 维护饲料、咬合时间和位置，`pen-visit.js` 用同一位置判断点击，`src/ui/farm-use.js` 负责查看或携饲料前往。规则见 `tests/animal-needs.test.mjs`。
+- `src/core/animal-needs.js` 定义个体、摄食、供水份额和健康，`livestock.js` 维护饲料、咬合时间和位置，`pen-sips.js` 维护饮水路径、吞咽时刻和分次扣水。`pen-visit.js` 用同一位置判断点击，`src/ui/farm-use.js` 负责查看或携饲料前往。规则见 `tests/animal-needs.test.mjs` 和 `tests/pen-sips.test.mjs`。实机运行 `node tests/farmstead.mjs sip-check --pen-drink`，另用 `--sweep --valve --channel --areas=pen` 核对两槽供水。取图时换用空闲的输出目录名。
 - `src/core/orchard-care.js` 维护果树根区和旱情。浇水沿用 `tree-work.js` 的接近和动作完成逻辑。水杯与阀门共用 `src/render/water-jet.js`。给 `tests/farmstead.mjs` 传入独立批次名和 `--living --sweep --care --areas=oakwood`，核对点击目标、饲料、水杯和根区水量。
 - `node tools/estate-quality.mjs` 分开统计原始尺寸和同名高清版。追加 JSON 输出路径可查来源分类及 GLB 内嵌图对应的材质编号、通道和 UV。造型卡片单列，正篇实际显示仍需查对应机位的绘制记录。资产目录由 `tools/estate-scan-index.mjs` 生成，转换见 `tools/estate-masters.mjs`。近景加载与回收见 `src/render/estate-detail.js`。
 

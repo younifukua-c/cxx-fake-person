@@ -329,7 +329,7 @@ export function advanceLife(s,w,dt){
   const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
   updateDoors(s,w)
   advanceFeed(l,dt)
-  settlePen(l,s.day,s.minute)
+  settlePen(l,s.day,s.minute,dt)
   stepPlants(s,w.all,dt)
   noteExperience(s,hero)
   advanceNeeds(s,home,dt)

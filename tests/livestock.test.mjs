@@ -8,6 +8,7 @@ import {feedSpots,feedAt,takeFeed,placeFeed,returnFeed,advanceFeed,feedStatus,
   feedLimit,kernels,flock,hayPortions,cattlePose} from '../src/core/livestock.js'
 import {yard,sites} from '../src/core/grounds.js'
 import {atPen} from '../src/core/estate-layout.js'
+import {waterPose,channel,firstSip} from '../src/core/pen-sips.js'
 
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {poultryGeometry,poultry}=await import('../src/render/poultry.js')
@@ -107,6 +108,12 @@ test('使用实机鸡鸭网格计算所有啄食帧的喙尖坐标，足底留�
       if(!!b.duck!==duck)continue
       const root=new T.Group(),pose=poultry(root,b,g,mesh.material)
       const bird=root.children[0]
+      const life={penSips:{time:firstSip(b.id),shares:{[b.id]:1}}}
+      pose(1,null,waterPose(life,b))
+      root.updateMatrixWorld(true)
+      bird.getVertexPosition(bill,vertex).applyMatrix4(bird.matrixWorld)
+      assert.ok(vertex.y<=channel.level&&channel.level-vertex.y<1.8,b.id+' bill '+vertex.y)
+      assert.ok(Math.abs(vertex.z-channel.z)<2&&Math.abs(vertex.x-channel.x)<channel.width/2-3)
       for(const k of kernels.filter(q=>q.bird===i)){
         pose(1,k.time)
         root.updateMatrixWorld(true)

@@ -4,6 +4,8 @@ import {registerHooks} from 'node:module'
 import test from 'node:test'
 import {MeshStandardMaterial,Object3D,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {waterPose} from '../src/core/pen-sips.js'
+import {drinkingTub,tubLevel} from '../src/core/pen-water.js'
 
 registerHooks({resolve:(key,ctx,next)=>next(key==='/three/three.module.js'?'three':key,ctx)})
 const {dairyCow,dairyPen}=await import('../src/render/dairy-cow.js')
@@ -64,4 +66,26 @@ test('奶牛抬头、俯身、啃草和回正时四蹄着地，低头时口鼻�
   }
   assert.ok(lowest>-.005&&highest<.005,`hoof range ${lowest}..${highest}`)
   assert.ok(forageLow>.05&&forageHigh<.22,`muzzle range ${forageLow}..${forageHigh}`)
+  const tub=drinkingTub,c=Math.cos(tub.turn),s=Math.sin(tub.turn)
+  const pose=waterPose({penSips:{time:4.41,shares:{cow:1}}})
+  pen.position.set(pose.x,3,pose.z)
+  pen.rotation.y=pose.yaw
+  pen.updateMatrix()
+  for(const volume of [1,12,25,38]){
+    const level=tubLevel(volume)
+    for(let i=0;i<=64;i++){
+      feed(17+i/10,pose.bend,pose.walk,level)
+      scene.updateMatrixWorld(true)
+      const lip=bottom(snout)*units+3
+      assert.ok(lip<=level&&level-lip<.05*125,'muzzle '+lip+' at '+level)
+      if(i%8)continue
+      for(let j=0;j<position.count;j++){
+        mesh.getVertexPosition(j,point).applyMatrix4(pen.matrix)
+        if(point.y>41.4||point.x<110)continue
+        const dx=point.x-tub.x,dz=point.z-tub.z
+        const a=Math.abs(dx*c-dz*s)-tub.width/2,b=Math.abs(dx*s+dz*c)-tub.depth/2
+        assert.ok(a>5||b>5||a<0&&b<0,'饮水时穿过槽沿 '+volume+' L')
+      }
+    }
+  }
 })

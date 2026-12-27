@@ -177,7 +177,7 @@ export function placeFeed(life,day,kind){
 }
 export function advanceFeed(life,seconds){
   const state=life.livestock
-  if(!state||!Number.isFinite(seconds)||seconds<=0)return
+  if(!state||life.penSips||!Number.isFinite(seconds)||seconds<=0)return
   if(state.hayTime!=null){
     const before=bites(state.hayTime)
     state.hayTime+=seconds

@@ -7,6 +7,7 @@ import {survey} from './ground-input.mjs'
 import {original} from './estate-native.mjs'
 import {atPen} from '../src/core/estate-layout.js'
 import {penValve,drinkingTub} from '../src/core/pen-water.js'
+import {channel} from '../src/core/pen-sips.js'
 
 // Serialize just the draw list for this frame. Static scene inventories
 // include invisible attachments, occluded rooms and unloaded LODs.
@@ -82,7 +83,10 @@ export async function sweep(p,out,report,measure){
   if(process.argv.includes('--valve')){
     // Let the new clock take effect before measuring flow. Otherwise the
     // noon drink can consume 4.5 L between the first two samples.
-    await p.waitForFunction(()=>farm.state().life.penRound>=2,null,{timeout:12000})
+    await p.waitForFunction(()=>{
+      const life=farm.state().life
+      return life.penRound>=2&&!life.penSips&&Object.values(life.animals).every(a=>!a.thirst)
+    },null,{timeout:50000})
     await p.evaluate(async stand=>{
       const {moveZone}=await import('/src/core/grounds.js')
       farm.dismiss()
@@ -111,6 +115,15 @@ export async function sweep(p,out,report,measure){
       }
     }
     assert.ok(Math.hypot(stop.at[0]-penValve.stand[0],(stop.at[1]-penValve.stand[1])/depth)<36)
+    if(process.argv.includes('--channel')){
+      const [u,v]=atPen(channel.x,channel.z)
+      const xy=await survey(p,'yard',[u,v-vertical*channel.level])
+      await p.mouse.click(...xy)
+      await p.waitForFunction(()=>farm.state().life.penWater.open,null,{timeout:12000})
+      report.channelOpened=await read()
+      await p.mouse.click(...await survey(p,'yard',[penValve.x,penValve.y-vertical*penValve.height]))
+      await p.waitForFunction(()=>!farm.state().life.penWater.open,null,{timeout:12000})
+    }
     console.log(report.valve)
     if(process.argv.includes('--fill')){
       await p.mouse.click(...await survey(p,'yard',[penValve.x,penValve.y-vertical*penValve.height]))

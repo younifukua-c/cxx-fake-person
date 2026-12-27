@@ -3,6 +3,7 @@ import {atPen,byre} from './estate-layout.js'
 import {depth} from './country-space.js'
 import {poultryPose,cattlePose,dairyPen} from './livestock.js'
 import {tubAt} from './pen-water.js'
+import {visitingWater,waterPose} from './pen-sips.js'
 
 const vertical=Math.sqrt(1-depth**2)
 export function animalAt(life,x,y){
@@ -17,14 +18,15 @@ export function animalAt(life,x,y){
     pick={id,species,focus:{x:a,y:b},food:id==='cow'?'hay':'grain'}
   }
   for(const b of flock){
-    const pose=poultryPose(b,feed?.grainTime)
+    const pose=waterPose(life,b)??poultryPose(b,feed?.grainTime)
     match(b.id,b.duck?'duck':'hen',pose.x,pose.z,b.h*(.58-.18*pose.neck),b.h*.47,b.h*.52)
   }
   if(pick)return pick
-  const {x:u,z:v,yaw,units:h}=dairyPen
+  const {x:u,z:v,yaw,bend}=waterPose(life)??dairyPen
+  const h=dairyPen.units
   for(const offset of [-.65,0,.55,1]){
     const head=offset===1
-    const level=head?1.22-cattlePose(feed?.hayTime)*.95:.93
+    const level=head?1.22-(bend??cattlePose(feed?.hayTime))*.95:.93
     match('cow','cow',u+h*offset*Math.sin(yaw),v+h*offset*Math.cos(yaw),h*level,head?39:52,head?43:61)
   }
   return pick
@@ -34,7 +36,8 @@ export function animalAt(life,x,y){
 export function penObservation(life,id){
   const state=animal(life,id)
   if(!alive(life,id))return 'away'
-  const eating=life.livestock?.[id==='cow'?'hayTime':'grainTime']!=null
+  if(visitingWater(life,id))return 'drinkingNow'
+  const eating=!life.penSips&&life.livestock?.[id==='cow'?'hayTime':'grainTime']!=null
   if(eating)return 'feedingNow'
   if(state.thirst>=18)return 'needsWater'
   if(state.hunger>=55)return id==='cow'?'needstraw':'needgrain'

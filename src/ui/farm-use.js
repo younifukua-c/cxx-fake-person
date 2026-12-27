@@ -2,6 +2,7 @@ import {barnCut,barnHit,barnStops,inBarn,loftLanding} from '../core/barn-space.j
 import {climb,loftFloor,loftProjection} from '../core/barn-ladder.js'
 import {feedAt,feedSpots,feedStatus} from '../core/livestock.js'
 import {animalAt,penObservation} from '../core/pen-visit.js'
+import {tubAt} from '../core/pen-water.js'
 import {sites,door,yard} from '../core/grounds.js'
 import {depth} from '../core/country-space.js'
 import {ironEntry} from '../core/property-line.js'
@@ -44,6 +45,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     marks.set(id,el)
   }
   function hit(x,y){
+    if(tubAt(x,y))return ''
     if(inside(p)){
       const key=barnHit(x,y)
       if(key)return key

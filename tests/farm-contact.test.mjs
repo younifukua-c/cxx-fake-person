@@ -8,7 +8,7 @@ import {actorScale,depth} from '../src/core/gait.js'
 import {feet} from '../src/core/walk-plane.js'
 import {casks,siloHatch} from '../src/core/farm-fixtures.js'
 import {yardOrigin} from '../src/core/property-space.js'
-import {penValve} from '../src/core/pen-water.js'
+import {penValve,drinkingTub} from '../src/core/pen-water.js'
 import {byre} from '../src/core/estate-layout.js'
 
 const aliases={'/three/three.module.js':'three','/three/utils/BufferGeometryUtils.js':'three/addons/utils/BufferGeometryUtils.js'}
@@ -47,15 +47,20 @@ test('水柱接到实际水位，关阀后水波衰减，平静后不再逐帧�
   const pos=surface.geometry.attributes.position
   const water={open:true,tub:12}
   const update=t=>supply(t,{penWater:water})
-  const middle=()=>Math.abs(pos.getY((pos.count-1)/2))
   update(.1)
-  assert.ok(stream.visible&&middle()>.4)
+  const hit=stream.position.clone().sub(new T.Vector3(drinkingTub.x,0,drinkingTub.z))
+    .applyAxisAngle(new T.Vector3(0,1,0),-drinkingTub.turn)
+  let index=-1
+  for(let i=0;i<pos.count;i++)if(Math.hypot(pos.getX(i)-hit.x,pos.getZ(i)-hit.z)<.01)index=i
+  assert.ok(index>=0)
+  const ripple=()=>Math.abs(pos.getY(index))
+  assert.ok(stream.visible&&ripple()>.4)
   assert.ok(Math.abs(stream.position.y-stream.scale.y/2-surface.position.y-tub.position.y)<1e-5)
   water.open=false
   update(.4)
-  assert.ok(!stream.visible&&middle()>.01&&middle()<.35)
+  assert.ok(!stream.visible&&ripple()>.01&&ripple()<.35)
   update(3)
-  assert.ok(middle()<1e-6)
+  assert.ok(ripple()<1e-6)
   const version=pos.version
   update(4)
   assert.equal(pos.version,version)
