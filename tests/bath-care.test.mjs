@@ -23,7 +23,7 @@ function home(){
 const step=(s,w,n)=>{for(let i=0;i<n;i++){
   advance(s,.1/18);advanceLife(s,w,.1);w.tick(.1)
 }}
-const options=(s,p)=>placeOptions('indoor',s.life,p,{}).find(row=>row.id==='bathing').children
+const options=(s,p)=>placeOptions('bathTub',s.life,p,{})
 
 test('洗手台和浴缸各有可点击位置，用品操作共享卫生间队列',()=>{
   const {s,w,p}=home()
@@ -36,7 +36,8 @@ test('洗手台和浴缸各有可点击位置，用品操作共享卫生间队�
   assert.equal(bathFixtureAt(...entry.iconAt),'indoor')
   assert.equal(browsingPoint('bathTub',s.life.plan),'bathTub')
   assert.deepEqual(placeOptions('bathVanity',s.life,p,{}).map(r=>r.id),['wash','mirror'])
-  assert.deepEqual(placeOptions('bathTub',s.life,p,{}),options(s,p))
+  assert.deepEqual(options(s,p).map(r=>r.id),['care-rinse','care-hair','care-bathe','care-full'])
+  assert.deepEqual(placeOptions('indoor',s.life,p,{}).map(r=>r.id),['use'])
   for(const [id,mode] of [['shampoo','hair'],['gel','bathe']]){
     assert.deepEqual(placeOptions(id,s.life,p,{}).map(r=>r.id),['care-'+mode,'care-full'])
     assert.equal(browsingPoint(id,{indoorQueue:['mom']}),'indoor')
@@ -59,7 +60,7 @@ test('走到浴缸旁才开始洗浴，排队取消不扣用品，洗浴读档�
   const {s,w,p}=home()
   assert.equal(siteAt('hall',1460,427),'indoor')
   assert.equal(siteAt('hall',...sites.indoor.iconAt),'indoor')
-  assert.equal(placeOptions('indoor',s.life,p,{}).filter(row=>row.id==='mirror').length,1)
+  assert.equal(placeOptions('bathVanity',s.life,p,{}).filter(row=>row.id==='mirror').length,1)
   assert.ok(!requestWash(s,p.id,false,'full'))
   assert.ok(!requestWash(s,p.id,true,'unknown'))
   assert.ok(requestWash(s,p.id,true,'hair'))

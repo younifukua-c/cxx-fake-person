@@ -1,5 +1,7 @@
 import {Matrix4} from '/three/three.module.js'
 import {mainPassage,sparePassage} from '../core/bedroom-passages.js'
+import {primaryPassage} from '../core/primary-bath.js'
+import {pocketGrip,projectGrip,recordGrips} from './door-positions.js'
 import {feet} from '../core/walk-plane.js'
 import {passageStatus} from '../core/room-sight.js'
 import {centimeters,wallHeight as crown} from '../core/home-scale.js'
@@ -9,6 +11,8 @@ const walnut=0x67412c,oak=0x91603d,edge=0xb98656
 const sides=[-1,1]
 const track=centimeters(205)+1.5
 const leafTop=track-2,jambHeight=leafTop-18
+const doorIds=new Map([[mainPassage,'familyDoor'],[sparePassage,'twinDoor'],[primaryPassage,'primaryDoor']])
+const {inset,height:gripHeight,out:gripDepth}=pocketGrip
 
 // Two slim, panelled leaves run inside the partition. No swing sweeps
 // across a bed, the butcher block or a person waiting on the other side.
@@ -28,12 +32,32 @@ export function pocketPanel(a,parent,side,width){
       }
       beam(p,'wood',0x794b2f,0,y,face*2.6,width-26,h-7,1.8)
     }
-    const catchX=-side*(width/2-6)
-    beam(p,'brass',0xb98b4d,catchX,114,face*4.7,5.8,18,1.4)
-    beam(p,'iron',0x372a22,catchX,114,face*5.5,3.6,13,.5)
-    beam(p,'brass',0xcf9d5b,catchX+side*1.6,114,face*5.9,.75,13,.7)
+    const catchX=-side*(width/2-inset)
+    beam(p,'brass',0xb98b4d,catchX,gripHeight,face*4.7,5.8,18,1.4)
+    beam(p,'iron',0x372a22,catchX,gripHeight,face*gripDepth,3.6,13,.5)
+    beam(p,'brass',0xcf9d5b,catchX+side*1.6,gripHeight,face*5.9,.75,13,.7)
   }
   return p
+}
+
+// The en suite is seen almost edge on. A hinged brass bail stands clear
+// of the reveal, then folds flat before the panel enters the pocket.
+function foldingPull(a,leaf,side,half){
+  const pivot=group(leaf,-side*(half/2-inset),gripHeight,6)
+  pivot.name='Folding brass pull'
+  const brass=0xc89753,length=9
+  for(const y of [-8,8]){
+    a.rod(pivot,'brass',brass,[0,y,0],[0,y,length],2.8)
+    a.rod(pivot,'brass',brass,[0,y-1.9,0],[0,y+1.9,0],4)
+  }
+  a.rod(pivot,'brass',brass,[0,-9,length],[0,9,length],3.4)
+  return (ease,points)=>{
+    const t=Math.max(0,Math.min(1,(ease-.24)/.46))
+    const angle=side*Math.PI*.5*t*t*(3-2*t)
+    pivot.rotation.y=angle
+    const x=leaf.position.x+pivot.position.x+Math.sin(angle)*length
+    projectGrip(points,primaryPassage,x,pivot.position.z+Math.cos(angle)*length,18)
+  }
 }
 
 export function partition(a,passage){
@@ -70,6 +94,8 @@ export function partition(a,passage){
   }
   beam(base,'wood',oak,0,.4,0,width,1,24)
   const leaves=sides.map(s=>pocketPanel(a,upper,s,half))
+  const pulls=passage===primaryPassage?leaves.map((leaf,i)=>foldingPull(a,leaf,sides[i],half)):null
+  const face=Math.sign(Math.cos(passage.angle)),points=[]
   let last,hold=0,open=0
   return (t,people,occupied=false)=>{
     let nearby=false,crossing=false,behind=false
@@ -91,10 +117,17 @@ export function partition(a,passage){
     last=t
     hold=nearby?.35:Math.max(0,hold-dt)
     open=crossing?1:Math.max(0,Math.min(1,open+dt*(hold?3.6:-2.25)))
-    const travel=half/2+open*open*(3-2*open)*(half+1)
+    const ease=open*open*(3-2*open)
+    const travel=half/2+ease*(half+1)
     leaves[0].position.x=-travel
     leaves[1].position.x=travel
     upper.visible=!behind
+    points.length=0
+    if(base.visible&&upper.visible){
+      if(pulls)for(const update of pulls)update(ease,points)
+      else for(const side of sides)projectGrip(points,passage,side*(travel-half/2+inset),face*gripDepth,face*18)
+    }
+    recordGrips(people,doorIds.get(passage),points)
   }
 }
 

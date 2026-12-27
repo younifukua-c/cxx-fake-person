@@ -1,4 +1,7 @@
 import {icon} from '../icons.js'
+import {actionGlyph} from './action-glyph.js'
+import {onBathPanel} from './door-target.js'
+import {onPorchPanel} from './porch-ground.js'
 import {kitchenLayout,kitchenStations,pantryIcon} from '../core/kitchen-layout.js'
 import {bedroomItems} from '../core/bedroom-layout.js'
 import {bathFixtures,primaryFixtures} from '../core/wash-layout.js'
@@ -124,7 +127,7 @@ export function placeMenu(s,w,actions,run){
       '</small><button data-do="life-dismiss" aria-label="'+t('close')+'">'+icon('close')+'</button></div>'+
       '<div class="placeRows">'+options.map(({id,shape,label,hint,children,done,blocked})=>
         '<button data-do="life-'+(children?'group-':'choose-')+id+'"'+(done?' disabled':'')+
-        (blocked?' aria-disabled="true"':'')+'>'+icon(done?'check':shape)+'<span>'+esc(label)+
+        (blocked?' aria-disabled="true"':'')+'>'+actionGlyph(done?'check':shape,done?'check':id==='seat'&&hero.seat===current?'stand':id)+'<span>'+esc(label)+
         (hint?'<em>'+esc(hint)+'</em>':'')+'</span>'+(children?'<b aria-hidden="true">›</b>':'')+'</button>'
       ).join('')+'</div>'
   }
@@ -156,6 +159,16 @@ export function placeMenu(s,w,actions,run){
   function back(){
     if(category){category='';fill();position()}
     else close()
+  }
+  function invoke(id,key,group){
+    if(hiddenByWall(id)||!markers.has(id))return
+    const rows=actions(id)
+    const parent=group&&rows.find(row=>row.id===group)
+    if(group&&(!parent?.children||parent.blocked||parent.done))return
+    const row=(parent?parent.children:rows).find(row=>row.id===key)
+    if(!row||row.done||row.blocked)return
+    if(row.children)open(id,key)
+    else run(id,key)
   }
   function command(key){
     if(!current)return
@@ -193,9 +206,11 @@ export function placeMenu(s,w,actions,run){
     const faces=w.all.filter(p=>p!==hero&&!p.absent&&!p.private&&p.zone===hero.zone&&p.visibility>=.42)
       .map(p=>[fHero.x+p.x*fHero.scale,fHero.y+(feet(p)-height(p)*.86)*fHero.scale])
     const radius=Math.max(19,Math.min(36,27*W/(2*Math.min(window.innerWidth,window.innerHeight*W/H))))
+    const covered=(x,y)=>onBathPanel(hero,frame,x,y)||onPorchPanel(s.life,hero,frame,x,y)
     const used=[]
     for(const [id,mark] of markers){
       const {el,at,appliance}=mark
+      if(id==='familyDoor'||id==='twinDoor'||id==='primaryDoor'){el.hidden=true;continue}
       const f=frame[placeZone(id)]
       const ownSeat=seats[id]&&hero.seat===id
       const pin=ownSeat&&hero.seatContact&&hero.gait?.seat?cushionPoint(hero):at
@@ -209,7 +224,7 @@ export function placeMenu(s,w,actions,run){
       const raised=id==='cups'?12*f.scale+radius:0
       const minY=x>W*.38&&x<W*.59?128:96
       mark.y=clamp(y-raised,minY+radius,H-85-radius)
-      el.hidden=!(x>0&&x<W&&y>0&&y<H&&available(id))
+      el.hidden=!(x>0&&x<W&&y>0&&y<H&&available(id))||covered(x,y)
       if(el.hidden)continue
       // Keep the marker off the keeper's face and out of other hit areas.
       // Test sight BEFORE moving the UI, so moving a dot cannot reveal a prop.
@@ -219,7 +234,7 @@ export function placeMenu(s,w,actions,run){
       const safe=(cx,cy)=>cx>=radius&&cx<=W-radius&&cy>=minY+radius&&cy<=H-85-radius&&
         (ownSeat||Math.abs(cx-px)>=body-1||cy<top||cy>py+radius)&&
         faces.every(([u,v])=>Math.hypot(cx-u,cy-v)>radius+24*fHero.scale)&&
-        used.every(([u,v])=>Math.hypot(cx-u,cy-v)>=radius*2)
+        used.every(([u,v])=>Math.hypot(cx-u,cy-v)>=radius*2)&&!covered(cx,cy)
       const center=clamp(x,radius,W-radius),gap=radius*2+3
       // Keep short moves within the cushion or tabletop, never on the aisle.
       const edge=seat?Math.min(seat.hit[0]-4,17)*f.scale:0
@@ -231,7 +246,7 @@ export function placeMenu(s,w,actions,run){
       if(pinned){mark.y=y;mark.x=x}
       const start=pinned?x:center
       const fit=offsets.find(([u,v])=>safe(start+u,mark.y+v))
-      if(pinned&&!fit&&!ownSeat&&current!==id){el.hidden=true;continue}
+      if(!fit&&(pinned&&!ownSeat&&current!==id||covered(start,mark.y))){el.hidden=true;continue}
       const [dx,dy]=fit||[0,0]
       mark.x=start+dx
       mark.y+=dy
@@ -245,7 +260,7 @@ export function placeMenu(s,w,actions,run){
     }
     return used
   }
-  return {open,close,command,back,update,setMeal,hiddenByWall,showing:()=>!!current,
-    selected:id=>id===current,known:id=>markers.has(id),
+  return {open,close,command,invoke,back,update,setMeal,hiddenByWall,showing:()=>!!current,
+    selected:id=>id===current,known:id=>markers.has(id),choices:id=>markers.has(id)?actions(id):[],
     shown:id=>eyeAvailable?markers.has(id)&&eyeAvailable(id):markers.get(id)?.el.hidden===false}
 }

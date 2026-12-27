@@ -1,17 +1,20 @@
 import {W,H} from '../render/lens.js'
 import {depth} from '../core/country-space.js'
 import {feet} from '../core/walk-plane.js'
+import {seatedPosition} from '../core/seat-projection.js'
 import {barnOffset} from '../core/barn-ladder.js'
 import {nearbyPlants} from '../core/foot-plants.js'
 import {flowerTip} from '../core/wildflowers.js'
 import {plantById} from '../core/plant-index.js'
 import {think} from '../core/reflection.js'
 import {pocketActions} from './house-items.js'
+import {actionGlyph} from './action-glyph.js'
 import {toast} from './paper.js'
 import {msg} from '../languages.js'
 
 const up=Math.sqrt(1-depth*depth)
 function ownPosition(p){
+  if(p.seatContact?.asset)return seatedPosition(p)
   const [dx,h,dz]=barnOffset(p)
   return {x:p.x+dx,y:feet(p)+dz*depth-up*h,zone:p.zone,height:(p.height||220)*(p.seat?.61:1)}
 }
@@ -30,8 +33,7 @@ function plantAt(s,p,x,y){
   return hit
 }
 
-// The marker follows the actual root when panning. No hit testing or
-// per-frame DOM updates for vegetation until a deliberate right click.
+// A pinned menu follows its subject. Hover only reads the available actions.
 export function fieldIntent(run,room,actor,life,home,save){
   const p=actor.person
   document.getElementById('fieldIntent')?.remove()
@@ -65,6 +67,7 @@ export function fieldIntent(run,room,actor,life,home,save){
     const button=document.createElement('button')
     button.type='button'
     button.dataset.intent=name
+    button.innerHTML=actionGlyph('hand',name==='torch'?(run.life.gear.flashlight.on?'torchOff':'torchOn'):name)
     const text=document.createElement('span')
     text.textContent=label
     button.append(text)
@@ -82,8 +85,7 @@ export function fieldIntent(run,room,actor,life,home,save){
     const h=(pos.y-(v-f.y)/f.scale)/(pos.height*up)
     return h>.09&&h<1&&Math.abs((u-f.x)/f.scale-pos.x)<(h>.8?23:35)
   }
-  function self(){
-    create(null)
+  function ownActions(action){
     pocketActions(run,actor,life,save,action)
     const torch=run.life?.gear?.flashlight
     if(torch?.held&&!p.houseCarry){
@@ -99,15 +101,24 @@ export function fieldIntent(run,room,actor,life,home,save){
       },p.seat)
     })
     action('nature',msg('field.nature'),()=>life.command('nature'))
+  }
+  function self(){
+    create(null)
+    ownActions(action)
     refresh(room.frame())
+  }
+  function plant(u,v){
+    const f=room.frame().yard
+    if(!f||p.zone!=='yard'||p.onLoft)return
+    const x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
+    if(Math.abs(p.x-x)>400||Math.abs(p.y-y)>290)return
+    return plantAt(run,p,x,y)
   }
   function context(u,v){
     close()
     if(p.active||p.transfer||!life.free()||life.work.valid())return
     if(onSelf(u,v))return self()
-    const f=room.frame().yard
-    if(!f||p.zone!=='yard'||p.onLoft)return
-    const item=plantAt(run,p,(u-f.x)/f.scale,(v-f.y)/f.scale)
+    const item=plant(u,v)
     if(!item)return
     create(item)
     const button=action('pull',msg('field.pull')+' · '+item.species,()=>home.approach(item))
@@ -115,5 +126,5 @@ export function fieldIntent(run,room,actor,life,home,save){
     button.dataset.plant=item.id
     refresh(room.frame())
   }
-  return {onSelf,self,context,refresh,close}
+  return {onSelf,ownActions,self,plant,context,refresh,close,showing:()=>!!root}
 }

@@ -1,14 +1,17 @@
 import {bathMode,doses,missingDose,washAtBasin} from '../core/bath-care.js'
 import {handsBusy} from '../core/drinking.js'
 import {placePoint} from '../core/interaction-range.js'
-import {bathFixtures,familyBasin,primaryFixtures,primaryLanding} from '../core/wash-layout.js'
+import {bathFixtures,bathroomFloor,bathroomPassage,familyBasin,primaryFixtures,primaryLanding} from '../core/wash-layout.js'
+import {bathroomEntry} from '../core/estate-layout.js'
+import {floorClearance} from '../core/navigation.js'
 import {inPrimaryBath} from '../core/primary-bath.js'
-import {feet} from '../core/walk-plane.js'
+import {feet,walkY} from '../core/walk-plane.js'
 import {msg} from '../languages.js'
 import {toast} from './paper.js'
 
 const t=key=>msg('bath.'+key)
 const row=(id,shape='soap')=>({id:'care-'+id,shape,label:t(id)})
+const sharedBath=floorClearance(bathroomFloor,[])
 export function bathOptions(life,fixture){
   const room=primaryFixtures[fixture]?'primary':'indoor'
   const selected=(primaryFixtures[fixture]??bathFixtures[fixture])?.mode
@@ -32,6 +35,15 @@ export function browsingPoint(id,plan){
 export function useCare(s,w,id,key,hooks,move,interact){
   const p=w.player.person,mode=key.slice(5)
   const primary=primaryFixtures[id]
+  if(id==='indoor'&&mode==='cross'){
+    if(p.zone!=='hall')return
+    // The walk polygon spans both sides of the sill. Only its inner half counts as occupied space.
+    if(sharedBath.walkable([p.x,p.y])&&bathroomPassage.local(p.x,feet(p))[1]<0)
+      return move(bathroomEntry.at)
+    if(s.life.plan.indoor||s.life.plan.indoorQueue?.length)return toast(msg('yard.busy'))
+    const [x,y]=bathroomPassage.point(0,-86)
+    return move([x,walkY(x,y,'hall')])
+  }
   if(id==='primaryDoor'){
     const inside=inPrimaryBath(p.x,feet(p))
     if(!inside&&(s.life.plan.primary||s.life.plan.primaryQueue?.length))return toast(msg('yard.busy'))

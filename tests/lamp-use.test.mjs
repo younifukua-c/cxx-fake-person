@@ -6,7 +6,8 @@ import {lampReachable,lightWanted} from '../src/core/lamp-use.js'
 import {depth} from '../src/core/country-space.js'
 import {areas} from '../src/core/grounds.js'
 import {mainPassage,sparePassage} from '../src/core/bedroom-passages.js'
-import {yardOrigin} from '../src/core/property-space.js'
+import {door,yardOrigin} from '../src/core/property-space.js'
+import {porchEntry} from '../src/core/door-space.js'
 import {hayBarn} from '../src/core/estate-layout.js'
 import {privy} from '../src/core/outhouse.js'
 import {feet} from '../src/core/walk-plane.js'
@@ -98,6 +99,7 @@ test('实际开关位于门内或门柱，所有站位可达且手能够到，�
   wall('Wall by the stairs',1171,483,-Math.atan(117/depth/323))
   source(wall('Washstand',1358,330),0,139,0)
   const porch=wall('Entry porch',1470,793,.43)
+  wall('Porch threshold',...door.hall,porchEntry.yaw)
   const column=group(porch)
   column.name='Porch uprights'
   source(column,91,272,129)
@@ -125,9 +127,10 @@ test('实际开关位于门内或门柱，所有站位可达且手能够到，�
   assert.ok(sparePassage.local(fixtures[1].stand[0],feet({x:fixtures[1].stand[0],y:fixtures[1].stand[1],zone:'hall'}))[1]<0)
 })
 
-test('门廊切去屋顶，柱上开关仍可点，灯泡不留隐形点击区',()=>{
+test('门廊切去屋顶，门框上开关仍可点，灯泡不留隐形点击区',()=>{
   const {wall,source,step}=sceneProbe()
   const deck=wall('Entry porch',1470,793,.43)
+  wall('Porch threshold',...door.hall,porchEntry.yaw)
   const canopy=group(deck)
   canopy.name='Porch uprights'
   const lamp=source(canopy,91,272,129)

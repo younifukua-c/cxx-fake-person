@@ -1,7 +1,8 @@
 import {bathroomPassage} from '../core/wash-layout.js'
 import {passageStatus} from '../core/room-sight.js'
-import {group} from './estate-craft.js'
+import {group,depth,vertical} from './estate-craft.js'
 import {pocketPanel} from './estate-bedroom-doors.js'
+import {pocketGrip,projectGrip,recordBathroom} from './door-positions.js'
 
 const height=258
 export const washOpening={x:bathroomPassage.center,width:bathroomPassage.width,high:height}
@@ -9,7 +10,31 @@ export const washOpening={x:bathroomPassage.center,width:bathroomPassage.width,h
 // Both leaves stack on the bathroom side. The meeting stiles must overlap
 // even along the oblique sight line through the two separated tracks.
 const trackGap=14,frontTrack=-28,rearTrack=frontTrack-trackGap
-const overlap=16
+const overlap=16,trim=8.5
+
+// Both leaves travel parallel to the wall. Their projected bottom edges
+// have a common slope, but the two tracks are at different depths.
+function slidingScreen(half){
+  const {point,angle}=bathroomPassage
+  const c=Math.cos(angle),s=Math.sin(angle),slope=-depth*s/c
+  const left=point(-half,trim)[0],right=point(half,trim)[0]
+  const halfSpan=(half+overlap-.8)*c/2+4.3*Math.abs(s)
+  const panels=[frontTrack,rearTrack].map(track=>{
+    const [x,y]=point(0,track)
+    return {x,base:y-slope*x}
+  })
+  const screen={panels,slope,height:height*vertical}
+  return leaves=>{
+    for(let i=0;i<panels.length;i++){
+      const panel=panels[i],leaf=leaves[i]
+      const center=panel.x+leaf.position.x*c
+      panel.left=leaf.visible?Math.max(left,center-halfSpan):Infinity
+      panel.right=Math.min(right,center+halfSpan)
+    }
+    return screen
+  }
+}
+
 export function bathroomDoor(a,outer){
   const {beam}=a,{center,width}=bathroomPassage,half=width/2
   const p=group(outer,center,0,0)
@@ -31,10 +56,12 @@ export function bathroomDoor(a,outer){
   const front=pocketPanel(a,p,-1,half+overlap),rear=pocketPanel(a,p,1,half+overlap)
   front.position.set(-half/2,0,frontTrack)
   rear.position.set(half/2,0,rearTrack)
-  for(const leaf of [front,rear]){
+  const leaves=[front,rear],screen=slidingScreen(half)
+  for(const leaf of leaves){
     beam(leaf,'wood',0x67412c,0,2,0,half+overlap-1,4,5)
   }
   let previous,lift=0
+  const points=[]
   return (time,people)=>{
     let near=false,crossing=false
     for(const person of people){
@@ -49,5 +76,11 @@ export function bathroomDoor(a,outer){
     const clearance=overlap/2+2
     front.position.x=-half/2+ease*(width+clearance)
     rear.position.x=half/2+ease*(half+clearance)
+    points.length=0
+    // The rear pull sits under the overlapping stile on the front track.
+    const visible=outer.visible&&p.visible
+    if(visible&&front.visible)projectGrip(points,bathroomPassage,
+      front.position.x+(half+overlap)/2-pocketGrip.inset,frontTrack+pocketGrip.out,trim)
+    recordBathroom(people,points,visible?screen(leaves):null)
   }
 }

@@ -1,66 +1,8 @@
-#fieldIntent {
-  position:absolute;
-  z-index:12;
-  transform:translate(-50%,-50%);
-  color:#ffe2ac;
-  font:500 clamp(14px,1cqw,26px)/1.5 var(--serif,serif);
-  pointer-events:auto;
-  animation:field-rise .22s ease-out;
-}
+#fieldIntent {transform:translate(-50%,-50%)}
+#fieldIntent.edge {transform:translate(-94%,-50%)}
+#fieldIntent.west {transform:translate(-6%,-50%)}
 body:not([data-view="room"]) #fieldIntent {display:none}
-#fieldIntent button {
-  color:inherit;
-  background:rgba(13,18,18,.96);
-  font:inherit;
-  cursor:pointer;
-  border:1px solid #c6a46a88;
-  padding:.35em .9em;
-  white-space:nowrap;
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still) #fieldIntent {animation:field-rise .22s ease-out}
 }
-#fieldIntent .bud {
-  display:grid;
-  place-items:center;
-  width:1.35em;
-  height:1.35em;
-  padding:0;
-  border:1px solid #dfc58b;
-  border-radius:50%;
-  box-shadow:0 2px 6px #0008;
-}
-#fieldIntent .bud::before {
-  content:"";
-  background:currentColor;
-  width:.46em;
-  height:.46em;
-  border-radius:50%;
-  box-shadow:0 0 .4em #efbb67;
-}
-#fieldIntent .bud::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius:50%;
-  border:1px solid;
-  animation:field-ring .8s ease-out forwards;
-  pointer-events:none;
-}
-#fieldIntent .bud span {
-  position:absolute;
-  pointer-events:none;
-  left:50%;
-  bottom:135%;
-  transform:translateX(-50%);
-  background:#0d1212ed;
-  padding:.25em .6em;
-  opacity:0;
-  transition:opacity .14s;
-}
-#fieldIntent button:is(:hover,:focus-visible) {color:white;border-color:currentColor}
-#fieldIntent .bud:is(:hover,:focus-visible) span {opacity:1}
-#fieldIntent.edge .bud span {left:auto;right:0;transform:none}
-#fieldIntent.west .bud span {left:0;transform:none}
-@keyframes field-rise {from {opacity:0;transform:translate(-50%,-10%) scale(.75)}}
-@keyframes field-ring {to {opacity:0;transform:scale(2)}}
-@media(prefers-reduced-motion:reduce) {
-  #fieldIntent,#fieldIntent .bud::after {animation:none}
-}
+@keyframes field-rise {from {opacity:0;translate:0 .5em;scale:.8}}

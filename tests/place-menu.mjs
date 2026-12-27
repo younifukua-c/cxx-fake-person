@@ -79,8 +79,22 @@ try{
   assert.notDeepEqual(await shown(),looking)
   await p.locator('[data-speed="4"]').click()
   await openPlace(p,'indoor')
+  await snap('toilet')
+  assert.deepEqual(await menu.locator('.placeRows button:has(svg.actionGlyph)').evaluateAll(nodes=>nodes.map(n=>n.dataset.do)),
+    ['life-choose-use'])
+  await p.keyboard.press('Escape')
+  await menu.waitFor({state:'hidden'})
+  for(const [id,modes] of [['bathTub',['rinse','hair','bathe','full']],['shampoo',['hair','full']],['gel',['bathe','full']]]){
+    await openPlace(p,id)
+    assert.deepEqual(await menu.locator('.placeRows button').evaluateAll(nodes=>nodes.map(n=>n.dataset.do)),
+      modes.map(mode=>'life-choose-care-'+mode))
+    await p.keyboard.press('Escape')
+    await menu.waitFor({state:'hidden'})
+  }
+  await openPlace(p,'bathVanity')
   await snap('wash')
-  assert.equal(await menu.locator('.placeRows button svg').count(),2)
+  assert.deepEqual(await menu.locator('.placeRows button:has(svg.actionGlyph)').evaluateAll(nodes=>nodes.map(n=>n.dataset.do)),
+    ['life-choose-wash','life-choose-mirror'])
   assert.equal(await p.locator('.washProgress,.washWait').count(),0)
   await choose(p,'wash')
   await waitWash(p)

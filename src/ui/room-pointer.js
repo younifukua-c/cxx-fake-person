@@ -1,9 +1,12 @@
 import {treeAt} from '../core/tree-work.js'
-import {treeHint} from './tree-work.js'
+import {actionBubbles} from './action-bubbles.js'
+import {jarTarget} from './jar-target.js'
+import {doorTarget,interiorHandle,onBathPanel} from './door-target.js'
+import {single,doorOffer,passageOffer,homeOffer,spiceOffer,treeOffer,selfOffer,pinOffer,placeOffer} from './room-offers.js'
 import {rackAt} from '../render/river-camera.js'
 import {siteAt,yard} from '../core/grounds.js'
 import {bathFixtureAt} from '../core/wash-layout.js'
-import {groundPoint} from '../core/property-space.js'
+import {walkPoint as groundPoint,onPorchPanel} from './porch-ground.js'
 import {seatAt,seats} from '../core/furniture.js'
 import {onShelf} from '../render/cup-positions.js'
 import {endTalk} from '../core/small-talk.js'
@@ -25,28 +28,100 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
   const first=room.eyes&&eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,props})
   const atHome=(u,v)=>home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
   const {focus,orbiting}=visit
+  const p=actor.person
+  const ready=()=>focus.view==='room'&&!focus.gesture&&!orbit.pending&&!visit.pending&&!panels.occupied&&
+    !p.active&&!p.doorAction&&!p.transfer&&!p.holding&&life.free()&&!life.work.valid()&&!life.menu.showing()&&
+    !life.gardening()&&!field.showing()&&!document.querySelector('#scrim:not([hidden]),#heatPanel:not([hidden]),#naturePanel:not([hidden])')
+  const bubbles=actionBubbles(life&&!first,resolve,ready)
+  function screened(u,v){
+    const frame=room.frame()
+    return onPorchPanel(run.life,p,frame,u,v)||onBathPanel(p,frame,u,v)
+  }
   function visibleTarget(x,y){
-    const item=target(x,y)
+    const item=target(x,y,!life)
+    if(life&&(item?.[0]==='exit'||!first&&item?.[0]==='primaryDoor'))return null
     return item&&!life?.menu.hiddenByWall(item[0])?item:null
+  }
+  function precise(u,v,item){
+    const knob=doorTarget(run.life,p,room.frame(),u,v)
+    if(knob)return doorOffer(knob,life.farm)
+    const pull=interiorHandle(p,room.frame(),u,v)
+    if(pull)return passageOffer(pull,life)
+    if(item?.part==='switch')return homeOffer(item,()=>handle(item))
+    if(!life.menu.hiddenByWall('pantry')){
+      const jar=jarTarget(run.life,room.frame(),u,v)
+      if(jar)return spiceOffer(run,p,jar,life)
+    }
+  }
+  function handle(item){
+    endTalk(world,p)
+    home.approach(item)
+  }
+  function furnishingAt(x,y){
+    const id=bedroomHit(x,y)
+    if(first||!['familyDoor','twinDoor','primaryDoor'].includes(id))return id
+  }
+  function placeAt(zone,x,y){
+    let site=siteAt(zone,x,y)
+    if(!first&&(site==='home'||site==='pen'||site==='barn'))return null
+    if(site==='indoor')site=bathFixtureAt(x,y)
+    // Keep the path through the ironwork clickable while a visitor waits.
+    return site==='gate'&&x>1200&&yard.walkable([x,y])?null:site
+  }
+  function workTree(tree){
+    visit.showActions(false)
+    life.menu.close()
+    props.cancel()
+    life.cross('yard',()=>life.work.trees(tree))
+  }
+  function resolve(u,v,mark){
+    const item=atHome(u,v)
+    const direct=precise(u,v,item)
+    if(direct)return direct
+    if(mark)return screened(u,v)?undefined:pinOffer(mark,life,p)
+    if(field.onSelf(u,v))return selfOffer(field,run.life.gear?.flashlight)
+    if(screened(u,v))return
+    const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
+    const outside=zone==='yard'
+    const farm=outside&&life.farm.preview(x,y)
+    if(farm)return {key:'farm:'+(farm.target??farm.id),rows:[farm]}
+    if(item)return homeOffer(item,()=>handle(item))
+    const tool=outside&&rackAt(x,y,p,run.life)
+    if(tool)return single('rack:'+tool,'takeTool','fish',msg('place.rack'),()=>life.inspect('fishing',tool))
+    const npc=world.pick(...room.point(u,v))
+    const prop=zone==='hall'&&visibleTarget(x,y)?.[0]
+    const site=placeAt(zone,x,y)
+    if(zone==='hall'&&onShelf(x,y))return placeOffer(life,p,'cups')
+    const tree=outside&&treeAt(run,x,y,room.frame().scale)
+    if(tree&&site!=='barn'&&(tree.fruit||tree.rack||!npc&&!site))return treeOffer(run,p,tree,()=>workTree(tree))
+    if(npc&&prop!=='ledger')return {...single('person:'+npc.id,'talk','talk',msg('talk'),
+      ()=>walkTo(npc.id==='gu'?'visitor':npc.id)),person:npc.id}
+    const furnishing=zone==='hall'&&furnishingAt(x,y)
+    if(furnishing&&!site)return placeOffer(life,p,furnishing)
+    const chair=zone==='hall'&&seatAt(x,y)
+    if(chair){
+      if(!actor.available(chair))return
+      const up=p.seat===chair
+      return single('seat:'+chair,up?'stand':'seat','chair',msg(up?'place.stand':'place.sit'),()=>sitHere(chair))
+    }
+    if(site||prop)return placeOffer(life,p,site||prop)
+    const plant=outside&&field.plant(u,v)
+    if(plant)return single('plant:'+plant.id,'pull','sprout',msg('field.pull')+' · '+plant.species,()=>handle(plant))
   }
   function hover(u,v){
     if(first)return 'default'
     if(focus.view!=='room')return 'grab'
     const {local:xy,zone}=groundPoint(room.frame(),u,v)
-    if(life){
-      const item=atHome(u,v)
-      const hit=!item&&zone==='yard'?treeAt(run,...xy,room.frame().scale):null
-      const stage=document.getElementById('stage')
-      const farm=zone==='yard'&&life.farm.hint(...xy)
-      const hint=item?.hint??(farm||treeHint(run,hit,actor.person))
-      if(stage.title!==hint)stage.title=hint
-      if(hit||item||farm||field.onSelf(u,v)){visit.overlay.highlight('');return 'pointer'}
+    const offer=bubbles?.hover(u,v)
+    if(!offer&&life&&screened(u,v)){
+      visit.overlay.highlight('')
+      return 'default'
     }
-    if(life&&zone==='yard'&&rackAt(...xy,actor.person,run.life))return 'pointer'
-    const pointed=world.pick(...room.point(u,v))?.id||''
+    const pointed=offer?offer.person??'':world.pick(...room.point(u,v))?.id||''
     visit.overlay.highlight(pointed)
+    if(offer)return 'pointer'
     if(life&&actor.person.zone!==zone)return 'pointer'
-    return (pointed||life&&siteAt(actor.person.zone,...xy)||zone==='hall'&&(seatAt(...xy)||visibleTarget(...xy)||life&&bedroomHit(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
+    return (pointed||life&&placeAt(zone,...xy)||zone==='hall'&&(seatAt(...xy)||visibleTarget(...xy)||life&&furnishingAt(...xy)))?'pointer':room.frame().scale>1?'grab':'default'
   }
   function sitHere(id){
     const p=actor.person
@@ -68,6 +143,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     else go()
   }
   function point(u,v){
+    bubbles?.close()
     field?.close()
     const p=actor?.person,previous=p?.goal
     pickPoint(u,v)
@@ -92,7 +168,12 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
       ;[u,v]=first.at(hit)
       const yard=room.frame().yard
       outside={zone:'yard',local:[(u-yard.x)/yard.scale,(v-yard.y)/yard.scale]}
-    }else if(!first&&field?.onSelf(u,v))return field.self()
+    }else if(!first&&life){
+      const direct=precise(u,v,atHome(u,v))
+      if(direct)return direct.tap()
+      if(field.onSelf(u,v))return field.self()
+      if(screened(u,v))return
+    }
     const {local:[x,y],zone}=outside??groundPoint(room.frame(),u,v)
     if(life?.farm.point(x,y,zone,()=>{
       // A loft descent resumes the same work site even though the
@@ -105,28 +186,21 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     if(item&&(!first||item.zone==='yard'))return home.approach(item)
     const tool=life&&zone==='yard'&&rackAt(x,y,actor.person,run.life)
     if(tool)return life.inspect('fishing',tool)
-    const furnishing=life&&zone==='hall'&&bedroomHit(x,y)
+    const furnishing=life&&zone==='hall'&&furnishingAt(x,y)
     const prop=zone==='hall'&&visibleTarget(x,y)
     const npc=!first&&world.pick(...room.point(u,v))
-    let site=life&&siteAt(zone,x,y)
-    if(site==='indoor')site=bathFixtureAt(x,y)
-    // Keep the path through the ironwork clickable while a visitor waits.
-    if(site==='gate'&&x>1200&&yard.walkable([x,y]))site=null
+    const site=life&&placeAt(zone,x,y)
     if(life&&zone==='hall'&&onShelf(x,y)){life.inspect('cups');return}
     if(life?.menu.showing()&&!site&&!life.menu.known(prop?.[0]))life.menu.close()
     const tree=life&&zone==='yard'&&treeAt(run,x,y,room.frame().scale)
     if(tree&&site!=='barn'&&(tree.fruit||tree.rack||!npc&&!site)){
-      visit.showActions(false)
-      life.menu.close()
-      props.cancel()
-      return life.cross('yard',()=>life.work.trees(tree))
+      return workTree(tree)
     }
     if(npc&&prop?.[0]!=='ledger'){walkTo(npc.id==='gu'?'visitor':npc.id);return}
     if(furnishing&&!site){life.inspect(furnishing);return}
     const chair=zone==='hall'&&seatAt(x,y)
     if(chair){sitHere(chair);return}
     if(site){life.inspect(site);return}
-    if(life&&prop?.[0]==='exit'){life.inspect('exit');return}
     if(life&&prop&&life.menu.known(prop[0])){
       life.inspect(prop[0])
       return
@@ -141,5 +215,9 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     props.cancel()
     markDestination(room.frame(),actor.go([x,y]))
   }
-  return {point,hover,sitHere,useGear:home?.use,context:first?.context??field?.context,refresh:field?.refresh}
+  function refresh(frame,blocked){
+    bubbles?.refresh(blocked)
+    field?.refresh(frame,blocked)
+  }
+  return {point,hover,sitHere,useGear:home?.use,context:first?.context??field?.context,refresh}
 }

@@ -6,7 +6,7 @@ import {basinOptions,bathOptions} from './bath.js'
 // when the player opens a place, not once at the start of a game.
 export function placeOptions(id,l,hero,controls){
   const options=siteActions(id,l,hero,controls)
-  if(id==='indoor'||id==='bathVanity')options.push({id:'mirror',shape:'eye',label:msg('self.mirror')})
+  if(id==='bathVanity')options.push({id:'mirror',shape:'eye',label:msg('self.mirror')})
   const stop=controls.patrolAt?.(id)
   if(stop)options.push({id:'patrol',shape:'eye',label:msg('rounds')+stop.time})
   return options
@@ -30,9 +30,8 @@ function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
     case 'rates':return [use('list','heat.rates')]
     case 'shed':case 'indoor':{
       const busy=id==='shed'?l.plan.using:l.plan.indoor
-      const actions=[{...use('toilet','yard.use'),hint:busy&&msg('yard.busy')},action('wash','soap','yard.hands')]
-      if(id==='indoor')actions.push(bathOptions(l))
-      return actions
+      const toilet={...use('toilet','yard.use'),hint:busy&&msg('yard.busy')}
+      return id==='indoor'?[toilet]:[toilet,action('wash','soap','yard.hands')]
     }
     case 'gate':
       if(gatePending())return [action('gate','walk','place.approach'),action('run','bolt','place.sprint'),...work.options(id)]

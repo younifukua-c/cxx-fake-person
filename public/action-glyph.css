@@ -1,0 +1,84 @@
+svg.actionGlyph {
+  display:block;
+  flex:none;
+  overflow:visible;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.55;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  pointer-events:none;
+}
+
+/* Animate the mark inside the button. Its target and the bubble never move with it. */
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) svg.actionGlyph {
+    &[class*=" ag-"] > path, & g[class^="ag-"] {
+      transform-origin:var(--ag-pivot,12px 12px);
+      animation:var(--ag-motion,ag-focus) var(--ag-time,1.9s) var(--ag-curve,ease-in-out) var(--ag-delay,0s) infinite;
+    }
+    & .ag-on {--ag-motion:ag-toggle;--ag-y:9px}
+    & .ag-off {--ag-motion:ag-toggle;--ag-y:-9px}
+    & .ag-openTap, & .ag-shutTap {--ag-motion:ag-valve;--ag-pivot:10px 4px}
+    & .ag-openTap {--ag-angle:25deg}
+    & .ag-shutTap {--ag-angle:-25deg}
+    &.ag-glow, & .ag-glow {--ag-motion:ag-glow}
+    & .ag-breeze {--ag-motion:ag-breeze}
+    &.ag-lift, & .ag-lift {--ag-motion:ag-lift}
+    &.ag-lower, & .ag-lower {--ag-motion:ag-lower}
+    & .ag-tip {--ag-motion:ag-tip;--ag-pivot:11px 9px}
+    & .ag-tilt {--ag-motion:ag-tip;--ag-pivot:12px 11px}
+    & .ag-pour {--ag-motion:ag-pour}
+    & .ag-word {--ag-motion:ag-word}
+    & .ag-word:nth-last-child(2) {--ag-delay:.14s}
+    & .ag-word:last-child {--ag-delay:.28s}
+    & .ag-beat {--ag-motion:ag-beat}
+    & .ag-scan {--ag-motion:ag-scan;--ag-time:2.8s}
+    & .ag-sip {--ag-motion:ag-sip;--ag-pivot:6px 8px}
+    & .ag-sit {--ag-motion:ag-sit}
+    & .ag-stand {--ag-motion:ag-stand}
+    & .ag-open, & .ag-close {--ag-motion:ag-door;--ag-pivot:4px 12px}
+    & .ag-open {--ag-width:1.6}
+    & .ag-close {--ag-width:.62}
+    & .ag-part, & .ag-draw {--ag-motion:ag-door;--ag-pivot:3px 12px}
+    & .ag-part {--ag-width:1.3}
+    & .ag-draw {--ag-width:.65}
+    &.ag-sway {--ag-motion:ag-sway}
+    &.ag-sweep {--ag-motion:ag-sweep;--ag-pivot:16px 6px}
+    &.ag-chop {--ag-motion:ag-chop;--ag-pivot:6px 20px}
+    &.ag-spin, &.ag-fast, &.ag-coast {--ag-motion:ag-spin;--ag-curve:linear}
+    &.ag-fast {--ag-time:.8s}
+    &.ag-coast {--ag-curve:cubic-bezier(0,.72,.08,1);--ag-time:2.5s}
+    &.ag-reach {--ag-motion:ag-reach}
+    &.ag-ring {--ag-motion:ag-ring}
+    &.ag-step, &.ag-back {--ag-motion:ag-step;--ag-x:2px}
+    &.ag-back {--ag-x:-2px}
+    &.ag-grow {--ag-motion:ag-grow;--ag-pivot:12px 17px}
+    &.ag-fall {--ag-motion:ag-lower}
+  }
+}
+
+@keyframes ag-focus {45%{transform:scale(1.08)}}
+@keyframes ag-toggle {0%,12%{transform:translateY(var(--ag-y))}32%,88%{transform:none}}
+@keyframes ag-valve {0%,12%{transform:rotate(var(--ag-angle))}32%,88%{transform:none}}
+@keyframes ag-glow {0%,14%{opacity:.23}35%,87%{opacity:1}}
+@keyframes ag-breeze {0%,14%{transform:translateX(-1px);opacity:.3}55%{transform:translateX(2px)}80%,100%{opacity:0}}
+@keyframes ag-lift {0%,12%{transform:none}47%,80%{transform:translateY(-2.7px)}}
+@keyframes ag-lower {0%,15%{transform:translateY(-2.7px)}58%,90%{transform:none}}
+@keyframes ag-tip {0%,13%{transform:rotate(-17deg)}32%,58%{transform:rotate(8deg)}45%{transform:rotate(-4deg)}}
+@keyframes ag-pour {0%,25%,47%,70%,100%{opacity:0}26%,48%{transform:translate(-1px,-2px)}33%,55%{opacity:1}46%,69%{transform:translateY(2.5px)}}
+@keyframes ag-word {0%,35%{transform:none}17%{transform:translateY(-1.8px)}}
+@keyframes ag-beat {0%,23%,55%{transform:none}13%{transform:scale(1.1)}37%{transform:scale(1.06)}}
+@keyframes ag-scan {20%,36%{transform:translateX(-3px)}60%,76%{transform:translateX(3px)}}
+@keyframes ag-sip {0%,14%{transform:none}44%,64%{transform:translateY(-1.5px) rotate(-13deg)}}
+@keyframes ag-sit {0%,12%{transform:translate(1px,-2px)}48%,83%{transform:none}}
+@keyframes ag-stand {10%{transform:none}52%,84%{transform:translate(1px,-2px)}}
+@keyframes ag-door {0%,14%{transform:scaleX(var(--ag-width))}55%,87%{transform:none}}
+@keyframes ag-sway {25%{transform:rotate(6deg)}75%{transform:rotate(-6deg)}}
+@keyframes ag-sweep {25%{transform:rotate(-10deg)}64%{transform:rotate(9deg)}}
+@keyframes ag-chop {30%{transform:rotate(14deg)}48%,67%{transform:rotate(-13deg)}}
+@keyframes ag-spin {to{transform:rotate(360deg)}}
+@keyframes ag-reach {45%,65%{transform:translate(1px,-1.5px) rotate(7deg)}}
+@keyframes ag-ring {12%,36%{transform:rotate(-7deg)}24%,48%{transform:rotate(7deg)}60%{transform:none}}
+@keyframes ag-step {40%,60%{transform:translateX(var(--ag-x))}}
+@keyframes ag-grow {0%,15%{transform:scaleY(.76)}55%,82%{transform:none}}

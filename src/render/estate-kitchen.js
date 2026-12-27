@@ -1,6 +1,6 @@
 import * as T from '/three/three.module.js'
 import {depth,vertical,ground,group,v} from './estate-craft.js'
-import {counterHeight,counterLift,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
+import {counterHeight,counterLift,counterYaw,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
 import {centimeters} from '../core/home-scale.js'
 import {pantry} from './spice-rack.js'
 import {kitchenFinishes,cabinet,kitchenWall} from './kitchen-joinery.js'
@@ -176,7 +176,7 @@ export function kitchenAndBath(craft){
   const {pot,rail,prep}=kitchenLayout
   const run=group(scene,pot[0],counterLift,(pot[1]+counterHeight*vertical)/depth)
   run.name='Farmhouse kitchen'
-  run.rotation.y=Math.atan(.1/depth)
+  run.rotation.y=counterYaw
   kitchenFinishes(a,run)
   const cooking=range(a,run)
   kitchenWall(a,run)
@@ -188,7 +188,7 @@ export function kitchenAndBath(craft){
   const stream=doubleSink(a,run)
   drainingRack(a,run)
   const back=group(run,67,0,-77)
-  const shelve=pantry(a,group(back,3,0,10))
+  const shelve=pantry(a,run)
   hangingPans(a,group(back,-161,-12,28))
   // Swivel light reaches over the counter from a wall bracket under the cornice.
   beam(back,'brass',brass,31,160,10,8,14,6)
@@ -232,7 +232,7 @@ export function kitchenAndBath(craft){
     stream.visible=people.some(p=>p.zone==='hall'&&!p.walking&&
       (p.active?.washing==='basin'&&p.active.started||['fill','wash'].includes(p.cupMotion)||p.task==='dishes'))
     cooking(on,hood)
-    shelve(held)
+    shelve(held,people)
     open(people)
     knife.visible=!people.some(p=>p.zone==='hall'&&(p.gesture||p.task)==='cut')
   }

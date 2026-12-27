@@ -93,15 +93,27 @@ function associate(a,fixtures){
     if(!mat||o.userData.connectedLight)return
     if(o.isInstancedMesh&&o.instanceColor&&mat===a.surfaces.bulb){
       o.userData.connectedLight=true
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      const middle=o.geometry.boundingBox.getCenter(new T.Vector3())
       for(let i=0;i<o.count;i++){
         o.getMatrixAt(i,matrix)
-        point.setFromMatrixPosition(matrix).applyMatrix4(o.matrixWorld)
+        point.copy(middle).applyMatrix4(matrix).applyMatrix4(o.matrixWorld)
         const color=new T.Color()
         o.getColorAt(i,color)
         const tint=color.getHex()
-        const f=o.parent.name==='FarmhouseFront'?(tint===0xffdd97?porch:bay()):
-          barn&&(tint===0xb4804a||tint===0x83512b)?barn:nearest(64)
+        const window=o.parent.name==='FarmhouseFront'
+        const loft=barn&&(tint===0xb4804a||tint===0x83512b)
+        const f=window?(tint===0xffdd97?porch:bay()):loft?barn:nearest(64)
         if(!f)continue
+        if(!window&&!loft){
+          // A nearby lighter flame can share the bulb material with a
+          // nightstand. Only bind glass mounted on this fixture's assembly.
+          const owner=f.source.bulb.parent
+          if(owner!==o&&owner!==o.parent&&owner!==o.parent.parent)continue
+          // Point lights sit in front of the glass to prevent self-shadow.
+          // Keep their original coordinates for saves and eye-level picking.
+          if(!f.light.candle)f.light.lampAt=project(point)
+        }
         if(f.light.candle){
           if(!o.boundingSphere)o.computeBoundingSphere()
           const tip=matrix.clone(),out=new T.Matrix4().makeScale(0,0,0)
@@ -166,16 +178,20 @@ export function houseLights(a,sources){
       associate(a,fixtures)
     }
     props.fixtures=targets
-    for(const {source,light,parts,plate,switchAt} of fixtures){
+    const operator=people.find(p=>p.active?.lightSwitch)
+    for(const {source,light,parts,plate,switchAt,lampScreen,edge,plateScreen,moveSwitch} of fixtures){
       let o=source.bulb
       while(o?.visible)o=o.parent
-      light.hidden=!!o
+      const covered=!props.eyes&&lampScreen?.visible
+      light.edgeAt=covered?edge:null
+      light.hidden=!!o||!!(covered&&!edge)
       if(plate){
         o=plate
         while(o?.visible)o=o.parent
-        light.switchAt=o?null:switchAt
+        light.switchAt=o||(!props.eyes&&plateScreen?.visible)?null:switchAt
       }
       const on=lightWanted(light,props.life,people,darkness)
+      moveSwitch?.(on,operator?.active.lightSwitch===light.id?operator:null)
       if(light.on===on)continue
       light.on=on
       source.off=!on

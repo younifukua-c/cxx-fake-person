@@ -22,7 +22,7 @@ import {lifeStatus} from './life-status.js'
 import {residentChat} from './resident-chat.js'
 import {placeOptions} from './place-options.js'
 import {bedroomMenu} from './bedroom.js'
-import {seasoningMenu} from './seasoning.js'
+import {seasoningMenu,jarOption} from './seasoning.js'
 import {hoodOptions,operateHood} from './range-hood.js'
 import {farmUse} from './farm-use.js'
 import {latchStand} from '../core/door-space.js'
@@ -153,8 +153,9 @@ export function lifeUI(s,w,hooks){
   }
   // Clicking an unmarked physical prop only walks to it. Browsing its
   // actions never uses an item or commits the player to a queue.
-  function inspect(id,tool){
+  function inspect(id,tool,key,group){
     if(!free()||hero.active||hero.holding)return
+    if(key&&(!menu.shown(id)||menu.showing()))return
     if(id==='primaryMirror'){menu.close();return visitMirror(s,w,move,hooks,'primary')}
     if(['exit','home','barn','pen'].includes(id))return farm.crossing(id)
     if(!menu.known(id))return
@@ -183,8 +184,23 @@ export function lifeUI(s,w,hooks){
         const [x,y]=placePoint(id,hero)
         if(Math.hypot(x-hero.x,y-hero.y)>1)player.face({x,y})
       }
-      menu.open(id)
+      if(key)menu.invoke(id,key,group)
+      else menu.open(id)
     }else reach(id,()=>menu.open(id))
+  }
+  function passDoor(id){
+    if(!free()||hero.active||hero.holding||hero.transfer||hero.zone!=='hall')return
+    menu.close()
+    if(!bedroom.choose(id,'pass'))useCare(s,w,id,'care-cross',hooks,move,interactSite)
+  }
+  function takeJar(id,key){
+    if(!free()||hero.active||hero.holding||hero.transfer||menu.hiddenByWall('pantry'))return
+    const row=jarOption(s,hero,id)
+    if(!row||row.id!==key)return
+    if(row.blocked)return toast(row.hint)
+    if(!hooks.stowCamera())return toast(msg('cup.recording'))
+    hooks.dismiss()
+    cross('hall',()=>spices.choose(key))
   }
   function choose(id,key){
     if(!free()||!visiblePlace(hero,id))return
@@ -297,6 +313,7 @@ export function lifeUI(s,w,hooks){
     panel.update(frame,t)
     return occupiedMarks
   }
-  return {update,command,menu,work,farm,water,inspect,panel,free,cross,sprint,gatePending,addressed,joinMeal,
+  return {update,command,menu,work,farm,water,inspect,takeJar,panel,free,cross,sprint,gatePending,addressed,joinMeal,
+    passDoor,useBedsideLight:(id,on)=>bedroom.choose(id,on?'on':'off'),
     note:hooks.note,stowCamera:hooks.stowCamera,reply:chat.reply,gardening:()=>gardening}
 }

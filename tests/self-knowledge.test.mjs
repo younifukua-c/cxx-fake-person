@@ -186,7 +186,8 @@ test('主卫照镜走到主卫盆前，公卫有人也能完成自评，两面�
 test('室内照镜必须亲自走到并看完，途中取消、被人占用、同日重复都不叠加',()=>{
   const {s,w,me,axis}=game()
   const options=id=>placeOptions(id,s.life,me,{}).some(item=>item.id==='mirror')
-  assert.ok(options('indoor'))
+  assert.ok(options('bathVanity'))
+  assert.ok(!options('indoor'))
   assert.ok(!options('shed'))
   assert.equal(mirrorImpression(s,me),false)
   let saves=0

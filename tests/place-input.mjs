@@ -1,6 +1,7 @@
 import {sites} from '../src/core/grounds.js'
 import {bedroomItems} from '../src/core/bedroom-layout.js'
 import {barnStops} from '../src/core/barn-space.js'
+import {bathFixtures} from '../src/core/wash-layout.js'
 import {feedSpots} from '../src/core/livestock.js'
 import {survey} from './ground-input.mjs'
 import {feet} from '../src/core/walk-plane.js'
@@ -12,14 +13,17 @@ import {W,H} from '../src/render/lens.js'
 const art={
   ownBed:bedroomItems.ownBed.icon.slice(2),
   kitchen:[715,216],map:[812,324],tv:[629,352],radio:[1342,513],drawer:[1000,402],phone:[1262,544],store:[356,734],
-  indoor:[1232,354],exit:[1515,724],home:[1515,724],
+  indoor:sites.indoor.iconAt,home:[1400,780],
+  ...Object.fromEntries(Object.entries(bathFixtures).map(([id,item])=>[id,item.icon.slice(2)])),
   garden:[1160,1198],well:[1705,619],gate:[2290,902]
 }
 export async function farmPoint(p,id){
   return survey(p,'yard',sites[id].iconAt)
 }
 export async function clickArt(p,id){
-  if(id==='barn'||id==='pen'||id==='shed')return p.mouse.click(...await farmPoint(p,id))
+  if(id==='exit')return p.mouse.click(...await survey(p,'yard',[488,443]))
+  if(id==='barn')return p.mouse.click(...await survey(p,'yard',barnStops.entry.at))
+  if(id==='pen'||id==='shed')return p.mouse.click(...await farmPoint(p,id))
   await p.mouse.click(...await survey(p,'hall',art[id]))
 }
 const stations={...barnStops,manger:feedSpots.hay,scatter:feedSpots.grain,eggs:feedSpots.eggs}
@@ -36,11 +40,24 @@ export async function useFarm(p,id){
   if(await mark.isVisible())return mark.click()
   await p.mouse.click(...xy)
 }
+// Closed pocket doors hide the shared bathroom fixtures. Click the exposed
+// brass pull first, then use the actual fixture once the opening clears.
+async function enterWashroom(p,mark){
+  if(await p.locator('body[data-zone=yard]').count())await usePlace(p,'home')
+  const point=await survey(p,'hall',[1260,401])
+  if(await mark.isVisible())return
+  await p.mouse.move(...point)
+  const open=p.locator('#actionBubbles [data-action=openDoor]')
+  await open.waitFor()
+  await p.mouse.click(...point)
+  await mark.waitFor({state:'visible',timeout:45000})
+}
 export async function openPlace(p,id){
   const mark=p.locator('#places [data-item="'+id+'"],#places [data-site="'+id+'"]')
   // Closing a morning report recentres the camera. Don't use a bedside
   // marker from yesterday's last frame if the new view no longer shows it.
   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+  if(id==='indoor'&&!await mark.isVisible())await enterWashroom(p,mark)
   if(await mark.isVisible())await mark.click()
   else await clickArt(p,id)
   await p.waitForSelector('#placeMenu:visible')

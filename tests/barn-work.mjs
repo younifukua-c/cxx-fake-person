@@ -32,10 +32,11 @@ export async function barnWork(p,out,report){
     await board.locator('.close').click()
     assert.equal(await p.evaluate(()=>farm.player().nature.caution),20)
     await speed(4)
-    await p.mouse.click(...await survey(p,'yard',[612,492]))
+    await p.mouse.click(...await survey(p,'yard',[488,443]))
     await confirm('exit',()=>farm.player().zone==='yard'&&!farm.player().walking)
     assert.equal(report.exit.doors.front,1)
-    await p.locator('[data-do=life-farm-front]').click({timeout:6000})
+    await p.mouse.move(...await survey(p,'hall',[1451,671]))
+    await p.locator('#actionBubbles[data-target="door:front"] [data-action=closeDoor]').click({timeout:6000})
     await confirm('shut',()=>!farm.state().life.doors.front&&!farm.player().doorAction)
     await clickArt(p,'barn')
     const entered=([x,y])=>Math.hypot(farm.player().x-x,farm.player().y-y)<5&&!farm.player().walking

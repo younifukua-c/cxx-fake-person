@@ -3,12 +3,10 @@ import {climb,loftFloor,loftProjection} from '../core/barn-ladder.js'
 import {feedAt,feedSpots,feedStatus} from '../core/livestock.js'
 import {animalAt,penObservation} from '../core/pen-visit.js'
 import {tubAt} from '../core/pen-water.js'
-import {sites,door,yard} from '../core/grounds.js'
+import {sites,yard} from '../core/grounds.js'
 import {depth} from '../core/country-space.js'
-import {ironEntry} from '../core/property-line.js'
-import {hayBarn} from '../core/estate-layout.js'
 import {perception} from '../core/senses.js'
-import {doorAmount,doorStand,canOperateDoor,closeDoor} from '../core/doorways.js'
+import {doorAmount,doorStand,canOperateDoor,openDoor,closeDoor} from '../core/doorways.js'
 import {icon} from '../icons.js'
 import {msg} from '../languages.js'
 import {W,H} from '../render/lens.js'
@@ -33,14 +31,14 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
   const actor=w.player,p=actor.person
   const marks=new Map()
   const places=document.getElementById('places')
-  const fixtures=Object.keys(shapes)
   const doors=['front','gate','barn']
-  for(const id of [...fixtures,...doors]){
+  for(const id of Object.keys(shapes)){
     const el=document.createElement('button')
     el.className='placeMark'
     el.hidden=true
     el.dataset.do='life-farm-'+id
-    el.innerHTML=icon(shapes[id]??'door')
+    el.dataset.shape=shapes[id]
+    el.innerHTML=icon(el.dataset.shape)
     places.append(el)
     marks.set(id,el)
   }
@@ -56,7 +54,6 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
   }
   function label(id){
     if(id==='patrol')return msg('rounds')+hooks.patrolAt('barn').time
-    if(doors.includes(id))return t('close'+id)
     if(id==='ladder')return t(p.onLoft?'descend':'ascend')
     if(id==='fieldaxe')return axeLabel(s)
     if(id==='parcel'||id==='stores')return t(id)
@@ -76,19 +73,16 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     const radius=28
     const px=f.x+p.x*f.scale,py=f.y+(p.y-(p.onLoft?loftProjection:0))*f.scale
     for(const [id,el] of marks){
-      const manual=doors.includes(id)
       const exterior=penParts.includes(id)
-      const here=manual?(id==='front'||p.zone==='yard')&&doorAmount(s.life,id)>.96:
-        p.zone==='yard'&&(exterior||inside(p)&&(id!=='loft'||p.onLoft))
+      const here=p.zone==='yard'&&(exterior||inside(p)&&(id!=='loft'||p.onLoft))
       if(!idle||!here||p.doorAction||p.onLoft&&!['loft','ladder'].includes(id)||
         id==='patrol'&&!hooks.patrolAt?.('barn')){el.hidden=true;continue}
-      const at=manual?doorStand(p,id).at:stations[id].at
-      if(proximity(p,at)>(manual?258:540)||!manual&&id!=='patrol'&&perception(p,{x:at[0],y:at[1]},true)<.42){
+      const at=stations[id].at
+      if(proximity(p,at)>540||id!=='patrol'&&perception(p,{x:at[0],y:at[1]},true)<.42){
         el.hidden=true;continue
       }
-      const pivot=id==='gate'?ironEntry:hayBarn
-      const pt=manual?(id==='front'?door[p.zone]:[pivot.x,pivot.y]):stations[id].iconAt
-      const x=f.x+pt[0]*f.scale,y=f.y+(pt[1]-(manual?80:0))*f.scale
+      const pt=stations[id].iconAt
+      const x=f.x+pt[0]*f.scale,y=f.y+pt[1]*f.scale
       const place=[[0,0],[0,-58],[58,0],[-58,0],[0,58]].find(([dx,dy])=>{
         const u=x+dx,v=y+dy
         return u>radius&&u<W-radius&&v>108&&v<H-85&&
@@ -98,7 +92,10 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
       el.hidden=!place
       if(!place)continue
       const title=label(id)
-      if(title!==el.title){el.title=title;el.setAttribute('aria-label',title)}
+      const glyph=id==='ladder'&&p.onLoft?'descend':
+        id==='fieldaxe'&&s.life.timber?.axe?'rackAxe':rackJob(p,id)
+      if(el.dataset.glyph!==glyph)el.dataset.glyph=glyph
+      if(title!==el.getAttribute('aria-label'))el.setAttribute('aria-label',title)
       const u=x+place[0],v=y+place[1]
       el.style.left=u/W*100+'%'
       el.style.top=v/H*100+'%'
@@ -112,7 +109,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     menu.close()
     if(id==='exit'||id==='home'){
       const hall=p.zone==='hall'
-      cross(hall?'yard':'hall',()=>move(hall?[568,489]:w.people.gu.person.arriving?[1305,551]:[1116,665]))
+      cross(hall?'yard':'hall',()=>move(hall?[488,443]:w.people.gu.person.arriving?[1305,551]:[1390,761]))
       return
     }
     if(p.onLoft)return descend(()=>crossing(id))
@@ -123,16 +120,26 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     }
   }
   const busy=()=>p.active||p.absent||p.doorAction||p.private||p.recovery||s.ending
+  // A handle click is a single intention. A resident moving the leaf
+  // during the walk must never turn an open request into a close request.
+  function operate(id,wasOpen){
+    const unchanged=()=>wasOpen===(doorAmount(s.life,id)>=.5)
+    if(!doors.includes(id)||busy()||p.onLoft||p.holding||p.transfer||!unchanged())return
+    if(id!=='front'&&p.zone!=='yard')return
+    menu.close()
+    if(!wasOpen&&id!=='gate')return crossing(id==='barn'?'barn':p.zone==='hall'?'exit':'home')
+    // The gate bolt is independent of a visitor's admission.
+    const turn=wasOpen?closeDoor:openDoor
+    const end=()=>{
+      if(unchanged()&&!turn(s,p,id))toast(t('swingClear'))
+    }
+    if(!p.walking&&canOperateDoor(s,p,id))end()
+    else move(doorStand(p,id).at,end)
+  }
   function use(id){
+    if(doors.includes(id))return operate(id,true)
     if(busy())return
     menu.close()
-    if(doors.includes(id)){
-      if(!doorAmount(s.life,id))return
-      const end=()=>{if(!closeDoor(s,p,id))toast(t('swingClear'))}
-      if(!p.walking&&canOperateDoor(s,p,id))end()
-      else move(doorStand(p,id).at,end)
-      return
-    }
     if(id==='ladder'&&p.onLoft)return descend()
     if(p.onLoft&&id!=='loft')return descend(()=>use(id))
     if(!stations[id])return
@@ -192,13 +199,15 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     }
     return false
   }
-  function hint(x,y){
+  function preview(x,y){
     const target=animalAt(s.life,x,y)
     if(!target){
       const id=hit(x,y)
-      return id?label(id):''
+      return id?{id,shape:shapes[id],label:label(id),run:()=>use(id)}:null
     }
-    return t(target.species)+' · '+t(p.feedCarry===target.food?(target.food==='hay'?'feed':'scatter'):'lookAnimal')
+    const job=p.feedCarry===target.food?(target.food==='hay'?'feed':'scatter'):'lookAnimal'
+    return {id:job,shape:job==='feed'?'leaf':job==='scatter'?'rice':'eye',target:target.id,
+      label:t(target.species)+' · '+t(job),run:()=>visitAnimal(target)}
   }
-  return {update,crossing,use,point,descend,hint}
+  return {update,crossing,operate,use,point,descend,preview,hint:(x,y)=>preview(x,y)?.label??''}
 }

@@ -73,7 +73,6 @@ export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
 const [tvX,tvY]=television.screen
 export const fixtures=[
   ...primaryHits,
-  ['ledger',1413,697,1498,751],
   ['rates',1310,360,1420,498],
   ['ledger',1105,495,1234,565],['phone',1235,511,1292,574],
   ['radio',1292,487,1376,559],['tv',tvX-39,tvY-34,tvX+52,tvY+34],['drawer',941,367,1071,490],
@@ -82,8 +81,10 @@ export const fixtures=[
   ...kitchenHits,['store',245,716,365,837],
   ['exit',1350,600,1640,838],['map',730,273,943,371],
 ]
-export function target(x,y){
-  return fixtures.find(([,l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
+// Only the single-night stage mounts a second ledger over the entrance.
+const classicFixtures=[['ledger',1413,697,1498,751],...fixtures]
+export function target(x,y,classic=false){
+  return (classic?classicFixtures:fixtures).find(([,l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)
 }
 export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area=level,people=[]){
   let route=[],next,waiting,bay,hold=0

@@ -21,11 +21,17 @@ export function homeTarget(state,fixtures,frame,u,v){
   if(!frame.hall||!state)return
   const f=frame.hall,x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
   let hit,best=1
-  function match(a,b,rx,ry,item){
+  function match(a,b,rx,ry,item,part){
     const d=((x-a)/rx)**2+((y-b)/ry)**2
     if(d>=best)return
     best=d
-    hit=item
+    hit={...item,anchor:[f.x+a*f.scale,f.y+b*f.scale]}
+    if(part){
+      const on=state.switches?.[item.id]??item.on
+      hit.part=part
+      hit.on=on
+      hit.hint=item.candle?(on?m('blow','吹灭蜡烛'):m('light','点燃蜡烛')):(on?m('switchOff','关灯'):m('switchOn','开灯'))
+    }
   }
   for(const item of Object.values(state.gear??{})){
     if(item.held||item.carrier||item.storedIn)continue
@@ -48,18 +54,24 @@ export function homeTarget(state,fixtures,frame,u,v){
     match(a,b-vertical*tip.height*.86,23,19,
       {...flower,kind:'flower',zone:'yard',bloom:flower.kind,hint:m('pluck','采摘')+m('bloom.'+flower.kind,blooms[flower.kind])})
   }
+  // Keep the device easy to tap from a distance without letting the
+  // extra margin grow over a neighbouring object as the player zooms.
+  const pad=Math.min(8,12/f.scale)
   for(const lamp of fixtures??[]){
-    if(lamp.hidden&&!lamp.switchAt)continue
-    const hint=lamp.candle?(lamp.on?m('blow','吹灭蜡烛'):m('light','点燃蜡烛')):(lamp.on?m('switchOff','关灯'):m('switchOn','开灯'))
-    if(!lamp.hidden)match(lamp.u,lamp.v,21,23,{...lamp,hint})
-    if(lamp.switchAt)match(...lamp.switchAt,15,18,{...lamp,hint})
+    if(!lamp.hidden){
+      if(lamp.edgeAt)match(...lamp.edgeAt,8,14,lamp,'lamp')
+      else match(...(lamp.lampAt??[lamp.u,lamp.v]),21,23,lamp,'lamp')
+      if(lamp.pull)match(...lamp.pull.at,4+pad,7+pad,lamp,'lamp')
+    }
+    if(lamp.switchAt)match(...lamp.switchAt,7+pad,10+pad,lamp,'switch')
   }
   if(hit||!frame.yard)return hit
   const yard=frame.yard
   const fixture=fixtureAt((u-yard.x)/yard.scale,(v-yard.y)/yard.scale)
   if(fixture){
     const action=fixtureAction(state,fixture)
-    return {...fixture,fixture,action,hint:m('farm.'+action)}
+    const anchor=[yard.x+fixture.x*yard.scale,yard.y+(fixture.y-vertical*fixture.height)*yard.scale]
+    return {...fixture,fixture,action,anchor,hint:m('farm.'+action)}
   }
 }
 export function homeActions(s,actor,life,props,visit,save){
@@ -70,16 +82,26 @@ export function homeActions(s,actor,life,props,visit,save){
     visit.showActions(false)
     props.cancel()
     life.cross(item.zone,()=>{
+      if(item.part==='lamp'&&item.pull)return life.useBedsideLight(item.pull.id,!item.on)
       const h=item.height??gearHeight(item.id,item.hanging)
       const angle=Math.atan2((item.y-p.y)/depth,item.x-p.x)
       const stand=item.fixture?item.stand:item.hanging?[item.x-43,item.y+23]:item.kind==='light'?(item.stand??[item.x,item.y]):
         [item.x-55*Math.cos(angle),item.y-depth*55*Math.sin(angle)]
       const goal=areas[item.zone].nearest(stand)
+      // The same light can be operated manually or by a presence sensor
+      // while the player is walking. Don't turn it back on arrival.
+      const changed=()=>item.kind==='light'&&
+        (s.life.switches?.[item.id]??props.fixtures?.find(light=>light.id===item.id)?.on)===!item.on
       actor.go(goal,()=>{
-        actor.face(item)
+        if(changed())return
+        actor.face(item.kind==='light'?{x:item.x,y:p.y+feet(item)-feet(p)}:item)
         if(actor.perform('handleItem',item.fixture?1.42:h<55?1.04:.7,finish)===false)return
         if(item.fixture&&['rinse','scoop','pour','stack','openValve','shutValve'].includes(item.action))p.active.farmFixture=item.id
         p.active.homeReach={x:item.x,y:item.tap?.[1]??feet(item),h:Math.min(h,197)}
+        if(item.kind==='light'&&item.stand){
+          p.active.lightSwitch=item.id
+          p.active.homeReach.moving=true
+        }
         if(p.active.farmFixture&&item.kind!=='logs')p.active.homeReach.moving=true
         if(item.candle&&!item.on&&p.houseCarry==='lighter')p.active.ignite=true
       })
@@ -92,6 +114,7 @@ export function homeActions(s,actor,life,props,visit,save){
           if(['washed','lifted','returned','scooped','flowing','stopped'].includes(result))save()
           return toast(m('farm.'+result))
         }
+        if(changed())return
         const plant=item.kind==='grass'||item.kind==='flower'
         if(!(plant?pullPlant(s,p,item.id):takeHomeItem(s,p,item)))return toast(m('reach','够不到，或手上还拿着东西'))
         save()

@@ -6,12 +6,11 @@ import {chromium} from 'playwright-core'
 import {bedroomItems} from '../src/core/bedroom-layout.js'
 import {bathFixtures,familyBasinStation} from '../src/core/wash-layout.js'
 import {kitchenStations} from '../src/core/kitchen-layout.js'
-import {sites} from '../src/core/grounds.js'
 import {bathroomEntry} from '../src/core/estate-layout.js'
 import {hooks,gearHeight} from '../src/core/coat-hooks.js'
 import {depth} from '../src/core/country-space.js'
 import {survey,groundPixel} from './ground-input.mjs'
-import {choose,waitWash} from './place-input.mjs'
+import {choose,openPlace,waitWash} from './place-input.mjs'
 
 const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/BedroomLife/house-visit'
 assert.match(out,/^E:[\\/]/i)
@@ -26,9 +25,10 @@ page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,150
 page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
 const shot=name=>page.screenshot({path:out+'/'+name+'.jpg',quality:94,timeout:30000})
 async function open(id){
+  if(id==='indoor')return openPlace(page,id)
   const mark=page.locator('#places :is([data-item="'+id+'"],[data-site="'+id+'"])')
   const item=bedroomItems[id]??kitchenStations[id]??bathFixtures[id]??familyBasinStation
-  const point=id==='indoor'?sites.indoor.iconAt:item.icon.slice(2)
+  const point=item.icon.slice(2)
   console.log('approach',id)
   if(await mark.isVisible())await mark.click()
   else{

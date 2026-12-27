@@ -2,12 +2,14 @@ import {currentMeal} from './temperature.js'
 import {kitchenLayout} from './kitchen-layout.js'
 import {feet} from './walk-plane.js'
 import {depth} from './country-space.js'
+import {spices} from './spice-layout.js'
+import {handsBusy} from './drinking.js'
 
 // One physical bottle per slot. Its remaining measures travel with it.
-export const spices=['salt','pepper','thyme','chilli','cumin','rosemary']
+export {spices}
 const portions=12
-export const jarsLeft=(life,id)=>life.pantry?.left[id]??portions
-export const rackAt=[747,188]
+export const jarsLeft=(life,id)=>life.pantry?.left?.[id]??portions
+export const rackAt=[741,159]
 export function seasonedDish(s){
   const m=currentMeal(s)
   if(m)return m.ready==null&&!m.lift&&m.service?.phase!=='table'?m:null
@@ -17,7 +19,7 @@ export function seasoningIssue(s,p,action,id){
   if(!spices.includes(id)||!['take','return','add'].includes(action))return 'missing'
   const held=s.life.pantry?.held
   if(action==='take'?!!held:held!==id)return 'missing'
-  if(p.houseCarry||p.cupId||p.cupMotion||p.holding||p.transfer||p.serving||p.heatGear||p.bed||p.private||p.active)return 'hands'
+  if(handsBusy(p)||p.bed||p.private||p.active||p.recovery||p.jump)return 'hands'
   if(action==='add'){
     const m=seasonedDish(s)
     if(!m)return 'cold'
@@ -36,6 +38,7 @@ export function season(s,p,action,id){
     if(!currentMeal(s))s.life.supper=m
     const used=m.seasonings??=[]
     used.push(id)
+    state.left??={}
     state.left[id]=jarsLeft(s.life,id)-1
   }else state.held=action==='take'?id:null
 }

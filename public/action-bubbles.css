@@ -1,0 +1,84 @@
+/* Draw attention to the thing being considered, not to every hotspot. */
+@media (hover:hover) {
+  body:not([data-eyes]) #lifeHud button:is(.placeMark,.floorCup,.invite)[aria-expanded=false]:not(:hover,:focus-visible)::before,
+  body:not([data-eyes]) #lifeHud button.placeMark:not(:hover,:focus-visible)::before {opacity:0}
+  body:has(#actionBubbles:not([hidden])) #lifeHud :is(.placeMark,.floorCup,.invite):not(:focus-visible):not([aria-expanded=true]) {
+    &::before {opacity:0}
+    & svg:not(.actionGlyph) {visibility:hidden}
+  }
+}
+body:not([data-view=room]) #actionBubbles,
+#game:has(#scrim:not([hidden]),#opening:not([hidden])) #actionBubbles {display:none}
+#actionBubbles,#fieldIntent {
+  position:absolute;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:.32em;
+  width:max-content;
+  max-width:76%;
+  z-index:10;
+  color:#ffebc3;
+  font:500 clamp(13px,1.04cqw,44px)/1.35 "Microsoft YaHei UI",sans-serif;
+  pointer-events:auto;
+}
+#actionBubbles[data-many=true] {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  max-width:min(41em,77%);
+  max-height:36cqw;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#d8be8b #080909;
+  padding:.36em;
+  background:#050606d9;
+  border-radius:1.45em;
+}
+#actionBubbles:not([data-many=true]) {
+  &::before,&::after {
+    content:"";position:absolute;border-radius:50%;pointer-events:none;
+    left:var(--tail);transform:translateX(-50%);
+    background:#090909;box-shadow:0 0 0 1px #e8c48b61,0 2px 3px #0008;
+  }
+  &::before {width:.58em;height:.58em;top:calc(100% + .13em)}
+  &::after {width:.27em;height:.27em;top:calc(100% + .94em)}
+  &.below::before {top:auto;bottom:calc(100% + .13em)}
+  &.below::after {top:auto;bottom:calc(100% + .94em)}
+}
+#actionBubbles button,#fieldIntent button {
+  display:flex;align-items:center;justify-content:flex-start;
+  gap:.55em;padding:.46em 1em .46em .68em;
+  min-height:2.84em;min-width:0;
+  background:linear-gradient(170deg,#181918,#070808 62%);
+  border-radius:2em;
+  border:1px solid #ddbe836b;
+  box-shadow:0 .2em .65em #0007,inset 0 1px #ffedcf15;
+  text-align:start;white-space:normal;overflow-wrap:anywhere;
+  max-width:22em;
+  & .actionGlyph {color:#f7cc81;width:1.75em;height:1.75em;flex:none}
+  & small {display:block;font-size:.79em;color:#cdbd9e;line-height:1.45}
+  &:is(:hover,:focus-visible):enabled {
+    color:white;border-color:#ffdc96;background:#231e15;
+    box-shadow:0 .2em .75em #0009,inset 0 0 .7em #ddad531f;
+  }
+  &:disabled {cursor:default;color:#c6bcab;filter:saturate(.45)}
+  &:disabled small {color:#ffb496}
+}
+#placeMenu {border:1px solid #ddb46f55;background:#080909f7;border-radius:1.25em}
+#placeMenu .placeRows .actionGlyph {width:1.52em;height:1.52em}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) #actionBubbles button {
+    animation:offerRise .21s cubic-bezier(.2,.82,.34,1.17) both;
+    animation-delay:calc(min(var(--i),5) * 24ms);
+    transform-origin:50% 100%;
+  }
+  body:not(.still) #actionBubbles.below button {transform-origin:50% 0}
+  body:not(.still) #actionBubbles:not([data-many=true]) {
+    &::before {animation:offerDot .13s .04s ease-out both}
+    &::after {animation:offerDot .1s ease-out both}
+  }
+}
+@keyframes offerDot {from {opacity:0;scale:.35}}
+@keyframes offerRise {from {opacity:0;scale:.66;translate:0 .31em}}

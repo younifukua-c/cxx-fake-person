@@ -30,7 +30,7 @@ try{
   await waitWash(p)
   await p.waitForFunction(()=>window.played.filter(a=>a.name==='flush').length===1)
   assert.equal((await state()).guest,'waiting')
-  await usePlace(p,'indoor','wash')
+  await usePlace(p,'bathVanity','wash')
   await waitWash(p)
   assert.ok(await p.evaluate(()=>window.played.some(a=>a.name==='tap')))
   assert.equal((await state()).life.cues.filter(e=>e.type==='flush').length,1)

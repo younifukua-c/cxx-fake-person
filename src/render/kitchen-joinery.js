@@ -1,6 +1,7 @@
 import {MeshPhongMaterial} from '/three/three.module.js'
 import {finishSurface} from './estate-surfaces.js'
 import {counterLift} from '../core/kitchen-layout.js'
+import {spiceRack} from '../core/spice-layout.js'
 import {group} from './estate-craft.js'
 
 const walnut=0x66361e,oak=0xaa693c,edge=0xc08952,bronze=0x866342
@@ -37,7 +38,8 @@ function honedStone(material,run){
         diffuseColor.rgb*=1.-.16*vein-.07*fleck;
         // Occluded skylight at the wall return, shelf feet and cooker seam.
         float wall=smoothstep(-90.,-56.,p.y);
-        float shelf=length(max(abs(p-vec2(70.,-70.))-vec2(38.,12.5),0.));
+        vec2 rackBase=vec2(${spiceRack.x},${spiceRack.z});
+        float shelf=length(max(abs(p-rackBase)-vec2(${spiceRack.width/2+1.5},${spiceRack.depth/2}),0.));
         float cooker=length(max(abs(p)-vec2(41.,30.),0.));
         float ao=(.62+.38*wall)*(.46+.54*smoothstep(0.,14.,shelf))*(.61+.39*smoothstep(0.,6.,cooker));
         diffuseColor.rgb*=ao;
