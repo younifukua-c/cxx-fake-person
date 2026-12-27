@@ -165,23 +165,25 @@ function neckline(coat){
 function materials(study){
   const style=cutByStudy[study]
   const wool=style==='cardigan',yarn=wool?'wool':'poplin'
-  const dye=wool?0x595d69:0xa64470
+  // Charcoal mélange and madder poplin. The neutral flax scan contributes
+  // the weave, while windows and lamps supply the colour of the light.
+  const dye=wool?0x595a5b:0x8e4d59
   const m={
     body:canvas(style,dye,true,yarn,'blouse'),
     arm:canvas('sleeves',dye,true,yarn),
     trim:canvas('placket',dye,false,yarn),
-    rib:canvas('cuff',wool?0x515260:0xa03a65,false,wool?'rib':yarn),
-    trousers:canvas('trousers',wool?0x465469:0x61483b,true,'twill'),
-    horn:finish('horn',wool?0x775138:0x743243,.4),
+    rib:canvas('cuff',wool?0x4d4e50:0x814651,false,wool?'rib':yarn),
+    trousers:canvas('trousers',wool?0x484a48:0x5c493c,true,'twill'),
+    horn:finish('horn',wool?0x684b37:0x633835,.46),
     dark:finish('eyelet',0x1f1411),
-    thread:finish('thread',wool?0x685348:0x9b5266)
+    thread:finish('thread',wool?0x64544a:0x8c5554)
   }
   if(wool){
-    m.check=canvas('shirt-front',0xa75553,false,'check')
+    m.check=canvas('shirt-front',0x975b4a,false,'check')
   }else{
-    m.linen=canvas('apron-front',0xffdfb2)
-    m.binding=canvas('apron-seam',0xf7d0a1)
-    m.floss=finish('floss',0xb78658)
+    m.linen=canvas('apron-front',0xead4b5)
+    m.binding=canvas('apron-seam',0xdfc5a3)
+    m.floss=finish('floss',0xac855f)
   }
   return m
 }
@@ -197,13 +199,39 @@ function upper(coat,m,daily=false){
   cut.finish(m.body.name)
 }
 
+// The folded leaves live on the outer hanger, not the torso mesh. Lay
+// them out on the same bolt as the shirt front, including its check,
+// edge shading, rain response and scan swaps during a close inspection.
+function foldedCollar(root,fabric){
+  const collar=root.getObjectByName('shirt-collar')
+  if(!collar?.visible)return
+  for(const piece of collar.children){
+    const geo=piece.geometry,p=geo.attributes.position
+    const uv=new T.BufferAttribute(new Float32Array(p.count*2),2)
+    const shade=new T.BufferAttribute(new Float32Array(p.count*3),3)
+    const weight=piece.name==='collar-edge'?.66:1
+    const side=Math.sign(p.getX(0))
+    for(let i=0;i<p.count;i++){
+      // Both leaves overlap by a stitch past the centre back.
+      const a=Math.atan2(p.getX(i)*side,p.getZ(i))
+      const arc=side*(a<0?a+2*Math.PI:a)*58
+      uv.setXY(i,arc/360,p.getY(i)/360)
+      shade.setXYZ(i,weight,weight,weight)
+    }
+    geo.setAttribute('uv',uv)
+    geo.setAttribute('color',shade)
+    piece.material=fabric
+  }
+}
+
 // Only fitted portrait panels carry these ring coordinates. The original
 // visitor fallback and the portrait editor keep their own wardrobe UVs.
-export function householdTailoring({study,coat,limbs}){
+export function householdTailoring({study,root,coat,limbs}){
   if(!cutByStudy[study]||!coat?.geometry?.attributes.patternPoint||limbs?.length!==2)return false
   const m=materials(study)
   upper(coat,m)
   neckline(coat)
+  foldedCollar(root,m.check??m.trim)
   for(const {sleeve,sign,thigh} of limbs){
     for(const part of [sleeve.top,sleeve.lower])cutFabric(part,m.arm,42,sign*86)
     cuffBand(sleeve.lower,sign,m,!!m.check)

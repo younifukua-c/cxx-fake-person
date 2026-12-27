@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 
-registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
+registerHooks({resolve(id,ctx,next){
+  if(id==='/src/render/sculpt.js')return next(new URL('..'+id,import.meta.url).href,ctx)
+  return next(id==='/three/three.module.js'?'three':id,ctx)
+}})
+const {shirtCollar}=await import('../portrait-studio/shirt-collar.js')
 const {faceHorizons,faceLight,templeSurface}=await import('../src/render/face-light.js')
 const {fitObservationScalp}=await import('../src/render/inspection-scalp.js')
 const {inspectionCloth}=await import('../src/render/inspection-cloth.js')
@@ -88,7 +92,10 @@ function fitted(t,study){
     for(const name of ['tailoring','patternPoint'])geo.setAttribute(name,p.clone())
     return garment
   }
-  const coat=part(shirtRows)
+  const hanger=new T.Group()
+  root.add(hanger)
+  const coat=part(shirtRows,hanger)
+  shirtCollar(root)(study==='dad'?'hearth':'plum')
   const limbs=[-1,1].map(sign=>{
     const thigh=new T.Group()
     root.add(thigh)
@@ -101,6 +108,27 @@ function fitted(t,study){
 }
 
 for(const [id,garment,detail] of [['dad','cardigan','shirt-front'],['mom','apron','apron-seam']]){
+  test(id+' wears the same dye, checks and wet finish across the collar and placket',async t=>{
+    const {root,coat,limbs,damp}=fitted(t,id)
+    const leaf=coat.getObjectByName(garment+(id==='dad'?'-shirt-front':'-placket'))
+    const collar=root.getObjectByName('shirt-collar')
+    assert.ok(collar.visible&&collar.children.length===4)
+    damp({clothing:{surface:.63,lining:.15}})
+    for(const piece of collar.children){
+      assert.equal(piece.material,leaf.material)
+      const {position,uv,color}=piece.geometry.attributes
+      assert.equal(uv.count,position.count)
+      assert.equal(color.count,position.count)
+      for(const a of uv.array)assert.ok(Number.isFinite(a))
+      for(let i=1;i<uv.count;i++)assert.ok(Math.abs(uv.getX(i)-uv.getX(i-1))<.08)
+    }
+    t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture())
+    const daily=(await wardrobe([id],true,true))[id]
+    const body=daily.cut(new T.Group(),'body',shirtRows)
+    assert.ok(body.material.color.equals(coat.material.color))
+    assert.ok(body.getObjectByName(leaf.name).material.color.equals(leaf.material.color))
+    for(const {sleeve} of limbs)assert.ok(sleeve.lower.material.color.equals(body.material.color))
+  })
   test(id+' has sewn layers that follow the moving panel, sleeves, rain and split front',t=>{
     const {root,coat,limbs,damp}=fitted(t,id)
     assert.equal(coat.material.name,garment)

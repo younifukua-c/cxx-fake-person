@@ -15,7 +15,10 @@ export function canvas(name,dye,body=false,weave='canvas',panel=name){
   const sleeve=panel==='sleeves'
   const leg=panel==='trousers'
   const bib=panel.startsWith('apron')
-  const mat=surface('flax',{tint:dye,normal:knit?.92:.72,rough:1,leaves:true})
+  const cotton=weave==='poplin'||weave==='check'
+  // Flax roughness averages .71. A woollen loop scatters light across a
+  // wider lobe than waxed drill. Let the rain pass act on that dry finish.
+  const mat=surface('flax',{tint:dye,normal:knit?.86:cotton?.46:.65,rough:1,leaves:true})
   mat.name=name
   mat.vertexColors=!body
   mat.userData.dailyTailoring=true
@@ -37,14 +40,17 @@ export function canvas(name,dye,body=false,weave='canvas',panel=name){
         float footprint=length(fwidth(q));
         // Compression fans originate at a joint, the sash or the side
         // seam. A crease has a bright roll, a pinched valley and a shadow.
-        float turn=y+.19*x+4.9*sin(x*.063+.024*y)+2.53*draw;
-        float roll=sin(turn*.306+.73*sin(turn*.13));
+        float turn=y+.17*x+6.8*sin(x*.047+.017*y)+2.2*draw;
+        float roll=sin(turn*${knit?'.15':cotton?'.25':'.195'}+.86*sin(turn*.089)+.46*ripple);
         float line=exp(-5.*(roll+.91)*(roll+.91));
         float amount=${sleeve?'(.8*exp(-.00089*y*y)+.34*exp(-.00085*(y+144.)*(y+144.)))':
           leg?'(.52*exp(-.00043*(y+300.)*(y+300.))+.32*exp(-.00068*(y+491.)*(y+491.)))':
           bib?'(.46*exp(-.00054*(y-92.)*(y-92.))+.18)':
           body?'(.18+.67*exp(-.00036*(y-101.)*(y-101.))+.29*exp(-.0007*(y-211.)*(y-211.)))*smoothstep(4.,75.,abs(x))':'.13'};
-        amount*=1.-smoothstep(1.9,6.,footprint);
+        // The cloth only bunches at local pressure points. Break up the
+        // repeated horizontal ridges between the buttons and the side seam.
+        float tension=sin(.039*x+.023*y+.61*draw)*cos(.024*y-.032*x);
+        amount*=(.43+.31*tension)*(1.-smoothstep(1.9,6.,footprint));
         bias+=amount*(roll*.88-.95*line);
         valley+=.92*amount*line;
         ${weave==='check'?`
@@ -66,8 +72,17 @@ export function canvas(name,dye,body=false,weave='canvas',panel=name){
         `:''}
         float fleck=fract(52.982*fract(.06711*floor(x*2.1)+.00584*floor(y*1.69)))-.5;
         fleck*=1.-smoothstep(.24,1.36,footprint);
-        diffuseColor.rgb*=vec3(1.09,1.065,1.09)*(.98+.067*bias-.089*valley+.039*patina+.178*ridges+.23*fleck);
-        float height=panelUnit*((bias*.91-.52*valley)*${weave==='rib'?'.24':body?'1.':'.52'}+.155*ridges);
+        // Keep the coloured yarn in the recesses. The more exposed, worn
+        // yarn scatters a little neutral light, especially on hems.
+        float relief=.984+.047*bias-.077*valley+.028*patina+.149*ridges+.19*fleck;
+        float wear=clamp(.031+.03*tension+.018*bias+.04*ridges+.034*fleck,0.,.14);
+        float yarnLuma=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(yarnLuma*1.48),wear)*relief;
+        float height=panelUnit*((bias*.79-.44*valley)*${weave==='rib'?'.24':body?'1.':'.52'}+.135*ridges);
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+${knit?'.13':bib?'.09':cotton?'.045':'.0'}+.19*wear,.56,.97);
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
@@ -76,7 +91,9 @@ export function canvas(name,dye,body=false,weave='canvas',panel=name){
         float area=dot(dx,curlX);
         normal=normalize(normal-sign(area)*(curlX*dFdx(height)+curlY*dFdy(height))/max(.0001,abs(area)));
       `)
-    scanPreview(shader,'.35,.31,.27')
+    // Both the base and detail flax scans average sRGB 165 on every
+    // channel. Use that linear reflectance while the texture decodes.
+    scanPreview(shader,'.379,.379,.379')
   }
   return mat
 }
@@ -220,12 +237,12 @@ export function trailLeg(upper,mats,sign){
 
 export function trailMaterials(){
   return {
-    shell:canvas('shell',0xf78246,true),arm:canvas('sleeves',0xf78246,true),
-    cloth:canvas('pouch',0xf17a40),edge:canvas('binding',0xff8544),
-    twill:canvas('twill',0xb09975),
-    piping:new T.MeshStandardMaterial({name:'piping',color:0x552510,side:T.DoubleSide}),
-    brass:new T.MeshStandardMaterial({name:'snaps',color:0xb59266,roughness:.43,metalness:.57,side:T.DoubleSide}),
-    thread:new T.MeshStandardMaterial({name:'sewing',color:0xc58449,roughness:.9,side:T.DoubleSide})
+    shell:canvas('shell',0xcd7646,true),arm:canvas('sleeves',0xcd7646,true),
+    cloth:canvas('pouch',0xc37143),edge:canvas('binding',0xd38150),
+    twill:canvas('twill',0xa28c6c),
+    piping:new T.MeshStandardMaterial({name:'piping',color:0x4b2c1d,side:T.DoubleSide}),
+    brass:new T.MeshStandardMaterial({name:'snaps',color:0xaa875e,roughness:.48,metalness:.57,side:T.DoubleSide}),
+    thread:new T.MeshStandardMaterial({name:'sewing',color:0xac7446,roughness:.9,side:T.DoubleSide})
   }
 }
 

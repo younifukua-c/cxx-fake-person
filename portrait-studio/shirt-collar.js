@@ -5,6 +5,7 @@ import {mesh,topology,seam} from '/src/render/sculpt.js'
 // over the nape. Both surfaces rotate with the jacket, not the jaw.
 export function shirtCollar(parent){
  const group=new T.Group()
+ group.name='shirt-collar'
  parent.add(group)
  const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.86})
  const edge=new T.MeshStandardMaterial({roughness:.84})
@@ -46,7 +47,7 @@ export function shirtCollar(parent){
    }
    if(side===1)triangles.reverse()
    mesh(group,topology(vertices,triangles),cloth)
-   seam(group,edge,.87,rim)
+   seam(group,edge,.87,rim).name='collar-edge'
  }
  return id=>{
    group.visible=id==='hearth'||id==='plum'
