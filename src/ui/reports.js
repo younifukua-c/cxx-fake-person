@@ -1,7 +1,7 @@
 import {warning,impact} from './weather.js'
 import {hazards} from '../core/weather.js'
 import {examineScene} from './findings.js'
-import {members,rooms,jobs,goods,places,pursuits} from '../core/provisions.js'
+import {members,rooms,jobs,goods,places,pursuits,rationShortfall} from '../core/provisions.js'
 import archive from '../stories/archive.json' with {type:'json'}
 import {art,title,pick,sum,who,time,svg,m,t} from './paper.js'
 
@@ -16,6 +16,9 @@ const duty=k=>m('job.'+k,jobs[k].name)
 const night=n=>m('nightNo','第 {n} 夜').replace('{n}',n)
 export const hear=e=>(e.gain<.2?m('far','很远处，'):e.gain<.52?m('behindWall','隔着墙，'):m('near','近处，'))+sound(e.type)
 export function nightPlan(s){
+  const shortage=rationShortfall(s)
+  const warningLine=Object.keys(shortage).length?
+    '<p class="warn" data-ration-gap>'+m('rationGap')+' '+sum(shortage)+'</p>':''
   const roster=members(s).map(id=>'<div class="goodsRow">'+who(s,id)+'<small>'+duty(s.people[id].job)+'　·　'+(s.people[id].rations?m('fed','配给开启'):m('unfed','无配给'))+'</small></div>').join('')
   const waiting=s.guest==='waiting'
   const watch=s.people.zhou.job==='watch'?'<p>'+m('watchHelpNight','今晚守在哪里？守住卧室可以及时救援，守住仓库能保全物资。')+'</p><div class="crew">'+
@@ -23,7 +26,7 @@ export function nightPlan(s){
   return '<div class="feature">'+art('veil')+'<div>'+title(m('heading.night').replace('{day}',s.day),m('nightfall','夜幕降临'),sum({food:s.stock.food,water:s.stock.water,ammo:s.stock.ammo}))+roster+
     (waiting?'<p class="warn">'+m('waiting','门外的旅客还在等答复。过夜后，他会自行离开。')+'</p>':'')+
     '<p>'+(s.people.zhou.job==='rest'?m('sleepHint','睡着后只能听见附近的动静。留一个人守夜，也许能救下同伴。'):m('onDuty','你今晚有值守任务，无法充分休息。夜间活动会消耗补给。'))+'</p>'+
-    warning(s)+watch+pick('sleep',m('sleep','度过这一夜'),'moon','solid')+
+    warningLine+warning(s)+watch+pick('sleep',m('sleep','度过这一夜'),'moon','solid')+
     (s.minute<1200?pick('evening',m('evening','等到入夜，回屋走动'),'clock','link'):'')+(s.day>=7?pick('depart',m('depart','搭上撤离车，结束旅程'),'flag','action'):'')+'</div></div>'
 }
 function finding(s,c){

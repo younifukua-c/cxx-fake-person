@@ -42,7 +42,7 @@ async function sources(){
       // Cabin and the first-night prototype are separate applications.
       if(/^cabin(?:[-.]|$)/.test(basename(relative)))continue
       if(folder==='public'){
-        if(!/^(?:index\.html|transfer\.html|[\w-]+\.(?:svg|css)|fonts\/[\w-]+\.css|art\/[\w./-]+\.(?:json|webp|png|glb)|sound\/[\w-]+\.mp3)$/.test(relative))continue
+        if(!/^(?:index\.html|transfer\.html|[\w-]+\.(?:svg|css)|fonts\/[\w-]+\.css|art\/[\w./-]+\.(?:json|webp|png|jpg|glb)|sound\/[\w-]+\.mp3)$/.test(relative))continue
         if(['game.css','reception.css'].includes(relative))continue
         include('/'+relative,'public/'+relative)
       }else if(/^(?:(?:(?:core|ui|render)\/)?[\w-]+\.js|stories\/[\w-]+\.json)$/.test(relative)){

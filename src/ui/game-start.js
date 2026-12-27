@@ -2,7 +2,6 @@ import {titleScreen} from './title.js'
 import {night} from '../core/catalog.js'
 import {prepareAudio} from '../ambience.js'
 import {picture} from '../render/illustration.js'
-import {preloadEstate} from '../render/lodge-style.js'
 import {msg} from '../languages.js'
 import {applyLanguage,restorePreferences} from './display-settings.js'
 import {threshold} from './threshold.js'
@@ -17,18 +16,14 @@ export async function gameStart(query,stage){
   await applyLanguage(query)
   prepareAudio()
   const classic=query.searchParams.has('seed')&&!query.searchParams.has('campaign')
-  // Use time on the title for the shared portraits and outfits. Starting a
-  // story still owns the renderer, the save and the first simulation tick.
+  // Fetch code only. prepareLodge starts both asset loads in parallel after
+  // the loading view is painted. Padding wardrobe textures blocks input here.
   if(!classic&&query.searchParams.get('style')!=='woodcut'){
     const hint=document.createElement('link')
     hint.rel='modulepreload'
     hint.href='/src/render/estate-view.js'
     hint.fetchPriority='low'
     document.head.append(hint)
-    if(!query.searchParams.has('new')){
-      import('../render/cast.js').then(m=>m.preloadCast()).catch(()=>{})
-      preloadEstate().catch(()=>{})
-    }
   }
   const start=classic||query.searchParams.has('new')?{muted}:await titleScreen(muted)
   query.search=location.search

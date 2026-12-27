@@ -4,7 +4,7 @@ import {trackWear} from './yard-tracks.js'
 import {draw} from './random.js'
 import {plantById,visitPlants} from './plant-index.js'
 import {handsBusy} from './drinking.js'
-import {flowerState,setFlowerState} from './wildflowers.js'
+import {flowerState,setFlowerState,flowerTip} from './wildflowers.js'
 
 const reach=104
 const runoffSpan=24
@@ -38,8 +38,11 @@ export function nearbyPlants(s,x,y,radius=110){
   points.sort((a,b)=>a.d-b.d)
   return points.slice(0,48).map(({item})=>{
     const m=s.life.trampled?.marks[item.id]
-    const bent=item.kind==='flower'&&flowerState(s.life,item.id)==='broken'
-    const flex=Math.min(1,Math.max(m?.bend??0,m?.wear??0,bent?.72:0))
+    if(item.kind==='flower'){
+      const tip=flowerTip(s.life,item)
+      return {...item,height:tip.height,dead:!!m?.dead,tip}
+    }
+    const flex=Math.min(1,Math.max(m?.bend??0,m?.wear??0))
     return {...item,height:item.height*(1-.8*flex),dead:!!m?.dead}
   })
 }
@@ -95,15 +98,19 @@ function sole(s,state,leg,scale,weight){
       if(contact<=0||!available(s.life,plant))return
       const group=state.field=field(s.life),id=plant.id
       const m=group.marks[id]??={bend:0,wear:0,load:0}
+      if(plant.kind==='flower')m.release=0
       boot.roots.push(id)
       if(m.dead)return
       // A boot already on the ground in a save is not another step.
       if(state.restoring&&m.held)return
       const force=Math.sqrt(contact)
-      if(m.bend<=force){
+      // A stalk under the tread lies almost flat even for a glancing
+      // step. The impact energy (and resulting damage) still uses force.
+      const angle=plant.kind==='flower'?force*(2-force):force
+      if(m.bend<=angle){
         m.dx=dx*.79+u/58
         m.dz=dz*.79+v/58
-        m.bend=force
+        m.bend=angle
       }
       // The shock is stored before it reaches the leaf tissue. Neither
       // arrival nor standing still changes colour instantly.
@@ -155,7 +162,16 @@ function recover(group,day,held,dt,flood=0){
     }
     const before=m.bend,wear=m.wear
     m.held=held.has(id)
-    if(!m.held)m.bend*=Math.exp(-dt/(2.8+10*m.wear))
+    if(!m.held){
+      const recovery=2.8+10*m.wear
+      if(m.release!=null){
+        // Critically damped return, starting at rest. Integrate the ratio
+        // so reloading a partially raised stem does not restart its motion.
+        const t=m.release
+        m.release+=dt/recovery*1.6
+        m.bend*=(1+m.release)/(1+t)*Math.exp(t-m.release)
+      }else m.bend*=Math.exp(-dt/recovery)
+    }
     const transfer=Math.min(m.load,dt*.034)
     m.load-=transfer
     m.wear=wear+transfer

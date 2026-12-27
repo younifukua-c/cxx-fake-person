@@ -1,7 +1,7 @@
 import {msg,promptFor} from '../languages.js'
 import {phoneSide} from '../core/actor-spec.js'
 import {belongings} from '../core/search.js'
-import {handoffBlock,handsUnavailable,pocketSearch,visiblePhone} from '../core/inspection-handoff.js'
+import {handoffBlock,handsUnavailable,holdExchange,pocketSearch,visiblePhone} from '../core/inspection-handoff.js'
 import {fx} from '../ambience.js'
 import {btn,heading} from './controls.js'
 import {displayName} from './dialogue.js'
@@ -234,6 +234,7 @@ export function inspectionItems(person,renderer,choices,controls,open,preview){
     }
     const e=exchange
     if(!e)return
+    if(!preview)holdExchange(viewer,person)
     if(!e.returning){
       const reason=block(sight)
       const cancelled=e.progress<1?!choices.querySelector('[data-handing]'):!e.remove&&!panel()

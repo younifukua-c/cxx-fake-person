@@ -99,9 +99,9 @@ body[data-view=title] #album {z-index:42}
   position:relative;display:flex;align-items:center;padding:0 .4cqw 0 calc(var(--pitch) + 1.25cqw);
   color:#d8d3c4;min-width:0;white-space:nowrap;
   font:500 1.86cqw/1.4 var(--typeface);letter-spacing:.17em;
-  text-shadow:0 2px .36em #000;outline:none;transition:color .2s;
+  text-shadow:0 2px .36em #000;outline:none;transition:color .085s;
 }
-.mainMenu button span{transition:transform .32s cubic-bezier(.18,.87,.26,1),text-shadow .25s}
+.mainMenu button span{transition:transform .12s cubic-bezier(.18,.87,.26,1),text-shadow .1s}
 .mainMenu button[data-selected]{color:#ffedc3}
 .mainMenu button.future{cursor:default;color:#adafa9}
 .mainMenu .future small{margin-inline-start:auto;font:.92cqw var(--ui);letter-spacing:.07em;color:#b7b2a5}
@@ -117,7 +117,7 @@ body[data-view=title] #album {z-index:42}
   background:linear-gradient(90deg,transparent,#cc923d2e 20%,#fad58b20 58%,transparent),
     linear-gradient(90deg,transparent,#ad814a8c 28%,#edd49f6b,transparent) top/100% 1px no-repeat,
     linear-gradient(90deg,transparent,#ddae6875 21%,#edcd8475,transparent) bottom/100% 1px no-repeat;
-  transform:translateY(calc(var(--index)*100%));transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  transform:translateY(calc(var(--index)*100%));transition:transform .09s cubic-bezier(.2,.8,.2,1);
 }
 .glowTrack::before,.glowTrack::after{
   content:'';position:absolute;top:50%;left:1%;width:.55cqw;aspect-ratio:1;

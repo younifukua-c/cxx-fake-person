@@ -4,6 +4,7 @@ import {mesh,topology} from './sculpt.js'
 // Copy the fitted lower jacket panels, including their UVs. The top edge
 // is free, while the sides and bottom remain stitched to the same rings.
 export function hipPocket(coat,sign){
+  if(coat.userData.liftFlap)return amount=>coat.userData.liftFlap(sign,amount)
   const source=coat.geometry
   const ring=32,columns=7,rows=5
   const copy=[],faces=[],offsets=[]
@@ -53,6 +54,7 @@ export function hipPocket(coat,sign){
 // This surface exists only on the guest's inspection rig. The room shares
 // the same tailoring guide but keeps its own inexpensive cloth material.
 export function rainShell(root,tunic,amber){
+  tunic.userData.trailShell=amber
   const original=tunic.material
   tunic.material=original.clone()
   tunic.material.onBeforeCompile=original.onBeforeCompile

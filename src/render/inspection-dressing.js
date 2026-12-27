@@ -6,7 +6,7 @@ const {smoothstep:ease,lerp:mix}=T.MathUtils
 
 // The fitted tube is closed at the placket. Give the moving garment
 // separate edges, preserving all UVs and the original pocket topology.
-function openFront(source,columns){
+function openFront(source,columns,opening=0){
   const rings=source.attributes.position.count/columns
   const geo=new T.BufferGeometry(),triangles=[]
   for(const [name,a] of Object.entries(source.attributes)){
@@ -15,7 +15,7 @@ function openFront(source,columns){
       target.copyAt(r*(columns+1)+j,a,r*columns+j%columns)
     geo.setAttribute(name,target)
   }
-  for(let r=1;r<rings;r++)for(let j=0;j<columns;j++){
+  for(let r=1;r<rings;r++)for(let j=opening;j<columns-opening;j++){
     const k=r*(columns+1)+j,b=k-columns-1
     triangles.push(b,b+1,k,b+1,k+1,k)
   }
@@ -26,7 +26,7 @@ function openFront(source,columns){
 // Work in spine coordinates. Original meshes remain available to the
 // portrait fitter, the hand/phone drivers and the search raycaster.
 function panel(layer,source,columns){
-  const geometry=columns?openFront(source.geometry,columns):source.geometry.clone()
+  const geometry=columns?openFront(source.geometry,columns,source.userData.opening):source.geometry.clone()
   const view=source.isLineSegments?new T.LineSegments(geometry,source.material):new T.Mesh(geometry,source.material)
   view.castShadow=source.castShadow
   view.receiveShadow=source.receiveShadow
@@ -248,7 +248,7 @@ export function dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hair){
     if(pack)pack.visible=withBag
     for(const cuff of cuffs)cuff.visible=!u
     for(const [i,piece] of shirt.entries()){
-      piece.visible=!!u
+      piece.visible=!!u||!!piece.userData.underShell
       const fit=i===0?.81+.19*ease(u,0,.27):i%2?.72+.28*ease(u,.20,.39):.68+.32*ease(u,.32,.525)
       piece.scale.x=piece.scale.z=fit
     }
@@ -257,6 +257,7 @@ export function dressingMotion(spine,outer,tunic,shirt,pack,cuffs,limbs,hair){
       if(moving)moving.layer.visible=false
       return
     }
+    tunic.userData.fitTrim?.()
     moving??=garment(spine,outer,tunic,pack,cuffs,limbs)
     moving.layer.visible=true
     moving.dress(u,limbs.find(limb=>limb.sign===s).hand,s,withBag)

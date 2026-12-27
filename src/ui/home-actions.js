@@ -1,7 +1,7 @@
 import {gearHeight} from '../core/coat-hooks.js'
 import {handleGear,takeHomeItem} from '../core/home-gear.js'
 import {shelfItems} from '../core/house-items.js'
-import {wildflowers,flowerState} from '../core/wildflowers.js'
+import {wildflowers,flowerState,flowerTip} from '../core/wildflowers.js'
 import {pullPlant} from '../core/foot-plants.js'
 import {onEstate} from '../core/property-space.js'
 import {areas} from '../core/grounds.js'
@@ -43,8 +43,9 @@ export function homeTarget(state,fixtures,frame,u,v){
   }
   for(const flower of wildflowers){
     if(flowerState(state,flower.id)!=='fresh')continue
-    const [a,b]=onEstate('yard',flower.x,flower.y)
-    match(a,b-vertical*flower.height*.86,23,19,
+    const tip=flowerTip(state,flower)
+    const [a,b]=onEstate('yard',tip.x,tip.y)
+    match(a,b-vertical*tip.height*.86,23,19,
       {...flower,kind:'flower',zone:'yard',bloom:flower.kind,hint:m('pluck','采摘')+m('bloom.'+flower.kind,blooms[flower.kind])})
   }
   for(const lamp of fixtures??[]){

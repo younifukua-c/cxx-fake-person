@@ -9,6 +9,10 @@ const out=process.env.INSPECTION_OUTPUT||'E:/temp/Pineveil/InspectionFocus/detai
 const base='http://127.0.0.1:'+(process.env.PORT||2050)
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true})
 try{
+  await inspect()
+}finally{await browser.close()}
+
+async function inspect(){
   await mkdir(out,{recursive:true})
   const p=await browser.newPage({viewport:{width:1440,height:810}})
   const faults=[]
@@ -77,6 +81,24 @@ try{
     assert.deepEqual(preview,[1328,747])
     assert.deepEqual(await p.evaluate(()=>window.inspectionAudit.buffer),[7680,4320])
     console.log('native stage and live inset',preview)
+  }
+  if(process.argv.includes('--waist')){
+    await p.goto(base+'/?seed=0&figures=amber&resolution=8k')
+    await p.waitForSelector('body[data-view=room]')
+    await p.keyboard.press('e')
+    await live()
+    const box=await p.locator('#stage').boundingBox()
+    await p.mouse.move(box.x+box.width*.5,box.y+box.height*.488)
+    await p.mouse.wheel(0,-1100)
+    await p.waitForFunction(()=>window.inspectionAudit.uploads.length>=3)
+    await p.waitForTimeout(1300)
+    assert.deepEqual(await save('#stage','waist'),[7680,4320])
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('body[data-view=room]')
+    await p.waitForFunction(()=>window.inspectionAudit.closed.length===window.inspectionAudit.uploads.length)
+    assert.deepEqual(faults,[])
+    console.log('PASS waist and texture release',await p.evaluate(()=>window.inspectionAudit))
+    return
   }
   await p.goto(base+'/?seed=0&resolution=8k')
   await p.waitForSelector('body[data-view=room]')
@@ -149,4 +171,4 @@ try{
   await p.waitForSelector('body[data-view=room]')
   assert.deepEqual(faults,[])
   console.log('PASS native single-night inspection and campaign gate')
-}finally{await browser.close()}
+}

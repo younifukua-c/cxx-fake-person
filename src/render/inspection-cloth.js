@@ -1,6 +1,7 @@
 import {wearRain} from './wet-clothing.js'
 import {householdWeave} from './inspection-weave.js'
 import {threadMap} from './garment-surface.js'
+import {trailShell} from './inspection-shell.js'
 
 // Same panel scale as registerWeave. Derive the tangent frame from the
 // bent surface, so the nap follows a rotating wrist and a flexing knee.
@@ -78,14 +79,26 @@ export function inspectionCloth(person,id){
   const {root}=person
   const dry={id},lining={value:0}
   const shirt=person.rig?.spine.children.find(o=>o.userData.part==='shirt')?.material
+  const shell=person.coat?.userData.trailShell&&person.shirt
+  if(shell)trailShell(person.coat,person.shirt,person.limbs)
   // Bind before the first pose. The unbuttoning animation creates moving
   // meshes lazily, sharing the already bound materials with the worn coat.
   wearRain(root,dry)
   const patched=new Set(),shirts=new Map()
   const twill={value:null}
+  const outer=new Set()
   root.traverse(node=>{
     const mat=node.material
     const attrs=node.geometry?.attributes
+    if(shell&&mat?.userData.dailyTailoring&&!outer.has(mat)){
+      outer.add(mat)
+      const render=mat.onBeforeCompile
+      mat.onBeforeCompile=function(shader,renderer){
+        render.call(this,shader,renderer)
+        shader.vertexShader=shader.vertexShader.replace('clothPanel=vec3(position.xz+position.y*vec2(.43,-.59),clothY);',
+          'clothPanel=vec3(360.*uv,clothY);')
+      }
+    }
     if(attrs?.weavePoint&&mat?.isMeshPhongMaterial){
       if(attrs.weavePoint===attrs.position)
         node.geometry.setAttribute('weavePoint',attrs.patternPoint??attrs.position.clone())
@@ -102,6 +115,7 @@ export function inspectionCloth(person,id){
   // Studio fittings clone one material per panel. Upload the scan once
   // and switch all of those material references together.
   if(person.shirt)person.shirt.userData.panels=[...shirts.values()]
+  if(shell)person.coat.userData.panels=[...outer]
   if(patched.size)threadMap().then(texture=>{twill.value=texture})
   householdWeave(person)
   return (p=dry)=>{

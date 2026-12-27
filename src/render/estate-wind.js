@@ -100,10 +100,11 @@ function windMaterial(mat,kind,uniforms,stock=mat.userData.deciduous){
         #include <opaque_fragment>
       `)
     }
-    const press=crushable.has(kind)
+    const press=crushable.has(kind)||kind==='flower'
     if(stock&&!mat.isMeshDepthMaterial)seasonalColor(shader)
     const blades=stock?leafField+(stock==='orchard'?'':'attribute vec4 leafBase; attribute vec3 leafCenter;'):''
-    const header=windField+rainResponse+fieldUniforms+blades+(tree?'attribute float windBase;':'')+(press?prints:'')
+    const roots=kind==='flower'?'attribute vec2 stemRoot;':''
+    const header=windField+rainResponse+fieldUniforms+blades+roots+(tree?'attribute float windBase;':'')+(press?prints:'')
     shader.vertexShader=header+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
       mat4 basis=modelMatrix;
       #ifdef USE_INSTANCING
@@ -191,7 +192,7 @@ export function gardenWeather(a,yard){
     uniforms.leafDetail.value=T.MathUtils.smoothstep(scale,1.85,3.25)
     soil.value=airflow?.soil??life?.soilWater??uniforms.wet.value
     uniforms.daylight.value=1-T.MathUtils.smoothstep(darkness,.41,.97)
-    blooms(life)
+    blooms(life,cx,cy,scale)
     updatePlants(yard,life,t)
     count=0;canopy=null
     cameraX=cx;cameraY=cy;cut=inside;plants=life

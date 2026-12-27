@@ -111,20 +111,26 @@ export function dress(spine,pelvis,id,{cut,amber}){
     for(let i=0;i<pos.count;i++){
       const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2]
       if(y>=162)continue
-      const side=x>0?1:0,thigh=limbs[side].thigh
+      // Let the centre panel span both thighs. Walking shifts fabric
+      // forward, but only a deep bend should gather it up onto the lap.
+      const side=T.MathUtils.smoothstep(x,-58,58)
+      const left=limbs[0].thigh.rotation,right=limbs[1].thigh.rotation
+      const pitch=T.MathUtils.lerp(left.x,right.x,side)
+      const spread=T.MathUtils.lerp(left.z,right.z,side)
       // Cloth hanging below the belt follows the pelvis. Only the upper
       // panel travels with the chest when the wearer leans over the counter.
       const gravity=lean*longSkirt*(1-T.MathUtils.smoothstep(y,-105,94))
-      const bend=Math.max(-.76,Math.min(1.95,lean-gravity-thigh.rotation.x))
-      const lift=Math.max(0,Math.min(1,bend/.95))
+      const bend=Math.max(-.76,Math.min(1.95,lean-gravity-pitch))
+      const lift=T.MathUtils.smoothstep(bend,.47,1.44)
+      const swing=bend*(1-longSkirt*.46*(1-lift))
       const pivot=35+lift*82
       const reach=Math.max(0,pivot-y)
       const front=Math.min(1,Math.max(0,(Math.sign(bend)*z+15)/83))
       const follow=front*front*(3-2*front)
       const loosen=1+lift*Math.max(0,1-y/145)*.095*(1-follow)
       const sweep=reach*follow*(1-.66*lift)
-      v.set(x*loosen+thigh.rotation.z*sweep,
-        y+follow*reach-sweep*Math.cos(bend),z+sweep*Math.sin(bend))
+      v.set(x*loosen+spread*sweep,
+        y+follow*reach-sweep*Math.cos(swing),z+sweep*Math.sin(swing))
       if(gravity){
         const c=Math.cos(gravity),s=Math.sin(gravity)
         v.set(v.x,c*v.y+s*v.z,c*v.z-s*v.y)

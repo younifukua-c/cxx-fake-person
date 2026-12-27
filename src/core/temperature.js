@@ -131,11 +131,24 @@ export function kitchenHeat(s,people){
     if(s.day===1&&s.life?.simmer!=null){
       result.pot=steamLevel(temperature(s,'pot',air),air)
       result.cooking=result.pot>0
+      const soup=s.life.supper
+      if(soup?.heat&&soup.collected==null){
+        const steam=steamLevel(foodTemperature(s,soup),air)
+        if(soup.service?.phase==='table')result.portions[soup.service.who]=steam
+        if(soup.ready!=null){
+          result.served=true
+          result.table=steam
+          for(const p of people)if(p.task==='eat'&&soup.ate.includes(p.id)){
+            result.portions[p.id]=steamLevel(portionTemperature(s,soup,p.id),air)
+          }
+        }
+      }
     }
     return result
   }
   const food=foodTemperature(s,m),mist=steamLevel(food,air)*(m.moisture??1)
-  if(m.ready!=null){
+  if(m.collected!=null)result.served=false
+  else if(m.ready!=null){
     result.table=mist
     for(const p of people){
       if(p.task==='eat'&&m.ate.includes(p.id))result.portions[p.id]=steamLevel(portionTemperature(s,m,p.id),air)*(m.moisture??1)

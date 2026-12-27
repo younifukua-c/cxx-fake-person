@@ -34,11 +34,11 @@ function appliances(a){
   // Shortwave set on a wall bracket, just under the front desk window.
   // Bring the front edge beyond the loose lower folds of the muslin.
   const [radio,r]=cabinet('ReceptionRadio',1337,514,[1171,483,1494,600],49)
-  beam(radio,'wood',oak,0,r-20,-15,74,4,60)
+  beam(radio,'wood',oak,0,r-20,-17,74,4,66)
   for(const s of [-1,1]){
     const x=s*23
-    rod(radio,'iron',black,[x,r-43,-43],[x,r-22,10],2.5)
-    beam(radio,'iron',black,x,r-32,-43,4,24,3)
+    rod(radio,'iron',black,[x,r-43,-46],[x,r-22,10],2.5)
+    beam(radio,'iron',black,x,r-32,-48,4,24,5)
     beam(radio,'matte',black,x,r-17,0,8,3,13)
     beam(radio,'wood',oak,0,r+s*15,0,62,3,21)
     rod(radio,'iron',gold,[s*12,r+16,0],[s*12,r+22,0],2)

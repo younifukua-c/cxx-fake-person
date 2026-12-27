@@ -369,6 +369,7 @@
   "management.openBook": "Open collection",
   "management.goTitle": "Return to title",
   "management.soleLabel": " Sole · ",
+  "management.rationGap": "Tonight’s rations are short by the amounts below. Overnight production and losses are still pending.",
   "management.watchHelpNight": "Where will you stand watch? Choose the bedroom to reach people quickly or the store to protect supplies.",
   "management.balance": "Net change ",
   "management.noOutput": "No additional supplies.",

@@ -1,5 +1,9 @@
 # 雾松庄园模块索引
 
+- [本轮试玩、测试范围与残项](正篇三百项试玩意见.md)。菜单指针走 `title.js`、`title-art.js` 和 `title-keepsakes.js`，复测 `tests/title-hover.mjs`。
+- 开局热汤由 `opening-soup.js` 接 `hot-dishes.js`，托碗动作在 `serving-pose.js`。近景衣物由 `inspection-tailoring.js` 绑定 `inspection-shell.js` 和 `inspection-belt.js`，造型裤腿净空见 `portrait-studio/arm-clearance.js`。可跑 `node tests/inspection-detail.mjs --waist`。
+- 足下接触从 `foot-plants.js` 到 `wildflowers.js`，三维花冠与局部贴图查 `flower-geometry.js` 和 `flower-surface.js`。复核用 `node tests/farmstead.mjs fresh-tag --return-scenes`，替换目录标签避免重写。
+
 ## 家庭作息与户外照料
 
 - `src/core/leisure.js` 记录到达后的闲时活动、时长和当日历史，`estate-controls.js` 在参数板显示最近三项。家庭行动由 `daily-life.js` 排程，忙碌和生理需要优先。

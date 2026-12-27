@@ -5,6 +5,7 @@ import {vertical,graspHandle} from './actor-contacts.js'
 import {origin,socket,reach} from './arm-reach.js'
 import {mealSpoon} from './meal-spoon.js'
 import {worktopPose,knifeEdge} from './worktop-pose.js'
+import {servePose,alignDish} from './serving-pose.js'
 
 const {smoothstep,lerp,clamp}=T.MathUtils
 const v=(...xyz)=>new T.Vector3(...xyz)
@@ -85,8 +86,11 @@ export function kitchenTools(rig,hands){
   const thumb=hands[0].thumb,relaxed=thumb.quaternion.clone()
   const spoon=mealSpoon(rig,thumb)
   utensil(knife,true);utensil(ladle,false)
-  let anchored=false
-  rig.worktop=(p,t)=>{anchored=worktopPose(rig,p,t)}
+  let anchored=false,service
+  rig.worktop=(p,t)=>{
+    if(p.serving)service=servePose(rig,p)
+    else anchored=worktopPose(rig,p,t)
+  }
   function fit(){
     const meal=bowl.visible&&bowl.userData.meal
     bowl.scale.setScalar(meal?.8:1)
@@ -97,11 +101,14 @@ export function kitchenTools(rig,hands){
       if(!anchored)hand.rotation.x+=knife.visible?.94:-.16
       graspHandle(limbs[0],thumb)
     }
-    if(!bowl.visible)return
+    if(!bowl.visible&&!service)return
     bowl.parent.updateWorldMatrix(true,false)
     const chest=bowl.parent.parent
     const center=v()
-    if(meal){
+    if(service){
+      alignDish(rig,service)
+      chest.updateWorldMatrix(true,true)
+    }else if(meal){
       center.set(50,212+meal.lift*17,163)
     }else{
       const points=limbs.map(({hand})=>{
@@ -112,7 +119,7 @@ export function kitchenTools(rig,hands){
       center.z=clamp(center.z,165,308)
       center.y=Math.min(381,center.y+8)
     }
-    bowl.position.copy(bowl.parent.worldToLocal(chest.localToWorld(center)))
+    if(!service)bowl.position.copy(bowl.parent.worldToLocal(chest.localToWorld(center)))
     if(meal){
       chest.updateWorldMatrix(true,true)
       spoon(meal)
@@ -124,15 +131,19 @@ export function kitchenTools(rig,hands){
       const {hand,elbow,sign,fingers}=limb
       // The smaller meal bowl does not shrink the hand around its rim.
       const target=bowl.localToWorld(v((meal?93:87)*sign,-10,-43))
+      const grip=service?.grip??1
+      if(grip<1)target.lerp(origin(hand),1-grip)
       reach(limb,target,origin)
-      hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert().multiply(orientation)
-      hand.rotateZ(-sign*.61)
-      hand.rotateX(-Math.PI/2)
+      const pose=elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation)
+      pose.multiply(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,-sign*.61,'ZXY')))
+      hand.quaternion.slerp(pose,grip)
       for(const [i,finger] of fingers.entries())finger.rotation.z=-sign*rimCurl[i]
     }
   }
   return {prepare(){
     anchored=false
+    service=null
+    bowl.quaternion.identity()
     for(const tool of [knife,ladle])tool.quaternion.identity()
     thumb.quaternion.copy(relaxed)
   },fit}

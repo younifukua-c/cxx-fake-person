@@ -1,7 +1,9 @@
 import * as T from '/three/three.module.js'
 
 const {clamp,lerp,smoothstep}=T.MathUtils
-const hemDrop={mariner:91,storm:49,city:127,polar:49,plum:83}
+// Ranger already ends at the correct height. It still needs clearance
+// around the fitted walking trousers and the counter-rotation at the hip.
+const hemDrop={mariner:91,storm:49,city:127,polar:49,plum:83,ranger:0}
 
 // Project both trouser legs, their pocket flaps, piping and fasteners
 // into the neutral coat frame. Leave room for the spine's breathing and
@@ -41,7 +43,7 @@ function hipSupport(legs,toCoat,hem){
 // Picking, the moving front panels and the arm fit all need this same surface.
 export function fitHem(coat,jacket,legs,spine){
  const drop=hemDrop[jacket]
- if(!drop)return
+ if(drop==null)return
  const {geometry}=coat
  const {position:p,patternPoint}=geometry.attributes
  for(let i=0;i<p.count;i++){

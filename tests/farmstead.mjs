@@ -32,6 +32,7 @@ const orchard=process.argv.includes('--orchard')
 const wind=process.argv.includes('--wind-proof')
 const materials=process.argv.includes('--leaf-skin')
 const fieldStudy=process.argv.includes('--field-study')
+const returns=process.argv.includes('--return-scenes')
 const auditing=process.argv.includes('--sweep')
 const fieldCPU=fieldStudy&&process.argv.includes('--software')
 const diagnostic=wind&&process.argv.includes('--software')
@@ -52,6 +53,9 @@ try{
   const software=diagnostic||fieldCPU||auditing&&process.argv.includes('--software')?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu']:[]
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disk-cache-dir='+out+'/cache','--disable-breakpad',...software]})
   const p=await browser.newPage({viewport})
+  if(fieldStudy||returns)p.on('console',m=>{
+    if(m.type()==='warning'&&/Estate detail|Flower detail/.test(m.text()))console.warn(m.text())
+  })
   p.setDefaultTimeout(diagnostic?320000:160000)
   p.on('console',m=>{if(m.type()==='error'&&report.errors.length<16)report.errors.push(m.text().slice(0,wind||materials?2200:400))})
   p.on('pageerror',e=>{console.error(e.message);report.errors.push(e.message)})
@@ -75,6 +79,8 @@ try{
   }
   if(wind)p.on('requestfailed',r=>report.errors.push([r.url(),r.failure()?.errorText]))
   if(fieldCPU)report.diagnostic='SwiftShader, no approach renders, native stills only'
+  if(returns)await instrument('render/flower-surface',s=>s.replace('rayReady.value=1',
+    'rayReady.value=1;window.rayMap=[bitmap.width,bitmap.height]'))
   if(fieldStudy)await instrument('render/leaf-surface',s=>s.replace(
     '  mat.onBeforeCompile=shader=>{',
     `  const visible=mat.onBeforeRender
@@ -112,7 +118,7 @@ try{
         }`)
     if(materials)s=s.replace('function tick(now){',
       'function tick(now){if(window.study&&!window.capturedNative){then=now;requestAnimationFrame(tick);elapsed=window.study;if(!window.cooling)renderFrame(0);return}')
-    if(fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
+    if(returns||fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
       'function tick(now){if(window.capturedNative){then=now;requestAnimationFrame(tick);return}')
     return s+'\nwindow.farm={room,state:()=>run,player:()=>actor.person,fixtures:()=>props.fixtures,day:()=>{run.minute=870}}'+
       (['--markers','--valve','--care'].some(arg=>process.argv.includes(arg))?';farm.controller=actor;farm.dismiss=()=>life.menu.close()':'')
@@ -221,6 +227,7 @@ try{
     return {frames:times.length,avgFPS:1000*times.length/times.reduce((a,b)=>a+b),p95ms:times[Math.ceil(.95*times.length)-1]}
   })
   if(family)await (await import('./family-fit.mjs')).familyFit(p,url,out,report)
+  else if(returns)await (await import('./return-scenes.mjs')).returnScenes(p,out,report)
   else if(process.argv.includes('--markers'))await (await import('./estate-markers.mjs')).markerAudit(p,report)
   else if(auditing)await sweep(p,out,report,measure)
   else if(process.argv.includes('--frame-cost'))await (await import('./estate-frame-cost.mjs')).frameCost(p,report)

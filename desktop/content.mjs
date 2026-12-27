@@ -8,7 +8,7 @@ import {cameraCard} from './camera-card.mjs'
 export const origin='https://pineveil.invalid'
 const mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8',
   '.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8',
-  '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.glb':'model/gltf-binary',
+  '.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.glb':'model/gltf-binary',
   '.mp3':'audio/mpeg','.strand':'application/octet-stream'}
 const policy="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
 

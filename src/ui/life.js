@@ -37,7 +37,7 @@ export function lifeUI(s,w,hooks){
   const l=s.life
   const town=directory(s,w,hooks)
   const work=yardWork(s,w,hooks)
-  const meal=()=>l.plan.meals.find(m=>m.ready&&!m.ate.includes(hero.id)&&s.minute<m.ready+52)
+  const meal=()=>[l.supper,...l.plan.meals].find(m=>m?.ready&&m.collected==null&&!m.ate.includes(hero.id)&&s.minute<m.ready+52)
   const gatePending=()=>l.gate&&s.guest==='waiting'
   const addressed=()=>gatePending()&&!atGate(hero)
   const free=()=>!hero.bed&&!hero.recovery&&!hero.serving&&!hero.private&&!queued(l.plan,hero.id)

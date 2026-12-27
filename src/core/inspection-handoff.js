@@ -28,6 +28,11 @@ function closedDoor(viewer,person,life){
 }
 
 const transferReach=159
+// A physical exchange outlasts the opening reply. Keep only the existing
+// conversation alive, without calling attend again or restarting a task.
+export function holdExchange(viewer,person){
+  if(person.focus===viewer&&person.attention>0)person.attention=Math.max(3,person.attention)
+}
 export const handsUnavailable=p=>handsBusy(p)||p.exchange||p.reserved||p.recovery||p.rising||p.active?.homeReach||p.doorAction||
   p.active?.treePick||p.gesture==='write'||p.gesture==='use'
 export function handoffBlock(viewer,person,sight=inspectionBearing(viewer,person),life){

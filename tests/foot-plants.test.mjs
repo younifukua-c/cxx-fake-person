@@ -17,7 +17,7 @@ import {groundHerbs,lawnSites} from '../src/core/plant-sites.js'
 import {onPaving} from '../src/core/well-site.js'
 import {visitPlants,plantById} from '../src/core/plant-index.js'
 import {pathAt,trackWear} from '../src/core/yard-tracks.js'
-import {flowerState,wildflowers} from '../src/core/wildflowers.js'
+import {flowerState,flowerTip,wildflowers} from '../src/core/wildflowers.js'
 import {homeWeather} from '../src/core/home-gear.js'
 import {setEnvironment} from '../src/core/environment-preview.js'
 
@@ -209,6 +209,78 @@ test('拔草按真实距离和手部复核，旧档默认有草，拔掉后不�
   s.day+=5
   stepPlants(s,[],.1)
   assert.ok(point())
+})
+
+test('同株花被踩住不反弹，松脚缓起，点选位置、倾角和花冠跟随恢复',()=>{
+  for(const flower of wildflowers.slice(0,3)){
+    const {s,id,leg,point,step}=scene(flower)
+    const root=new T.Group(),update=fieldBlooms(root)
+    const matrix=new T.Matrix4(),tip=new T.Vector3()
+    const head=root.getObjectByName('Field '+flower.kind+' close')
+    const h=()=>{
+      update(s.life,flower.x,flower.y,5)
+      head.getMatrixAt(0,matrix)
+      const expected=flowerTip(s.life,flower)
+      tip.set(0,42,0).applyMatrix4(matrix)
+      assert.ok(Math.hypot(tip.x-expected.x,tip.z*depth-expected.y,tip.y+1-expected.height)<.25)
+      assert.deepEqual(point().tip,expected)
+      return tip.y+1
+    }
+    const upright=h()
+    const sockets=mesh=>{
+      const {stemRoot,raySample}=mesh.geometry.attributes
+      const offsets=new Set()
+      for(let i=0;i<stemRoot.count;i++){
+        offsets.add(stemRoot.getX(i)+','+stemRoot.getY(i))
+        assert.ok(raySample.getX(i)>=0&&raySample.getX(i)<=1&&raySample.getY(i)>=0&&raySample.getY(i)<=1)
+      }
+      assert.equal(offsets.size,5)
+      return offsets
+    }
+    assert.deepEqual(sockets(root.getObjectByName('Field basal close')),sockets(head))
+    assert.ok(head.visible&&head.geometry.attributes.raySample.count>5000)
+    assert.ok(head.geometry.attributes.raySample.array.some(n=>n===1))
+    const far=root.getObjectByName('Field '+flower.kind)
+    assert.ok(head.geometry.index.count>far.geometry.index.count*3)
+    step(.05)
+    const down=h()
+    for(let i=0;i<80;i++)step(.05)
+    assert.equal(h(),down)
+    assert.ok(down<upright*.2)
+    assert.ok(s.life.trampled.marks[id].wear<.1)
+    leg.lift=50
+    step(.1)
+    assert.ok(h()-down<upright*.01)
+    let last=down
+    for(let i=0;i<44;i++){
+      step(.5)
+      const now=h()
+      assert.ok(now>=last&&now-last<upright*.2)
+      last=now
+    }
+    assert.ok(Math.abs(last-upright)<.01)
+    update(s.life,8000,7000,5)
+    assert.equal(head.visible,false)
+    assert.equal(far.count,wildflowers.filter(f=>f.kind===flower.kind).length)
+  }
+})
+
+test('反复踏花延迟枯萎，读档仍有残茎，隔六日恢复',()=>{
+  const {s,id,leg,step}=scene(wildflowers[0])
+  for(let i=0;i<14;i++){
+    leg.lift=0;step(.15)
+    leg.lift=50;step(.15)
+  }
+  assert.equal(flowerState(s.life,id),'fresh')
+  step(31)
+  const next=structuredClone(s)
+  assert.equal(flowerState(next.life,id),'broken')
+  next.day+=5
+  stepPlants(next,[],.1)
+  assert.equal(flowerState(next.life,id),'broken')
+  next.day++
+  stepPlants(next,[],.1)
+  assert.equal(flowerState(next.life,id),'fresh')
 })
 
 test('同一朵野花的花茎、基生叶一同压下和拔走，原有采花及再生周期保留',()=>{

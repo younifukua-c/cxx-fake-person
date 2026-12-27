@@ -90,6 +90,7 @@ export function hearthWindow(a,p,window){
     [8,w+31,5,3,22,dark],[10,w+33,4,1.42,23,edge]])
     rail(x,high+dy,z,width,height,d,c)
   finish()
-  const curtain=kitchen?kitchenBlind(a,p,x,high+3,w,low):hangCurtains(a,p,x,high+15,w,low)
+  const roller=kitchen||id==='landingWindow'
+  const curtain=roller?kitchenBlind(a,p,x,high+3,w,low):hangCurtains(a,p,x,high+15,w,low)
   fitWindow(a,p,window,lower,curtain,shade)
 }

@@ -63,6 +63,9 @@ export function lapCloth({coat,rig}){
   const garment=coat&&panel(coat,rig),lining=shirt&&panel(shirt,rig)
   return {
     reset(){garment?.reset();lining?.reset()},
-    update(released){(released?lining:garment)?.drape()}
+    update(released){
+      if(!released)garment?.drape()
+      if(released||shirt?.userData.underShell)lining?.drape()
+    }
   }
 }

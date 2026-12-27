@@ -3,7 +3,7 @@ import * as T from '/three/three.module.js'
 function texture(w,h,paint){
   const c=document.createElement('canvas')
   c.width=w;c.height=h
-  paint(c.getContext('2d'))
+  paint(c.getContext('2d',{willReadFrequently:true}))
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4

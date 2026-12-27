@@ -8,7 +8,7 @@ import {upholstered} from './upholstery.js'
 import {armchairHide,armchairSeams} from './hearth-chair.js'
 import {diningChair} from './dining-chair.js'
 import {soupBowl,kettle,kitchenRack,pantryTin} from './tableware.js'
-import {diningTable as table} from './dining-layout.js'
+import {diningTable as table,tureen} from './dining-layout.js'
 
 const oak=finish('oak',0xaa6338),walnut=finish('oak',0x713d29),dark=finish('oak',0x482315)
 const cherry=finish('oak',0x904522),honey=finish('oak',0xd18b52)
@@ -128,14 +128,14 @@ function dining(parent){
     apple.rotation.y=a
     seam(apples,dark,.65,[[x,y+4,z],[x+1,y+7,z]])
   }
-  const place=joint(top,56,0,-16)
+  const place=joint(top,tureen.x,0,tureen.z)
   contact(place,0,0,0,34,29)
   turned(place,walnut,0,0,0,[[0,0],[20,0],[23,2],[23,3],[21,3],[17,1.5],[0,1.5]])
   ring(place,brass,0,3,0,22,.5)
-  const scale=.185,bowl=joint(place,0,1.5+28*scale,0)
+  const {x,z,scale}=tureen,bowl=joint(top,x,tureen.base+28*scale,z)
   bowl.scale.setScalar(scale)
   soupBowl(bowl).towel.visible=false
-  return {meal:place,steam:joint(bowl,0,28,0)}
+  return {meal:bowl,steam:joint(bowl,0,28,0)}
 }
 
 function stool(parent){

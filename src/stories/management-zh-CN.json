@@ -369,6 +369,7 @@
   "management.openBook": "打开收藏册",
   "management.goTitle": "回到标题",
   "management.soleLabel": " 鞋底　·　",
+  "management.rationGap": "按眼下的库存，今晚配给还缺以下物资。夜间收成和消耗另计。",
   "management.watchHelpNight": "今晚守在哪里？守住卧室可以及时救援，守住仓库能保全物资。",
   "management.balance": "净收支　",
   "management.noOutput": "没有额外产出。",

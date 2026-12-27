@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newHousehold} from '../src/core/household.js'
 import {estate,decision} from '../src/core/estate.js'
-import {assign} from '../src/core/provisions.js'
+import {assign,rationShortfall} from '../src/core/provisions.js'
 import {initLife} from '../src/core/daily-life.js'
 import {syncPeople} from '../src/core/checkpoint.js'
 import {bedroomItems} from '../src/core/bedroom-layout.js'
@@ -17,6 +17,21 @@ function home(){
   initLife(s,w)
   return {s,w,hero:w.player.person}
 }
+test('a shortage warns before bed without consuming stock, disclosing hidden stats or blocking sleep',()=>{
+  const {s}=home()
+  s.stock.water=0
+  s.stock.food=0
+  s.people.dad.rations=false
+  s.life.plan={portions:['mom']}
+  assert.deepEqual(rationShortfall(s),{water:2,food:1})
+  const shortage=nightPlan(s)
+  assert.match(shortage,/data-ration-gap/)
+  assert.match(shortage,/data-cmd="sleep"/)
+  s.stock.water=2;s.stock.food=1
+  assert.doesNotMatch(nightPlan(s),/data-ration-gap/)
+  assert.equal(s.stock.water,2)
+})
+
 test('bedside plans open on arrival, keep weather visible and allow a pending visitor',async()=>{
   const {s,w,hero}=home()
   let arrival

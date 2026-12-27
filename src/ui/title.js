@@ -35,14 +35,14 @@ export function titleScreen(muted=false){
   const panel=cover.querySelector('.coverPanel'),art=titleArt(cover,ids)
   const buttons=()=>[...panel.querySelectorAll('button:enabled')]
   function mark(button,focus=false){
-    const current=panel.querySelector('[data-selected]')
     if(!button||button.disabled||!panel.contains(button))return
+    const current=panel.querySelector('[data-selected]')
     if(current!==button){
       if(current)delete current.dataset.selected
       button.dataset.selected=''
       if(page==='main'){
         const id=button.dataset.cmd==='manual'?'continue':button.dataset.cmd
-        cover.style.setProperty('--index',ids.indexOf(id))
+        panel.querySelector('.glowTrack').style.setProperty('--index',ids.indexOf(id))
         art.select(id)
       }
     }
@@ -92,13 +92,14 @@ export function titleScreen(muted=false){
     }
     function press(e){
       if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||translating)return
+      const keyboard=cover.hasAttribute('data-keyboard')
       if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End','Tab'].includes(e.key))cover.dataset.keyboard=''
       if(reading()){
         if(e.code==='Escape'||e.code==='KeyB'){e.preventDefault();book()}
         return
       }
       const list=buttons()
-      const active=list.includes(document.activeElement)&&cover.hasAttribute('data-keyboard')?
+      const active=list.includes(document.activeElement)&&keyboard?
         document.activeElement:panel.querySelector('[data-selected]')
       const i=list.indexOf(active)
       if(page==='main'&&((active?.dataset.cmd==='continue'&&e.key==='ArrowDown')||
@@ -137,11 +138,23 @@ export function titleScreen(muted=false){
     },options)
     for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>art.press(false),options)
     cover.addEventListener('focusin',e=>mark(e.target.closest('button')),options)
+    let hovered,bounds
+    for(const event of ['resize','blur'])window.addEventListener(event,()=>{
+      hovered=null
+      art.point(0,0)
+    },options)
+    cover.addEventListener('pointerleave',()=>{hovered=null;art.point(0,0);art.press(false)},options)
     cover.addEventListener('pointermove',e=>{
-      delete cover.dataset.keyboard
       const button=e.target.closest('button')
-      mark(button)
-      art.point(e,button)
+      if(!button||button.disabled)return
+      const prop=page==='main'&&button.parentElement.classList.contains('mainMenu')
+      if(prop&&button!==hovered){
+        bounds=button.getBoundingClientRect()
+        hovered=button
+      }
+      if(cover.hasAttribute('data-keyboard'))delete cover.dataset.keyboard
+      if(!button.hasAttribute('data-selected'))mark(button)
+      if(prop)art.point((e.clientX-bounds.left)/bounds.width-.5,(e.clientY-bounds.top)/bounds.height-.5)
     },options)
     document.addEventListener('fullscreenchange',()=>{if(!translating&&page==='settings')show(page,'full')},options)
     cover.addEventListener('click',async e=>{

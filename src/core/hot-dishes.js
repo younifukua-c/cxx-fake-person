@@ -1,14 +1,14 @@
 import {settled} from './gait.js'
 import {kitchenLayout} from './kitchen-layout.js'
 import {currentMeal,foodTemperature,surface} from './temperature.js'
-import {sceneFact,witness} from './recollections.js'
+import {sceneFact,sound,witness} from './recollections.js'
 
 // A unit is a pair. Towels are folded dry, never single wet tea towels.
 // Availability comes from what people have actually taken off the rail.
 export const protection=['amber','blue','towel']
 export const rack=kitchenLayout.mitts
 export const pot=kitchenLayout.stir
-const place=[972,312]
+const place=[972,316]
 export const needsProtection=temp=>temp>=48
 export function availableGear(w){
   return protection.filter(item=>!w.all.some(p=>p.heatGear===item))
@@ -40,6 +40,10 @@ function release(h){
   p.dailyLabel=''
 }
 export function stopService(w,m){
+  if(m?.clear){
+    release(w.people[m.clear.who])
+    delete m.clear
+  }
   const job=m?.service
   if(!job)return
   const h=w.people[job.who],p=h.person
@@ -54,13 +58,93 @@ export function stopService(w,m){
 const stages={
   rack:{at:rack,face:-1.65,task:'inspect',wait:1.4,label:'去拿防烫用品'},
   pot:{at:pot,face:-1.94,task:'inspect',wait:1.1,label:'从灶台端菜'},
-  table:{at:place,face:2.3,task:'carry',wait:1,label:'端菜上桌'},
+  table:{at:place,face:2.13,task:'serve',wait:1.7,label:'端菜上桌'},
+  collect:{at:place,face:2.13,task:'inspect',wait:1.5,label:'收拾碗筷'},
+  sink:{at:kitchenLayout.wash,face:-2.17,task:'carry',wait:1.2,label:'收拾碗筷'},
   return:{at:rack,face:-1.65,task:'inspect',wait:1.1,label:'归还防烫用品'}
 }
 function next(s,job,phase){
   job.phase=phase
   job.since=s.minute
   job.until=null
+}
+// Keep ownership while the motor brakes and turns. Task alone is transient
+// here: the last step of a path resets it before the hands reach the table.
+function approach(h,job){
+  const p=h.person,stage=stages[job.phase]
+  h.stop()
+  p.reserved=true
+  p.serving=job.phase
+  p.serveProgress=job.gripped ? .5 : 0
+  p.heatGear=job.gear||null
+  p.dailyLabel=stage.label
+  p.dailyTarget=null
+  h.go(stage.at,null,job.phase==='table'||job.phase==='sink')
+}
+
+function reached(s,w,h,job){
+  const p=h.person,stage=stages[job.phase]
+  if(p.serving!==job.phase)approach(h,job)
+  const distance=Math.hypot(p.x-stage.at[0],(p.y-stage.at[1])*2.18)
+  const nearby=distance<=(stage.at===place?12:36)
+  if(nearby&&p.blocker&&p.walking)h.stop()
+  const scale=s.day===1?1/18:1
+  // The player can stand on the only landing. Keep the bowl in hand,
+  // ask once after a pause, then wait for the player to step aside.
+  if(p.blocker!==w.player.person.id||nearby)delete job.blockedAt
+  else if(!job.asked&&(job.phase==='table'||job.phase==='sink')){
+    job.blockedAt??=s.minute
+    if(s.minute-job.blockedAt>=2*scale){
+      sound(s,w,'call',p,'借过一下，我手上端着碗呢。',p.id)
+      job.asked=true
+    }
+  }
+  if(p.walking||!nearby){
+    if(!p.walking||s.minute-job.since>18*scale){
+      approach(h,job)
+      job.since=s.minute
+    }
+    return false
+  }
+  p.target=stage.face
+  if(!settled(p))return false
+  p.task=stage.task
+  if(job.notBefore>s.minute)return false
+  const duration=stage.wait*scale
+  job.until??=s.minute+duration
+  p.serveProgress=Math.max(job.gripped ? .5 : 0,Math.min(1,1-(job.until-s.minute)/duration))
+  return s.minute>=job.until
+}
+
+// The shared dish stays on its trivet until the collector has both hands on
+// it. The return trip is separate from serving and can resume after a save.
+export function clearTable(s,w,m,cook){
+  if(m.atSink!=null)return true
+  const h=w.people[cook.id]
+  if(!m.clear){
+    if(cook.active||cook.reserved||cook.focus||cook.signal||cook.rising||cook.cupId||cook.cupMotion||cook.holding)return false
+    m.clear={who:cook.id}
+    if(s.day>1)m.clear.notBefore=m.ready+52
+    next(s,m.clear,'collect')
+  }
+  const finished=reached(s,w,h,m.clear)
+  if(m.clear.phase==='collect'&&!m.clear.gripped&&cook.serveProgress>=.5){
+    m.collected=s.minute
+    m.clear.gripped=true
+  }
+  if(!finished)return false
+  if(m.clear.phase==='collect'){
+    next(s,m.clear,'sink')
+    delete m.clear.gripped
+    delete m.clear.notBefore
+    approach(h,m.clear)
+    return false
+  }
+  release(h)
+  m.atSink=s.minute
+  delete m.clear
+  cook.task='dishes'
+  return true
 }
 function begin(s,w,m,cook){
   const hero=w.player.person
@@ -76,7 +160,7 @@ function begin(s,w,m,cook){
 // may take an item, lift the bowl or finish serving it.
 export function serveMeal(s,w,m,cook){
   if(!m.service){
-    if(m.ready!=null||(!m.volunteer&&s.minute<m.finished+2))return
+    if(m.ready!=null||(!m.volunteer&&s.minute<m.finished+(s.day===1?0:2)))return
     begin(s,w,m,cook)
   }
   const job=m.service
@@ -86,35 +170,7 @@ export function serveMeal(s,w,m,cook){
     stopService(w,m)
     return
   }
-  if(p.serving!==job.phase){
-    h.stop()
-    p.reserved=true
-    p.serving=job.phase
-    p.serveProgress=0
-    p.heatGear=job.gear||null
-    p.dailyLabel=stages[job.phase].label
-    p.dailyTarget=null
-    h.go(stages[job.phase].at,null,job.phase==='table')
-  }
-  const stage=stages[job.phase]
-  const distance=Math.hypot(p.x-stage.at[0],(p.y-stage.at[1])*2.18)
-  // At an occupied place setting use the adjacent stretch of table.
-  const nearby=distance<=(job.phase==='table'?48:36)
-  if(nearby&&p.blocker&&p.walking)h.stop()
-  if(p.walking||!nearby){
-    // Replan if a seat change, traffic or a save interrupted the route.
-    if(!p.walking||s.minute-job.since>18){
-      h.go(stage.at,null,job.phase==='table')
-      job.since=s.minute
-    }
-    return
-  }
-  p.target=stage.face
-  if(!settled(p))return
-  p.task=stage.task
-  job.until??=s.minute+stage.wait
-  p.serveProgress=Math.min(1,1-(job.until-s.minute)/stage.wait)
-  if(s.minute<job.until)return
+  if(!reached(s,w,h,job))return
   if(job.phase==='rack'){
     const temp=surface(s,'pot')
     const folded=m.volunteer==='towel'||!m.volunteer&&m===s.life.plan.meals[1]
@@ -134,12 +190,15 @@ export function serveMeal(s,w,m,cook){
     const method=!p.heatGear?'等碗凉了些才端走':p.heatGear==='towel'?'用干巾垫着端走':'戴着防烫手套端走'
     sceneFact(s,w,p,method+'了'+m.dish+'。')
     next(s,job,'table')
+    approach(h,job)
   }else if(job.phase==='table'){
     m.heat={time:s.minute,value:foodTemperature(s,m)}
     m.ready=s.minute
     p.task='idle'
     sceneFact(s,w,p,'把'+m.dish+'端上了桌。')
-    if(p.heatGear)next(s,job,'return')
-    else stopService(w,m)
+    if(p.heatGear){
+      next(s,job,'return')
+      approach(h,job)
+    }else stopService(w,m)
   }else stopService(w,m)
 }

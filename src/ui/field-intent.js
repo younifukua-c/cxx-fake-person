@@ -3,6 +3,8 @@ import {depth} from '../core/country-space.js'
 import {feet} from '../core/walk-plane.js'
 import {barnOffset} from '../core/barn-ladder.js'
 import {nearbyPlants} from '../core/foot-plants.js'
+import {flowerTip} from '../core/wildflowers.js'
+import {plantById} from '../core/plant-index.js'
 import {think} from '../core/reflection.js'
 import {pocketActions} from './house-items.js'
 import {toast} from './paper.js'
@@ -19,7 +21,10 @@ function plantAt(s,p,x,y){
   for(const item of nearbyPlants(s,x,y+14,130)){
     const {x:a,y:b,height:h,radius:r}=item
     if(Math.hypot(p.x-a,(p.y-b)/depth)>295)continue
-    const d=((x-a)/(r+8))**2+((y-b+h*up*.52)/(h*up*.55+8))**2
+    const tip=item.tip??item
+    const dx=tip.x-a,dy=tip.y-b-h*up
+    const u=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)))
+    const d=((x-a-u*dx)/(r+8))**2+((y-b-u*dy)/10)**2
     if(d<best){hit=item;best=d}
   }
   return hit
@@ -40,7 +45,8 @@ export function fieldIntent(run,room,actor,life,home,save){
     if(blocked||p.active||!life.free()||life.work.valid()||life.menu.showing())return close()
     const pos=anchor??ownPosition(p),f=frame[pos.zone]
     if(!f||p.zone!==pos.zone)return close()
-    const x=f.x+pos.x*f.scale,y=f.y+(pos.y-pos.height*up*(anchor?.56:.58))*f.scale
+    const tip=anchor?.tip?flowerTip(run.life,plantById(anchor.id)):pos
+    const x=f.x+tip.x*f.scale,y=f.y+(tip.y-tip.height*up*(anchor?.tip?1:anchor?.56:.58))*f.scale
     if(x<0||y<0||x>W||y>H)return close()
     const pad=anchor?18:110
     root.style.left=Math.max(pad,Math.min(W-pad,x))/W*100+'%'

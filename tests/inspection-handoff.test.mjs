@@ -1,13 +1,29 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {household} from '../src/core/household.js'
-import {handoffBlock,pocketSearch,visiblePhone} from '../src/core/inspection-handoff.js'
+import {handoffBlock,handsUnavailable,holdExchange,pocketSearch,visiblePhone} from '../src/core/inspection-handoff.js'
 import {inspectionBearing} from '../src/core/inspection-bearing.js'
 import {gate,visitor} from '../src/core/grounds.js'
 import {atBarn,yardPoint} from '../src/core/estate-layout.js'
 import {ironEntry} from '../src/core/property-line.js'
 
 const actor=([x,y],zone='hall')=>({x,y,zone,heading:0})
+test('a slow search holds attention through the return and releases it without a fresh summons',()=>{
+  const w=household(0),viewer=w.player.person,h=w.people.gu,guest=h.person
+  guest.memory.state.asked.add('sign')
+  assert.ok(w.admit())
+  h.attend(viewer,12)
+  for(let i=0;i<280;i++){
+    w.tick(.1)
+    holdExchange(viewer,guest)
+    assert.equal(guest.focus,viewer)
+  }
+  assert.equal(handsUnavailable(guest)??false,false)
+  assert.equal(handoffBlock(viewer,guest),undefined)
+  for(let i=0;i<35;i++)w.tick(.1)
+  holdExchange(viewer,guest)
+  assert.notEqual(guest.focus,viewer)
+})
 test('a closed gate or porch permits sight but never a physical exchange',()=>{
   const w=household(0),viewer=w.player.person,guest=w.people.gu.person
   const before=guest.memory.snapshot()

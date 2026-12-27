@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
-import {feet} from '../src/core/walk-plane.js'
+import {feet,walkY} from '../src/core/walk-plane.js'
 import {level} from '../src/core/room.js'
 import {bathroomEntry as entry} from '../src/core/estate-layout.js'
 import {bathroomPassage,vanityRim,bathFixtureAt,bathFixtures} from '../src/core/wash-layout.js'
@@ -84,6 +84,35 @@ test('双钢槽和两处台下盆有真实开孔，实体洁具不重叠，水�
   assert.ok(!water.visible)
 })
 
+test('前台斜看闭合卫浴门的双轨止口、过梁和门槛均无透空，门厅高窗避开衣帽架',async t=>{
+  const {get,open}=await fittings(t)
+  const door=get('Bathroom door')
+  open(0,[])
+  door.updateWorldMatrix(true,true)
+  // Project from both sides of the meeting stile through the two tracks.
+  for(const dx of [-.8,0,.8])for(const y of [1,65,114,198,254]){
+    for(let x=-30;x<=30;x++){
+      const ray=new T.Raycaster(door.localToWorld(new T.Vector3(x-dx*49,y,14)),
+        new T.Vector3(dx,0,-1).normalize())
+      assert.ok(ray.intersectObject(door,true).length,`through gap at ${x}, ${y}, ${dx}`)
+    }
+  }
+  const w=homeWindows.landingWindow
+  assert.ok(w.low-4>210)
+  assert.ok(w.handle[0]+7<250)
+  assert.ok(level.walkable(w.at))
+  const leaf=door.getObjectByName('Left pocket door')
+  function onLanding(u){
+    const [x,y]=bathroomPassage.point(u,82)
+    return [x,walkY(x,y,'hall')]
+  }
+  for(let i=-72;i<=72;i+=4){
+    const [x,y]=onLanding(i)
+    open(1+i/100,[{x,y,zone:'hall',walking:true,goal:onLanding(92)}])
+    assert.equal(leaf.position.x,-entry.width/4)
+  }
+})
+
 test('两条路线都穿过卫生间门洞，滑门完全退开，不侵入窗台，离开后合拢',async t=>{
   const {get,open}=await fittings(t)
   assert.deepEqual(entry.wall,homeWindows.landingWindow.wall)
@@ -91,7 +120,7 @@ test('两条路线都穿过卫生间门洞，滑门完全退开，不侵入窗�
   const window=homeWindows.landingWindow
   let time=0
   for(const to of [entry.mirror,entry.tub]){
-    const p={x:entry.at[0],y:entry.at[1],zone:'hall',walking:true}
+    const p={x:entry.at[0],y:entry.at[1],zone:'hall',walking:true,goal:to}
     let passed=false
     for(const [x,y] of level.route(entry.at,to)){
       const {x:u,y:v}=p

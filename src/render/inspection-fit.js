@@ -21,7 +21,11 @@ export function fitShoulders(limbs,tunic,shirt,pack,amber){
       const rise=(coat?33:19)*hem
       const spread=1-(coat?.077:.062)*flank-(coat?.057:.041)*tuck+(coat?0:.075*hem)
       const arc=hem*(.00043*x*x+3.2*Math.sin(.064*x+.024*z))
-      p.setXYZ(i,x*spread,y-drop+rise+arc,z*(1-.083*hem-.061*tuck)+.024*shoulder*z)
+      // The split shell hangs over two separate thighs. Leave room at the
+      // front quarters for their stride without widening the shirt or belt.
+      const ease=coat&&amber?hem*T.MathUtils.smoothstep(z,0,46):0
+      const depth=z*(1-.083*hem-.061*tuck+.024*shoulder)
+      p.setXYZ(i,x*(spread+.075*ease),y-drop+rise+arc,depth+ease*(12+6*outside))
     }
     obj.geometry.computeVertexNormals()
     obj.geometry.computeBoundingSphere()

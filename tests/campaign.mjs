@@ -111,7 +111,23 @@ async function week(){
   await assignResident('mom','grow');await close()
   await assignResident('dad','raise');await close()
   for(let i=0;i<6;i++){
-    await bedside(p);await click('sleep');await sheet('morning')
+    const day=await state()
+    console.log('Night',day.day,'stock',day.stock.water,'pump',day.people.zhou.job,
+      'hydration',Object.values(day.people).map(p=>p.water))
+    // Planting, three rations and a hot spell can empty the pantry if
+    // the pump operator rests. Use the trader while the road is open.
+    const units=Math.min(Math.max(0,10-day.stock.water),day.trader?.stock.water??0,
+      Math.floor(day.stock.cash/8))
+    if(units){
+      await click('page trade')
+      for(let unit=0;unit<units;unit++)await click('buy water')
+      await close()
+      assert.equal((await state()).stock.water,day.stock.water+units)
+    }
+    await bedside(p);await click('sleep')
+    await p.locator('#folio:is([data-page=morning],[data-page=end]):visible').waitFor()
+    assert.ok(!((await state()).ending),'Lost the household on night '+day.day)
+    await sheet('morning')
     if(i===0){
       // In campaign 1 the resident family is human. Verify the quiet
       // night here, independently of the random family on restart.

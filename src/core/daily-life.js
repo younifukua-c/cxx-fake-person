@@ -9,7 +9,8 @@ import {settlePen} from './pen-water.js'
 import {stepPlants} from './foot-plants.js'
 import {noteExperience} from './self-knowledge.js'
 import {updateDoors} from './doorways.js'
-import {serveMeal,stopService,pot} from './hot-dishes.js'
+import {serveMeal,stopService,clearTable,pot} from './hot-dishes.js'
+import {kitchenRoutine,openingSoup} from './opening-soup.js'
 import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
 import {foodTemperature,climate} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
@@ -29,7 +30,7 @@ import {washroom,personalCare,queued,washing} from './washroom.js'
 import {initNeeds,advanceNeeds,digest} from './body-needs.js'
 export {requestWash,deodorize} from './washroom.js'
 const {cut:kitchen,sink,wash:washSide,dry:drySide}=kitchenLayout
-const washMinutes=19
+const washMinutes=meal=>6+3*meal.ate.length // pot and serving bowl, then each place setting
 const diningSeats=Object.keys(furniture.dining.seats).map(id=>'dining-'+id)
 const bySkill=(people,key)=>people.filter(p=>p.nature.skills[key]).sort((a,b)=>b.nature.skills[key]-a.nature.skills[key])[0]
 const within=(p,xy,r=3)=>Math.hypot(p.x-xy[0],p.y-xy[1])<r
@@ -58,6 +59,7 @@ export function initLife(s,world,restored=false){
     guest.person.daily=true
   }
   if(!life.plan)life.plan=dayPlan(s,world)
+  if(s.day===1)kitchenRoutine(world)
   initDrinking(s,world)
   world.player.person.feedCarry=life.livestock?.held??null
   updateDoors(s,world)
@@ -72,6 +74,8 @@ export function newMorning(s,world){
   settlePen(life,s.day,s.minute)
   life.bodyMinute=s.minute
   for(const meal of life.plan.meals)stopService(world,meal)
+  stopService(world,life.supper)
+  delete life.supper
   delete world.player.person.onLoft
   life.cues=[]
   if(['leak','flood'].includes(s.weather?.id))life.gardenDry=false
@@ -183,7 +187,7 @@ function mealTime(s,w,team,free){
       return [cook,server,helper].filter(Boolean)
     }
   }
-  if(!cook||now>=meal.start+265){meal.done=true;return}
+  if(!cook||!meal.clear&&now>=meal.start+265){meal.done=true;return}
   if(!free.includes(cook))return
   const h=w.people[cook.id]
   if(!meal.ready){
@@ -207,6 +211,13 @@ function mealTime(s,w,team,free){
   if(now<meal.ready+52){
     const diners=[]
     for(const p of free){
+      // The cook leaves the tight row before everyone tries to stand at
+      // once. The serving dish remains available until the last seating.
+      if(p===cook&&meal.ate.includes(p.id)&&now>=meal.ready+37){
+        clearTable(s,w,meal,cook)
+        diners.push(cook)
+        continue
+      }
       if(p.nature.skills.tracking&&meal===plan.meals[0]&&now<plan.outing)continue
       if(!headsToMeal(s,meal,p))continue
       const chair=tableSeat(s,p),place=seats[chair]
@@ -219,16 +230,17 @@ function mealTime(s,w,team,free){
     }
     return diners
   }
-  if(now<meal.ready+86||now<meal.washUntil||!meal.cleaned&&now<meal.ready+102){
+  if(meal.clear||now<meal.washUntil||!meal.cleaned&&now<meal.ready+102){
     const workers=[cook]
     // Let the guests leave the narrow end of the table first, then bring
     // the dishes through. The helper follows when the sink is occupied.
-    if(now<meal.ready+55)return free.filter(p=>p===cook||p.nature.ties[cook.id])
+    if(now<meal.ready+55&&!meal.clear)return free.filter(p=>p===cook||p.nature.ties[cook.id])
+    if(cook.zone!=='hall'){go(w,h,'hall','return-'+meal.name,sink,'rest',2.6,'收拾碗筷');return workers}
+    if(!meal.cleaned&&!clearTable(s,w,meal,cook))return workers
     if(go(w,h,'hall','dishes-'+meal.name,washSide,'dishes',-2.17,'收拾碗筷')&&!meal.cleaned){
       meal.cleaned=true
-      // Walking around a pulled-out chair costs time. Let the second
-      // diner reach the drying side before returning to other chores.
-      meal.washUntil=Math.min(meal.ready+102,now+washMinutes)
+      // Start the wash clock at the sink, not when food hits the table.
+      meal.washUntil=Math.min(meal.ready+102,now+washMinutes(meal))
       sceneFact(s,w,cook,'在洗碗。')
     }
     const helper=free.find(p=>p!==cook&&p.nature.ties[cook.id]&&
@@ -249,7 +261,7 @@ function mealTime(s,w,team,free){
 }
 export function takeMeal(s,w,p,meal){
   const stats=s.people[p.id],plan=s.life.plan
-  if(!meal?.ready||s.minute<meal.ready||s.minute>=meal.ready+52||meal.ate.includes(p.id)||!stats.rations||
+  if(!meal?.ready||meal.collected!=null||s.minute<meal.ready||s.minute>=meal.ready+52||meal.ate.includes(p.id)||!stats.rations||
      p.private||p.absent||!stats.home||!stats.alive||p.cupId||p.cupMotion||
      p.zone!=='hall'||!within(p,tablePlace(s,p),12))return false
   // A habitual host waits for someone else to start before eating.
@@ -328,7 +340,7 @@ export function advanceLife(s,w,dt){
   stepCups(s,w,team)
   stepGarden(s,w)
   if(s.day===1){
-    if(team.some(p=>p.task==='stir'&&!p.walking&&within(p,pot,27)))l.simmer=s.minute
+    openingSoup(s,w,team,dt)
     if(l.gate&&s.guest==='waiting'&&!atGate(hero)&&l.rang==null)ring(s,w)
     checkBell(s,w)
     for(const p of team)personalCare(s,w,p)

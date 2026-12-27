@@ -156,6 +156,11 @@ export function human(id,options={},routine){
     jobDuration=schedule[0].seconds*spec.action(schedule[0].action,++sequence).duration
     resume()
   }
+  // An opening-scene variant can replace a later beat without restarting
+  // the work already under way or changing the actor's random sequence.
+  function adaptRoutine(change){
+    routine=scheduleFor(routine.map(change))
+  }
   function react(source,rule,delay,finish,cancel){
     if(rule.action==='continue'){finish();return}
     if(!p.can(rule.action)||p.reserved||p.reaction||p.focus||p.active||p.rising||p.daily)return
@@ -265,5 +270,5 @@ export function human(id,options={},routine){
     previous=job.travel||''
     resume()
   }
-  return {person:p,activity,restoreActivity,changeRoutine,relocate,guide,takeSeat,available,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
+  return {person:p,activity,restoreActivity,changeRoutine,adaptRoutine,relocate,guide,takeSeat,available,location:()=>p.walking?null:routine[duty]?.location,go:to,stop:interrupt,tick,attend,face,perform,resume,react}
 }

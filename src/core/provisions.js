@@ -101,6 +101,19 @@ export function assign(s,id,job){
   s.people[id].job=job
   return true
 }
+function rationDue(s,id,key){
+  const p=s.people[id]
+  return p.rations&&(key==='water'?p.water<91:p.full<86&&!s.life?.plan?.portions?.includes(id))
+}
+
+// Count only the current ration queue. Pump yield, garden use and a
+// possible nighttime incident have not settled yet.
+export function rationShortfall(s){
+  const team=members(s)
+  const required=key=>team.filter(id=>rationDue(s,id,key)).length
+  return missingGoods(s,{food:required('food'),water:required('water')})
+}
+
 export function overnight(s){
   const lines=[]
   const team=members(s)
@@ -117,10 +130,8 @@ export function overnight(s){
   }
   for(const id of team){
     const p=s.people[id],rest=['rest','isolate'].includes(p.job)
-    if(p.rations){
-      if(p.full<86&&!s.life?.plan?.portions?.includes(id))feed(s,id,'food')
-      if(p.water<91)feed(s,id,'water')
-    }
+    if(rationDue(s,id,'food'))feed(s,id,'food')
+    if(rationDue(s,id,'water'))feed(s,id,'water')
     drain(p,rest?-68:p.job==='watch'?22:14,32,39)
     if(p.alive)nightNeeds(p,rest)
     if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)

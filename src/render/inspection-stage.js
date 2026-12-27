@@ -156,6 +156,8 @@ export function inspectionStage(canvas){
       person.neck.rotation.y+=beat.yaw
     }
     person.handoff.pose(exchange)
+    person.coat?.userData.fitTrim?.()
+    person.shirt?.userData.fitTrim?.()
     lens.followPose(person.rig.pelvis)
     lens.exchangeFocus(person.rig.spine,exchange)
     if(current.first){
@@ -167,11 +169,13 @@ export function inspectionStage(canvas){
     backdrop(c,camera,current.porch,person.rig.limbs)
     c.drawImage(renderer.domElement,0,0,W,H)
     const item=pockets(exchange?.view,t)
-    // One active scan across the close-up and its item viewport. An item
-    // takes precedence over the shirt exposed when removing the outer layer.
+    // Stream a single set. While dressed the centre ray can move from
+    // the woven shell to the leather belt. A held item takes precedence.
     const eligible=canvas.width>=6000&&renderer.capabilities.maxTextureSize>=8192
     const panels=person.shirt?.visible&&person.shirt.userData.panels
+    const shell=person.coat?.userData.panels
     if(eligible&&item)scans.update(item.name,8192,item.materials,performance.now())
+    else if(eligible&&shell?.length&&!removed)scans.draw(renderer,scene,camera,lens.frame().scale,performance.now())
     else if(eligible&&panels?.length)scans.update('plaid',8192,panels,performance.now())
     else scans.update(null,0,[],performance.now())
     const vignette=c.createRadialGradient(W/2,H*.45,264,W/2,H*.45,1000)

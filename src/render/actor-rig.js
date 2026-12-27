@@ -79,7 +79,7 @@ export function actorRig(scene,id){
     const dining=eating||motion==='dishes'
     const cycle=t%4.2
     const lift=eating?smooth(.58,1.7,cycle)*(1-smooth(2.05,3.36,cycle)):0
-    const holds=p.holding||motion==='carry'||motion==='serve'||dining
+    const holds=p.holding||motion==='carry'||motion==='serve'||dining||p.serving==='table'||p.serving==='sink'
     const stage=p.serving?p.serveProgress:p.active?.started?p.phase/p.active.duration:0
     const tool=p.active?.chore==='split'&&p.active.started?splitPose(p,stage):fishingPose(p)
     // A tall worker crouches further to reach the same bucket handle.
@@ -322,7 +322,7 @@ export function actorRig(scene,id){
     if(p.active?.homeReach||rig.returnGrip)touchFixture(rig,p,stage,dt)
     farmPose(rig,p,stage)
     if(p.housework||p.active?.floorTool||rig.cleaners)cleaningPose(rig,p,t,dt)
-    if(knife.visible||ladle.visible)rig.worktop?.(p,t)
+    if(knife.visible||ladle.visible||p.serving)rig.worktop?.(p,t)
     if(device){
       if(!showHandset||carryingSide!==phoneSide){
         carryingSide=phoneSide

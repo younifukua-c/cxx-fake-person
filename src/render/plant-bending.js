@@ -2,6 +2,34 @@
 // a leaf. All lengths below are in world units after instance scaling.
 export const crushable=new Set(['meadow','oat','grass'])
 
+// The central bloom follows the interactable stem exactly. Undo the
+// shared tilt at the other roots, easing the outer stems out of the
+// boot's narrower contact patch. Both colour and shadow use this pivot.
+const stemContact=`
+  vec3 lean=normalize(basis[1].xyz);
+  float slope=length(lean.xz);
+  if(slope>.0001 && dot(stemRoot,stemRoot)>.001){
+    vec3 axis=vec3(lean.z,0.,-lean.x)/slope;
+    vec3 base=mat3(basis)*vec3(stemRoot.x,0.,stemRoot.y);
+    vec3 upright=base*lean.y+cross(base,axis)*slope+axis*dot(axis,base)*(1.-lean.y);
+    float outside=smoothstep(2.,13.,abs(dot(axis,upright)));
+    vec3 arm=world-anchor-base;
+    vec3 target=normalize(mix(lean,vec3(0.,1.,0.),.04+.32*outside));
+    float c=dot(lean,target),s=length(cross(lean,target));
+    vec3 raised=arm*c+cross(arm,axis)*s+axis*dot(axis,arm)*(1.-c);
+    offset+=upright-base+raised-arm;
+  }
+  // Clamp only the bit of a folded stem actually beneath a sole. Do not
+  // apply a second sideways shove to the whole plant or change its pivot.
+  vec3 laid=world+offset;
+  if(slope>.01){
+    float foot=-pushAside(laid.xz-yardOffset,1.).y;
+    float ceiling=mix(laid.y,anchor.y+1.25,smoothstep(.02,.73,foot));
+    offset.y=min(offset.y,ceiling-world.y);
+  }
+  offset.y=max(offset.y,anchor.y+1.25-world.y);
+`
+
 function grass(kind){
   const bend=kind==='shrub'?.068:kind==='autumn'?.083:.175
   return `
@@ -17,6 +45,7 @@ function grass(kind){
     float fold=min(.82,leafWater*(.08+.32*leafPressure)+.34*load);
     offset.y-=fold*flex;
     offset.xz+=(world-anchor).xz*fold*.22;
+    ${kind==='flower'?stemContact:''}
     ${crushable.has(kind)?'offset+=pushAside(land,h);':''}
   `
 }
@@ -74,7 +103,7 @@ function deciduousBlade(stock){
 }
 
 export function plantBending(kind,stock){
-  if(crushable.has(kind)||['sedge','shrub','autumn','bentGrass'].includes(kind))return grass(kind)
+  if(crushable.has(kind)||['sedge','shrub','autumn','bentGrass','flower'].includes(kind))return grass(kind)
   if(kind==='leaf'||kind==='creeper')return blade(kind==='creeper')
   const outer=kind.startsWith('outer')
   const base=outer?'basis[3].y':['orchard','pipLeaf','pome'].includes(kind)?'yardLevel':'windBase+yardLevel'

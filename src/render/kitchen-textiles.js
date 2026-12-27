@@ -27,10 +27,11 @@ export function kitchenTextiles({limbs,bowl},hands){
   panel(folded,0xe3ceaa,0,-25,0,17,88,62,4)
   panel(folded,0x882e19,0,-55,0,21,3,68,1)
   const {broth,towel}=soupBowl(bowl)
+  broth.name='Bowl contents'
   return p=>{
     for(const show of gloves)show(p.heatGear)
     folded.visible=p.heatGear==='towel'&&!bowl.visible&&!p.holding&&!p.transfer
     towel.visible=p.heatGear==='towel'
-    broth.visible=p.task==='eat'||p.serving==='table'
+    broth.visible=p.serving!=='sink'&&(p.task==='eat'||p.serving==='table'||p.task==='carry'||p.task==='serve')
   }
 }

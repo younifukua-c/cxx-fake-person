@@ -9,6 +9,15 @@ export const diningTable=Object.freeze({
   apron:5,inset:18
 })
 
+// Local centre of the trivet. The hands, steam and table mesh all use the
+// same foot ring, even when a different person is serving.
+export const tureen=Object.freeze({x:73,z:-25,base:1.5,scale:.185})
+export function servingPoint([x,y]){
+  const {yaw,height}=diningTable,c=Math.cos(yaw),s=Math.sin(yaw)
+  return [x+diningTable.x+tureen.x*c+tureen.z*s,height+tureen.base+28*tureen.scale,
+    y/depth+diningTable.z-tureen.x*s+tureen.z*c]
+}
+
 // Keep the mug off the runner and in front of the fruit dish. There is
 // room around its handle even when the serving platter is on the table.
 export function tableMug([x,y]){

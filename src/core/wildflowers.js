@@ -1,3 +1,5 @@
+import {depth} from './country-space.js'
+
 // Ground projection shared by picking and rendering. Keep IDs stable when
 // a neighbour is added or moved. Height is in unprojected estate units.
 export const wildflowers=[
@@ -22,6 +24,21 @@ export function flowerState(life,id){
   const state=life?.wildflowers?.[id]
   if(life?.trampled?.marks[id]?.dead)return 'broken'
   return state==='picked'||state==='broken'?state:'fresh'
+}
+
+// Angle from the upright. A healthy stalk springs fully back after a
+// single step. Only accumulated damage sets a lasting angle at the root.
+export function flowerTilt(mark,broken=false){
+  const damage=Math.max(0,((mark?.wear??0)-.14)/.86)
+  return Math.max((mark?.bend??0)*1.44,damage*1.37,broken?1.13:0)
+}
+
+export function flowerTip(life,{id,x,y,height}){
+  const mark=life?.trampled?.marks[id]
+  const angle=flowerTilt(mark,flowerState(life,id)==='broken')
+  const dx=mark?.dx??1,dz=mark?.dz??0
+  const span=height*Math.sin(angle)/(Math.hypot(dx,dz)||1)
+  return {x:x+dx*span,y:y+dz*span*depth,height:height*Math.cos(angle)}
 }
 
 export function setFlowerState(life,day,id,stage){

@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 野花近景
+
+例外保留 [Poly Haven 花材 Gazania](https://polyhaven.com/a/flower_gazania) 的原始漫反射 JPG，CC0，摄影 Jenelle van Heerden，建模 James Ray Cock。路径 `public/art/estate/detail/flower-gazania-diff.jpg`，8192 × 8192，14,591,802 字节，发布方 MD5 `7572d99b918864f68a19353ef08a43cf`。近景视口命中时解码左上角 3072 × 4096，按原始像素密度采样。花瓣、花盘、茎叶共用，三种不同花形没有各自的整株扫描。离开近景 12 秒释放。网页服务器及单机资源表均收录 JPG，单机整包装载另验。
+
 ## 正篇按需加载的原尺寸贴图
 
 来源、通道、校验、复测命令和仍在使用的低清版本见[正篇画质与交互核验](正篇画质与交互核验.md)。[补充扫描清单](estate-scan-index.json)列出 Poly Haven 各组公开文件和可用分辨率，清单中也保留了缺少 8K 版本的物件。`public/art/estate/detail/` 只放已核对的转换成品，原件及下载片段留在 E 盘。保留原 UV 和物体比例，梨皮只取图集的一块。共用材质不能作为树种或品种鉴定。
