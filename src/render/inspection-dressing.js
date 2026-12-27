@@ -33,7 +33,7 @@ function panel(layer,source,columns){
   view.renderOrder=source.renderOrder
   if(view.isLineSegments)view.raycast=()=>{}
   layer.add(view)
-  const position=geometry.attributes.position,point=new T.Vector3()
+  const {position,frontSide}=geometry.attributes,point=new T.Vector3()
   const transform=new T.Matrix4()
   function animate(inverse,move){
     transform.multiplyMatrices(inverse,source.matrixWorld)
@@ -42,7 +42,9 @@ function panel(layer,source,columns){
       const end=columns&&i%(columns+1)===columns
       const at=columns?Math.floor(i/(columns+1))*columns+(end?0:i%(columns+1)):i
       point.fromBufferAttribute(original,at).applyMatrix4(transform)
-      move(point,i,end?-1:columns&&i%(columns+1)===0?1:Math.sign(point.x)||1,original.getY(at))
+      // A button may straddle the centre line, but it is sewn to one leaf.
+      const side=frontSide?.getX(at)||Math.sign(point.x)||1
+      move(point,i,end?-1:columns&&i%(columns+1)===0?1:side,original.getY(at))
       position.setXYZ(i,point.x,point.y,point.z)
     }
     position.needsUpdate=true

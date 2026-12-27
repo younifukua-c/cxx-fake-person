@@ -56,7 +56,8 @@ export function walkingKeys(walking,suspended){
       controller=manualWalk(world,run)
     }
     const zone=world.player.person.zone
-    if(!controller.steer(Math.sign(x),Math.sign(z),shift))return clear()
+    const [dx,dz]=props.eyes?.direction(x,z)??[Math.sign(x),Math.sign(z)]
+    if(!controller.steer(dx,dz,shift))return clear()
     if(zone!==world.player.person.zone)visit.overlay.hud()
   }
   return {down,up,step,clear}

@@ -368,6 +368,7 @@ export function modeledRooms(a){
   const animate=[]
   const glazing=(name,id)=>wall(a,name,homeWindows[id].wall,wallHeight,homeWindows[id])
   const main=glazing('Main bedroom','familyWindow')
+  glazing('Parlour west','westWindow')
   const suite=primaryBathroomShell(a)
   wall(a,'Pantry wall',[504,150,512,472],wallHeight)
   glazing('North kitchen','kitchenWindow')
@@ -402,7 +403,7 @@ export function modeledRooms(a){
   shelves(a,store,245,188,176,4,false)
   // End the divider before the through aisle from reception to the store.
   wall(a,'Store partition',[406,732,487,774],97)
-  for(const [x,y,u,v] of [[53,788,160,941],[129,554,67,611],[67,611,53,788],[1390,633,1351,763]]){
+  for(const [x,y,u,v] of [[53,788,160,941],[129,554,67,611],[1390,633,1351,763]]){
     const {p,length}=span(a.scene,'Cutaway sill',x,y,u,v)
     beam(p,'wood',walnut,length/2,9,0,length,23,16)
     beam(p,'wood',oak,length/2,21,0,length+2,5,21)

@@ -1,3 +1,8 @@
+import {encloseHouse} from './eye-enclosure.js'
+import {pendants} from './eye-pendants.js'
+import {eyeExposure} from './eye-daylight.js'
+import {bathMirrors} from './eye-mirrors.js'
+import {projectPlan} from './estate-plan.js'
 import {valleyOffset} from '../core/valley-space.js'
 import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
 import {countryView} from './estate-country.js'
@@ -217,7 +222,7 @@ function floorContacts(scene,{bases,mugs},weather){
   return {start,actor}
 }
 
-export function createEstate(interactive=false){
+export function createEstate(interactive=false,firstPerson=false){
   const scene=new T.Scene()
   scene.background=new T.Color(0x526d77)
   const yard=locate(group(scene),...yardOrigin,yardLevel)
@@ -227,9 +232,11 @@ export function createEstate(interactive=false){
   const hearth=house(a),farm=courtyard(a,yard),front=facade(a)
   const leaf=grove(a,yard),grow=kitchenGarden(a,yard,leaf)
   const furniture=furnishings(scene,yard,interactive)
+  if(firstPerson)pendants(a)
   a.flush()
   const section=interactive?roomSections(a):null
-  const lamps=interactive?estateLamps(a):null
+  const lamps=interactive?estateLamps(a,firstPerson):null
+  const adapt=firstPerson?eyeExposure():null
   scene.fog=new T.Fog(0x92b5bd,4020,5880)
   const sky=new T.HemisphereLight(0xafd4f6,0x995938,1.08)
   const key=new T.DirectionalLight(0xb4dbff,1.7)
@@ -261,14 +268,14 @@ export function createEstate(interactive=false){
   halo.rotation.x=-Math.PI/2
   scene.add(halo)
   const contacts=interactive?floorContacts(scene,furniture,weather):null
-  let shadowInterval=.1
+  let shadowInterval=.1,enclosure,observer
   function step(t,people,props,darkness,right=Infinity,scale=0,cx=1348,cy=758){
     sky.intensity=interactive?1.27-darkness*.43:1.45-darkness*.69
     key.intensity=interactive?2.55-darkness*1.37:2.3-darkness*1.24
     if(interactive)amber.intensity=.51-darkness*.15
     const day=props.life?.plan?.day??1
     const hero=people.find(p=>p.id==='zhou')
-    trees(cx-yardOrigin[0],cy-yardOrigin[1],scale,props.life,day,hero?.zone==='hall')
+    trees(cx-yardOrigin[0],cy-yardOrigin[1],scale,props.life,day,!props.eyes&&hero?.zone==='hall')
     landscape?.(cx-yardOrigin[0],cy-yardOrigin[1],scale,props.life,day)
     if(!interactive)reflect()
     // The contact pass still follows each sole between shadow updates.
@@ -276,21 +283,27 @@ export function createEstate(interactive=false){
     // Only crossing the threshold can change the cut. Panning and
     // zooming never restore a section over an indoor walker.
     const exterior=!hero||hero.zone!=='hall'
-    if(section?.(hero,people)||front.visible!==exterior)shadowTime=-Infinity
-    front.visible=exterior
-    hearth(t,!!props.heat?.cooking,exterior,props.life?.devices?.tv!=null,darkness,people,props.life)
+    const intact=!!props.eyes||exterior
+    if(section?.(props.eyes?null:hero,people)||front.visible!==intact)shadowTime=-Infinity
+    front.visible=intact
+    hearth(t,!!props.heat?.cooking,intact,props.life?.devices?.tv!=null,darkness,people,props.life,!!props.eyes)
+    if(props.eyes){
+      observer=hero
+      enclosure??=encloseHouse(scene,a)
+      enclosure?.(hero,t,props,darkness)
+    }
     gear?.(props.life,hero,t)
     cleaners?.(props.life)
     weather?.step(t,cx-yardOrigin[0],cy-yardOrigin[1],props.heat?.air?.intensity??0,!exterior,darkness,props.life,props.heat?.canopy,scale)
     haze(t,weather?.wet.value,weather?.wind)
     const nearRiver=right>yardOrigin[0]+valleyOffset
-    farm(t,props.life,doorAmount(props.life,'gate'),hero,nearRiver,scale,exterior)
+    farm(t,props.life,doorAmount(props.life,'gate'),hero,nearRiver,scale,exterior,!!props.eyes)
     grow(props.life.garden?.beds)
     const cups=furniture.supply(people,props,t)
     lamps?.prepare(props,people,darkness)
     return cups
   }
-  function place(people,actors){
+  function place(people,actors,eyes){
     halo.visible=false
     if(weather)weather.walker.w=0
     contacts?.start()
@@ -301,7 +314,7 @@ export function createEstate(interactive=false){
       o.visible=!p.absent&&p.visibility!==0&&(!!p.bed||!p.private)
       if(!o.visible)return
       if(p.id==='zhou'&&!p.bed){
-        halo.visible=true
+        halo.visible=!eyes
         locate(halo,x,y,altitude+2)
       }
       o.scale.setScalar(actorScale(p))
@@ -334,6 +347,7 @@ export function createEstate(interactive=false){
     const z=y/depth
     if(interactive){
       moveSun(key,sky,amber,sunOffset,horizontal,upright,sun,a.surfaces.windowGlass)
+      adapt?.(sky,amber,observer,t,sun)
       lamps.update(x,y,t<0?-1:performance.now()*.001,darkness,scale,sun)
       reflect()
       if(!refreshShadow(key,x,z,scale,t,shadowTime,shadowInterval))return
@@ -366,9 +380,10 @@ export function estateView(main,actors){
       previous?.call(manager)
     }
   })
-  const world=createEstate(true)
+  const world=createEstate(true,!!main.canvas.ownerDocument?.body.dataset.eyes)
+  let mirrors
   const silhouette=new T.MeshLambertMaterial({color:0x362e28,side:T.DoubleSide})
-  const camera=new T.OrthographicCamera(0,W,0,-H,1,11000)
+  const plan=new T.OrthographicCamera(0,W,0,-H,1,11000)
   let turn=0,last=0
   const pivot=v()
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),body=new T.Sphere(v(),232)
@@ -382,36 +397,25 @@ export function estateView(main,actors){
   }
   function render(frame,t,people,facts,props,darkness,c=main){
     const {x,y,scale}=frame
-    const cx=(W*.5-x)/scale,cy=(H*.5-y)/scale
-    const cups=world.step(t,people,props,darkness,(W-x)/scale,scale,cx,cy)
+    const eyes=props.eyes,camera=eyes?.camera??plan
+    const [cx,cy]=eyes?eyes.track(t):[(W*.5-x)/scale,(H*.5-y)/scale]
+    const detail=eyes?Math.min(5,2*camera.zoom):scale
+    const cups=world.step(t,people,props,darkness,eyes?cx+2400:(W-x)/scale,detail,cx,cy)
     props.waterModels=true
     const hero=people.find(p=>p.id==='zhou')
-    const side=props.riverJob==='spear'||props.riverJob==='draw'
+    const side=!eyes&&(props.riverJob==='spear'||props.riverJob==='draw')
     focusShadows(world.shadow,c.canvas.width)
     world.sunlight(cx,cy,t,side?1:scale,darkness,props.heat?.sun)
     turn=side?Math.min(1,turn+Math.max(0,t-last)/.34):0
     last=t
     const angle=props.bankAngle=bankAngle*T.MathUtils.smoothstep(turn,0,1)
-    // Preserve the isometric projection on both sides of the homestead.
-    const wide=1-T.MathUtils.smoothstep(scale,.27,.61)
-    const [u,w]=angle?onEstate('yard',hero.x,hero.y):[cx,cy-T.MathUtils.clamp(cy,550,1100)*(1-wide)]
-    const altitude=angle?yardLevel:0
-    // The bank view is centred on the worker at camera depth 5000.
-    // Move the fog behind the fishing lane when changing the camera pivot.
-    const distant=T.MathUtils.smoothstep(Math.abs(w),0,860)
-    world.scene.fog.near=angle?5220:4020+distant*(900-(cy-w)*.89)+wide*2640
-    world.scene.fog.far=angle?6680:world.scene.fog.near+1860
-    pivot.set(u,altitude,(w+vertical*altitude)/depth)
-    camera.position.set(5000*vertical*Math.sin(angle),5000*depth,5000*vertical*Math.cos(angle)).add(pivot)
-    camera.lookAt(pivot)
-    Object.assign(camera,{left:-x/scale-u,right:(W-x)/scale-u,top:y/scale+w,bottom:(y-H)/scale+w})
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
+    if(!eyes)projectPlan(frame,camera,world.scene.fog,pivot,angle,hero,cx,cy)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     let shown
     actors.world(people,cups,(renderer,nodes,subset)=>{
       shown=subset
-      world.place(subset,nodes)
+      world.place(subset,nodes,eyes)
+      eyes?.mount(world.scene,renderer,nodes,subset,t,props)
       if(renderer.domElement.width!==c.canvas.width||renderer.domElement.height!==c.canvas.height)
         renderer.setSize(c.canvas.width,c.canvas.height,false)
       // Outside perception retain a lit silhouette and real depth, without
@@ -426,8 +430,9 @@ export function estateView(main,actors){
             o.material=silhouette
           })
         })
+        if(eyes)(mirrors??=bathMirrors(world.scene))(renderer,camera,hero)
         renderer.render(world.scene,camera)
-        estateDetail(renderer,world.scene,camera,scale)
+        estateDetail(renderer,world.scene,camera,detail)
       }finally{
         for(const [o,m] of masked)o.material=m
       }
@@ -436,6 +441,7 @@ export function estateView(main,actors){
       c.drawImage(renderer.domElement,0,0)
       c.restore()
     },visible)
+    if(eyes)return
     if(props.clock!=null)drawClock(c,props.clock)
     world.steam(c,t,props.heat)
     for(const p of shown)if(p.bowlRim&&props.heat?.portions[p.id])
@@ -445,6 +451,7 @@ export function estateView(main,actors){
   let ready
   render.prepare=(people,progress)=>{
     if(!ready){
+      const camera=plan
       camera.position.set(0,5000*depth,5000*vertical)
       camera.lookAt(0,0,0)
       camera.right=2696;camera.bottom=-2696*H/W

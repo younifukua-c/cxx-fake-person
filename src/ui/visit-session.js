@@ -57,7 +57,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     align()
   }
   function shade(){
-    if(!orbit.transitionsEnabled())return
+    if(room?.eyes||!orbit.transitionsEnabled())return
     $('#blend').animate([{opacity:.63},{opacity:0}],{duration:245,easing:'ease-out'})
   }
   function inspect(){
@@ -236,7 +236,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     if(performanceCue?.kind==='write')return
     if((view==='close'||view==='patrol')&&orbit.command(id))return
     if(id==='homestead'&&view==='room'&&life){room.homestead();align();return}
-    if(id==='reset-camera'){active().cut(active().frame().shot);align();return}
+    if(id==='reset-camera'){(room.eyes??active()).cut(active().frame().shot);align();return}
     if(id==='close'){hidePanel();return}
     if(view==='patrol'||rounds&&['retry','finish'].includes(id)){
       if(id==='finish'){end('admit');return}

@@ -3,7 +3,7 @@ import {ground,depth,group} from './estate-craft.js'
 import {wallHeight,roofLift} from '../core/home-scale.js'
 import {timberForms,finishSurface} from './estate-surfaces.js'
 import {chimney} from './estate-brickwork.js'
-import {entrance} from './entry-bay.js'
+import {entrance,entryReturnSpan} from './entry-bay.js'
 import {slateRoof} from './estate-slate.js'
 import {wallIvy} from './estate-ivy.js'
 import {casement,dormer,ivory,green,sill,lintel} from './estate-casement.js'
@@ -138,12 +138,13 @@ function entryReturn({beam},p,boards){
   face.rotation.y=yaw
   const board=boards(face),cx=1340-x
   for(const side of [-1,1]){
-    const edge=cx+side*204,end=z-Math.sin(yaw)*edge
-    const back=side<0?0:-622,run=end-back,mid=back+run/2
-    beam(p,'matte',0x676357,x+edge,140,mid,14,306,run)
-    beam(p,'enamel',ivory,x+edge,284,mid,20,15,run)
+    const span=entryReturnSpan(side),{edge,length:run}=span,mid=run/2
+    const wall=group(p,span.x,0,span.z)
+    wall.rotation.y=span.yaw
+    beam(wall,'matte',0x676357,0,140,mid,14,306,run)
+    beam(wall,'enamel',ivory,0,284,mid,20,15,run)
     for(let j=0;j<21;j++)
-      beam(p,'clapboard',0x8c9999,x+edge+side*8,7+14*j,mid,4,14,run)
+      beam(wall,'clapboard',0x8c9999,side*8,7+14*j,mid,4,14,run)
     const w=Math.abs(edge)-half,u=edge-side*w/2
     beam(face,'matte',0x49493c,u,140,-6,w,316,14)
     for(let j=0;j<19;j++)board(0x89999b,u,40+14*j,2,w,14.7,4,-.16,0,'clapboard')

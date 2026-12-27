@@ -172,6 +172,7 @@ export async function picture(canvas,campaign=false){
     if(frame.hall&&lodge.current.world){
       if(!canvas.dataset.world)canvas.dataset.world='estate'
       lodge.current.world()(frame.hall,t,person,facts,props,darkness)
+      if(props.eyes)return
       if(facts.has('printsInside'))footprints()
       lodge.current.furnishingsLayer.objects(props,person,t)
       const [x,y]=onEstate(observer.zone,observer.x,observer.y)

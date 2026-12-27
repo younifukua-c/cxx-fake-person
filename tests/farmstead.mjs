@@ -35,6 +35,7 @@ const fieldStudy=process.argv.includes('--field-study')
 const returns=process.argv.includes('--return-scenes')
 const replay=process.argv.includes('--house-replay')
 const drinking=process.argv.includes('--pen-drink')
+const eyes=process.argv.includes('--eyes')
 const auditing=process.argv.includes('--sweep')
 const fieldCPU=fieldStudy&&process.argv.includes('--software')
 const diagnostic=wind&&process.argv.includes('--software')
@@ -52,7 +53,7 @@ let browser
 try{
   const ready=await Promise.race([once(server.stdout,'data').then(([chunk])=>String(chunk)),end.then(()=>null)])
   assert.ok(ready?.includes(url),'Test server port unavailable')
-  const software=diagnostic||fieldCPU||auditing&&process.argv.includes('--software')?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu']:[]
+  const software=diagnostic||fieldCPU||(auditing||eyes)&&process.argv.includes('--software')?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu']:[]
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disk-cache-dir='+out+'/cache','--disable-breakpad',...software]})
   const p=await browser.newPage({viewport})
   if(fieldStudy||returns)p.on('console',m=>{
@@ -137,9 +138,10 @@ try{
         }
         window.sipTrace.push([t,life.penWater.tub,life.animals.cow.thirst])
       }`)
-    if(drinking||replay||returns||fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
+    if(eyes||drinking||replay||returns||fieldStudy||materials||still||album||run||orchard||work||process.argv.includes('--parameters')||process.argv.includes('--umbrella-print'))s=s.replace('function tick(now){',
       'function tick(now){if(window.capturedNative){then=now;requestAnimationFrame(tick);return}')
     return s+'\nwindow.farm={room,state:()=>run,player:()=>actor.person,fixtures:()=>props.fixtures,day:()=>{run.minute=870}}'+
+      (eyes?';farm.controller=actor;farm.world=world;farm.visit=visit;farm.life=life':'')+
       (['--markers','--valve','--care'].some(arg=>process.argv.includes(arg))?';farm.controller=actor;farm.dismiss=()=>life.menu.close()':'')
   })
   await instrument('render/estate-view',s=>(auditing?"import {leafSheet} from './leaf-master.js'\n":"")+s.replace('renderer.render(world.scene,camera)',`
@@ -207,11 +209,11 @@ try{
       }
     }`:nativeHook}`))
   if(!family){
-    await p.goto(url+'?campaign=0&new=1'+(full?'&resolution=8k':'')+(work||process.argv.includes('--parameters')||process.argv.includes('--storm')?'&stats=edit':''))
+    await p.goto(url+'?campaign=0&new=1'+(eyes?'':'&view=plan')+(full?'&resolution=8k':'')+(work||process.argv.includes('--parameters')||process.argv.includes('--storm')?'&stats=edit':''))
     await p.waitForSelector('canvas[data-world=estate],.entryStatus [role=alert]')
     if(report.errors.length)console.log(await p.evaluate(()=>Array.from(document.querySelectorAll('path[d="undefined"]'),o=>o.parentElement.parentElement.outerHTML.slice(0,340))))
     assert.deepEqual(report.errors,[])
-    await p.waitForSelector('[data-cue=bell]')
+    if(!eyes)await p.waitForSelector('[data-cue=bell]')
     await p.waitForLoadState('networkidle')
   }
   async function shot(name,x,y,k){
@@ -247,6 +249,7 @@ try{
     return {frames:times.length,avgFPS:1000*times.length/times.reduce((a,b)=>a+b),p95ms:times[Math.ceil(.95*times.length)-1]}
   })
   if(family)await (await import('./family-fit.mjs')).familyFit(p,url,out,report)
+  else if(eyes)await (await import('./residence-walk.mjs')).residenceWalk(p,out,report)
   else if(replay)await (await import('./house-replay.mjs')).houseReplay(p,out,report)
   else if(drinking)await (await import('./pen-drink.mjs')).penDrink(p,out,report)
   else if(returns)await (await import('./return-scenes.mjs')).returnScenes(p,out,report)

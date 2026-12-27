@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {primaryFixtures,primaryLanding} from '../src/core/wash-layout.js'
-import {primaryPassage} from '../src/core/primary-bath.js'
+import {primaryPassage,inPrimaryBath} from '../src/core/primary-bath.js'
 import {depth} from '../src/core/country-space.js'
 import {feet} from '../src/core/walk-plane.js'
 import {target} from '../src/core/room.js'
+import {takeHomeItem} from '../src/core/home-gear.js'
+import {areas} from '../src/core/grounds.js'
+import {W,H} from '../src/render/lens.js'
 
 const aliases={
   '/three/three.module.js':'three',
@@ -30,8 +33,50 @@ async function room(t){
   a.flush()
   batchFittings(scene)
   scene.updateMatrixWorld(true)
-  return {get:name=>scene.getObjectByName(name),update,doors}
+  return {get:name=>scene.getObjectByName(name),update,doors,a}
 }
+
+test('主卫洗手台上方有独立镜灯，走到主卫内侧拨动墙面开关，不影响公卫',async t=>{
+  const {a,get}=await room(t)
+  const {estateLamps}=await import('../src/render/estate-weather.js')
+  const lamps=estateLamps(a),s={life:{plan:{},switches:{}}}
+  const id='mirror:family'
+  lamps.prepare(s,[],.9)
+  const mirror=get('Family mirror'),base=get('Family mirror light')
+  assert.equal(mirror.parent,get('Family washstand'))
+  assert.equal(base.parent,mirror)
+  const tube=base.children.find(o=>o.geometry?.type==='CapsuleGeometry')
+  const plate=get('Switch '+id),lamp=s.fixtures.find(f=>f.id===id)
+  assert.ok(plate&&lamp&&areas.hall.walkable(lamp.stand))
+  const [x,y]=lamp.stand,p={zone:'hall',x,y}
+  assert.ok(inPrimaryBath(x,feet(p)))
+  const {eyeTarget}=await import('../src/render/eye-target.js')
+  const camera=new T.PerspectiveCamera(65,W/H,1,7200),eyes=eyeTarget(camera)
+  a.scene.updateMatrixWorld(true)
+  const opaque=[]
+  a.scene.traverseVisible(object=>{
+    if(object.isMesh)opaque.push({object,material:object.material})
+  })
+  eyes.attach(a.scene,{renderLists:{get:()=>({opaque})}},[])
+  function aim([u,v],item,z){
+    camera.position.set(u,209,feet({x:u,y:v,zone:'hall'})/depth)
+    camera.lookAt(item.localToWorld(new T.Vector3(0,0,z)))
+    camera.updateMatrixWorld(true)
+    return eyes.hit(W/2,H/2)
+  }
+  const basin=primaryFixtures.familyBasin.at
+  assert.equal(aim(lamp.stand,plate,5).lightId,id)
+  assert.ok(aim(basin,mirror,12).names.includes('Family mirror'))
+  assert.equal(aim(basin,tube,0).lightId,id)
+  assert.equal(tube.material.emissiveIntensity,0)
+  for(const on of [true,false]){
+    assert.ok(takeHomeItem(s,p,lamp))
+    lamps.prepare(s,[],.9)
+    assert.equal(lamp.on,on)
+    assert.equal(tube.material.emissiveIntensity>0,on)
+    assert.equal(s.fixtures.find(f=>f.washroom).on,false)
+  }
+})
 
 function bounds(o){
   o.updateWorldMatrix(true,true)

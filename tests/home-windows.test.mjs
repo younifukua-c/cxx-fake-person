@@ -47,7 +47,7 @@ test('窗扇与窗帘独立保存，手忙或中断不重复执行',()=>{
   assert.deepEqual(windowState(life,'twinWindow'),{sash:true,curtain:true})
 })
 
-test('正篇八扇窗的窗体与帘跟随近身操作，手始终跟随拉绳',t=>{
+test('正篇九扇窗的窗体与帘跟随近身操作，手始终跟随拉绳',t=>{
   t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture())
   t.after(()=>{delete globalThis.document})
   const ctx=new Proxy({createImageData:(x,y)=>({data:new Uint8Array(x*y*4)}),getImageData:(a,b,x,y)=>({data:new Uint8Array(x*y*4)})},{get:(o,k)=>k in o?o[k]:(...args)=>ctx})
@@ -55,7 +55,7 @@ test('正篇八扇窗的窗体与帘跟随近身操作，手始终跟随拉绳',
   const scene=new T.Scene(),a=estateCraft(scene)
   house(a);facade(a)
   a.flush();scene.updateMatrixWorld(true)
-  assert.equal(Object.keys(homeWindows).length,8)
+  assert.equal(Object.keys(homeWindows).length,9)
   const w=newHousehold(34,true),p=w.player.person,life={}
   const menu=bedroomMenu({life},w,{save(){},stowCamera:()=>true},w.player.go)
   const node=new T.Group(),rig=actorRig(node,p.profile.appearance.model)

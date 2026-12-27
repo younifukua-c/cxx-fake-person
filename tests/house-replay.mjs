@@ -7,7 +7,7 @@ import {doorLocal} from '../src/core/door-space.js'
 
 // Record the isolated game's compositor frames with their own timestamps.
 // This runs at the control viewport. Native stills are a separate check.
-async function record(page,out,report){
+export async function record(page,out,report){
   const session=await page.context().newCDPSession(page)
   const dir=out+'/motion'
   await mkdir(dir)

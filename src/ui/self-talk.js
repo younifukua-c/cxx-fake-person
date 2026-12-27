@@ -1,6 +1,5 @@
-import {dimensions,mirrorImpression} from '../core/self-knowledge.js'
+import {dimensions,mirrorImpression,mirrorStation} from '../core/self-knowledge.js'
 import {inPersonOpinion,neighborOpinion} from '../core/self-opinion.js'
-import {bathroomEntry} from '../core/estate-layout.js'
 import {handsBusy} from '../core/drinking.js'
 import {messageLine,msg} from '../languages.js'
 import {btn} from './controls.js'
@@ -10,17 +9,17 @@ const text=key=>msg('self.'+key)
 const prompts=prefix=>dimensions.map(k=>btn(prefix+k,text('axis.'+k))).join('')
 const prompt=k=>text('question.'+k)
 const answer=(k,level)=>text('answer.'+k+'.'+level)
-const blocked=life=>life.plan.indoor||life.plan.indoorQueue?.length
 
-export function visitMirror(s,w,move,hooks){
-  const hero=w.player.person
-  if(blocked(s.life)||handsBusy(hero)||hero.active)return toast(msg('book.busy'))
+export function visitMirror(s,w,move,hooks,room='indoor'){
+  const hero=w.player.person,station=mirrorStation(s.life.plan,room)
+  if(!station||hero.zone!=='hall'||handsBusy(hero)||hero.active)return toast(msg('book.busy'))
   if(!hooks.stowCamera())return toast(msg('cup.recording'))
-  move(bathroomEntry.mirror,()=>{
-    if(blocked(s.life)||hero.private||hero.zone!=='hall')return toast(msg('book.busy'))
-    w.player.face({x:1347,y:339})
+  move(station.at,()=>{
+    if(!mirrorStation(s.life.plan,room)||hero.private||hero.zone!=='hall')return toast(msg('book.busy'))
+    const [x,y]=station.origin
+    w.player.face({x,y})
     w.player.perform('look',2.25,()=>{
-      const result=mirrorImpression(s,hero)
+      const result=mirrorImpression(s,hero,room)
       if(!result)return toast(msg('book.busy'))
       hooks.save()
       hooks.note(text('mirror'),text('mirror.'+result.band))

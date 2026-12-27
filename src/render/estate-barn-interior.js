@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {hayBarn} from '../core/estate-layout.js'
 import {hayloft,hayRacks,bundleHeight} from '../core/barn-space.js'
 import {heldFeed,bundleScale} from './feed-portions.js'
+import {winterHay} from './hay-roll.js'
 import {feedLimit} from '../core/livestock.js'
 import {group} from './estate-craft.js'
 import {noise} from './garden-craft.js'
@@ -192,6 +193,7 @@ export function barnInterior(a,p){
   a.beam(parcel,'matte',0xf6e3c0,19,22,12,27,1,15)
   const fieldaxe=axeStand(a,room),wood=woodPile(a,room),grain=grainBin(a,room)
   const bundle=heldFeed(new T.Group(),'hay')
+  const reserve=winterHay(a,room)
   const stacks=hayRack(a,room,hayRacks.floor,bundle,'Hay allowance ')
   const loft=hayRack(a,room,hayRacks.loft,bundle,'Loft hay ')
   const edge=assembly(p,'Barn section edge')
@@ -204,10 +206,11 @@ export function barnInterior(a,p){
   }
   a.beam(edge,'stone',0x8b7a66,width/2,11,-length/2,23,36,length)
   a.beam(edge,'wood',aged,width/2,32,-length/2,19,7,length)
-  return ({hay=2,loftHay=2,grain:quantity=feedLimit,wood:stock=true,fieldaxe:racked=true,parcel:waiting=false},visible,cut)=>{
+  return ({hay=2,loftHay=2,grain:quantity=feedLimit,wood:stock=true,fieldaxe:racked=true,parcel:waiting=false},visible,occupied,eyes)=>{
     room.visible=visible
-    edge.visible=cut
+    edge.visible=occupied&&!eyes
     if(!visible)return
+    reserve(hay,occupied)
     for(let i=0;i<stacks.length;i++){
       stacks[i].visible=i<hay
       loft[i].visible=i<loftHay

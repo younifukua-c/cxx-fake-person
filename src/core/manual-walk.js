@@ -4,6 +4,9 @@ import {areas,door,enterZone} from './grounds.js'
 import {hurry} from './exertion.js'
 import {endTalk} from './small-talk.js'
 import {loftFloor} from './barn-ladder.js'
+import {feet,walkY} from './walk-plane.js'
+import {doorLocal,porchEntry} from './door-space.js'
+import {approachPassage} from './passage-stride.js'
 
 // The motor brakes on approach. Extend a clear run before that braking
 // distance, instead of re-issuing a new route every frame.
@@ -16,9 +19,15 @@ const gap=(p,[x,y])=>Math.hypot(x-p.x,(y-p.y)/depth)
 function ahead(p,x,z){
   const area=p.onLoft?loftFloor:walkingArea(areas[p.zone],p)
   const start=[p.x,p.y]
+  const doorway=p.zone==='hall'&&approachPassage(p,area,x,z)
+  if(doorway)return doorway
+  const foot=feet(p)
   function along(u,v){
     const length=Math.hypot(u,v)
-    const to=d=>[p.x+d*u/length,p.y+d*v*depth/length]
+    function to(d){
+      const px=p.x+d*u/length
+      return [px,walkY(px,foot+d*v*depth/length,p.zone)]
+    }
     const end=to(lead)
     if(area.clear(start,end))return end
     let lo=0,hi=lead
@@ -30,19 +39,30 @@ function ahead(p,x,z){
     return lo>1?to(lo):null
   }
   const goal=along(x,z)
-  if(goal||!x||!z)return goal
+  if(goal)return goal
+  // Retain the component parallel to an angled edge. Do not snap to a
+  // point across a corner or slide along a wall the player faces head-on.
+  if(p.zone==='hall'){
+    const tx=p.x+32*x
+    const slide=area.nearest([tx,walkY(tx,foot+32*z*depth,p.zone)])
+    const dx=slide[0]-p.x,dz=(feet({x:slide[0],y:slide[1],zone:p.zone})-foot)/depth
+    const length=Math.hypot(dx,dz)
+    if(length>2&&length<=35&&x*dx+z*dz>.43*length&&area.clear(start,slide))return slide
+    return null
+  }
+  if(!x||!z)return null
   const a=along(x,0),b=along(0,z)
   return a&&(!b||gap(p,a)>=gap(p,b))?a:b
 }
 
 // Only pointing through the door engages the sill. Walking across the
 // porch must never change zones, and a person in the doorway blocks entry.
-function crossing(p,z){
+function crossing(p,x,z){
   const target=p.zone==='yard'?'hall':'yard'
-  if(!z||Math.sign(z)!==(target==='hall'?-1:1))return
-  const [x,y]=door[p.zone]
-  const forward=(y-p.y)/depth*z
-  if(Math.abs(x-p.x)<56&&forward>=-35&&forward<=115)return target
+  const side=target==='hall'?-1:1
+  const [u,v]=doorLocal(p.zone,'front',p.x,p.y)
+  const dot=x*Math.sin(porchEntry.yaw)+z*Math.cos(porchEntry.yaw)
+  if(side*dot>.59&&Math.abs(u)<porchEntry.half&&side*v<=35&&side*v>=-115)return target
 }
 
 export function manualWalk(world,run){
@@ -61,16 +81,19 @@ export function manualWalk(world,run){
   function steer(x,z,shift){
     if(p.goal&&p.goal!==own||p.active||p.recovery||p.private||p.transfer||p.cupMotion||p.serving)return false
     if(!x&&!z){stop();return true}
+    const size=Math.hypot(x,z)
+    x/=size
+    z/=size
     const direction=x+':'+z
     if(wall&&wall.direction===direction&&wall.zone===p.zone&&wall.x===p.x&&wall.y===p.y)return true
     wall=null
-    const dest=crossing(p,z)
+    const dest=crossing(p,x,z)
     if(dest&&gap(p,door[p.zone])<=2){
       stop()
       if(!enterZone(world,actor,dest))return true
     }
     if(previous!==direction||!own||!p.walking||long&&gap(p,own)<extendAt){
-      const point=crossing(p,z)?door[p.zone]:ahead(p,x,z)
+      const point=crossing(p,x,z)?door[p.zone]:ahead(p,x,z)
       if(!point){
         stop()
         wall={direction,zone:p.zone,x:p.x,y:p.y}

@@ -9,6 +9,7 @@ import {dimensions,readSelf,noteExperience,reflectOnSelf,mirrorImpression} from 
 import {inPersonOpinion,neighborOpinion} from '../src/core/self-opinion.js'
 import {stops} from '../src/core/room.js'
 import {bathroomEntry} from '../src/core/estate-layout.js'
+import {familyBasin,primaryLanding} from '../src/core/wash-layout.js'
 import {remember} from '../src/core/recollections.js'
 import {choicesFor} from '../src/core/conversation.js'
 import {village} from '../src/core/neighbours.js'
@@ -160,6 +161,26 @@ test('听见动静、核验约定、搬运、聊天分别计入，思考一次�
   noteExperience(s,me)
   assert.ok(axis('warmth').experienced)
   assert.ok(!axis('looks').experienced)
+})
+
+test('主卫照镜走到主卫盆前，公卫有人也能完成自评，两面镜当日不重复叠加',()=>{
+  const {s,w,me,axis,at}=game()
+  at(primaryLanding(true))
+  s.life.plan.indoor={id:'dad'}
+  let saves=0
+  visitMirror(s,w,w.player.go,{stowCamera:()=>true,save:()=>saves++,note(){}},'primary')
+  assert.deepEqual(me.goal,familyBasin.at)
+  for(let i=0;i<480;i++)w.tick(1/60)
+  assert.equal(saves,1)
+  assert.ok(axis('looks').experienced)
+  const state=structuredClone(s.people[me.id].selfKnowledge)
+  s.life.plan.primaryQueue=['mom']
+  assert.equal(mirrorImpression(s,me,'primary'),false)
+  delete s.life.plan.indoor
+  assert.equal(mirrorImpression(s,me),false)
+  at(bathroomEntry.mirror)
+  assert.ok(mirrorImpression(s,me))
+  assert.deepEqual(s.people[me.id].selfKnowledge,state)
 })
 
 test('室内照镜必须亲自走到并看完，途中取消、被人占用、同日重复都不叠加',()=>{

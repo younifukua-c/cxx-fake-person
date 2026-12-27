@@ -2,6 +2,8 @@ import * as T from '/three/three.module.js'
 import {form} from './sculpt.js'
 import {sheet} from './surface.js'
 import {threadMap,tailoredPanel,registerWeave} from './garment-surface.js'
+import {householdPanels} from './inspection-household.js'
+import {trailPanels} from './trail-panels.js'
 
 // Orthographic tailoring guides in a 627-unit square. Each row describes
 // height on the bone, image row, centre offset, half width, profile centre
@@ -81,6 +83,19 @@ export async function wardrobe(ids,amber,daily=false){
   const weaveMap=daily?threadMap():null
   await Promise.all(ids.map(async id=>{
     const guide=guides[id==='gu'&&amber?'amber':id]??houseGuide(id)
+    const tailor=daily&&(guide===guides.amber?trailPanels():householdPanels(id))
+    if(tailor){
+      outfits[id]={amber:guide===guides.amber,bootColor:guide.bootColor,cut(parent,key,rings,sign=0,fold=.036){
+        const part=form(parent,0xffffff,rings,fold*.63)
+        tailor(part,key,sign)
+        part.traverse(o=>{
+          if(o.material?.userData.dailyTailoring)
+            o.geometry.setAttribute('tailoring',o.geometry.attributes.position.clone())
+        })
+        return part
+      }}
+      return
+    }
     const texture=sheet(guide.art)
     // decode() may resolve before the load event which builds the padded
     // atlas. Do not hand an uninitialised texture to the first render.

@@ -143,11 +143,11 @@ export function house(a){
   }
   const front=porchDoor(a)
   beam(porch,'wood',wood,0,305,-112,253,15,16)
-  return (t,cooking,exterior=true,tvOn=false,darkness=0,people=[],life)=>{
+  return (t,cooking,exterior=true,tvOn=false,darkness=0,people=[],life,eyes=false)=>{
     updateDoors(t,people)
     front(life,exterior)
     updateTV(t,tvOn,darkness)
-    porch.visible=exterior&&showPortico(people.find(p=>p.id==='zhou'),porch.visible)
+    porch.visible=eyes||exterior&&showPortico(people.find(p=>p.id==='zhou'),porch.visible)
     fire.visible=hearthWall.visible
     flicker(t,life,people);kitchen(cooking,life?.pantry?.held,people,hoodState(life,cooking),life)
     const f=Math.sin(t*8)*.09+Math.sin(t*17)*.06+Math.sin(t*3.7)*.12

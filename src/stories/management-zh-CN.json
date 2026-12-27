@@ -516,5 +516,9 @@
   "management.treeError.picked": "这颗已经摘过了",
   "management.fruit.green": "青果",
   "management.fruit.ripe": "已熟",
-  "management.fruit.overripe": "过熟"
+  "management.fruit.overripe": "过熟",
+  "management.ivy.dry": "常春藤的盆土有点干，接杯清水来浇吧。",
+  "management.ivy.damp": "常春藤的盆土摸着还有些潮气。",
+  "management.ivy.wet": "常春藤的盆土还很湿，暂时不用浇水。",
+  "management.ivy.poured": "给常春藤浇了 {ml} 毫升水。"
 }

@@ -44,7 +44,10 @@ export function translateOverlay(){
     b.setAttribute('aria-label',msg(key))
     if(b.querySelector('span'))b.querySelector('span').textContent=msg(key)
   }
-  for(const button of document.querySelectorAll('#verbs [data-do]'))button.lastChild.textContent=msg(button.dataset.do)
+  for(const button of document.querySelectorAll('#verbs [data-do]')){
+    const key=button.dataset.do
+    button.lastChild.textContent=msg(key==='watch'&&document.body.dataset?.eyes?'eye.near':key)
+  }
   $('[data-do="pause"]').setAttribute('aria-label',msg('pause'))
   $('[data-do="pause"]').title=msg('house.pauseHelp','暂停 / 玩法')
   $('#population').title=msg('house.beds','住客与床位')

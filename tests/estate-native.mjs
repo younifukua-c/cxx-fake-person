@@ -36,7 +36,7 @@ export async function original(p,out,report,name,count=0){
   const sweep=process.argv.includes('--sweep')
   const software=(sweep||process.argv.includes('--field-study'))&&process.argv.includes('--software')
   let start=software?null:await temperature()
-  if(!software&&(process.argv.includes('--field-study')||process.argv.includes('--sweep'))){
+  if(!software&&(process.argv.includes('--field-study')||sweep||process.argv.includes('--eyes'))){
     await p.evaluate(()=>window.cooling=true)
     for(let i=0;i<48&&start>73;i++){
       await p.waitForTimeout(2500)
@@ -82,7 +82,7 @@ export async function original(p,out,report,name,count=0){
   assert.deepEqual(data.canvas,[7680,4320])
   assert.deepEqual(data.size,data.canvas)
   assert.deepEqual(data.viewport,[0,0,...data.size])
-  assert.equal(data.camera,'OrthographicCamera')
+  assert.equal(data.camera,process.argv.includes('--eyes')?'PerspectiveCamera':'OrthographicCamera')
   if(count){
     const {values,moving}=await p.evaluate(()=>window.nativeDraw)
     assert.equal(values.length,count)

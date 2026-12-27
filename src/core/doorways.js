@@ -1,5 +1,8 @@
 import {door} from './property-space.js'
-import {inPrimaryBath,primaryPassage} from './primary-bath.js'
+import {shareFooting} from './step-over.js'
+import {primaryPassage} from './primary-bath.js'
+import {bathroomPassage} from './wash-layout.js'
+import {feet} from './walk-plane.js'
 import {hayBarn} from './estate-layout.js'
 import {ironEntry} from './property-line.js'
 import {rainfallAt} from './rain-cycle.js'
@@ -96,7 +99,10 @@ export function updateDoors(s,world){
   if(!room||room.all!==world.all){
     room={s,life:s.life,all:world.all,moving:{},passing:new WeakMap()}
     rooms.set(s.life,room)
-    for(const p of room.all)occupants.set(p,room)
+    for(const p of room.all){
+      occupants.set(p,room)
+      shareFooting(p,s.life)
+    }
     for(const id of ids){
       const open=doorAmount(s.life,id)
       if(open>0||room.all.some(p=>inDoorSweep(p,id,true))){
@@ -196,6 +202,19 @@ function pass(room,p,route){
   return 0
 }
 
+// Both pocket doors close for privacy. Their normals face opposite ways.
+export function bathInUse(p,wall,plan=occupants.get(p)?.life.plan){
+  const user=wall===primaryPassage?plan?.primary:wall===bathroomPassage?plan?.indoor:null
+  return !!user&&user.id!==p.id
+}
+
+function enteringBath(p,[x,y],wall){
+  const [along,out]=wall.local(p.x,feet(p))
+  const side=wall===primaryPassage?-1:1
+  if(Math.abs(along)>=wall.width/2||side*out<0||side*out>62)return false
+  return side*wall.local(x,feet({x,y,zone:p.zone}))[1]<=0
+}
+
 // Keep the remaining goal and arrival callback intact while the hand
 // works. Return the braking distance in unprojected walking units.
 export function doorTravel(p,route,dt){
@@ -203,11 +222,13 @@ export function doorTravel(p,route,dt){
   if(!room)return Infinity
   // A floor click or held movement key must respect the same occupied
   // bathroom as the action menu. Keep the route and let residents leave.
-  const occupied=room.life.plan?.primary
-  if(occupied&&occupied.id!==p.id&&p.zone==='hall'&&route.length&&
-    inPrimaryBath(...route[0])&&!inPrimaryBath(p.x,p.y)){
-    const [along,out]=primaryPassage.local(p.x,p.y)
-    if(Math.abs(along)<primaryPassage.width/2&&out>=-62){p.speed=0;return 0}
+  if(p.zone==='hall'&&route.length){
+    const plan=room.life.plan
+    if(bathInUse(p,primaryPassage,plan)&&enteringBath(p,route[0],primaryPassage)||
+       bathInUse(p,bathroomPassage,plan)&&enteringBath(p,route[0],bathroomPassage)){
+      p.speed=0
+      return 0
+    }
   }
   if(p.doorAction&&turn(room,p,dt,route))return 0
   const limit=pass(room,p,route)

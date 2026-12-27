@@ -17,7 +17,8 @@ export function cupPose(p,cups){
   if(!cup)return null
   const pouring=p.active?.rootWater
   const motion=p.cupMotion,t=pouring?Math.min(1,p.phase/p.active.duration):p.cupProgress||0
-  const pour=pouring?smooth(.15,.41,t)*(1-smooth(.69,.92,t)):0
+  // Keep the lip above the narrow pot until the last drop lands.
+  const pour=pouring?smooth(.15,.41,t)*(1-smooth(p.active.ivy?.78:.69,.92,t)):0
   const wave=Math.sin(t*Math.PI)**2
   const sip=motion==='drink'?smooth(.05,.41,t)*(1-smooth(.69,.98,t)):0
   const tip=motion==='drink'?smooth(.32,.6,t)*(1-smooth(.64,.8,t)):0
@@ -137,9 +138,10 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
       stream??=waterJet(body,'Water from cup')
       const start=body.worldToLocal(root.localToWorld(v(0,lip,radius)))
       const units=125/actorScale(p)
-      const travel=.3/p.active.duration
+      const travel=(p.active.ivy?.14:.3)/p.active.duration
       const front=smooth(.37,.37+travel,t),back=smooth(.68,.68+travel,t)
-      stream.update(start,start.y,units,units*.005,.54,.25,p.phase,front,back)
+      const height=start.y-(p.active.ivy?p.active.homeReach.h/actorScale(p):0)
+      stream.update(start,height,units,units*.005,.54,.25,p.phase,front,back)
     }
     hand.quaternion.copy(elbow.getWorldQuaternion(new T.Quaternion())).invert()
       .multiply(root.getWorldQuaternion(new T.Quaternion()))

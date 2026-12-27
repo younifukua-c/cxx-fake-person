@@ -14,6 +14,7 @@ import {bedroomHit} from '../core/bedroom-layout.js'
 import {markDestination} from './overlay.js'
 import {homeActions,homeTarget} from './home-actions.js'
 import {fieldIntent} from './field-intent.js'
+import {eyeActions} from './eye-actions.js'
 
 // Resolve hits against the active room. A second click can upgrade only
 // the walk begun by the first click, never a new actor after a restart.
@@ -21,6 +22,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
   const actor=world.player
   const home=life&&homeActions(run,actor,life,props,visit,save)
   const field=life&&fieldIntent(run,room,actor,life,home,save)
+  const first=room.eyes&&eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,props})
   const atHome=(u,v)=>home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
   const {focus,orbiting}=visit
   function visibleTarget(x,y){
@@ -28,6 +30,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     return item&&!life?.menu.hiddenByWall(item[0])?item:null
   }
   function hover(u,v){
+    if(first&&focus.view==='room')return 'crosshair'
     if(focus.view!=='room')return 'grab'
     const {local:xy,zone}=groundPoint(room.frame(),u,v)
     if(life){
@@ -75,26 +78,36 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
       else p.running=true
     }
   }
-  function pickPoint(u,v){
+  function pickPoint(u,v,outside){
     if(orbit.pending||visit.pending||focus.gesture==='write')return
     if(panels.occupied){panels.hidePanel();if(focus.view!=='room')return}
     if(orbiting()){orbit.point(u,v);return}
     if(focus.view!=='room')return
     if(life&&!life.free())return
     endTalk(world,actor.person)
-    if(field?.onSelf(u,v))return field.self()
-    const {local:[x,y],zone}=groundPoint(room.frame(),u,v)
+    if(first&&!outside){
+      const hit=room.eyes.hit(u,v)
+      if(!hit)return
+      if(first.direct(hit))return
+      ;[u,v]=first.at(hit)
+      const yard=room.frame().yard
+      outside={zone:'yard',local:[(u-yard.x)/yard.scale,(v-yard.y)/yard.scale]}
+    }else if(!first&&field?.onSelf(u,v))return field.self()
+    const {local:[x,y],zone}=outside??groundPoint(room.frame(),u,v)
     if(life?.farm.point(x,y,zone,()=>{
+      // A loft descent resumes the same work site even though the
+      // first-person camera has moved with the climber.
+      if(outside)return pickPoint(u,v,outside)
       const f=room.frame()[zone]
       point(f.x+x*f.scale,f.y+y*f.scale)
     }))return
     const item=atHome(u,v)
-    if(item)return home.approach(item)
+    if(item&&(!first||item.zone==='yard'))return home.approach(item)
     const tool=life&&zone==='yard'&&rackAt(x,y,actor.person,run.life)
     if(tool)return life.inspect('fishing',tool)
     const furnishing=life&&zone==='hall'&&bedroomHit(x,y)
     const prop=zone==='hall'&&visibleTarget(x,y)
-    const npc=world.pick(...room.point(u,v))
+    const npc=!first&&world.pick(...room.point(u,v))
     let site=life&&siteAt(zone,x,y)
     if(site==='indoor')site=bathFixtureAt(x,y)
     // Keep the path through the ironwork clickable while a visitor waits.
@@ -128,5 +141,5 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     props.cancel()
     markDestination(room.frame(),actor.go([x,y]))
   }
-  return {point,hover,sitHere,useGear:home?.use,context:field?.context,refresh:field?.refresh}
+  return {point,hover,sitHere,useGear:home?.use,context:first?.context??field?.context,refresh:field?.refresh}
 }

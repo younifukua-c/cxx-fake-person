@@ -253,7 +253,7 @@ function anatomy(data,tex,profile,id){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('sideUV',new T.Float32BufferAttribute(detail,4))
   geo.morphTargetsRelative=true;geo.morphAttributes.position=[close,brows,smile].map(a=>new T.Float32BufferAttribute(a,3))
-  const mat=registeredSkin(tex,mother?[1.38,1.41,1.37]:father?[1.33,1.26,1.23]:null)
+  const mat=registeredSkin(tex,mother?[1.38,1.41,1.37]:father?[1.33,1.26,1.23]:null,geo)
   mat.onBeforeCompile=s=>{
     s.uniforms.hairTone={value:new T.Color(profile.hair)}
     s.uniforms.eyeCenter={value:iris}

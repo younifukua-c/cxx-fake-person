@@ -27,6 +27,8 @@ export async function gameStart(query,stage){
   }
   const start=classic||query.searchParams.has('new')?{muted}:await titleScreen(muted)
   query.search=location.search
+  const eyes=!classic&&query.searchParams.get('view')!=='plan'&&query.searchParams.get('style')!=='woodcut'
+  if(eyes)document.body.dataset.eyes='true'
   mountOverlay(Object.keys(night.cast))
   if(query.searchParams.has('new')){query.searchParams.delete('new');history.replaceState(null,'',query)}
   if(start.save)seed=start.save.estate.seed
@@ -43,7 +45,7 @@ export async function gameStart(query,stage){
       await entry.reveal()
     }catch(error){entry.failure(error)}
   }
-  return {classic,start,seed,draw,ready}
+  return {classic,start,seed,draw,ready,eyes}
 }
 
 export function previewVisitor(query,visit,act,clearLine){

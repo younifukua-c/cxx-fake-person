@@ -81,34 +81,48 @@ export const strandShader=`
   ${drapeShader}
   attribute vec3 halfWidth,hairFlow,hairTint;
   attribute vec2 lockPhase;
-  attribute float fibre;
+  attribute float fibre,templeX;
   uniform float hairWater;
   varying vec4 strand;
   void main(){
     float t=lockPhase.x,seed=lockPhase.y;
     float phase=6.283185*fract(seed*13.7+fibre*.732);
     vec3 dir=normalize(hairFlow+vec3(.0001));
-    vec3 n=normalize(position-vec3(0.,106.,-17.));
+    vec3 fitted=vec3(templeX,position.yz);
+    vec3 n=normalize(fitted-vec3(0.,106.,-17.));
     float freeTip=smoothstep(.58,1.,t);
-    float spread=fibre+.23*sin(t*6.1+phase)+.49*freeTip*cos(phase);
-    float lift=.52*sin(phase+3.6*t)+freeTip*1.13*cos(phase);
+    float loose=smoothstep(.16,.7,t);
+    float spread=fibre*(1.35-.33*t)+.36*sin(t*6.1+phase)+.49*freeTip*cos(phase);
+    float lift=.56*sin(phase+3.6*t)+freeTip*1.13*cos(phase)+loose*.25*sin(t*16.+phase);
+    float roots=1.-smoothstep(.025,.24,t);
     vec3 offset=spread*halfWidth+n*lift;
-    vec3 p=position+offset*(1.-.23*hairWater);
+    // Let adjacent locks overlap as they leave the part. Preserve the
+    // hairline, the fine ends and the ear solver below the crown.
+    float crown=smoothstep(142.,197.,position.y)*(1.-smoothstep(51.,82.,position.z));
+    offset+=crown*roots*(n*(5.8+3.*seed)-dir*(6.+3.1*sin(phase)));
+    offset+=.32*sin(t*19.+phase)*cross(dir,n);
+    vec3 p=fitted+offset*(1.-.23*hairWater);
     float bundle=sin(6.283185*seed);
     p=hangingStrand(liftCrown(p,t,seed),t,0.,bundle);
     vec3 f=normalize(normalMatrix*dir);
     vec3 m=(modelViewMatrix*vec4(p,1.)).xyz;
     vec3 view=normalize(-m);
-    vec3 key=normalize(vec3(-.72,.58,.8)+view);
-    vec3 rim=normalize(vec3(.83,.34,-.55)+view);
+    vec3 sun=portraitLight();
+    vec3 key=normalize(sun+view);
+    vec3 rim=normalize(vec3(-sun.x,.34,-.55)+view);
     float a=dot(f,key)+.052*cos(phase),b=dot(f,rim)-.074;
-    float facing=.33+.67*smoothstep(-.51,.64,dot(normalMatrix*n,view));
-    float variation=(.84+.26*cos(phase))*(.76+.24*smoothstep(-.46,.43,lift));
+    vec3 outward=normalize(normalMatrix*n);
+    float facing=.33+.67*smoothstep(-.51,.64,dot(outward,view));
+    float lit=smoothstep(-.52,.94,dot(outward,sun)+lift*.12);
+    float variation=(.78+.28*cos(phase))*(.67+.33*smoothstep(-.46,.43,lift));
     float gloss=mix(42.,74.,hairWater);
-    vec3 sheen=vec3(.046,.041,.037)*exp(-gloss*a*a)+vec3(.024,.032,.041)*exp(-57.*b*b);
+    vec3 sheen=vec3(.041,.038,.034)*exp(-gloss*a*a)+vec3(.019,.024,.031)*exp(-57.*b*b);
     vec3 pigment=hairTint*(1.-.24*hairWater)*(.74+.26*facing);
+    pigment/=1.+1.23*max(0.,pigment.r-.084);
     float fade=(.55+.45*smoothstep(0.,.12,t))*(1.-.85*freeTip);
-    strand=vec4(variation*(pigment+facing*sheen*(1.+.42*hairWater)),.52*fade);
+    vec3 tint=portraitColour();
+    pigment*=mix(vec3(.44),tint*1.14,lit)*(.59+.41*smoothstep(.01,.28,t));
+    strand=vec4(variation*(pigment+facing*sheen*tint*(.41+.97*lit+.42*hairWater)),.61*fade);
     gl_Position=projectionMatrix*vec4(m,1.);
   }
 `

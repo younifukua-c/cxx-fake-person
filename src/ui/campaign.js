@@ -160,7 +160,7 @@ export function campaign(s,world,saveData,hooks,muted){
     await hooks.finishCapture?.()
     const next=new URL('/',location.origin)
     const current=new URLSearchParams(location.search)
-    for(const name of ['style','figures','lang','stats','resolution'])if(current.has(name))next.searchParams.set(name,current.get(name))
+    for(const name of ['style','figures','lang','stats','resolution','view'])if(current.has(name))next.searchParams.set(name,current.get(name))
     if(restart)next.searchParams.set('new','1')
     location.assign(next)
   }

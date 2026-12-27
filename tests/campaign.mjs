@@ -51,14 +51,25 @@ async function assignResident(id,job){
     await p.locator('[data-person='+id+']').waitFor({state:'visible',timeout:45000})
   }finally{await p.keyboard.up('Shift')}
   if(id==='gu')await p.locator('[data-speed="1"]').click()
-  const xy=await p.waitForFunction(id=>{
-    const r=document.querySelector('[data-person='+id+']').getBoundingClientRect()
-    for(const h of [.45,.31,.65,.21,.72]){
+  // Someone walking through a doorway can disappear between identifying
+  // the household and releasing Shift. Reacquire the live silhouette.
+  const subject=p.locator('[data-person='+id+']')
+  const picked=p.locator('#verbs[data-picked]:visible [data-do="talk"]')
+  for(const h of [.45,.65,.31,.72,.5]){
+    const xy=await p.waitForFunction(({id,h})=>{
+      const r=document.querySelector('[data-person='+id+']').getBoundingClientRect()
+      if(!r.width||!r.height)return
       const x=r.x+r.width/2,y=r.y+r.height*h
       if(document.elementFromPoint(x,y)?.id==='stage')return [x,y]
-    }
-  },id)
-  await p.mouse.click(...await xy.jsonValue())
+    },{id,h})
+    const [x,y]=await xy.jsonValue()
+    await p.mouse.move(x,y)
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    if(!await subject.evaluate(el=>el.classList.contains('show')))continue
+    await p.mouse.click(x,y)
+    if(await picked.waitFor({timeout:1500}).then(()=>true,()=>false))break
+  }
+  assert.ok(await picked.isVisible(),'Expected the selected resident menu for '+id)
   await act('talk')
   await act('life-duty')
   await sheet('jobs')
@@ -91,7 +102,7 @@ async function work(region,task,inputs){
 }
 async function week(){
   await p.setViewportSize({width:1280,height:720})
-  await p.goto(playURL+'/?campaign=1');await mode('title')
+  await p.goto(playURL+'/?campaign=1&view=plan');await mode('title')
   await click('settings');await click('sound');await click('back')
   await click('new');await click('enter');await mode('room')
   assert.equal((await state()).seed,1)
@@ -162,6 +173,7 @@ try{
   assert.doesNotMatch(await p.locator('#album').innerText(),/顾卫东/)
   await close()
   await click('new');await mode('room')
+  assert.equal(await p.locator('body').getAttribute('data-eyes'),'true')
   assert.equal((await state()).minute,540)
   assert.equal(await p.locator('#folio:visible,#dock [data-cmd="page jobs"],#dock [data-cmd="page night"]').count(),0)
   assert.equal(await p.locator('#time').isVisible(),false)
@@ -187,6 +199,16 @@ try{
   await key('b');await click('tab skills');await snap('campaign-book')
   await click('close');await sheet('plots');await close()
   assert.equal((await state()).land.length,3)
+  // This part of the legacy route drags the plan to projected furniture
+  // and resident marks. Continue the same run in the diagnostic lens.
+  // The eye-level route has its own physical click tests in residence-input.
+  const afterTrade=await state()
+  await p.goto(playURL+'/?campaign=0&view=plan');await mode('title')
+  await click('continue');await mode('room')
+  assert.equal(await p.locator('body').getAttribute('data-eyes'),null)
+  assert.equal((await state()).guest,afterTrade.guest)
+  assert.deepEqual((await state()).land,afterTrade.land)
+  console.log('PASS first-person entry through trade and building. Continuing on the plan.')
   await assignResident('mom','grow')
   await snap('campaign-team');await close()
   await bedside(p);await click('sleep');await p.locator('#folio.black').waitFor()
@@ -201,6 +223,7 @@ try{
   assert.match(await p.locator('#folio').innerText(),/鞋底/)
   await close();await close();await click('save');await click('home');await mode('title')
   await p.hover('[data-cmd=continue]');await click('manual');await mode('room')
+  assert.equal(await p.locator('body').getAttribute('data-eyes'),null)
   assert.equal((await state()).cases[0].accounts.gu.asked,2)
   assert.equal(await p.locator('[data-person=dad]').isVisible(),false)
   await snap('campaign-reload')

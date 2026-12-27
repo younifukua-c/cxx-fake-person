@@ -6,7 +6,7 @@ import {rememberSound} from './display-settings.js'
 
 // Campaign and single-night inputs share the same priority order. Resolve
 // the active menu before allowing any world action or camera transition.
-export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback}){
+export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback,eyes}){
   const {note,hidePanel}=panels
   const {focus,approach,finishGesture,back}=visit
   function act(id,value){
@@ -21,6 +21,13 @@ export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,
     }
     const row=!paused&&panels.question(id)
     if(row)return visit.dialogue.respondTo(row)
+    if(id==='observe'&&eyes&&view==='room'){
+      if(paused||ended||panels.occupied||!life.free())return
+      const seen=eyes.sighted()
+      if(!seen||!world.people[seen])return toast(msg('eye.aim'))
+      visit.select(seen,true)
+      return act('watch')
+    }
     if(life&&view==='room'){
       if(id==='escape'&&life.work.cancel())return
       if(id==='escape'&&life.water.close())return
@@ -84,6 +91,7 @@ export function playCommands(world,run,{life,camp,visit,panels,items,draw,query,
     if(id==='item'){if(life)life.inspect(value);else items.walkTo(value);return}
     if(id==='observe')id=view==='room'?'watch':'back'
     if(id==='style'){
+      if(document.body.dataset?.eyes)return
       if(view!=='room')return
       draw.switchStyle(world.all).then(style=>{
         if(!style)return

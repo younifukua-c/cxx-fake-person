@@ -29,6 +29,7 @@ function skin(node){
     pos.needsUpdate=true
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
+    node.userData.fitTrim?.()
   }
   return {node,rest,write,restore(){pos.array.set(rest);finish()}}
 }

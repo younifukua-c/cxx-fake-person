@@ -2,6 +2,7 @@ import {wearRain} from './wet-clothing.js'
 import {householdWeave} from './inspection-weave.js'
 import {threadMap} from './garment-surface.js'
 import {trailShell} from './inspection-shell.js'
+import {householdTailoring} from './inspection-household.js'
 
 // Same panel scale as registerWeave. Derive the tangent frame from the
 // bent surface, so the nap follows a rotating wrist and a flexing knee.
@@ -81,6 +82,11 @@ export function inspectionCloth(person,id){
   const shirt=person.rig?.spine.children.find(o=>o.userData.part==='shirt')?.material
   const shell=person.coat?.userData.trailShell&&person.shirt
   if(shell)trailShell(person.coat,person.shirt,person.limbs)
+  const fitted=!shell&&householdTailoring(person)
+  if(fitted)root.traverse(node=>{
+    if(node.material?.userData.dailyTailoring&&!node.geometry.attributes.tailoring)
+      node.geometry.setAttribute('tailoring',node.geometry.attributes.position.clone())
+  })
   // Bind before the first pose. The unbuttoning animation creates moving
   // meshes lazily, sharing the already bound materials with the worn coat.
   wearRain(root,dry)
@@ -90,7 +96,7 @@ export function inspectionCloth(person,id){
   root.traverse(node=>{
     const mat=node.material
     const attrs=node.geometry?.attributes
-    if(shell&&mat?.userData.dailyTailoring&&!outer.has(mat)){
+    if((shell||fitted)&&mat?.userData.dailyTailoring&&!outer.has(mat)){
       outer.add(mat)
       const render=mat.onBeforeCompile
       mat.onBeforeCompile=function(shader,renderer){
@@ -115,9 +121,9 @@ export function inspectionCloth(person,id){
   // Studio fittings clone one material per panel. Upload the scan once
   // and switch all of those material references together.
   if(person.shirt)person.shirt.userData.panels=[...shirts.values()]
-  if(shell)person.coat.userData.panels=[...outer]
+  if(shell||fitted)person.coat.userData.panels=[...outer]
   if(patched.size)threadMap().then(texture=>{twill.value=texture})
-  householdWeave(person)
+  if(!fitted)householdWeave(person)
   return (p=dry)=>{
     lining.value=p.clothing?.lining??0
     wearRain(root,p)

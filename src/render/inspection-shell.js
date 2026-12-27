@@ -10,14 +10,20 @@ const margin=opening*radius*2*Math.PI/columns
 
 // Use the registered scan's albedo, normal and roughness. Construct the
 // low-frequency gathering between seams in millimetre-scale panel space.
-function canvas(name,dye,body=false){
-  const mat=surface('flax',{tint:dye,normal:.86,rough:1,leaves:true})
+export function canvas(name,dye,body=false,weave='canvas',panel=name){
+  const knit=weave==='rib'||weave==='wool'
+  const sleeve=panel==='sleeves'
+  const leg=panel==='trousers'
+  const bib=panel.startsWith('apron')
+  const mat=surface('flax',{tint:dye,normal:knit?.92:.72,rough:1,leaves:true})
   mat.name=name
   mat.vertexColors=!body
   mat.userData.dailyTailoring=true
-  mat.customProgramCacheKey=()=>body?'shell-fitted':'shell-facing'
+  mat.customProgramCacheKey=()=>'woven-'+weave+'-'+body+'-'+panel
   mat.onBeforeCompile=shader=>{
-    shader.fragmentShader='const float wovenWeight=1.;\n'+shader.fragmentShader
+    shader.vertexShader='varying float panelUnit;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\npanelUnit=length(modelMatrix[1].xyz);')
+    shader.fragmentShader='varying float panelUnit;const float wovenWeight=1.;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         vec2 q=vMapUv*360.;
@@ -26,11 +32,42 @@ function canvas(name,dye,body=false){
         float draw=cos(x*.168+y*.031+1.32*ripple);
         float crease=sin(y*.144+x*.087+draw*.54);
         float gather=sin(.27*y+.082*x+1.22*draw+.56*ripple);
-        float bias=.65*draw+.49*crease+.42*ripple+.18*gather;
-        float valley=smoothstep(.3,1.21,-bias);
-        float patina=sin(x*.61+.14*y)*sin(.39*y-.17*x);
-        diffuseColor.rgb*=vec3(1.21,1.06,.94)*(.97+.083*bias-.13*valley+.038*patina);
-        float height=bias*1.31-.92*valley;
+        float bias=.54*draw+.37*crease+.52*ripple+.18*gather;
+        float valley=smoothstep(.32,1.28,-bias);
+        float footprint=length(fwidth(q));
+        // Compression fans originate at a joint, the sash or the side
+        // seam. A crease has a bright roll, a pinched valley and a shadow.
+        float turn=y+.19*x+4.9*sin(x*.063+.024*y)+2.53*draw;
+        float roll=sin(turn*.306+.73*sin(turn*.13));
+        float line=exp(-5.*(roll+.91)*(roll+.91));
+        float amount=${sleeve?'(.8*exp(-.00089*y*y)+.34*exp(-.00085*(y+144.)*(y+144.)))':
+          leg?'(.52*exp(-.00043*(y+300.)*(y+300.))+.32*exp(-.00068*(y+491.)*(y+491.)))':
+          bib?'(.46*exp(-.00054*(y-92.)*(y-92.))+.18)':
+          body?'(.18+.67*exp(-.00036*(y-101.)*(y-101.))+.29*exp(-.0007*(y-211.)*(y-211.)))*smoothstep(4.,75.,abs(x))':'.13'};
+        amount*=1.-smoothstep(1.9,6.,footprint);
+        bias+=amount*(roll*.88-.95*line);
+        valley+=.92*amount*line;
+        ${weave==='check'?`
+        vec2 check=abs(mod(q,24.)-12.);
+        vec2 band=1.-smoothstep(vec2(3.6),vec2(4.74),check);
+        float pin=1.-smoothstep(.38,1.15,min(check.x,check.y));
+        diffuseColor.rgb*=1.-.42*(band.x+band.y)+.19*band.x*band.y+.21*pin;
+        `:''}
+        ${weave==='twill'?`
+        float stripe=cos(q.x*.485+.07*ripple);
+        diffuseColor.rgb*=1.+(.04*stripe+.135*pow(max(0.,stripe),19.))*(1.-smoothstep(1.,5.,footprint));
+        `:''}
+        float patina=sin(x*.61+.14*y)*sin(.39*y-.17*x)*(1.-smoothstep(1.,4.,footprint));
+        float ridges=0.;
+        ${knit?`
+        float wale=x*${weave==='rib'?'1.52':'1.86'}+.28*sin(y*.09)+.18*ripple;
+        float loop=cos(wale+.44*sin(3.6*y)*sin(wale*.5));
+        ridges=(loop-.24*cos(2.*wale))*(1.-smoothstep(.45,2.3,abs(fwidth(wale))));
+        `:''}
+        float fleck=fract(52.982*fract(.06711*floor(x*2.1)+.00584*floor(y*1.69)))-.5;
+        fleck*=1.-smoothstep(.24,1.36,footprint);
+        diffuseColor.rgb*=vec3(1.09,1.065,1.09)*(.98+.067*bias-.089*valley+.039*patina+.178*ridges+.23*fleck);
+        float height=panelUnit*((bias*.91-.52*valley)*${weave==='rib'?'.24':body?'1.':'.52'}+.155*ridges);
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
@@ -137,11 +174,12 @@ function splitShell(geometry){
   geometry.computeVertexNormals()
 }
 
-function cutFabric(part,cloth,girth,offset=0){
+export function cutFabric(part,cloth,girth,offset=0,count=columns){
   const geo=part.geometry,p=geo.attributes.position
+  if(!geo.attributes.uv)geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(p.count*2),2))
   const uv=geo.attributes.uv
   for(let i=0;i<p.count;i++){
-    const angle=(i%columns)*2*Math.PI/columns
+    const angle=(i%count)*2*Math.PI/count
     // Mirror around the side seams. The back row shares its last vertex
     // with the first, so a signed angle would streak across a whole scan.
     const arc=Math.asin(Math.sin(angle))*girth
@@ -151,20 +189,16 @@ function cutFabric(part,cloth,girth,offset=0){
   part.material=cloth
 }
 
-function outerLayers(limb,mats,khaki){
-  const {sleeve,sign,thigh,shin}=limb
-  const arm=canvas('sleeves',0xf78246,true)
-  for(const piece of [sleeve.top,sleeve.lower])cutFabric(piece,arm,43,sign*78)
-  const cuff=tailoring(sleeve.lower,columns)
+export function trailCuff(lower,mats,sign){
+  const cuff=tailoring(lower,columns)
   const span=Math.PI*radius
   cuff.grid(mats.edge,52,6,(u,v)=>[lerp(-span,span,u),cuff.hem+4+22*v,1+2.4*Math.sin(v*Math.PI)**.42,.77+.14*v])
   for(const h of [7,23])cuff.stitch(mats.thread,128,t=>[sign*lerp(-46,275,t),cuff.hem+h,3.45])
   snap(cuff.grid,mats,sign*144,cuff.hem+15,3.68)
   cuff.finish('cuff')
-  const leg=node=>node.children.find(o=>o.geometry?.attributes.tailoring)
-  const upper=leg(thigh)
-  cutFabric(upper,khaki,66,sign*117)
-  cutFabric(leg(shin),khaki,51,sign*117)
+}
+
+export function trailLeg(upper,mats,sign){
   // Slant entry and double-felled outside seam on the walking trousers.
   const out=tailoring(upper,columns)
   if(sign>0){
@@ -184,26 +218,41 @@ function outerLayers(limb,mats,khaki){
   return {leg:upper,sign}
 }
 
-export function trailShell(coat,shirt,limbs){
-  coat.userData.opening=opening
-  shirt.userData.underShell=true
-  splitShell(coat.geometry)
-  cutFabric(coat,canvas('shell',0xf78246,true),radius)
-  const mats={
+export function trailMaterials(){
+  return {
+    shell:canvas('shell',0xf78246,true),arm:canvas('sleeves',0xf78246,true),
     cloth:canvas('pouch',0xf17a40),edge:canvas('binding',0xff8544),
     twill:canvas('twill',0xb09975),
     piping:new T.MeshStandardMaterial({name:'piping',color:0x552510,side:T.DoubleSide}),
     brass:new T.MeshStandardMaterial({name:'snaps',color:0xb59266,roughness:.43,metalness:.57,side:T.DoubleSide}),
     thread:new T.MeshStandardMaterial({name:'sewing',color:0xc58449,roughness:.9,side:T.DoubleSide})
   }
-  const cut=tailoring(coat,columns)
+}
+
+export function trailFront(cut,mats){
   for(const sign of [-1,1]){
     bellows(cut,mats,sign)
     placket(cut,mats,sign)
   }
   cut.finish('shell')
+}
+
+export function trailShell(coat,shirt,limbs){
+  coat.userData.opening=opening
+  shirt.userData.underShell=true
+  splitShell(coat.geometry)
+  const mats=trailMaterials()
+  cutFabric(coat,mats.shell,radius)
+  trailFront(tailoring(coat,columns),mats)
   const khaki=canvas('trousers',mats.twill.color,true)
-  const legs=limbs.map(limb=>outerLayers(limb,mats,khaki))
+  const leg=node=>node.children.find(o=>o.geometry?.attributes.tailoring)
+  const legs=limbs.map(({sleeve,sign,thigh,shin})=>{
+    for(const piece of [sleeve.top,sleeve.lower])cutFabric(piece,mats.arm,43,sign*78)
+    trailCuff(sleeve.lower,mats,sign)
+    cutFabric(leg(thigh),khaki,66,sign*117)
+    cutFabric(leg(shin),khaki,51,sign*117)
+    return trailLeg(leg(thigh),mats,sign)
+  })
   hikingBelt(shirt,mats.twill,legs)
   for(const part of [coat,shirt,...limbs.flatMap(l=>[l.sleeve.lower,l.thigh])]){
     part.traverse(node=>{

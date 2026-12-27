@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 谷仓草卷
+
+西侧储料使用项目现有的 [Poly Haven Riet 01](https://polyhaven.com/a/riet_01) 芦苇断面扫描，来源见 [thatch 条目](estate-scan-index.json)。原生颜色、法线和粗糙度位于 `public/art/estate/detail/thatch-*.webp`，每张 8192 × 8192。复用扫描只提供纤维表面，不是草卷整物扫描。卷芯、端面层次、压实底边和松散茎梢由 `src/render/hay-roll.js` 生成。靠近才生成散梢，离开后停止绘制。货架小捆、手持和食槽共用 `feed-portions.js`，取放时保持握持宽度。
+
 ## 野花近景
 
 例外保留 [Poly Haven 花材 Gazania](https://polyhaven.com/a/flower_gazania) 的原始漫反射 JPG，CC0，摄影 Jenelle van Heerden，建模 James Ray Cock。路径 `public/art/estate/detail/flower-gazania-diff.jpg`，8192 × 8192，14,591,802 字节，发布方 MD5 `7572d99b918864f68a19353ef08a43cf`。近景视口命中时解码左上角 3072 × 4096，按原始像素密度采样。花瓣、花盘、茎叶共用，三种不同花形没有各自的整株扫描。离开近景 12 秒释放。网页服务器及单机资源表均收录 JPG，单机整包装载另验。

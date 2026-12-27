@@ -167,6 +167,7 @@ export function lifeUI(s,w,hooks){
   // actions never uses an item or commits the player to a queue.
   function inspect(id,tool){
     if(!free()||hero.active||hero.holding)return
+    if(id==='primaryMirror'){menu.close();return visitMirror(s,w,move,hooks,'primary')}
     if(['exit','home','barn','pen'].includes(id))return farm.crossing(id)
     if(!menu.known(id))return
     if(id==='fishing'&&tool){

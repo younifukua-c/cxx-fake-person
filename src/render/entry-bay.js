@@ -11,6 +11,17 @@ const dx=door.hall[0]-x,dz=(door.hall[1]-y)/depth
 export const entrance={x:dx*c-dz*s,z:dx*s+dz*c,yaw:porchEntry.yaw-yaw,half:porchEntry.half+12}
 export const deckOffset=108
 
+// Each side wall runs from an existing house corner to the corner of the
+// projecting entrance. Both the siding and the lining use this same axis.
+export function entryReturnSpan(side){
+  const edge=1340-entrance.x+side*204
+  const [a,b]=side<0?[1197,736]:homeWindows.landingWindow.wall.slice(2)
+  const ox=(a-x)*c-(b-y)/depth*s,oz=(a-x)*s+(b-y)/depth*c
+  const rx=entrance.x+Math.cos(entrance.yaw)*edge-ox
+  const rz=entrance.z-Math.sin(entrance.yaw)*edge-oz
+  return {edge,x:ox,z:oz,yaw:Math.atan2(rx,rz),length:Math.hypot(rx,rz)}
+}
+
 // Test the projected pediment, including the head and shoulders of a
 // walker near either post. Use a wider exit margin to avoid edge flicker.
 export function showPortico(hero,visible){

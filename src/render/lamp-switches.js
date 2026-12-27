@@ -10,6 +10,10 @@ import {depth,vertical,group,project} from './estate-craft.js'
 // Each entry gives the centre of a switch plate, facing the operator.
 function mount(scene,light,bulb){
   const parent=bulb.parent
+  if(bulb.userData.wallPlate){
+    const [name,...position]=bulb.userData.wallPlate
+    return [scene.getObjectByName(name),...position]
+  }
   if(light.porch)return [scene.getObjectByName('Entry porch'),-127,131,110]
   if(light.washroom)return light.zone==='yard'?
     [parent,56,126,15]:[scene.getObjectByName('Wall by the stairs'),176,125,2]
@@ -30,6 +34,7 @@ function mount(scene,light,bulb){
 function attach(a,f,[wall,x,y,z,reverse]){
   const plate=group(wall,x,y,z)
   plate.name='Switch '+f.light.id
+  plate.userData.lightId=f.light.id
   if(reverse)plate.rotation.y=Math.PI
   a.beam(plate,'iron',0x544537,0,0,.5,12,19,2)
   a.beam(plate,'brass',0x987147,0,0,1.7,11,18,1.4)

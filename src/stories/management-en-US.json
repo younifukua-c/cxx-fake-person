@@ -516,5 +516,9 @@
   "management.treeError.picked": "Already picked.",
   "management.fruit.green": "Unripe",
   "management.fruit.ripe": "Ripe",
-  "management.fruit.overripe": "Overripe"
+  "management.fruit.overripe": "Overripe",
+  "management.ivy.dry": "The ivy feels dry. A cup of clean water would help.",
+  "management.ivy.damp": "The soil around the ivy still feels damp.",
+  "management.ivy.wet": "The ivy is still wet enough. No need to water it yet.",
+  "management.ivy.poured": "Watered the ivy with {ml} ml."
 }

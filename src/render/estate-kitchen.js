@@ -7,7 +7,7 @@ import {kitchenFinishes,cabinet,kitchenWall} from './kitchen-joinery.js'
 import {refrigerator,drainingRack} from './kitchen-storage.js'
 import {range} from './kitchen-range.js'
 import {doubleSink} from './plumbing.js'
-import {washroomFittings} from './washroom-fittings.js'
+import {washroomFittings,familyMirrorLamp} from './washroom-fittings.js'
 
 const oak=0xa56437, walnut=0x5b311c, honey=0xc68e55
 const cream=0xeee0c8, copper=0xc47541, brass=0xd4a360, iron=0x393632
@@ -145,20 +145,28 @@ function towelRail(a,p){
   piece(p,drape,'matte',0xcdad85,11.5,0,0,1,1,1,0,-halfPi)
 }
 
-function washroom(a){
+function vanityMirror(a,vanity,master){
   const {beam}=a
-  const {vanity,update}=washroomFittings(a)
-  const mirror=group(vanity,0,centimeters(148),0)
-  mirror.name='Vanity mirror'
+  const mirror=group(vanity,0,centimeters(148),master?-6:0)
+  mirror.name=master?'Family mirror':'Vanity mirror'
   beam(mirror,'wood',walnut,0,0,7,72,90,10)
   beam(mirror,'enamel',0x718188,0,0,12.4,64,82,1)
   for(const s of [-1,1]){
     beam(mirror,'wood',honey,s*33.5,0,13,3,88,2)
     beam(mirror,'wood',honey,0,s*42.5,13,64,3,2)
   }
-  beam(mirror,'brass',brass,0,50,11,52,6,22)
-  beam(mirror,'bulb',0xffe4ac,0,48,20,46,4,6)
-  towelRail(a,group(mirror,-60,-39,12))
+  if(master)familyMirrorLamp(a,mirror)
+  else{
+    beam(mirror,'brass',brass,0,50,11,52,6,22)
+    beam(mirror,'bulb',0xffe4ac,0,48,20,46,4,6)
+    towelRail(a,group(mirror,-60,-39,12))
+  }
+}
+
+function washroom(a){
+  const {vanity,family,update}=washroomFittings(a)
+  vanityMirror(a,vanity,false)
+  vanityMirror(a,family,true)
   return update
 }
 

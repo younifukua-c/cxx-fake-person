@@ -69,18 +69,19 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     // walk up to the selected resident or open their observation view.
     if(e.button===2&&!lens.rotate&&!lens.frame().hall){act('observe');return}
     drag={work:e.button===0&&working?.(),pan:e.shiftKey||e.button===2,u,v,x:u,y:v,moved:false,lens}
-    if(drag.work)aim?.(lens.point(u,v),true)
+    if(drag.work)aim?.((lens.workPoint??lens.point)(u,v),true)
     stage.setPointerCapture(e.pointerId)
   }
   stage.onpointermove=e=>{
     if(paused())return
     const [u,v]=coords(e)
     if(!drag){
-      if(working?.()){aim?.(active().point(u,v));stage.style.cursor='crosshair'}
-      else stage.style.cursor=hover(u,v)
+      const lens=active()
+      if(working?.()){aim?.((lens.workPoint??lens.point)(u,v));stage.style.cursor='crosshair'}
+      else{lens.look?.(e,u,v);stage.style.cursor=hover(u,v)}
       return
     }
-    if(drag.work&&drag.lens===active())aim?.(drag.lens.point(u,v))
+    if(drag.work&&drag.lens===active())aim?.((drag.lens.workPoint??drag.lens.point)(u,v))
     if(drag.lens!==active()||drag.work)return
     if(Math.hypot(u-drag.u,v-drag.v)>6)drag.moved=true
     if(drag.moved){
@@ -100,7 +101,10 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     const first=lastTap
     lastTap=null
     ran=false
-    if(work){swing(lens.point(x,y),lens.point(u,v));return}
+    if(work){
+      const at=lens.workPoint??lens.point
+      swing(at(x,y),at(u,v));return
+    }
     stage.style.cursor=hover(u,v)
     if(!moved&&e.button===2&&!lens.rotate)return context?.(u,v)
     if(moved||e.button!==0)return

@@ -4,6 +4,7 @@ import {depth} from './country-space.js'
 import {trailHeight} from './valley-space.js'
 import {plantNoise} from './plant-sites.js'
 import {pathAt} from './yard-tracks.js'
+import {doorLocal,porchEntry} from './door-space.js'
 
 const vertical=Math.sqrt(1-depth*depth)
 // Measured bounds of public/art/estate/grass.json, in scan order.
@@ -25,7 +26,16 @@ export function vergeGrass(place){
   const rng=plantNoise(154)
   for(const [x,y,w,id=x] of islands)for(let i=0;i<16;i++){
     const size=73+rng()*87,u=rng()*6,r=w*(.3+rng()*.42)
-    scan(place,'edge:'+id+':'+i,i%8,x+Math.sin(u)*r,y+Math.cos(u)*r*depth,
+    let px=x+Math.sin(u)*r,py=y+Math.cos(u)*r*depth
+    // The yard surface is 21 units below the entry floor. Move root and
+    // hit together to the outside of the sill, retaining the plant ID.
+    const [along,out]=doorLocal('yard','front',px,py-21*vertical)
+    if(Math.abs(along)<244&&out<24&&out> -300){
+      const offset=30-out+Math.abs(Math.sin(u))*23
+      px+=Math.sin(porchEntry.yaw)*offset
+      py+=Math.cos(porchEntry.yaw)*offset*depth
+    }
+    scan(place,'edge:'+id+':'+i,i%8,px,py,
       size,rng()*6,i%3?0xd4e4ab:0xffe0a2)
   }
 }

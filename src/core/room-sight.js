@@ -4,7 +4,7 @@ import {primaryPassage,inPrimaryBath} from './primary-bath.js'
 import {bathroomPassage} from './wash-layout.js'
 import {feet} from './walk-plane.js'
 import {doorLocal} from './door-space.js'
-import {doorAmount} from './doorways.js'
+import {bathInUse,doorAmount} from './doorways.js'
 import {onEstate} from './property-space.js'
 import {perception} from './senses.js'
 
@@ -17,16 +17,17 @@ const fixed=[
   [852,544,1171,484]
 ].map(line=>passage('',...line,0,0))
 const doors=[mainPassage,sparePassage,bathroomPassage,primaryPassage]
-export function passageStatus(wall,p,occupied=false){
+export function passageStatus(wall,p,occupied=bathInUse(p,wall)){
   if(p.absent||p.private||p.zone&&p.zone!=='hall')return 0
   const [u,v]=wall.local(p.x,feet(p))
   const shared=wall===bathroomPassage
   const d=Math.abs(v+(shared?35:0))
   if(Math.abs(u)>=wall.width/2+(shared?22:21))return 0
+  if(occupied&&(shared?v>=0:v<=0))return 0
   if(d<(shared?61:48))return 2
   if(d>=(shared?144:142))return 0
   if(wall===mainPassage||wall===sparePassage)return 1
-  if(!p.walking||occupied&&v<=0)return 0
+  if(!p.walking)return 0
   if(!p.goal)return shared?1:0
   const [x,y]=p.goal
   return wall.local(x,feet({x,y,zone:'hall'}))[1]*v<=0?1:0
@@ -63,7 +64,7 @@ function screened(viewer,p,open,life){
 }
 
 export function seeHousehold(observer,people,life,dark){
-  const open=new Set(doors.filter(w=>people.some(p=>passageStatus(w,p,w===primaryPassage&&!!life.plan?.primary))))
+  const open=new Set(doors.filter(w=>people.some(p=>passageStatus(w,p,bathInUse(p,w,life.plan)))))
   const [u,v]=onEstate(observer.zone,observer.x,observer.y)
   for(const p of people){
     if(p.absent||p.private&&!p.bed||screened(observer,p,open,life)){p.visibility=0;continue}

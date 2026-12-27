@@ -108,9 +108,10 @@ export function actorRig(scene,id){
     const shift=(g.style.sway*g.weight*(.91-.46*jog+.23*tired)+11*drift)*(1-.8*narrow)-32*sideLoad
     const lag=g.travel-g.cross
     const twist=-(.139+.043*jog)*(g.travel+.24*lag)
-    const hipYaw=twist-.08*g.turn
+    const edge=(g.squeeze||0)*(free?1:.43)
+    const hipYaw=twist-.08*g.turn+.21*edge
     followGaze+=(ahead-followGaze)*(1-Math.exp(-dt*4.8))
-    const shoulderYaw=(.12+.067*jog)*(g.travel-.28*lag)+.35*followGaze+.042*drift
+    const shoulderYaw=(.12+.067*jog)*(g.travel-.28*lag)+.35*followGaze+.042*drift+.68*edge
     // Transfer weight onto the support foot. Keep the head level relative
     // to the shoulders while the pelvis drops into each heel strike.
     const {back,drop}=seatOffset(p)
@@ -224,7 +225,7 @@ export function actorRig(scene,id){
       shoulder+=jog*(.28+(.24+.2*g.style.arm)*follow-shoulder)-tired*(.14*follow+.115)
       flex+=jog*(1.54-.105*follow+.045*recoil-flex)-tired*.11
       inward+=jog*(.13-.07*follow)
-      const tuck=Math.max(0,sign*sideLoad)
+      const tuck=Math.max(Math.abs(edge),sign*sideLoad)
       shoulder+=tuck*(.36*frontLoad-.13-shoulder)
       flex+=tuck*(.99-.38*frontLoad-flex)
       inward+=tuck*.11

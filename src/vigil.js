@@ -14,8 +14,8 @@ import {lookAt} from './ui/findings.js'
 import {toast} from './ui/paper.js'
 import {icon} from './icons.js'
 import {toggleMute,fx,setAmbience,mixHousehold} from './ambience.js'
-import {W,H,clamp} from './render/lens.js'
-import {manorCamera} from './render/manor-camera.js'
+import {clamp} from './render/lens.js'
+import {estateCamera,faceCursor} from './ui/estate-eyes.js'
 import {handling} from './core/handling.js'
 import {newHousehold} from './core/household.js'
 import {msg} from './languages.js'
@@ -43,12 +43,13 @@ const opening=await gameStart(query,stage)
 const {classic,start,draw}=opening
 let seed=opening.seed
 const device=handCamera(stage,()=>handsBusy(actor?.person))
-const room=manorCamera()
+const room=estateCamera(stage,opening.eyes)
 room.cut('lodge')
 let camp,run,life,hearing,world,actor,scene,props,visit,panels,items,pointer,act
 let clock=0,elapsed=0,speed=1,muted=!!start.muted,paused=false,ended=false
 const now=()=>elapsed
 const orbit=inspection(stage,{
+  eyes:room.eyes,
   viewer:()=>actor.person,
   inset:(canvas,p,t)=>draw.inset(canvas,p,t,world.all,world.events.facts,props,lightLevel(run)),
   attend:()=>world.people[visit.focus.subject].attend(actor.person,12),
@@ -122,6 +123,7 @@ function reset(entering=false){
   $('#cash').innerHTML=icon('coin')+'260'
   const flags={radio:false,coals:false,hasKey:false,completed:0,...start.save?.flags}
   props=handling(world,event=>items.signal(event),()=>run)
+  props.eyes=room.eyes
   if(!classic)beginCampaign(start.save,flags)
   hearing=soundField($('#sounds'),run,world)
   room.connect(classic?null:actor.person)
@@ -130,11 +132,11 @@ function reset(entering=false){
   items=roomObjects(world,run,props,flags,{camp,life,visit,panels})
   rainSound(homeWeather(run,world.all,0))
   pointer=roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo:items.walkTo,save:()=>camp.save()})
-  act=playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback})
+  act=playCommands(world,run,{life,camp,visit,panels,items,draw,query,playback,eyes:room.eyes})
   visit.showActions(!visit.focus.left&&!life?.addressed())
   items.stock();setSpeed(1)
   if(!entering){visit.overlay.hud();visit.shade()}
-  if(run&&!start.save)panels.subtitle('<span class="manorGuide">'+msg('place.help')+'</span>','',7)
+  if(run&&!room.eyes&&!start.save)panels.subtitle('<span class="manorGuide">'+msg('place.help')+'</span>','',7)
 }
 
 function beginCampaign(saved,flags){
@@ -173,7 +175,7 @@ function beginCampaign(saved,flags){
     returned:returnHome
   },muted)
   life=lifeUI(run,world,{
-    hiddenPlaces:draw.hiddenPlaces,
+    hiddenPlaces:room.eyes?undefined:draw.hiddenPlaces,
     night:()=>camp.sleepAtBed(),
     focusWork:mode=>room.cut(mode||'lodge'),
     editStats:['127.0.0.1','localhost','[::1]'].includes(query.hostname)&&query.searchParams.get('stats')==='edit',
@@ -213,12 +215,7 @@ const keys=bindInput(stage,{
   working:()=>visit.focus.view==='room'&&life?.work.valid(),
   aim:(xy,down)=>life?.work.aim(xy,elapsed,props.bankAngle,down),release:()=>life?.work.release(),
   swing:(start,end)=>life?.work.swing(start,end,elapsed,props.bankAngle)})
-stage.addEventListener('pointermove',e=>{
-  if(!run||visit.focus.view!=='room'||!e.shiftKey||camp.blocked()||actor.person.walking||actor.person.active)return
-  const box=stage.getBoundingClientRect()
-  const [x,y]=room.point((e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height)
-  actor.face({x,y})
-})
+if(!room.eyes&&!classic)faceCursor(stage,room,()=>visit.focus.view==='room'&&!camp.blocked()&&actor)
 
 let then=performance.now()
 function tick(now){
@@ -289,6 +286,8 @@ function renderFrame(dt){
   updateTime(clock,scene.state,sceneClock(run))
   if(orbit.pending||visit.pending)return
   const talking=panels.articulation(dt)
+  props.speaker=visit.focus.subject
+  props.speech=talking
   const {view}=visit.focus
   props.life=run?.life
   props.riverJob=life?.work.current()
@@ -296,11 +295,11 @@ function renderFrame(dt){
   props.clock=run?.clock?sceneClock(run):null
   props.heat=run?kitchenHeat(run,world.all):null
   if(visit.orbiting())orbit.paint(elapsed,talking,device.lit,props)
-  else if(view==='room'){
+  if(view==='room'||room.eyes){
     const frame=room.frame()
     draw(frame,elapsed,world.all,world.events.facts,props,lightLevel(run))
-    if(device.lit)floorLight(stage,frame,actor.person)
-  }else return
+    if(device.lit&&!room.eyes)floorLight(stage,frame,actor.person)
+  }else if(!visit.orbiting())return
   device.frame(view,actor.person.zone??'hall',run?.day??1,sceneMinute(clock,sceneClock(run)))
 }
 
@@ -314,5 +313,5 @@ await opening.ready(world.all,()=>{
 then=performance.now()
 requestAnimationFrame(tick)
 if(classic)previewVisitor(query,visit,act,panels.clearLine)
-else installParameters(query,()=>({run,world,fixtures:props.fixtures,
-  save:camp.save,redraw:()=>camp.blocked()&&renderFrame(0)}))
+else installParameters(query,()=>({run,world,fixtures:props.fixtures,save:camp.save,redraw:()=>camp.blocked()&&renderFrame(0)}))
+if(room.eyes)orbit.prepare().catch(error=>console.warn('Resident detail',error))

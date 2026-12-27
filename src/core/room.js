@@ -10,19 +10,24 @@ import {television,tvClearance} from './estate-layout.js'
 import {hearthBoundary,hearthMarks} from './hearth.js'
 import {mainPassage,sparePassage} from './bedroom-passages.js'
 import {doorTravel} from './doorways.js'
+import {turnShoulders} from './passage-stride.js'
 import {bathroomFloor,primaryFloor,primaryHits} from './wash-layout.js'
 export {feet}
 
 // The polygons describe the floor at boot height, independent of camera zoom.
 const floor=[
   [154,602],mainPassage.point(19,-55),mainPassage.point(19,52),
-  [153,455],...primaryFloor,[135,387],[238,371],[409,344],
-  ...[[392,232],[465,223],[489,304],[508,396]].map(([x,y])=>[x,walkY(x,y,'hall')]),
+  [153,455],...primaryFloor,[135,387],
+  // With the basin inside the en suite, both bed aisles are accessible.
+  // Round the footboard outside its posts and stop short of the nightstands.
+  ...[[121,336],[94,271],[130,266],[176,337],[215,343],[409,316],[435,303],
+    [392,232],[465,223],[489,304],[508,396]].map(([x,y])=>[x,walkY(x,y,'hall')]),
   [430,411],[283,450],mainPassage.point(-19,54),mainPassage.point(-19,-55),[321,551],
   [498,465],[610,453],[621,402],[614,345],[613,184],[656,161],[875,153],[960,172],[969,225],
+  // Turn into the twin aisles after both footposts clear the hips.
   ...[[1023,287],[1041,302],sparePassage.point(-15,55),sparePassage.point(4,-66),
-    [1162,259],[1170,235],[1134,153],[1150,151],[1208,238],[1286,236],
-    [1326,211],[1337,125],[1390,124],[1464,283],[1368,316],[1257,333],[1202,337],
+    [1162,259],[1160,241],[1188,223],[1141,152],[1150,151],[1203,231],[1286,236],
+    [1335,216],[1371,199],[1337,125],[1390,124],[1464,283],[1368,316],[1257,333],[1202,337],
     sparePassage.point(18,-66),sparePassage.point(17,55),[1058,330]
   ].map(([x,y])=>[x,walkY(x,y,'hall')]),
   [1049,311],[949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],...bathroomFloor,[1275,504],
@@ -119,6 +124,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
     }else waiting=null
     const limit=p.rising||waiting||hold>0?0:doorTravel(p,route,dt)
     const goal=limit?route[0]:null
+    turnShoulders(p,goal&&area===level?walkingArea(area,p):null,dt)
     let remaining=0
     if(goal){
       const dx=goal[0]-p.x,dy=(goal[1]-p.y)/depth
@@ -145,7 +151,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       const pivot=Math.max(0,Math.cos(p.target-p.heading))
       const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace*
         strideFactor(p)*(1-.05*clothesLoad(p))*(p.serving==='table'?.91:p.running?1.72-.54*(p.fatigue||0):1-.28*(p.fatigue||0))
-      const targetSpeed=Math.min(Math.sqrt(2*520*Math.min(remaining,limit)),pace*corner*(.06+.94*pivot))
+      const targetSpeed=Math.min(Math.sqrt(2*520*Math.min(remaining,limit)),pace*corner*(.06+.94*pivot)*(1-.11*Math.abs(p.gait.squeeze)))
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
       if(Math.abs(dx)>1)p.dir=Math.sign(dx)

@@ -127,7 +127,7 @@ function makeKit(kit,fabric,items){
 export function inspectionPockets(renderer){
   const cache=new Map()
   let fabric,items
-  return (state,t)=>{
+  return (state,t,width)=>{
     if(!state?.canvas.isConnected)return
     const {canvas,search}=state
     const {kit}=search
@@ -137,7 +137,7 @@ export function inspectionPockets(renderer){
     if(!cache.has(kit.id))cache.set(kit.id,makeKit(kit,fabric,items))
     const model=cache.get(kit.id)
     const surface=renderer.domElement
-    const n=clamp(Math.min(surface.width,surface.height),1,Math.max(800,Math.ceil(surface.width*.26)))
+    const n=clamp(Math.min(surface.width,surface.height),1,width??Math.max(800,Math.ceil(surface.width*.26)))
     const {backing,metal}=model
     const scan=model.focus((state.held??search.selected)?.id,state.yaw??0)
     const focused=state.held&&scan

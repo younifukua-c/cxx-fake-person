@@ -49,7 +49,7 @@ function sweep(area,viewer,goal,center,distance,bearing,direction){
 
 // yaw is the real observer in the subject's local frame (+Z faces forward).
 // min and max are drag offsets from that bearing, never absolute angles.
-export function inspectionBearing(viewer,subject){
+export function inspectionBearing(viewer,subject,allowOrbit=true){
   const result={yaw:0,min:0,max:0,visible:false,distance:0}
   if(!present(viewer)||!present(subject)||viewer===subject||subject.visibility<.42)return result
   const a=position(viewer),b=position(subject)
@@ -74,12 +74,19 @@ export function inspectionBearing(viewer,subject){
     result.visible=distance<=conversationRange
     return result
   }
+  // The eye camera stays in the room. A chair may block the feet without
+  // hiding the face of a moving resident. The actual wall, privacy and
+  // range checks above still apply. Transfers check their own path.
+  if(!allowOrbit&&floor===level){
+    result.visible=true
+    return result
+  }
   const area=walkingArea(floor,viewer)
   const clear=area.clear(from,to)
   // Nearby people can see one another over the dining table or worktop.
   // A blocked foot path grants no extra angles around that obstruction.
   result.visible=clear||floor===level&&distance<=conversationRange
-  if(!clear||viewer.seatContact||distance>conversationRange)return result
+  if(!allowOrbit||!clear||viewer.seatContact||distance>conversationRange)return result
   result.min=sweep(area,viewer,to,b,distance,bearing,-1)
   result.max=sweep(area,viewer,to,b,distance,bearing,1)
   return result

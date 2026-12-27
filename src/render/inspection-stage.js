@@ -11,16 +11,25 @@ import {inspectionHandoff} from './inspection-handoff.js'
 import {inspectionPockets} from './inspection-pockets.js'
 import {detailCache} from './estate-detail.js'
 import {portraitPass} from './identity-photo.js'
+import {detailLens,mountDetail,obstructed,skinInScene,solveInRigSpace} from './eye-detail.js'
+import {nearbyDetails} from './eye-detail-nearby.js'
 
-export function inspectionStage(canvas){
+export function inspectionStage(canvas,field){
   const c=canvas.getContext('2d')
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(28,W/H,2,8000)
-  const lens=detailOrbit(camera,cast)
-  const backdrop=focusBackdrop()
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
-  const pockets=inspectionPockets(renderer)
+  const scene=new T.Scene(),camera=field?.camera??new T.PerspectiveCamera(28,W/H,2,8000)
+  const lens=field?detailLens(field):detailOrbit(camera,cast)
+  const backdrop=field?null:focusBackdrop()
+  let renderer,pockets,photo
+  function prepareSurface(){
+    if(renderer)return
+    renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
+    renderer.localClippingEnabled=true
+    renderer.shadowMap.type=T.PCFShadowMap
+    pockets=inspectionPockets(renderer)
+    photo=portraitPass(renderer)
+  }
+  if(!field)prepareSurface()
   const scans=detailCache()
-  renderer.localClippingEnabled=true
   const ambient=new T.HemisphereLight(0xfff7ef,0x946858,1.12)
   const key=new T.DirectionalLight(0xffdeb2,2.34),fill=new T.DirectionalLight(0xa0cfff,.96)
   const rim=new T.DirectionalLight(0xffbd74,2.8)
@@ -39,7 +48,6 @@ export function inspectionStage(canvas){
   key.shadow.normalBias=1.2
   key.shadow.bias=-.00018
   key.shadow.radius=4
-  renderer.shadowMap.type=T.PCFShadowMap
   const cache=new Map(),rays=new T.Raycaster()
   let current=null,revision=0
   const amber=new URLSearchParams(location.search).get('figures')!=='olive'
@@ -49,19 +57,22 @@ export function inspectionStage(canvas){
     current.gesture.reset()
     current.person.handoff.reset()
     current.person.motion.reset()
+    current.detail?.dispose()
     scene.remove(current.person.root)
     current=null
   }
   function loadActor(id){
-    if(!cache.has(id))cache.set(id,inspectionPerson(id,amber).then(person=>({
-      ...person,gestures:new Map(),motion:inspectionMotion(person),complexion:inspectionComplexion(person,id),
-      handoff:inspectionHandoff(person)
-    })).catch(e=>{cache.delete(id);throw e}))
+    if(!cache.has(id))cache.set(id,inspectionPerson(id,amber).then(person=>{
+      const complexion=inspectionComplexion(person,id)
+      if(field)skinInScene(person.face?.material)
+      return {...person,gestures:new Map(),motion:inspectionMotion(person),complexion,handoff:inspectionHandoff(person)}
+    }).catch(e=>{cache.delete(id);throw e}))
     return cache.get(id)
   }
-  const photo=portraitPass(renderer)
+  const nearby=field&&nearbyDetails(field,loadActor)
   async function portrait(p){
     const person=await loadActor(p.profile.appearance.model)
+    prepareSurface()
     if(current?.person!==person){
       person.pose(p,0,0,false,0,0)
       person.complexion(0,1)
@@ -73,11 +84,17 @@ export function inspectionStage(canvas){
     const person=await loadActor(id)
     if(ticket!==revision)return false
     release()
+    nearby?.release(id)
     const side=observer.hand??'left'
     if(!person.gestures.has(side))person.gestures.set(side,inspectionGesture(person,side))
     const eyes=sightLine(observer,person.eyeOffset)
     const porch=observer.outdoor??(id==='gu'&&!place)
     current={id,person,gesture:person.gestures.get(side),eyes,porch,first:true}
+    if(field){
+      current.detail=mountDetail(field,person,observer.subject)
+      lens.track(observer.bearing)
+      return true
+    }
     scene.add(person.root)
     ambient.color.setHex(porch?0xd5e5f7:0xfaf1e4)
     ambient.intensity=1.05
@@ -94,9 +111,18 @@ export function inspectionStage(canvas){
     return true
   }
   function cast(u,v){
-    if(!current)return
+    if(!current||field&&!current.detail.root.visible)return
+    const nearest=field?.hit(u,v)
+    if(field){
+      rays.params.Line.threshold=.08
+      rays.near=camera.near
+      rays.far=camera.far
+    }
     rays.setFromCamera(new T.Vector2(2*u/W-1,1-2*v/H),camera)
-    for(const {object,point,face,uv} of rays.intersectObject(current.person.root,true)){
+    const direct=nearest&&nearest.id===current.detail.id&&!nearest.object.material?.clippingPlanes?.length
+    const hits=direct?[nearest]:rays.intersectObject(current.person.root,true)
+    for(const {object,point,face,uv,distance} of hits){
+      if(nearest&&obstructed(current.detail,nearest,distance))return
       if(object.material?.clippingPlanes?.some(plane=>plane.distanceToPoint(point)<0))continue
       let visible=true,part,bone
       for(let node=object;node;node=node.parent){
@@ -122,8 +148,44 @@ export function inspectionStage(canvas){
       }
     }
   }
-  function paint(p,t,talking,removed,progress,display=p.profile?.appearance?.phoneDisplay,lit=false,props,exchange){
+  function pose(p,t,talking,removed,progress,display,props,exchange,yaw){
     const {person,eyes,gesture}=current
+    person.handoff.reset()
+    person.pose(p,t,talking,removed,progress,Math.sin(yaw))
+    person.complexion(p.rainExposure??(current.porch?1:0),-1,p)
+    const solve=()=>person.motion(p,t,props,removed,progress,exchange)
+    const active=field?solveInRigSpace(person.root,solve):solve()
+    gesture(p.phonePose??p.gesture,t,current.porch,eyes.delta,active&&!p.phonePose?0:yaw,display)
+    const beat=!active&&socialPose(p)
+    if(beat){
+      person.neck.rotation.x+=beat.nod+beat.lean*.45
+      person.neck.rotation.y+=beat.yaw
+    }
+    person.handoff.pose(exchange)
+    person.coat?.userData.fitTrim?.()
+    person.shirt?.userData.fitTrim?.()
+  }
+  function paint(p,t,talking,removed,progress,display=p.profile?.appearance?.phoneDisplay,lit=false,props,exchange){
+    const {person,detail:mount}=current
+    if(mount){
+      mount.pose(()=>pose(p,t,talking,removed,progress,display,props,exchange,lens.frame().yaw))
+      // In the estate the body shares the walking camera's render pass.
+      // Keep only the square held-object view on this auxiliary canvas.
+      const view=exchange?.view
+      let item
+      if(view?.canvas.isConnected){
+        prepareSurface()
+        const width=Math.min(canvas.height,Math.max(800,Math.ceil(canvas.width*.26)))
+        if(renderer.domElement.width!==width)renderer.setSize(width,width,false)
+        item=pockets(view,t,width)
+      }
+      const panels=removed&&person.shirt?.visible&&person.shirt.userData.panels
+      const eligible=canvas.width>=6000&&renderer?.capabilities.maxTextureSize>=8192
+      if(eligible&&item)scans.update(item.name,8192,item.materials,performance.now())
+      else if(eligible&&panels?.length)scans.update('plaid',8192,panels,performance.now())
+      else scans.update(null,0,[],performance.now())
+      return
+    }
     if(renderer.domElement.width!==canvas.width||renderer.domElement.height!==canvas.height){
       renderer.setSize(canvas.width,canvas.height,false)
     }
@@ -145,19 +207,7 @@ export function inspectionStage(canvas){
     key.position.set(-2.5*cs+2.7*sn,2.15,2.7*cs+2.5*sn).setLength(940).add(key.target.position)
     fill.position.set(2.7*cs+sn,.8,cs-2.7*sn)
     rim.position.set(1.45*cs-2*sn,1.1,-2*cs-1.45*sn)
-    person.handoff.reset()
-    person.pose(p,t,talking,removed,progress,sn)
-    person.complexion(p.rainExposure??(current.porch?1:0),-1,p)
-    const active=person.motion(p,t,props,removed,progress,exchange)
-    gesture(p.phonePose??p.gesture,t,current.porch,eyes.delta,active&&!p.phonePose?0:yaw,display)
-    const beat=!active&&socialPose(p)
-    if(beat){
-      person.neck.rotation.x+=beat.nod+beat.lean*.45
-      person.neck.rotation.y+=beat.yaw
-    }
-    person.handoff.pose(exchange)
-    person.coat?.userData.fitTrim?.()
-    person.shirt?.userData.fitTrim?.()
+    pose(p,t,talking,removed,progress,display,props,exchange,yaw)
     lens.followPose(person.rig.pelvis)
     lens.exchangeFocus(person.rig.spine,exchange)
     if(current.first){
@@ -185,7 +235,7 @@ export function inspectionStage(canvas){
   const centre=new T.Vector3(),normal=new T.Vector3(),toward=new T.Vector3()
   function phoneView(){
     const prop=current?.gesture.presented()
-    if(!prop)return null
+    if(!prop||field&&!current.detail.root.visible)return null
     centre.setFromMatrixPosition(prop.matrixWorld)
     normal.set(0,0,1).transformDirection(prop.matrixWorld)
     const facing=toward.subVectors(camera.position,centre).normalize().dot(normal)
@@ -195,9 +245,10 @@ export function inspectionStage(canvas){
     // At high magnification a fingertip can fill the frame and put the
     // centre of the glass just outside it. Count that as inspecting too.
     const margin=Math.max(0,zoom-1)*.16
-    const yaw=Math.abs(Math.atan2(camera.position.x,camera.position.z))
+    const yaw=Math.abs(field?lens.frame().yaw:Math.atan2(camera.position.x,camera.position.z))
     const distance=Math.max(yaw*.7,x,y)
     if(centre.z>1||centre.z< -1||x>1+margin||y>1+margin)return {focus:'away',distance}
+    if(field&&facing<.12)return {focus:'away',distance}
     if(zoom>1.05)return {focus:'reading',distance}
     if(facing<.12&&yaw>1.15)return {focus:'away',distance}
     const reading=x<.16&&y<.2&&Math.abs(pitch)>.025

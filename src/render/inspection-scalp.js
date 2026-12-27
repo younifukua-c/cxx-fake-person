@@ -1,6 +1,28 @@
 import {closeStrands,strandShader} from './inspection-person-strands.js'
 import {strandFrames} from './inspection-hair-motion.js'
-import {ShaderMaterial} from '/three/three.module.js'
+import {BufferAttribute,ShaderMaterial} from '/three/three.module.js'
+import {roomLights} from './portrait-lights.js'
+import {templeSurface} from './face-light.js'
+
+// The radial profile is least reliable near the temples. Seat the side
+// sweeps on the actual fitted skull before the live ear and collar solve.
+function fitTemples(geometry,guides){
+  const surface=geometry.index&&templeSurface(geometry)
+  const {position:p,lockPhase:phase}=guides.attributes
+  // Preserve the daily ribbon centres. Only the near pass reads the fitted X.
+  const fittedX=new Float32Array(p.count)
+  const ease=(v,lo,hi)=>{const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));return t*t*(3-2*t)}
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    fittedX[i]=x
+    const strength=ease(Math.abs(x),38,61)*ease(y,96,120)*(1-ease(z,22,65))
+    if(!surface||strength<=0)continue
+    const layer=-1+(4+3.4*phase.getY(i))*ease(phase.getX(i),0,.24)
+    const push=surface(x,y,z)+layer-Math.abs(x)
+    fittedX[i]=x+Math.sign(x)*strength*.5*(push+Math.sqrt(push*push+4))
+  }
+  guides.setAttribute('templeX',new BufferAttribute(fittedX,1))
+}
 
 // The short styles were sampled on a different cranium. Measure the
 // restored occipital surface after fitting, in the guides' local frame.
@@ -71,11 +93,16 @@ export function fitObservationScalp(face,id,wet){
   }
   const mat=hair.material,profile=crownProfile(face.geometry.attributes.position)
   const guides=closeStrands(id)
+  fitTemples(face.geometry,guides)
   hair.geometry.dispose()
   hair.geometry=guides
+  // Far-side locks must not draw over a nearer part, especially silver
+  // streaks crossing a dark temple. Fine tips still blend into the skin.
+  mat.depthWrite=true
   mat.uniforms.hairWater=wet
   if(profile)mat.uniforms.crownRadius={value:profile}
   const fit=profile?crownFit:'vec3 liftCrown(vec3 p,float t,float seed){return p;}\n'
   mat.vertexShader=fit+strandShader
+  roomLights(mat)
   mat.needsUpdate=true
 }

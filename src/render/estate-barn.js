@@ -217,12 +217,13 @@ export function buildBarn(a,yard){
   a.beam(b,'wood',oak,-352,clearance-27,-190,125,11,11,0,0,.71)
   a.rod(b,'iron',iron,[bracket,clearance+16,-190],[bracket,294,-190],3)
   a.lamp(b,bracket,265,-190,.8)
-  return (player,open=0,loftHeight=0,supplies={})=>{
+  return (player,open=0,loftHeight=0,supplies={},eyes=false)=>{
     const here=player?.zone==='yard'
-    const cut=here&&(loftHeight>0||barnCut(player.x,player.y))
+    const occupied=here&&(loftHeight>0||barnCut(player.x,player.y))
+    const cut=!eyes&&occupied
     cover.visible=!cut
     fixture.visible=!cut
-    slide(open,here&&inBarn(player.x,player.y))
-    fill(supplies,cut||open>0,cut)
+    slide(open,!eyes&&here&&inBarn(player.x,player.y))
+    fill(supplies,occupied||open>0,occupied,eyes)
   }
 }

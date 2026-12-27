@@ -98,7 +98,12 @@ function visibleSet(renderer,scene,camera,previous){
     }
     const sphere=currentBounds(object)
     point.copy(sphere.center).applyMatrix4(object.matrixWorld).project(camera)
-    const radius=sphere.radius*object.matrixWorld.getMaxScaleOnAxis()*2/(camera.top-camera.bottom)
+    const size=sphere.radius*object.matrixWorld.getMaxScaleOnAxis()
+    const distanceZ=camera.isPerspectiveCamera?
+      -sphereWorld.copy(sphere).applyMatrix4(object.matrixWorld).center.applyMatrix4(camera.matrixWorldInverse).z:0
+    if(camera.isPerspectiveCamera&&distanceZ+size<camera.near)continue
+    const radius=camera.isPerspectiveCamera?size*camera.projectionMatrix.elements[5]/Math.max(camera.near,distanceZ):
+      size*2/(camera.top-camera.bottom)
     if(radius<.05&&name!=='pome-apple'&&name!=='pome-pear')continue
     // A batch centre may be far from the actual board under the lens.
     // A single hi-res trunk or raised field can exceed the batch threshold.
@@ -277,7 +282,8 @@ export function detailCache(read=decode){
     const width=renderer.domElement.width
     if(scale<1.95&&width<6000)return update(null,0,[],now)
     const {chosen,materials}=visibleSet(renderer,scene,camera,live?.name)
-    const size=width>=6000||scale>=4.6?8192:4096
+    const fibreCloseUp=chosen==='thatch'&&camera.isPerspectiveCamera&&camera.zoom>=1.45
+    const size=width>=6000||scale>=4.6||fibreCloseUp?8192:4096
     const retained=live&&live.name===chosen?Math.max(live.size,size):size
     update(chosen,Math.min(retained,renderer.capabilities.maxTextureSize),materials,now)
   }

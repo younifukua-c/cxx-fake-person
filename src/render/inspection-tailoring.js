@@ -32,11 +32,11 @@ export function tailoring(parent,columns){
   const opening=[0,0]
   const height=Array.from({length:rows},(_,i)=>p.getY(i*columns))
   const hem=height[0],top=height.at(-1)
-  function grid(mat,n,m,sample){
-    if(!bins.has(mat))bins.set(mat,{index:[],weights:[],uv:[],shade:[]})
-    const {index,weights,uv,shade}=bins.get(mat)
+  function grid(mat,n,m,sample,front=0){
+    if(!bins.has(mat))bins.set(mat,{index:[],weights:[],uv:[],shade:[],sides:[]})
+    const {index,weights,uv,shade,sides}=bins.get(mat)
     for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
-      const [x,y,lift,light=1,travel=0]=sample(i/n,j/m)
+      const [x,y,lift,light=1,travel=0,rise=0]=sample(i/n,j/m)
       const angle=x/radius,around=columns*(1+angle/(2*Math.PI))
       const col=Math.floor(around)%columns,u=around%1
       let r=0
@@ -47,7 +47,8 @@ export function tailoring(parent,columns){
       // Same diagonal as sculpt.form and tailorShell.
       if(u+v<=1)weights.push(a,b,a+columns,1-u-v,u,v)
       else weights.push(b,a+columns,b+columns,1-v,1-u,u+v-1)
-      weights.push(lift*Math.sin(angle),lift*Math.cos(angle),travel)
+      weights.push(lift*Math.sin(angle),lift*Math.cos(angle),travel,rise)
+      sides.push(front)
       uv.push(x/360,y/360)
       shade.push(light,light,light)
       if(i&&j)index.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
@@ -72,18 +73,20 @@ export function tailoring(parent,columns){
       grid(mat,2,2,(u,v)=>{
         const t=2*v-1,w=scale*(u===.5?1:.66)
         return [T.MathUtils.lerp(a[0],b[0],u)-dy*t*w,T.MathUtils.lerp(a[1],b[1],u)+dx*t*w,
-          T.MathUtils.lerp(a[2],b[2],u)+(1-t*t)*.24,1,T.MathUtils.lerp(a[4]??0,b[4]??0,u)]
+          T.MathUtils.lerp(a[2],b[2],u)+(1-t*t)*.24,1,T.MathUtils.lerp(a[4]??0,b[4]??0,u),
+          T.MathUtils.lerp(a[5]??0,b[5]??0,u)]
       })
     }
   }
   function finish(label){
     const bound=[]
-    for(const [material,{index,weights,uv,shade}] of bins){
+    for(const [material,{index,weights,uv,shade,sides}] of bins){
       const geo=new T.BufferGeometry()
       const position=new T.BufferAttribute(new Float32Array(shade.length),3)
       geo.setAttribute('position',position)
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+      if(sides.some(Boolean))geo.setAttribute('frontSide',new T.Int8BufferAttribute(sides,1))
       geo.setIndex(index)
       const piece=mesh(parent,geo,material)
       piece.name=label+'-'+material.name
@@ -97,11 +100,11 @@ export function tailoring(parent,columns){
       const q=p.array
       for(const {geo,position,weights:w} of bound){
         const dst=position.array
-        for(let k=0,j=0;k<w.length;k+=9,j+=3){
+        for(let k=0,j=0;k<w.length;k+=10,j+=3){
           const a=3*w[k],b=3*w[k+1],c=3*w[k+2],u=w[k+3],v=w[k+4],t=w[k+5]
           const d=w[k+8]*opening[+(w[k+6]>0)]
           dst[j]=q[a]*u+q[b]*v+q[c]*t+w[k+6]+Math.sign(w[k+6])*d*.52
-          dst[j+1]=q[a+1]*u+q[b+1]*v+q[c+1]*t+d*.28
+          dst[j+1]=q[a+1]*u+q[b+1]*v+q[c+1]*t+d*.28+w[k+9]
           dst[j+2]=q[a+2]*u+q[b+2]*v+q[c+2]*t+w[k+7]+d*.85
         }
         position.needsUpdate=true

@@ -4,6 +4,7 @@ import {depth,vertical} from './estate-craft.js'
 import {W,H} from './lens.js'
 import {houseLights} from './house-lights.js'
 import {windowLight} from './room-daylight.js'
+import {skylightReturns} from './eye-daylight.js'
 import {dampPaving} from './well-apron.js'
 
 // Find the real pane batches (the same glass is used for bottles) and the
@@ -49,9 +50,10 @@ function roomLight(a){
 
 // Keep the light uniforms constant while moving between the house and yard.
 // A fading slot stays at the old fixture until dark, never between two lamps.
-export function estateLamps(a){
+export function estateLamps(a,eyes=false){
   const {scene}=a
   const windows=roomLight(a)
+  if(eyes)windows.push(...skylightReturns(scene))
   const sources=[]
   scene.traverse(o=>{
     if(o.isSprite&&o.material.blending===T.AdditiveBlending&&o.material.opacity>.6)

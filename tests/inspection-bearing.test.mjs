@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {inspectionBearing} from '../src/core/inspection-bearing.js'
+import {handoffBlock} from '../src/core/inspection-handoff.js'
 import {household} from '../src/core/household.js'
 import {gate,visitor,yard} from '../src/core/grounds.js'
 import {level,stops,walkingArea} from '../src/core/room.js'
@@ -101,6 +102,7 @@ test('a near-side drag cannot jump a dining chair and resume on the far side',()
   const area=walkingArea(level,viewer)
   const view=inspectionBearing(viewer,subject)
   assert.ok(view.visible&&view.min < -1.5&&view.max>0&&view.max<.5)
+  assert.deepEqual(inspectionBearing(viewer,subject,false),{...view,min:0,max:0})
   const point=t=>[subject.x+view.distance*Math.cos(t),subject.y-view.distance*depth*Math.sin(t)]
   const goal=[subject.x,subject.y]
   for(let step=0;step<=100;step++){
@@ -135,6 +137,18 @@ test('open ground allows a full arc without changing either actor or their memor
     assert.deepEqual(inspectionBearing(viewer,subject),view)
     close(inspectionBearing(viewer,{...subject,heading:-1.37}).yaw,-1.37)
     assert.equal(subject.memory,memory)
+  }
+})
+
+test('第一人称看着客厅走过的家人，脚下绕椅不会丢失视线或放宽递物距离',()=>{
+  const player=actor([845.52,680.71])
+  const subject=actor([833.54,558.89])
+  assert.equal(level.clear([player.x,player.y],[subject.x,subject.y]),false)
+  const sight=inspectionBearing(player,subject,false)
+  assert.ok(sight.visible&&sight.distance>250)
+  assert.equal(handoffBlock(player,subject,sight),'reach')
+  for(const patch of [{private:true},{visibility:0},{x:170,y:390},{zone:'yard'}]){
+    assert.equal(inspectionBearing(player,{...subject,...patch},false).visible,false)
   }
 })
 

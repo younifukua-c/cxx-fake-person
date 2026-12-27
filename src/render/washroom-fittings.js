@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {ground,group} from './estate-craft.js'
 import {centimeters} from '../core/home-scale.js'
+import {primaryPassage} from '../core/primary-bath.js'
 import {bathroom,primaryBathroom,vanityRim,bathCaddy,dispensers} from '../core/wash-layout.js'
 import {bathMode,doses} from '../core/bath-care.js'
 import {bathTowels} from './bath-linen.js'
@@ -176,8 +177,35 @@ function fittings(a,layout,key){
 
 export function washroomFittings(a){
   const shared=fittings(a,bathroom,'indoor'),family=fittings(a,primaryBathroom,'primary')
-  return {vanity:shared.vanity,update(people,life){
+  return {vanity:shared.vanity,family:family.vanity,update(people,life){
     shared.update(people,life)
     family.update(people,life)
   }}
+}
+
+// The shared washroom retains its occupancy lamp. The en suite has a
+// separate, manually switched frosted tube on the inside of the partition.
+export function familyMirrorLamp(a,mirror){
+  const base=group(mirror,0,50,12)
+  base.name='Family mirror light'
+  const id=base.userData.lightId='mirror:family'
+  a.rounded(base,'brushed',brass,0,0,-2,52,7,9,1.3)
+  for(const sign of sides){
+    const x=sign*24
+    a.rod(base,'brushed',brass,[x,0,1],[x,0,9],4)
+    a.rod(base,'brushed',brass,[x-sign*2,0,9],[x+sign*1,0,9],7)
+    a.oval(base,'nickel',0x60472f,x,0,11,1.3,1.3,1.3)
+  }
+  const glass=new T.MeshStandardMaterial({color:0xfff4df,roughness:.34,emissive:0xffdb9b,emissiveIntensity:0})
+  const tube=new T.Mesh(new T.CapsuleGeometry(3,40,5,20),glass)
+  tube.rotation.z=Math.PI/2
+  tube.position.z=9
+  const light=new T.PointLight(0xffdbac,8800,174)
+  light.position.set(0,-7,23)
+  light.userData.id=id
+  light.userData.applyPower=on=>{glass.emissiveIntensity=on?1.1:0}
+  // The switch faces the basin aisle. Its stance clears the vanity front.
+  const [along]=primaryPassage.local(...primaryBathroom.basin.at)
+  light.userData.wallPlate=[primaryPassage.name,along,centimeters(113),12.5]
+  base.add(tube,light)
 }

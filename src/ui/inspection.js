@@ -12,13 +12,14 @@ const transitionsEnabled=()=>!document.body.classList.contains('still')&&!matchM
 // original person and is checkpointed immediately, even if we leave early.
 export function inspection(canvas,controls){
   const choices=$('#choices')
-  const guide=bearingGuide(controls.inset),studio=location.pathname==='/play'
+  const {eyes}=controls
+  const guide=eyes?null:bearingGuide(controls.inset),studio=location.pathname==='/play'
   let loading,renderer,session,revision=0
   const live=()=>!!session?.live
   function stop(){
     revision++
     renderer?.cancel()
-    guide(null)
+    guide?.(null)
     delete canvas.dataset.full
     session=null
     delete document.body.dataset.orbit
@@ -30,20 +31,20 @@ export function inspection(canvas,controls){
     document.body.dataset.orbit=s.busy?'pending':'true'
     if(s.live)canvas.dataset.sculpt=renderer.origin
     else delete canvas.dataset.sculpt
-    $('#help').innerHTML=label('orbitHelp')
+    if(!eyes)$('#help').innerHTML=label('orbitHelp')
     const wait=s.busy?'<span>'+label('loading')+'</span>':''
     const dress=s.items?.actions()??''
     const details=s.live&&s.crops.available?btn('surroundings',label('objects')):''
     $('#action').insertAdjacentHTML('afterbegin',details+dress+wait)
   }
   function prepare(){
-    loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas))
+    loading??=import('../render/inspection-stage.js').then(m=>m.inspectionStage(canvas,eyes))
       .catch(error=>{loading=null;throw error})
     return loading
   }
   function direction(s){
     if(studio)return
-    return inspectionBearing(controls.viewer(),s.person)
+    return inspectionBearing(controls.viewer(),s.person,!eyes)
   }
   async function begin(person,visit){
     const place=visit?.portrait.shot
@@ -56,7 +57,7 @@ export function inspection(canvas,controls){
       if(revision!==token)return
       const bearing=direction(session)
       const outdoor=person.zone?person.zone!=='hall':!place&&!person.memory?.state.admitted&&person.profile.visits?.length>0
-      const observer={height:controls.viewer().height,subjectHeight:person.height,hand:phoneSide(person),bearing,outdoor}
+      const observer={height:controls.viewer().height,subjectHeight:person.height,hand:phoneSide(person),bearing,outdoor,subject:person}
       // Esc must invalidate the stage's own pending model, even on first entry.
       renderer=stage
       if(!await stage.show(model,false,place,observer)||revision!==token)return
@@ -123,8 +124,9 @@ export function inspection(canvas,controls){
     if(exchange)exchange.still=!transitionsEnabled()
     if(exchange?.view)exchange.view.still=exchange.still
     const progress=exchange?.remove?Math.min(1,exchange.progress/.67):0
-    s.items.preview(guide,sight,t)
+    if(guide)s.items.preview(guide,sight,t)
     renderer.paint(s.person,t,talking,progress===1,progress===1?0:progress,s.display,lit,props,exchange)
+    if(eyes)return
     const frame=renderer.lens.frame()
     guide(sight,frame.yaw,sight&&renderer.lens.framing())
     canvas.toggleAttribute('data-full',frame.scale<.66)

@@ -197,8 +197,9 @@ export function placeMenu(s,w,actions,run){
       mark.y=clamp(y-raised,minY+radius,H-85-radius)
       const available=idle&&!hiddenByWall(id)&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
         (!seats[id]||w.player.available(id))&&
-        visiblePlace(hero,id)&&x>0&&x<W&&y>0&&y<H
+        visiblePlace(hero,id)&&(frame.eyes||x>0&&x<W&&y>0&&y<H)
       el.hidden=!available
+      if(frame.eyes){mark.x=W*.54;mark.y=H*.51;continue}
       if(!available)continue
       // Keep the marker off the keeper's face and out of other hit areas.
       // Test sight BEFORE moving the UI, so moving a dot cannot reveal a prop.

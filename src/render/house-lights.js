@@ -27,7 +27,8 @@ function fixture(source){
     height:at.y+(yard?21:0),reach:yard?196:185}
   if(washroom&&!yard)[light.x,light.y]=bathroomEntry.at
   else light.y=walkY(x,y,light.zone)
-  return {source,at,light,parts:[]}
+  const power=bulb.userData.applyPower
+  return {source,at,light,parts:power?[power]:[]}
 }
 
 // Bridge lanterns share one glass draw. Per-instance emission keeps the

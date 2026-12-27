@@ -1,0 +1,17 @@
+/* Projected markers from the survey would sit on the wrong side of walls. */
+body[data-eyes] :is(#residents,#props,#places,#aim,.footprint,.inspectionInset,#inspectionGuide) {
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+body[data-eyes] #verbs {
+  --menu-x:78% !important;
+  --menu-y:58% !important;
+  left:auto !important;
+  right:3.4% !important;
+  top:47% !important;
+  transform:translateY(-50%) !important;
+}
+body[data-eyes] #placeMenu { left:auto !important;right:3.4% !important }
+body[data-eyes] #fieldIntent { left:48% !important;top:62% !important }
+body[data-eyes] #stage { cursor:crosshair }
+body[data-eyes] #sounds :is(.soundMark:not([data-cue=bell]),.footfall) { display:none }

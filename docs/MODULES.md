@@ -1,5 +1,18 @@
 # 雾松庄园模块索引
 
+## 正篇第一人称
+
+- `render/eye-hands.js` 在原始握持控制点之间细分手指和手掌，`eye-body.js` 在眼高、镜面和离开场景时切换。接触点与闭拳形变见 `tests/first-person-hands.test.mjs`。
+
+- 窗下盆栽的落脚点和湿度见 `core/step-over.js`、`core/window-ivy.js`。交互由 `ui/window-ivy.js` 分发，`render/eye-planter.js` 画盆土，`cup-motion.js` 计算杯口。运行 `tests/farmstead.mjs` 的 `--eyes --ivy` 分支检查浇灌。
+
+- 两个浴室的镜片共用 `render/eye-mirrors.js` 的离轴相机。人物本体和镜中姿势见 `eye-body.js`，主卫取景、照镜和灯具分开核对。
+- `render/hay-roll.js` 和 `feed-portions.js` 生成谷仓储料与小捆，`ui/eye-actions.js` 将货架、草卷、柴堆等实体连接到 `farm-use.js`。用 `--eyes --bale --native` 核对贴图、取料和库存。
+
+- [房间尺度与验收边界](requests/第一人称正篇.md)。`game-start.js` 选择入口，`ui/estate-eyes.js` 组装镜头。`render/eye-camera.js` 根据脚点、地势、人物身高给出眼位。`eye-target.js` 拾取可见模型，`ui/eye-actions.js` 分派交互。
+- 房屋剖面从 `eye-enclosure.js` 进入。墙体与檐顶在 `eye-lining.js` 和 `eye-roof.js`，窗位见 `home-windows.js`，固定上亮与间接采光分别见 `eye-transoms.js` 和 `eye-daylight.js`，六盏室内吊灯由 `eye-pendants.js` 接入原开关系统。
+- 人物近景使用 `eye-detail.js`、`eye-detail-nearby.js` 和 `inspection-stage.js`。转肩、跨步与门洞通行见 `core/passage-stride.js`、`step-over.js`、`manual-walk.js`。键鼠验收执行 `node tests/farmstead.mjs 独立英文目录名 --eyes --controls`，眼高原帧使用 `--eyes --native`。这两项各用一个新目录。
+
 - [本轮试玩、测试范围与残项](正篇三百项试玩意见.md)。菜单指针走 `title.js`、`title-art.js` 和 `title-keepsakes.js`，复测 `tests/title-hover.mjs`。
 - 开局热汤由 `opening-soup.js` 接 `hot-dishes.js`，托碗动作在 `serving-pose.js`。近景衣物由 `inspection-tailoring.js` 绑定 `inspection-shell.js` 和 `inspection-belt.js`，造型裤腿净空见 `portrait-studio/arm-clearance.js`。可跑 `node tests/inspection-detail.mjs --waist`。
 - 足下接触从 `foot-plants.js` 到 `wildflowers.js`，三维花冠与局部贴图查 `flower-geometry.js` 和 `flower-surface.js`。复核用 `node tests/farmstead.mjs fresh-tag --return-scenes`，替换目录标签避免重写。

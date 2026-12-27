@@ -21,8 +21,11 @@ export function carryingArm({lap,clear},step,follow){
 }
 
 export function alignLongProp(prop,hand,wrist,pose,time){
-  const {lap,across}=pose
-  prop.rotation.set(0,-1.47*(1-across),-.61+(.78+.014*Math.sin(time*2.9))*across,'YXZ')
+  const {lap,across,clear}=pose
+  // Keep the stock below the cuff. As the forearm folds, tip the butt
+  // down before swinging it across the knees, then settle onto the lap.
+  const pitch=(-.16+.91*clear)*(1-across)+(.17+.014*Math.sin(time*2.9))*across
+  prop.rotation.set(0,-1.47*(1-across),pitch,'YXZ')
   hand.localToWorld(wrist.set(...grip))
   prop.parent.worldToLocal(wrist)
   // Keep one point on the wood in the palm throughout the handoff.

@@ -4,6 +4,7 @@ import {form,oval,panel,paint,seam,joint} from './sculpt.js'
 import {fieldBoot,soleHeight} from './footwear.js'
 import {keeperCollar} from './keeper-collar.js'
 import {packHandle} from './pack-handle.js'
+import {contactSkin} from './contact-skin.js'
 
 const leather=paint(0x45271a,1),strap=paint(0x322118,1),brass=paint(0xc89048,2)
 const lining=0x392820
@@ -153,6 +154,7 @@ export function dress(spine,pelvis,id,{cut,amber}){
     }
     pos.needsUpdate=true
     tunic.geometry.computeVertexNormals()
+    tunic.userData.fitTrim?.()
   }
 }
 
@@ -291,6 +293,7 @@ export function sleeves(limb,id,{cut}){
   const thenar=form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
   const parts={palm,digits,thumb,thenar,top,lower,cuff:elbow.children.filter(node=>node.isMesh)}
   if(!daily)return parts
+  contactSkin(id,parts)
   const curl=digits.map(digit=>looseFist(digit,s))
   let folded=false
   limb.relaxHand=weight=>{

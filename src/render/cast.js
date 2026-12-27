@@ -5,6 +5,7 @@ import {headSculpt,faceData} from './miniature-head.js'
 import {joint as group,batchParts} from './sculpt.js'
 import * as T from '/three/three.module.js'
 import {actorRig} from './actor-rig.js'
+import {bindEyeBody} from './eye-body.js'
 import {restingPose} from './bedroom-pose.js'
 import {castPoses} from './cast-poses.js'
 import {modelIds,skeleton} from '../core/actor-spec.js'
@@ -65,6 +66,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
   const fit=miniatureGrip(rig,hands)
   const phone=miniaturePhone(rig,hands)
   checkRig(rig,{phone:true})
+  bindEyeBody(scene,rig)
   const update=(person,dt,cups)=>{
     kitchen.prepare()
     phone.prepare(person.effect)

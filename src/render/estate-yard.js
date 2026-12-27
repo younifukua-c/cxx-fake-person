@@ -213,7 +213,7 @@ export function courtyard(a,yard){
   hills(a,foothills,yard)
   const flow=valley(a,foothills,yard),chop=woodlot(a,yard),fish=fishing(a,yard)
   const axe=fieldAxe(a,yard),fall=treeFall(a,yard)
-  return (t,life,open,hero,nearRiver=true,scale=0,exterior=false)=>{
+  return (t,life,open,hero,nearRiver=true,scale=0,exterior=false,eyes=false)=>{
     const action=hero?.active
     const reach=action?.started&&action.farmFixture?Math.min(1,hero.phase/action.duration):0
     const lift=Math.min(1,Math.max(0,(reach-.25)*5),Math.max(0,(.93-reach)*5))
@@ -231,11 +231,11 @@ export function courtyard(a,yard){
       flow(t);chop(t,progress,!!plan.chores?.split)
     }
     fish(t,hero,life,nearRiver)
-    privy(plan.using,!exterior&&hero?.zone==='hall')
+    privy(plan.using,!eyes&&!exterior&&hero?.zone==='hall')
     barn(hero,doorAmount(life,'barn'),hero?barnOffset(hero)[1]:0,{
       ...barnSupply(life,plan.day??1,hero),wood:!plan.chores?.wood,
       parcel:!!life.parcel,fieldaxe:!life.timber?.axe
-    })
+    },eyes)
     animals(t,life,action,reach);gate(t,open)
   }
 }

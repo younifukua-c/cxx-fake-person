@@ -1,6 +1,7 @@
 import {draw} from './random.js'
 import {clamp} from './provisions.js'
 import {bathroomEntry} from './estate-layout.js'
+import {familyBasin,bathroom} from './wash-layout.js'
 
 export const dimensions=['iq','looks','endurance','strength','hearing','warmth']
 const truth=(s,p,key)=>key==='endurance'?s.people[p.id].endurance:p.nature[key]
@@ -64,9 +65,18 @@ export function noteExperience(s,p){
   if(p.exchange?.phase===1&&record(s,p,'warmth')?.experienced!==s.day)experience(s,p,'warmth')
 }
 
-export function mirrorImpression(s,p){
-  const plan=s.life.plan,[x,y]=bathroomEntry.mirror
-  if(!ready(s,p)||p.walking||p.private||p.zone!=='hall'||plan.indoor||plan.indoorQueue?.length||
+// Both mirrors teach the same daily fact, but each has its own approach
+// and privacy queue. Recheck the chosen room at the end of the action.
+export function mirrorStation(plan,room){
+  if(plan[room]||plan[room+'Queue']?.length)return
+  if(room==='primary')return familyBasin
+  if(room==='indoor')return {origin:bathroom.basin.origin,at:bathroomEntry.mirror}
+}
+export function mirrorImpression(s,p,room='indoor'){
+  const station=mirrorStation(s.life.plan,room)
+  if(!station)return false
+  const [x,y]=station.at
+  if(!ready(s,p)||p.walking||p.private||p.zone!=='hall'||
      Math.hypot(p.x-x,p.y-y)>32)return false
   experience(s,p,'looks')
   return readSelf(s,p).find(row=>row.key==='looks')

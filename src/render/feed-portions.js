@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {noise,group} from './garden-craft.js'
 import {hasHens} from '../core/animal-needs.js'
 import {surface} from './estate-surfaces.js'
+import {frayedHay} from './hay-roll.js'
 import {manger,hayPortions,kernels,scattered,feedStatus} from '../core/livestock.js'
 
 const ochres=[0xd4ab63,0xcfa762,0x918040,0xab8847,0xe1c276,0x9a873f]
@@ -15,22 +16,26 @@ function batch(parent,geometry,n,roughness=.86){
 
 // Split tips and bent stalks in a batch per bundle. At the manger the
 // front and outer wisps disappear first, leaving the last bite at the lips.
-const stemsPerBite=72
+const stemsPerBite=140
 export const bundleScale=.39
 function bundle(parent,held){
   const rng=noise(2488)
-  const stalk=new T.CylinderGeometry(.16,.49,1,3,3,true)
+  const stalk=new T.CylinderGeometry(.07,.29,1,3,5,true)
   const p=stalk.attributes.position
-  for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)+6*p.getY(i)**2)
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i)
+    p.setX(i,p.getX(i)+4*y*y+.17*Math.sin(10*y))
+    p.setZ(i,p.getZ(i)+.2*Math.cos(y*11))
+  }
   stalk.computeVertexNormals()
-  const stems=batch(parent,stalk,held?264:stemsPerBite*hayPortions)
+  const stems=batch(parent,stalk,held?1150:stemsPerBite*hayPortions)
   const part=new T.Object3D()
   for(let i=0;i<stems.count;i++){
     const a=rng()*2*Math.PI,r=Math.sqrt(rng())
     if(held){
       part.position.set((rng()-.5)*26,Math.cos(a)*32*r,Math.sin(a)*37*r)
-      part.rotation.set(rng()*6.28,(rng()-.5)*.16,Math.PI/2+(rng()-.5)*.15,'ZYX')
-      part.scale.set(3.7,110+rng()*45,4)
+      part.rotation.set(rng()*6.28,(rng()-.5)*.15,(rng()<.5?-1:1)*Math.PI/2+(rng()-.5)*.13,'ZYX')
+      part.scale.set(2.5,101+rng()*50,2.7)
     }else{
       const bite=Math.floor(i/stemsPerBite)
       const spread=Math.sqrt(bite/hayPortions)
@@ -43,7 +48,7 @@ function bundle(parent,held){
     }
     part.updateMatrix()
     stems.setMatrixAt(i,part.matrix)
-    stems.setColorAt(i,new T.Color(ochres[i%ochres.length]))
+    stems.setColorAt(i,new T.Color(ochres[i%ochres.length]).multiplyScalar(.32+rng()*.52))
   }
   stems.computeBoundingSphere()
   return stems
@@ -87,6 +92,7 @@ export function heldFeed(parent,kind){
   root.name='Carry '+kind
   if(kind==='hay'){
     bundle(root,true)
+    frayedHay(root,true)
     const tie=new T.TorusGeometry(35,2.3,6,32)
     const fibre=new T.MeshStandardMaterial({color:0xa8763d,roughness:.95})
     for(const x of [-39,39]){
@@ -111,6 +117,7 @@ export function heldFeed(parent,kind){
 
 function nest(a,pen){
   const basket=group(pen,-207,57,166)
+  basket.name='Hen nest'
   const rng=noise(4719)
   a.beam(basket,'wood',0x715438,0,0,0,80,5,44)
   for(const k of [-1,1]){
@@ -173,6 +180,7 @@ function fallingFeed(hay,grain){
 
 export function feedingPlaces(a,pen){
   const cradle=group(pen,manger.x,6,manger.z)
+  cradle.name='Cattle manger'
   a.shade(cradle,0,0,144,114,-2)
   a.beam(cradle,'wood',0x906942,0,-1,0,88,3,65)
   for(const s of [-1,1]){

@@ -7,7 +7,7 @@ import {loadLanguage} from '../src/languages.js'
 
 // Keep the real visit, gate, locale and camera session. Only the DOM and
 // GPU stage are stand-ins so that a model can finish after Esc on demand.
-async function setup(t,stage){
+async function setup(t,stage,eyes){
   const stub='data:text/javascript,export const inspectionStage=canvas=>canvas.stage'
   const hook=registerHooks({resolve:(id,ctx,next)=>next(id==='../render/inspection-stage.js'?stub:id,ctx)})
   const settings={still:false,reduced:false}
@@ -34,8 +34,8 @@ async function setup(t,stage){
   const viewer={x:gate[0],y:gate[1],zone:'yard'}
   const person={x:visitor[0],y:visitor[1],zone:'outside',profile:{appearance:{model:'gu'}},
     heading:Math.atan2((viewer.y-visitor[1])/depth,viewer.x-visitor[0])}
-  const orbit=inspection(canvas,{viewer:()=>viewer,refresh(){},unavailable:assert.fail})
-  const visit=visitSession({player:{person:viewer},people:{gu:{person}}},null,{orbit,panels:{}})
+  const orbit=inspection(canvas,{eyes,viewer:()=>viewer,refresh(){},unavailable:assert.fail})
+  const visit=visitSession({player:{person:viewer},people:{gu:{person}}},null,{orbit,room:eyes?{eyes}:undefined,panels:{}})
   return {orbit,person,settings,nodes,animate,visit}
 }
 
@@ -80,6 +80,21 @@ test('a fixed gate bearing translates without moving or turning',async t=>{
     assert.equal(nodes.small.textContent,hint)
     assert.equal(nodes.rect.height,'54')
   }
+})
+
+test('the walking view keeps the original visitor and skips the separate backdrop, guide and camera cut',async t=>{
+  const scene=stage()
+  scene.paint=t.mock.fn()
+  scene.show=t.mock.fn(()=>true)
+  const {orbit,person,nodes,animate,visit}=await setup(t,scene,{})
+  await orbit.begin(person)
+  visit.shade()
+  orbit.paint(1)
+  assert.equal(scene.show.mock.calls[0].arguments[3].subject,person)
+  assert.equal(scene.paint.mock.calls[0].arguments[0],person)
+  assert.equal(nodes.rect.height,undefined)
+  assert.equal(animate.mock.callCount(),0)
+  orbit.stop()
 })
 
 test('zooming at a fixed gate updates the anatomical indicator without a turn',async t=>{
