@@ -333,7 +333,7 @@ function lamps(a,store,office){
 function fireplace(a,wall){
   const frame=stoneSurround(a,wall)
   const candles=mantel(a,frame),burn=hearthFire(a,frame)
-  return t=>{candles(t);burn(t)}
+  return (t,lit)=>{candles(t);burn(t,lit)}
 }
 
 function windowGlass(){
@@ -413,7 +413,7 @@ export function modeledRooms(a){
     advanceWindows(a,time,life,people)
     bathDoor(time,people)
     suite(time,people,life?.plan?.primary)
-    flames(time)
+    flames(time,!life||!!life.fire)
     for(const step of animate)step(time,life?.bedrooms,people)
     supplies(time,life)
   }

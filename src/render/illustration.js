@@ -189,7 +189,8 @@ export async function picture(canvas,campaign=false){
       c.translate(left,top)
       const maskWidth=W/scale+257
       const gaze=(observer.gaze??observer.heading)+(frame.angle??0)
-      coverNight(c,{...observer,gaze,x:x-left,y:y-top},estateSight(darkness,maskWidth),maskWidth,H/scale+257)
+      const veil=estateSight(darkness,maskWidth,observer.zone,props.heat?.sun?.level)
+      coverNight(c,{...observer,gaze,x:x-left,y:y-top},veil,maskWidth,H/scale+257)
       c.restore()
       return
     }
@@ -253,7 +254,8 @@ export async function picture(canvas,campaign=false){
     const [u,v]=onEstate(keeper.zone,keeper.x,keeper.y)
     const left=-view.x/scale,top=-view.y/scale
     output.translate(left,top)
-    coverNight(output,{...keeper,x:u-left,y:v-top},estateSight(darkness,W/scale),W/scale,H/scale)
+    const veil=estateSight(darkness,W/scale,keeper.zone,props.heat?.sun?.level)
+    coverNight(output,{...keeper,x:u-left,y:v-top},veil,W/scale,H/scale)
   }
   render.hiddenPlaces=observer=>lodge.current.world?.().hiddenPlaces(observer)
   render.prepare=(people,progress)=>lodge.current.world?.().prepare(people,progress)??lodge.current.actors.prepareCells?.(people)

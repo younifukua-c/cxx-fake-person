@@ -21,6 +21,7 @@ export function syncPeople(s,world){
 
 // Snapshot settled costs and testimony, never resume an animation callback.
 export function checkpoint(s,world,props,flags){
+  if(s.life)flags={...flags,coals:!!s.life.fire}
   const {x,y,heading}=world.player.person
   const {zone,onLoft}=world.player.person
   return {version:1,energyReserve:1,woodland:1,estate:s,hero:{x,y,heading,zone,onLoft},flags,
@@ -45,6 +46,7 @@ function resumeSeatedBreak(s,h,seat){
 
 export function restoreWorld(saved){
   const s=saved.estate
+  if(s.life&&s.life.fire==null&&saved.flags?.coals)s.life.fire=true
   // Older saves allowed a living runner to spend the final point on a click.
   if(!saved.energyReserve)for(const stats of Object.values(s.people)){
     if(stats.alive&&stats.energy<1)stats.energy=1

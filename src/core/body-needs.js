@@ -52,11 +52,12 @@ function metabolism(stats,minutes,asleep){
   stats.cleanliness=points(stats.cleanliness-minutes*(asleep?.004:.014))
 }
 
-export function nightNeeds(stats,slept){
+export function nightNeeds(stats,awake,asleep){
   if(stats.sleepiness==null)return
   delete stats.restIntent
-  metabolism(stats,360,slept)
-  stats.fatigue=points(stats.fatigue+(slept?-80:14))
+  if(awake>0)metabolism(stats,awake,false)
+  if(asleep>0)metabolism(stats,asleep,true)
+  stats.fatigue=points(stats.fatigue+awake*14/360-asleep*80/480)
 }
 
 export function exertBody(stats,cost){

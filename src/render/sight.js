@@ -9,12 +9,15 @@ export function lightLevel(s){
   return .41+.53*dusk
 }
 
-// Keep a readable periphery in daylight. The estate is already lit by its
-// own sky and lanterns, so only the part outside perception is attenuated.
-export function estateSight(level,width=Infinity){
+// The 3D interior has already lost daylight. Limit the extra nighttime
+// attenuation to about a quarter of the light outside the sight cone.
+// The cone, doors and actor visibility still use the original perception.
+export function estateSight(level,width=Infinity,zone,daylight=1){
   // Match the original mask's two texture gains across the zoom boundary.
   const strength=width>W?1:181/218
-  return level>0?Math.min(1,.30+.70*level)*strength:0
+  const sky=zone==='hall'?Math.min(1,Math.max(0,daylight)):1
+  const veil=.36+.64*sky
+  return level>0?Math.min(1,.30+.70*level)*strength*veil:0
 }
 
 // Only the vicinity of the observer needs a cone evaluation. The forest

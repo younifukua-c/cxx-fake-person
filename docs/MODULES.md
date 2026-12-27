@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 跨夜行动与清晨
+
+- 床边选项在 `src/core/night-plan.js` 做距离和手持检查。`night-schedule.js` 排夜班、用餐与睡眠，供 `provisions.js` 结算和 `inquiry.js` 查询事件发生时的房间。`morning-rest.js` 保留人物位置，`src/ui/night-routine.js` 显示主角的安排、时间和实耗。
+- `src/core/temperature.js` 管理燃料、余火和冷却。`src/render/hearth-fire.js` 与房间照明读取同一个开关。`tests/workday-route.mjs` 验证完整工作日，`tests/calendar-review.mjs` 验证实机输入和绘制间隔。见[跨夜行动与清晨](requests/跨夜行动与清晨.md)。
+
 ## 庄园日历与自给
 
 - `src/core/estate-calendar.js` 和 `aging.js` 共用一年长度。自然季节在 `temperature.js` 的 `syncCalendar` 按开局、读档和清晨接续，`sunlight.js` 用同一条年内曲线。`src/ui/heat-panel.js` 管日期与手动改季。

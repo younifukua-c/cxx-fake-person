@@ -60,7 +60,7 @@ export function campaignPage(s,view,muted){
   const pages={
     map:()=>expedition(s,plan,view.playerId),work:()=>workPage(plan,view.work),field:()=>field(s,plan),return:()=>returning(s,report),
     jobs:()=>roster(s,id,view.playerId),warehouse:()=>inventory(s,id,view.playerId),plots:()=>expansion(s),trade:()=>trading(s),
-    night:()=>nightPlan(s),morning:()=>morning(s,current),log:()=>logbook(s),case:()=>evidence(s,current),
+    night:()=>nightPlan(s,view.night),morning:()=>morning(s,current),log:()=>logbook(s),case:()=>evidence(s,current),
     end:()=>ending(s),pause:()=>pausePage(s,muted,page),confirm:()=>pausePage(s,muted,page),settings:()=>pausePage(s,muted,page)
   }
   const modal=['end','pause','settings','confirm','morning','field','work','return','jobs','night'].includes(page)

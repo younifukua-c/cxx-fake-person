@@ -1,7 +1,7 @@
 import {jobs,goods,members,drain,prepareTrader,overnight,lossEnding,openingMinute,morningMinute,daytimeNeeds} from './provisions.js'
 import {forecast,weatherLoss} from './weather.js'
 import {incident} from './inquiry.js'
-import {syncCalendar} from './temperature.js'
+import {syncCalendar,settleFire} from './temperature.js'
 
 export function estate(world){
   const people={}
@@ -40,20 +40,22 @@ export function advance(s,minutes){
   const next=Math.min(1439,s.minute+minutes)
   const {food,water}=daytimeNeeds(next-s.minute)
   s.minute=next
+  if(s.life)settleFire(s)
   // The clock governs hunger and thirst. Movement, work and rest own energy.
   for(const id of members(s))drain(s.people[id],0,food,water)
 }
-export function dawn(s){
+export function dawn(s,order){
   if(s.ending)return
+  if(order&&(order.day!==s.day||order.from!==s.minute))return
   // A visitor left outside departs overnight. No lodging fee, claim of a
   // refusal, or discovery about the latch the player never examined.
   if(s.guest==='waiting')decision(s,'leave')
   const before={...s.stock}
   const weather=weatherLoss(s)
-  const detail=incident(s)
-  const lines=overnight(s)
+  const detail=incident(s,order)
+  const lines=overnight(s,order)
   const delta=Object.fromEntries(Object.keys(before).filter(k=>s.stock[k]!==before[k]).map(k=>[k,s.stock[k]-before[k]]))
-  const result={...detail,lines,delta,weather}
+  const result={...detail,lines,delta,weather,routine:s.lastNight.records.zhou}
   s.cases.unshift(result)
   for(const row of lines)if(row.amount&&jobs[row.job].skill)discover(s,jobs[row.job].skill)
   if(detail.outcome!=='quiet')discover(s,'incident')

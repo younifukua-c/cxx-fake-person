@@ -1,3 +1,4 @@
+import {nightPlan} from '../core/night-plan.js'
 import {dawn,depart,advance,discover,record,decision} from '../core/estate.js'
 import {seeHousehold} from '../core/room-sight.js'
 import {queued} from '../core/washroom.js'
@@ -63,6 +64,7 @@ export function campaign(s,world,saveData,hooks,muted){
     if(!members(s).includes(ui.id))ui.id='zhou'
     if(page==='map')plan.crew=plan.crew.filter(id=>members(s).includes(id)&&s.people[id].job!=='isolate')
     if(page==='trade'&&s.trader?.id===0)discover(s,'merchant')
+    if(page==='night'&&page!==ui.page)ui.night=nightPlan(s,world.player.person)
     ui.page=page
     if(folio.hidden)el('toast').hidden=true
     folio.hidden=false
@@ -105,9 +107,9 @@ export function campaign(s,world,saveData,hooks,muted){
     if(busy||s.ending)return
     hooks.pack()
     busy=true
-    const asleep=s.people.zhou.job==='rest'
+    const order=nightPlan(s,world.player.person,ui.page==='night'?ui.night:{})
     attempts.clear()
-    const c=dawn(s)
+    const c=dawn(s,order)
     syncPeople(s,world)
     newMorning(s,world)
     ui.current=c
@@ -116,8 +118,8 @@ export function campaign(s,world,saveData,hooks,muted){
     sync();save()
     el('toast').hidden=true
     folio.classList.add('black')
-    folio.classList.toggle('vigil',!asleep)
-    folio.innerHTML=asleep?'':'<div class="whisper">'+m('awake','你还醒着。灯芯在风里跳动。')+'</div>'
+    folio.classList.toggle('vigil',!order.sleep)
+    folio.innerHTML=order.sleep?'':'<div class="whisper">'+m('awake','你还醒着。灯芯在风里跳动。')+'</div>'
     setAmbience('sleep')
     await wait(920)
     for(const e of c.heard){
@@ -260,6 +262,10 @@ export function campaign(s,world,saveData,hooks,muted){
       const hazard=s.weather.id
       const amount=Object.fromEntries(Object.entries(hazards[hazard].cost).map(([k,n])=>[k,-n]))
       record(s,{kind:'prepare',hazard,amount});changed(m('prepared','已经做好防备'));return
+    }
+    if(key==='tonight'&&ui.page==='night'&&['food','water','sleep'].includes(k)){
+      ui.night=nightPlan(s,world.player.person,{...ui.night,[k]:!ui.night[k]})
+      show();return
     }
     if(key==='sleep'&&ui.page==='night'){night();return}
     if(key==='depart'&&ui.page==='night'&&depart(s)){finish();return}

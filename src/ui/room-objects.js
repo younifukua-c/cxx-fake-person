@@ -88,7 +88,8 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
     }
     const [x,y]=stops[id==='kitchen'?'mother':id]
     showActions(false)
-    const arrive=()=>onArrival(id,intent)
+    const ignite=id==='stove'&&!run?.life?.fire
+    const arrive=()=>onArrival(id,intent,ignite)
     const work={radio:'radio',tv:'look',phone:'phone',drawer:'search',ledger:'inspect',stove:'warm'}
     actor.go([x,y],()=>{
       actor.person.target=facing[id]??-1.55
@@ -96,7 +97,7 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
       actor.perform(work[id],id==='radio'||id==='tv'?1.46:.88,arrive)
     })
   }
-  function onArrival(id,intent){
+  function onArrival(id,intent,ignite){
     if(id==='rates'||id==='ledger')actor.face(focus.person)
 
     if(['visitor','rates','ledger'].includes(id))awaken()
@@ -112,9 +113,13 @@ export function roomObjects(world,run,props,flags,{camp,life,visit,panels}){
         (flags.hasKey?'':btn('take',msg('takeKey')))+(clockReady?btn('clock',msg('house.windClock')):''))
     }
     if(id==='stove'){
-      flags.coals=!flags.coals
-      lightFire(run,flags.coals)
-      note(msg('stove'),flags.coals?msg('fireOn'):msg('fireOff'))
+      if(run){
+        if(!lightFire(run,ignite))return note(msg('stove'),msg('yard.noWood'))
+        stock()
+      }else{
+        flags.coals=!flags.coals
+        note(msg('stove'),flags.coals?msg('fireOn'):msg('fireOff'))
+      }
       fx('step')
     }
     if(id==='radio'||id==='tv'){

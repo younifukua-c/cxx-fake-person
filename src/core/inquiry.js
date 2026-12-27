@@ -1,4 +1,5 @@
-import {members,jobs,rooms,condition} from './provisions.js'
+import {members,jobs,rooms,condition,morningMinute,jobIssue} from './provisions.js'
+import {nightSchedule,roomAt} from './night-schedule.js'
 import {draw} from './random.js'
 import {volume} from './senses.js'
 import {profiles} from './catalog.js'
@@ -47,7 +48,7 @@ function allege(s,c,crew,actual,roll){
 }
 
 // Keep the private sequence apart from what the player heard or was told.
-export function incident(s){
+export function incident(s,order){
   const roll=k=>draw(s.seed,'after-dark',s.day,k)
   const crew=members(s).filter(id=>s.people[id].job!=='isolate')
   const sorted=list=>[...list].sort((a,b)=>roll('rank'+a)-roll('rank'+b))
@@ -58,7 +59,12 @@ export function incident(s){
   const c={day:s.day,clock:s.clock,time:60+Math.floor(roll('time')*230),source,accounts:{},outcome:'quiet',place:'hall',heard:[],noise:''}
   if(!s.people.zhou.alive)return c
   if(s.people.zhou.job==='watch'&&placesOpen(s).includes(s.watch))actual.zhou=s.watch
-  const guards=humans.filter(id=>s.people[id].job==='watch'&&s.people[id].energy>=18)
+  if(s.life&&order)for(const id of crew){
+    const missed=!!jobIssue(s,id,s.people[id].job)
+    const slot=nightSchedule(s,id,morningMinute(s),order,missed)
+    actual[id]=roomAt(slot,c.time,actual[id])
+  }
+  const guards=humans.filter(id=>s.people[id].job==='watch'&&s.people[id].energy>=18&&!s.life?.bedrooms?.sleepers?.[id])
   function noise(type){
     c.noise=type
     const d=Math.abs(rooms[actual.zhou][1]-rooms[c.place][1])

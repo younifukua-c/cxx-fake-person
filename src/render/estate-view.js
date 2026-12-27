@@ -338,6 +338,13 @@ export function createEstate(interactive=false,firstPerson=false){
     if(interactive){
       moveSun(key,sky,amber,sunOffset,horizontal,upright,sun,a.surfaces.windowGlass)
       adapt?.(sky,amber,observer,t,sun)
+      if(!firstPerson&&observer?.zone==='hall'&&sun){
+        // Adapt to the indoor light without switching lamps on. Directional
+        // sunlight, outdoor exposure and occupied-room visibility stay intact.
+        const low=(1-sun.level)**2
+        sky.intensity+=.55*low
+        amber.intensity+=.12*low
+      }
       lamps.update(x,y,t<0?-1:performance.now()*.001,darkness,scale,sun)
       reflect()
       if(!refreshShadow(key,x,z,scale,t,shadowTime,shadowInterval))return

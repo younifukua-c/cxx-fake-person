@@ -1,3 +1,4 @@
+import {nightChoices,nightSummary} from './night-routine.js'
 import {warning,impact} from './weather.js'
 import {hazards} from '../core/weather.js'
 import {examineScene} from './findings.js'
@@ -15,15 +16,15 @@ const tread=k=>m('sole.'+k,soles[k])
 const duty=k=>m('job.'+k,jobs[k].name)
 const night=n=>m('nightNo','第 {n} 夜').replace('{n}',n)
 export const hear=e=>(e.gain<.2?m('far','很远处，'):e.gain<.52?m('behindWall','隔着墙，'):m('near','近处，'))+sound(e.type)
-export function nightPlan(s){
-  const shortage=rationShortfall(s)
+export function nightPlan(s,order){
+  const shortage=rationShortfall(s,order)
   const warningLine=Object.keys(shortage).length?
     '<p class="warn" data-ration-gap>'+m('rationGap')+' '+sum(shortage)+'</p>':''
   const roster=members(s).map(id=>'<div class="goodsRow">'+who(s,id)+'<small>'+duty(s.people[id].job)+'　·　'+(s.people[id].rations?m('fed','配给开启'):m('unfed','无配给'))+'</small></div>').join('')
   const watch=s.people.zhou.job==='watch'?'<p>'+m('watchHelpNight','今晚守在哪里？守住卧室可以及时救援，守住仓库能保全物资。')+'</p><div class="crew">'+
     ['bed','store','hall'].map(k=>pick('watch '+k,place(k),'eye',k===s.watch?'chosen':'')).join('')+'</div>':''
   return '<div class="feature">'+art('veil')+'<div>'+title(m('heading.night').replace('{day}',s.day),m('nightfall','夜幕降临'),sum({food:s.stock.food,water:s.stock.water,ammo:s.stock.ammo}))+roster+
-    '<p>'+(s.people.zhou.job==='rest'?m('sleepHint','睡着后只能听见附近的动静。留一个人守夜，也许能救下同伴。'):m('onDuty','你今晚有值守任务，无法充分休息。夜间活动会消耗补给。'))+'</p>'+
+    nightChoices(s,order)+
     warningLine+warning(s)+watch+pick('sleep',m('sleep','度过这一夜'),'moon','solid')+
     (s.minute<1200?pick('evening',m('evening','等到入夜，回屋走动'),'clock','link'):'')+(s.day>=7?pick('depart',m('depart','搭上撤离车，结束旅程'),'flag','action'):'')+'</div></div>'
 }
@@ -38,7 +39,7 @@ export function morning(s,c){
   const scene=c.outcome==='quiet'&&s.land.includes('well')?'well':'interior'
   return '<div class="pageSplit morning"><div>'+art(scene,'daybreak')+title(m('heading.morning').replace('{day}',s.day),m('morning','雨后的清晨'),m('rollCall','第 {n} 天　·　{count} 人应答').replace('{n}',s.day).replace('{count}',members(s).length))+finding(s,c)+
     '<p class="muted">'+(c.heard.map(hear).join(m('stop','。'))||m('noSound','你没有听见异响。'))+'</p><div class="morningActions">'+(c.outcome==='quiet'?'':pick('case '+c.day,m('review','核对当晚口供'),'list','action'))+pick('close',m('newDay','开始新的一天'),'walk','solid')+'</div></div><div>'+
-    title(m('heading.inventory'),m('stocks','清晨库存'),sum({food:s.stock.food,water:s.stock.water,wood:s.stock.wood}))+balance+(made||'<p>'+m('noOutput','没有额外产出。')+'</p>')+impact(c.weather)+warning(s)+
+    title(m('heading.inventory'),m('stocks','清晨库存'),sum({food:s.stock.food,water:s.stock.water,wood:s.stock.wood}))+balance+nightSummary(c.routine)+(made||'<p>'+m('noOutput','没有额外产出。')+'</p>')+impact(c.weather)+warning(s)+
     '<p>'+(s.trader?m('arrived','门廊传来车轮声。商人到了。'):m('noTrade','雨水淹了山路，今天没有商队。'))+'</p><p>'+(s.day>=7?m('busHere','山口撤离车已抵达，可在过夜前撤离。'):m('busSoon','山口撤离车还有 {n} 天到达。').replace('{n}',7-s.day))+'</p></div></div>'
 }
 function statement(s,c,id,a){
@@ -65,7 +66,7 @@ export function logbook(s){
   const text={refuse:'拒绝留宿',admit:'旅客入住　+90 钱币',supply:'在木箱里找到口粮',deal:'与商队交易',build:'开拓地块'}
   // Departures belong to the simulation. Only the keeper's own decisions go in the logbook.
   const entries=s.journal.filter(r=>r.kind!=='leave')
-  const journal=entries.map(r=>'<div class="goodsRow"><small>'+m('dayNo','第 {n} 天').replace('{n}',r.day)+'</small>'+(r.kind==='prepare'?m('preparedFor','应对')+m('hazard.'+r.hazard,hazards[r.hazard].name):r.kind==='night'?outcome(r.outcome):r.kind==='trip'?m('place.'+r.region,places[r.region].name)+' · '+m('task.'+r.task,pursuits[r.task].name):m('log.'+r.kind,text[r.kind]))+(r.amount?sum(r.amount,true):'')+'</div>').join('')
+  const journal=entries.map(r=>'<div class="goodsRow"><small>'+m('dayNo','第 {n} 天').replace('{n}',r.day)+'</small>'+(r.kind==='prepare'?m('preparedFor','应对')+m('hazard.'+r.hazard,hazards[r.hazard].name):r.kind==='night'?outcome(r.outcome)+nightSummary(s.cases.find(c=>c.day===r.day)?.routine):r.kind==='trip'?m('place.'+r.region,places[r.region].name)+' · '+m('task.'+r.task,pursuits[r.task].name):m('log.'+r.kind,text[r.kind]))+(r.amount?sum(r.amount,true):'')+'</div>').join('')
   return '<div class="pageSplit"><div>'+title(m('heading.logbook'),m('journal','庄园日志'))+(journal||m('emptyLog','雨还没停。第一笔记录要从哪里开始？'))+'</div><div>'+title(m('heading.inquiries'),m('cases','夜间事件'),m('caseTip','分别询问当晚在场者，留意时间和地点。'))+
     (s.cases.filter(c=>c.outcome!=='quiet').map(c=>pick('case '+c.day,night(c.day)+'　·　'+outcome(c.outcome),'eye','row')).join('')||m('noCases','暂无异常事件'))+'</div></div>'
 }

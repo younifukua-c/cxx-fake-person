@@ -4,7 +4,7 @@ import {msg} from '../languages.js'
 import {art,title,pick,svg,sum,who,vitals,m} from './paper.js'
 
 const reasons={absent:'成员不在庄园',cell:'只有一个留置位，不能留置自己',plot:'须先开辟对应地块',skill:'未掌握这项技能',tired:'精力不足，先休息',crew:'选择一至三人同行',guard:'监督需要至少两人',late:'天太晚了，明早再出发',ammo:'仓库里没有子弹',exhausted:'这片区域今天已搜过',invalid:'无法出发'}
-export const reason=id=>reasons[id]?m('reason.'+id,reasons[id]):''
+export const reason=id=>id==='winter'?m('reason.winter'):reasons[id]?m('reason.'+id,reasons[id]):''
 const peopleList=(s,id)=>'<div class="crew">'+members(s).map(k=>pick('person '+k,who(s,k),'',k===id?'chosen':'')).join('')+'</div>'
 const conditionLine=p=>'<div class="gauges">'+vitals(p)+'</div><p class="muted">'+m('efficiency','行动效率 ')+Math.round(condition(p)*100)+'%　·　'+(condition(p)<1?m('weak','身体虚弱，行走和采集变慢'):m('healthy','状态良好'))+'</p>'
 const item=(k,n)=>'<span class="item">'+svg(goods[k].icon)+m('item.'+k,goods[k].name)+'<b>× '+n+'</b></span>'

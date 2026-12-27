@@ -1,3 +1,4 @@
+import {resumeMorning} from './morning-rest.js'
 import {dayPlan,roll,residents,minutesPerSecond,listenAtDoor,resumeDay} from './household-plan.js'
 export {dayPlan} from './household-plan.js'
 import {initDrinking,stepCups,tidyCups} from './drinking.js'
@@ -14,7 +15,7 @@ import {kitchenRoutine,openingSoup} from './opening-soup.js'
 import {watchPot,relayMeal,announceMeal,answerMeal,headsToMeal} from './meal-calls.js'
 import {foodTemperature,climate,syncCalendar} from './temperature.js'
 import {flawOf,habit,matters} from './temperament.js'
-import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './relationships.js'
+import {adjust,socialEffect,disposition,shareActivity} from './relationships.js'
 import {furniture,seats} from './furniture.js'
 import {spareTime} from './leisure.js'
 import {clamp,mealShare} from './provisions.js'
@@ -70,8 +71,6 @@ export function initLife(s,world,restored=false){
   return life
 }
 export function newMorning(s,world){
-  const player=world.player.person
-  const bedside=player.bed&&[player.x,player.y]
   endBedNight(s,world)
   const life=s.life
   settlePen(life,s.day,s.minute)
@@ -79,7 +78,6 @@ export function newMorning(s,world){
   for(const meal of life.plan.meals)stopService(world,meal)
   stopService(world,life.supper)
   delete life.supper
-  delete world.player.person.onLoft
   life.cues=[]
   if(['leak','flood'].includes(s.weather?.id))life.gardenDry=false
   world.player.person.inviter=null
@@ -87,20 +85,7 @@ export function newMorning(s,world){
   life.gate=false
   ageHousehold(s,world)
   life.plan=dayPlan(s,world)
-  for(const h of Object.values(world.people)){
-    const p=h.person
-    endTalk(world,p)
-    restOvernight(s,p)
-    delete s.people[p.id].recovery
-    delete p.recovery
-    delete p.arriving
-    p.private=!!p.bed;p.daily=p!==player;p.dailyLabel=p.bed?'睡觉':''
-    p.signal=null;p.reaction?.cancel('morning');p.reaction=null
-    p.reactionLabel='';p.reserved=false
-    if(p.bed)continue
-    const start=p===player&&bedside||[[988,548],[561,552],[766,235],[744,460]][world.all.indexOf(p)]
-    moveZone(h,'hall',start||[794,465],1.6)
-  }
+  resumeMorning(s,world)
 }
 export function ring(s,world){
   const life=s.life
@@ -192,8 +177,8 @@ function mealTime(s,w,team,free){
       return [cook,server,helper].filter(Boolean)
     }
   }
-  if(!cook||!meal.clear&&now>=meal.start+265){meal.done=true;return}
-  if(!free.includes(cook))return
+  if(!meal.clear&&now>=meal.start+265){meal.done=true;return}
+  if(!cook||!free.includes(cook))return
   const h=w.people[cook.id]
   if(!meal.ready){
     const progress=meal.began==null?0:(now-meal.began)/meal.minutes
@@ -329,7 +314,7 @@ function downtime(s,w,p,free){
   spareTime(s,w,p,go)
 }
 export function advanceLife(s,w,dt){
-  const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
+  const l=s.life,plan=l.plan,home=residents(s,w).filter(p=>!p.arriving),hero=w.player.person
   advanceFlights(l,dt)
   updateDoors(s,w)
   advanceFeed(l,dt)

@@ -1,6 +1,7 @@
 // Temperatures are simulated in °C and game minutes. Only thermal events
 // are stored; reading a value or switching cameras never advances the clock.
 import {rainfallAt} from './rain-cycle.js'
+import {canPay,change} from './provisions.js'
 import {localMinute,preview} from './environment-preview.js'
 import {daylight} from './sunlight.js'
 import {hoodState} from './range-hood.js'
@@ -27,7 +28,8 @@ export function climate(s,minute=s.minute){
   const sun=Math.cos((localMinute(s,minute)-870)*Math.PI/720)
   const frost=(edit?.weather??s.weather?.id)==='frost',intensity=rainfallAt(s,minute),rain=intensity>0
   const yard=edit?.yard??(base+range*sun-(frost?9:Math.min(3,intensity*10)))
-  const fire=s.life?.fire||frost&&s.weather?.id==='frost'&&s.weather.prepared
+  // Stockpiling wood for a cold night is not a lit daytime hearth.
+  const fire=s.life?.fire
   const hall=edit?.hall??(18+.29*(yard-10)+(fire?4:0))
   const humidity=edit?.humidity??clamp(moisture+Math.min(.1,intensity*.33)-.055*sun)
   return {season,yard,hall,rain,intensity,humidity,sun}
@@ -35,6 +37,7 @@ export function climate(s,minute=s.minute){
 // Called once on entry (including old saves) and once per dawn. A weather
 // preview never enters this path or changes the saved growth cycle.
 export function syncCalendar(s){
+  settleFire(s)
   const life=s.life
   if(life.washedLeaves&&life.washedLeaves.season==null)life.washedLeaves.season='autumn'
   const next=seasonOf(s)
@@ -54,12 +57,42 @@ export function setSeason(s,id){
   else s.life.season=id
   return true
 }
+const logMinutes=8*60
+const firewood={wood:1}
+const hotStone=(start,elapsed)=>148+(start-148)*Math.exp(-elapsed/6)
+
+// A lit log burns against the estate clock. Banked wood keeps its unused
+// minutes. Legacy lit saves keep their existing log without a new charge.
+export function settleFire(s){
+  const life=s.life
+  if(!life?.fire)return
+  const f=life.hearth??={at:at(s),start:148}
+  f.minutes??=logMinutes
+  const end=f.at+f.minutes
+  if(at(s)<end)return
+  // End the hot interval at the real cutoff, even on a single long skip.
+  const minute=end-1440*(s.day-1)
+  if(currentMeal(s)?.heat?.time<=minute)settleFood({...s,minute})
+  life.hearth={at:end,start:hotStone(f.start,f.minutes),minutes:0}
+  life.fire=false
+}
 export function lightFire(s,on){
-  if(!s?.life)return
+  if(!s?.life||s.ending||typeof on!=='boolean')return false
+  settleFire(s)
+  const life=s.life
+  if(!!life.fire===on)return true
+  const f=life.hearth
+  let minutes=f?.minutes??0
+  if(!on)minutes-=at(s)-f.at
+  else if(!minutes){
+    if(!canPay(s,firewood))return false
+    change(s,firewood,-1)
+    minutes=logMinutes
+  }
   settleFood(s)
-  const start=surface(s,'stove')
-  s.life.fire=on
-  s.life.hearth={start,at:at(s)}
+  life.hearth={start:surface(s,'stove'),at:at(s),minutes}
+  life.fire=on
+  return true
 }
 export function switchOn(s,id){
   if(!s?.life||!['radio','tv'].includes(id))return
@@ -72,8 +105,11 @@ export function temperature(s,id,air=climate(s)){
   const room=lag[id]?climate(s,s.minute-lag[id])[region]:air[region]
   if(id==='stove'){
     const f=s.life?.hearth
-    const target=s.life?.fire?148:room+4
-    return f?target+(f.start-target)*Math.exp(-Math.max(0,at(s)-f.at)/(s.life.fire?6:34)):target
+    if(!f)return s.life?.fire?148:room+4
+    const elapsed=Math.max(0,at(s)-f.at)
+    if(s.life.fire)return hotStone(f.start,elapsed)
+    const target=room+4
+    return target+(f.start-target)*Math.exp(-elapsed/34)
   }
   if(id==='kitchen'||id==='pot'){
     const m=currentMeal(s)

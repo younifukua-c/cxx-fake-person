@@ -1,3 +1,5 @@
+import {bedroomItems} from '../src/core/bedroom-layout.js'
+import {nightPlan} from '../src/core/night-plan.js'
 import test from 'node:test'
 import {reservePlan} from './reserve-plan.mjs'
 import assert from 'node:assert/strict'
@@ -21,7 +23,8 @@ function home(seed=0,answer='refuse'){
   return {s,w}
 }
 function sleep(s,w){
-  const result=dawn(s)
+  moveZone(w.player,'hall',bedroomItems.ownBed.at,0)
+  const result=dawn(s,nightPlan(s,w.player.person))
   syncPeople(s,w)
   newMorning(s,w)
   return result
@@ -109,8 +112,8 @@ function workday(s,w){
   }
   advance(s,1439-s.minute)
   const result=sleep(s,w)
-  assert.equal(result.lines.some(line=>line.missed),false)
-  assert.deepEqual(members(s),['zhou','dad','mom'])
+  assert.equal(result.lines.some(line=>line.missed),false,JSON.stringify([s.day-1,s.stock,result.lines]))
+  assert.deepEqual(members(s),['zhou','dad','mom'],JSON.stringify([s.day,s.stock,s.ending,result.lines]))
 }
 test('十年拒客轮休，劈柴备灾和手摇补水，每年净余约一至三个月家庭食水',()=>{
   for(const seed of [0,3,51]){

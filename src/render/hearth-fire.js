@@ -44,7 +44,7 @@ function combustion(time){
   return mat
 }
 
-function coalBed(a,p,rng){
+function coalBed(a,p,rng,embers){
   const {piece,oval,beam,rod}=a
   const log=new T.CylinderGeometry(.87,1,1,14,4)
   const pos=log.attributes.position
@@ -55,7 +55,7 @@ function coalBed(a,p,rng){
   log.computeVertexNormals()
   for(let i=0;i<64;i++){
     const heat=rng()
-    oval(p,heat>.5?'bulb':'stone',heat>.87?0xff9a28:heat>.5?0xbe310a:0x1c1716,
+    oval(heat>.5?embers:p,heat>.5?'bulb':'stone',heat>.87?0xff9a28:heat>.5?0xbe310a:0x1c1716,
       rng()*91-45,10+rng()*3,23+rng()*33,2+rng()*4,1+rng()*1.5,2.3)
   }
   for(const [y,z,angle,size] of [[16,27,.02,7],[23,38,-.21,6],[16,48,.09,6],[26,51,.15,5]]){
@@ -64,7 +64,7 @@ function coalBed(a,p,rng){
       const x=rng()*70-35,dy=rng()*.95
       const h=y+x*angle+size*dy
       const d=z-x*angle+size*Math.sqrt(1-dy*dy)
-      rod(p,'bulb',rng()<.5?0xb7370a:0xed630f,[x,h,d],[x+2+rng()*4,h+.3,d-.2],.35+rng()*.62)
+      rod(embers,'bulb',rng()<.5?0xb7370a:0xed630f,[x,h,d],[x+2+rng()*4,h+.3,d-.2],.35+rng()*.62)
     }
   }
   for(const s of [-1,1]){
@@ -189,7 +189,10 @@ function firewood(a,p){
 export function hearthFire(a,p){
   const rng=noise(7331),time={value:0}
   firewood(a,p)
-  coalBed(a,p,rng)
+  const embers=new T.Group()
+  embers.name='Hearth embers'
+  p.add(embers)
+  coalBed(a,p,rng,embers)
   a.surfaces.birchFlame=combustion(time)
   // Separate meshes keep the rear and front flames in their own depth order.
   for(let k=0;k<3;k++){
@@ -199,16 +202,18 @@ export function hearthFire(a,p){
       pos.setXYZ(i,(u-.5)*(1-.22*h),h,Math.sin(u*15+h*4+k)*.24)
       st.setX(i,k+u*.9999)
     }
-    a.piece(p,g,'birchFlame',0xffffff,0,12,24+k*13,100,79-k*19,14)
+    a.piece(embers,g,'birchFlame',0xffffff,0,12,24+k*13,100,79-k*19,14)
   }
   const sparks=[]
   for(let i=0;i<2;i++){
     const cloud=new T.Group()
-    p.add(cloud)
+    embers.add(cloud)
     for(let j=0;j<9;j++)a.oval(cloud,'bulb',j%2?0xff8e25:0xffcf76,rng()*80-40,24+rng()*43,31+rng()*12,.37,.8,.35)
     sparks.push(cloud)
   }
-  return t=>{
+  return (t,lit=true)=>{
+    embers.visible=lit
+    if(!lit)return
     time.value=t
     sparks.forEach((o,k)=>{
       const v=(t*(k?.78:.97)+k*.47)%1

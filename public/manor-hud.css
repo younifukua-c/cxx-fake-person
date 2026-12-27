@@ -120,7 +120,29 @@ body[data-run=true][data-view=room] #game {
     margin-right: .52em;
     background: linear-gradient(to top, var(--hud-brass) 55%, transparent 55%);
   }
-  & #heatPanel { top: max(48px, 5.15cqw); left: var(--hud-edge) }
+  & :is(#heatPanel, #naturePanel) {
+    font-size: var(--hud-unit);
+    max-width: calc(100% - 2 * var(--hud-edge));
+    border-radius: .4em;
+  }
+  & #naturePanel { width: max(304px, 26.5cqw) }
+  & #heatPanel {
+    top: max(48px, 5.15cqw);
+    left: var(--hud-edge);
+    width: max(286px, 25.6cqw);
+  }
+  /* Keep the date and controls in reach while browsing the readings. */
+  & #heatPanel:not([hidden]) { display: flex; flex-direction: column }
+  & #heatPanel > :not(.heatObjects) { flex: none }
+  & #heatPanel .serveOptions button { white-space: normal; min-width: 0; overflow-wrap: anywhere }
+  & #heatPanel .heatObjects { display: flex; flex-direction: column; min-height: 5.5em }
+  & #heatPanel .heatObjects > div {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #b69965 #22211e;
+    padding-right: .35em;
+  }
 
   /* Each felt condition keeps its own hit area as the simulation updates. */
   & #vitals {

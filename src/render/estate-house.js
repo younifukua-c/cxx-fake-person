@@ -144,7 +144,7 @@ export function house(a){
     front(life,exterior)
     updateTV(t,tvOn,darkness)
     porch.visible=eyes||exterior&&showPortico(people.find(p=>p.id==='zhou'),porch.visible)
-    fire.visible=hearthWall.visible
+    fire.visible=hearthWall.visible&&(!life||!!life.fire)
     flicker(t,life,people);kitchen(cooking,life?.pantry?.held,people,hoodState(life,cooking),life)
     const f=Math.sin(t*8)*.09+Math.sin(t*17)*.06+Math.sin(t*3.7)*.12
     flame.material.opacity=.31+f*.52

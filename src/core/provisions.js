@@ -3,6 +3,8 @@ import {qualified} from './skills.js'
 import {draw} from './random.js'
 import {digest,exertBody,nightNeeds} from './body-needs.js'
 import {energyLimit,energyReserve} from './stamina.js'
+import {nightSchedule} from './night-schedule.js'
+import {seasonOf} from './estate-calendar.js'
 
 export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
 export const members=s=>Object.keys(s.people).filter(id=>s.people[id].alive&&s.people[id].home)
@@ -102,6 +104,7 @@ export function jobIssue(s,id,job){
   if(!j||!members(s).includes(id)||s.ending)return 'absent'
   if(job==='isolate'&&(id==='zhou'||members(s).some(k=>k!==id&&s.people[k].job===job)))return 'cell'
   if(j.plot&&!s.land.includes(j.plot))return 'plot'
+  if(job==='grow'&&s.life&&seasonOf(s)==='winter')return 'winter'
   if(j.skill&&!qualified(p,{[j.skill]:1}))return 'skill'
   if(!['rest','isolate'].includes(job)&&p.energy<18)return 'tired'
   return ''
@@ -122,25 +125,26 @@ function rationDue(s,id,key){
 
 // Count only the current ration queue. Pump yield, garden use and a
 // possible nighttime incident have not settled yet.
-export function rationShortfall(s){
+export function rationShortfall(s,order){
   const team=members(s)
-  const required=key=>team.filter(id=>rationDue(s,id,key)).length
+  const required=key=>team.filter(id=>(!order||nightSchedule(s,id,morningMinute(s),order)[key])&&rationDue(s,id,key)).length
   return missingGoods(s,{food:required('food'),water:required('water')})
 }
 
-// The first sitting already paid for three meals. A late return or early
-// bedtime can leave part of that person's ration for the night.
-function finishPortion(s,id){
+// A partial serving can be eaten at a planned supper. Going straight
+// to bed or declining that meal never completes it automatically.
+function supper(s,id){
   const p=s.people[id],plan=s.life?.plan
-  if(!p.rations||!hasPortion(s,id))return
+  if(!hasPortion(s,id))return rationDue(s,id,'food')&&feed(s,id,'food')?dailyMeals:0
   const eaten=[s.life.supper,...(plan.meals??[])].filter(meal=>meal?.ate?.includes(id)).length
-  if(!eaten||eaten>=dailyMeals)return
+  if(!eaten||eaten>=dailyMeals)return 0
   const remaining=mealShare*(dailyMeals-eaten)
   p.full=clamp(p.full+remaining)
   digest(p,'food',remaining)
+  return dailyMeals-eaten
 }
 
-export function overnight(s){
+export function overnight(s,order){
   const lines=[]
   const team=members(s)
   // Skipping to dawn covers the rest of the same day. Expedition effort
@@ -152,20 +156,32 @@ export function overnight(s){
     const j=jobs[job]
     for(const id of team.filter(k=>s.people[k].job===job)){
       const p=s.people[id]
-      if(jobIssue(s,id,job)||!canPay(s,j.cost||{})){lines.push({id,job,missed:true});continue}
+      if(s.life?.bedrooms?.sleepers?.[id]||jobIssue(s,id,job)||!canPay(s,j.cost||{})){lines.push({id,job,missed:true});continue}
       change(s,j.cost||{},-1)
       const amount=Object.fromEntries(Object.entries(j.yield).map(([k,n])=>[k,Math.max(1,Math.round(n*condition(p)))]))
       change(s,amount);lines.push({id,job,amount})
     }
   }
+  s.lastNight={day:s.day,records:{}}
   for(const id of team){
-    const p=s.people[id],rest=['rest','isolate'].includes(p.job)
-    if(rationDue(s,id,'food'))feed(s,id,'food')
-    else finishPortion(s,id)
-    if(rationDue(s,id,'water'))feed(s,id,'water')
-    drain(p,rest?-68*energyLimit(p)/100:p.job==='watch'?22:14,foodPerPortion-used.food,waterPerPortion-used.water)
-    if(p.alive)nightNeeds(p,rest)
-    if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)
+    const p=s.people[id]
+    const missed=lines.some(row=>row.id===id&&row.missed)
+    const slot=nightSchedule(s,id,morningMinute(s),order,missed)
+    const {minutes,from,mealAt,bedAt}=slot
+    const work=slot.finish-slot.start
+    const before=Math.max(0,Math.min(bedAt,mealAt)-from)
+    nightNeeds(p,before,0)
+    const ate=slot.food?supper(s,id):0
+    const drank=!!(slot.water&&rationDue(s,id,'water')&&feed(s,id,'water'))
+    s.lastNight.records[id]={...slot,ate,drank,missed}
+    const effort=work>0?p.job==='watch'?22:14:0
+    const recovery=68*energyLimit(p)/100*Math.min(1,minutes/480)
+    drain(p,effort,foodPerPortion-used.food,waterPerPortion-used.water)
+    if(p.alive){
+      spendEnergy(p,-recovery)
+      nightNeeds(p,bedAt-from-before,minutes)
+      if(minutes&&p.full>26&&p.water>26)p.health=clamp(p.health+8*Math.min(1,minutes/480))
+    }
     if(!p.alive)lines.push({id,starved:true})
     if(p.energy<18&&p.job!=='isolate')p.job='rest'
   }
