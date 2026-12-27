@@ -1,20 +1,28 @@
 import {toiletThreshold} from './body-needs.js'
 import {sites} from './grounds.js'
 import {bathroomEntry} from './estate-layout.js'
+import {primaryBathroom} from './wash-layout.js'
+import {inPrimaryBath} from './primary-bath.js'
+import {feet} from './walk-plane.js'
 import {privyLine,privyExit} from './outhouse.js'
 import {sound,remember,sceneFact} from './recollections.js'
 import {bathing,bathMode,finishBath,missingDose} from './bath-care.js'
 
 const close=(p,[x,y],r=8)=>Math.hypot(p.x-x,p.y-y)<r
 const duration=(s,minutes)=>s.day===1?minutes/30:minutes
-const facilities=['indoor','using']
+const facilities=['indoor','primary','using']
 // The entry is for approaching the menu. Start a private action only at the fixture.
-export const washStation=mode=>bathing(mode)?bathroomEntry.tub:mode==='wash'?bathroomEntry.mirror:bathroomEntry.toilet
+export function washStation(mode,room='indoor'){
+  if(room==='primary')return primaryBathroom[bathing(mode)?'tub':mode==='wash'?'basin':'wc'].at
+  return bathing(mode)?bathroomEntry.tub:mode==='wash'?bathroomEntry.mirror:bathroomEntry.toilet
+}
 // Behind the registration counter there is space for one waiting person.
 // Other residents wait on the open side, away from the dining aisle.
 const insideLine=[[1090,523],[1046,667],[959,693],[869,716]]
+const primaryLine=[[287,404],[356,394],[425,379],[461,321]]
+const primaryExit=[189,490]
 export const washing=(plan,id)=>facilities.map(k=>plan[k]).find(a=>a?.id===id)
-export const queued=(plan,id)=>plan.queue.includes(id)||plan.indoorQueue?.includes(id)
+export const queued=(plan,id)=>!!(plan.queue.includes(id)||plan.indoorQueue?.includes(id)||plan.primaryQueue?.includes(id))
 
 // Morning hand washing uses the same facilities as a later urgent visit.
 // Preserve player control, a scheduled first-night meeting and hot dishes.
@@ -34,21 +42,22 @@ export function personalCare(s,w,p){
   // someone to wash. Reserve the detour for urgent visits with a long line.
   const crowded=!!plan.indoor&&(plan.indoorQueue?.length??0)>=2
   const inside=p.zone==='hall'&&!(toilet&&crowded&&!plan.using&&!plan.queue.length)
-  requestWash(s,p.id,inside,toilet?'toilet':'wash')
+  const enSuite=inside&&inPrimaryBath(p.x,feet(p))
+  requestWash(s,p.id,enSuite?'primary':inside,toilet?'toilet':'wash')
 }
 
 export function requestWash(s,id,inside=false,mode='toilet'){
   const plan=s.life?.plan,p=s.people[id]
   if(!plan||!p?.alive||!p.home||p.recovery||queued(plan,id)||washing(plan,id))return false
-  if(!['toilet','wash'].includes(mode)&&(!inside||!bathing(mode)||missingDose(s.life,mode)))return false
-  const line=inside?(plan.indoorQueue??=[]):plan.queue
+  if(!['toilet','wash'].includes(mode)&&(!inside||!bathing(mode)||missingDose(s.life,mode,inside)))return false
+  const line=inside==='primary'?(plan.primaryQueue??=[]):inside?(plan.indoorQueue??=[]):plan.queue
   line.push(id)
   ;(plan.purpose??={})[id]=mode
   return true
 }
 export function leaveQueue(plan,id){
   if(!queued(plan,id))return false
-  for(const list of [plan.queue,plan.indoorQueue]){
+  for(const list of [plan.queue,plan.indoorQueue,plan.primaryQueue]){
     const i=list?.indexOf(id)
     if(i>=0)list.splice(i,1)
   }
@@ -63,23 +72,24 @@ export function deodorize(s,id){
   return true
 }
 function finish(s,w,key,p){
-  const plan=s.life.plan,active=plan[key],inside=key==='indoor'
+  const plan=s.life.plan,active=plan[key],inside=key!=='using'
   plan[key]=null
   p.private=false
   p.dailyLabel=''
   if(p.absent)return
   if(!plan.washed.includes(p.id))plan.washed.push(p.id)
-  const place=inside?'卫生间':'外厕'
+  const place=key==='primary'?'主卫':inside?'卫生间':'外厕'
   const site=inside?sites.indoor:sites.shed
   const toilet=active.mode==='toilet'||!active.mode
   if(toilet){
-    const [x,y]=inside?bathroomEntry.toilet:site.at
+    const [x,y]=inside?washStation('toilet',key):site.at
     sound(s,w,'flush',{x,y,zone:inside?'hall':'yard'},place+'传来冲水声',p.id)
     if(!inside&&active.long)plan.airUntil=s.minute+duration(s,9)
   }
   const record=(plan.hygiene??={})[p.id]??={}
   const stats=s.people[p.id]
-  const bath=finishBath(s.life,stats,record,active.mode,s.minute)
+  const bath=finishBath(s.life,stats,record,active.mode,s.minute,key)
+  record.facility=key
   if(!bath)stats.cleanliness=Math.min(100,stats.cleanliness+68)
   record.wash=s.minute
   if(toilet){
@@ -91,7 +101,8 @@ function finish(s,w,key,p){
   sceneFact(s,w,p,bath?bathMode(active.mode).result:'洗过手，从'+place+'出来了。')
   if(p===w.player.person){
     p.task='idle'
-    if(inside&&plan.indoorQueue?.length)w.player.go(bathroomEntry.at)
+    if(key==='primary'&&plan.primaryQueue?.length)w.player.go(primaryExit)
+    if(key==='indoor'&&plan.indoorQueue?.length)w.player.go(bathroomEntry.at)
     if(!inside&&plan.queue.length)w.player.go(privyExit)
   }else if(s.day===1&&inside){
     p.daily=false
@@ -102,14 +113,14 @@ function finish(s,w,key,p){
 export function washroom(s,w,team,go,dt){
   const plan=s.life.plan,now=s.minute
   for(const key of facilities){
-    const inside=key==='indoor'
+    const inside=key!=='using',primary=key==='primary'
     const active=plan[key]
     if(active){
       const p=w.people[active.id].person
       if(now>=1439)active.until-=dt*(s.day===1?1/18:1.5)
       if(now>=active.until||p.absent)finish(s,w,key,p)
     }
-    const line=inside?plan.indoorQueue:plan.queue
+    const line=primary?plan.primaryQueue:inside?plan.indoorQueue:plan.queue
     if(!line?.length)continue
     const zone=inside?'hall':'yard'
     const at=inside?sites.indoor.at:sites.shed.at
@@ -124,10 +135,13 @@ export function washroom(s,w,team,go,dt){
         sound(s,w,'call',p,text,id)
         if(spray)deodorize(s,id)
       }
-      const wait=!!plan[key]||index>0||!inside&&plan.airUntil>now
+      // Let the previous user walk out before sending anyone else down
+      // the single doorway, even after their private action has ended.
+      const clearing=primary&&team.some(q=>q!==p&&q.zone==='hall'&&inPrimaryBath(q.x,feet(q),61))
+      const wait=!!plan[key]||index>0||clearing||!inside&&plan.airUntil>now
       const mode=plan.purpose?.[id]||'toilet'
-      const destination=inside?washStation(mode):at
-      const positions=inside?insideLine:privyLine
+      const destination=inside?washStation(mode,key):at
+      const positions=primary?primaryLine:inside?insideLine:privyLine
       const point=wait?positions[Math.min(index,positions.length-1)]:destination
       if(player){
         if(p.zone!==zone){leaveQueue(plan,id);break}
@@ -140,7 +154,7 @@ export function washroom(s,w,team,go,dt){
         if(!close(p,point)){p.dailyTarget=null;continue}
       }
       leaveQueue(plan,id)
-      if(bathing(mode)&&(!inside||missingDose(s.life,mode)||p.cupId||p.holding||p.serving))break
+      if(bathing(mode)&&(!inside||missingDose(s.life,mode,key)||p.cupId||p.holding||p.serving))break
       const stats=s.people[id]
       const long=mode==='toilet'&&stats.bowel>=toiletThreshold(stats)*.62
       const span=duration(s,bathMode(mode)?.minutes??(mode==='wash'?4:long?14:8))

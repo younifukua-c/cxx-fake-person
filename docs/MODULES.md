@@ -123,3 +123,8 @@
 | [多语言与交付检查](多语言.md) | `src/stories/locales.json` 登记主包与分包，`src/languages.js` 负责加载与回退，`src/ui/localized-view.js` 刷新常驻界面，`tools/check-locales.mjs` 负责发行校验。 |
 | 日常问答与来电翻译 | `src/ui/spoken.js` 显示交谈和回忆，`src/ui/contact-words.js` 将通讯录、来电、包裹和回信与 `village` 语言分包对应。换语言保留原来的名字、请求和剧情。 |
 | 加载与环境音效 | `src/ui/loading-scene.js` 依据加载阶段切换提示与背景，`src/ui/threshold.js` 控制首帧交接，`src/ambience.js` 管环境声。用 `node tests/loading-motion.mjs` 模拟慢加载，验证扫光进度边界、切景与减少动效。实机进场另用 `node tests/manor-opening.mjs`。 |
+
+### 主卫、储藏和门廊
+- `src/core/primary-bath.js` 定义主卫边界和门洞。`wash-layout.js` 定义洁具和通道。`src/render/primary-suite.js` 组装主卫。`src/core/room-sight.js` 给日常人物、观察与门扇提供共用的视线和通行判断。
+- `src/core/house-stations.js` 统一工具挂钩、站位和朝向。`src/render/entry-bay.js` 将门槛投影到外墙、屋顶和门廊。`estate-grade.js` 给人物、鞋底与地面物件取得同一阶高。
+- 无头视频和四张原生静帧用 `node tests/farmstead.mjs entry03 --house-replay --east` 录制。标签需未使用，产物在 E 盘。用 `node tests/house-film.mjs entry03` 检查每个视频帧及渲染坐标，并人工看大幅变化处。

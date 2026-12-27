@@ -1,6 +1,7 @@
 import {Matrix4} from '/three/three.module.js'
 import {mainPassage,sparePassage} from '../core/bedroom-passages.js'
 import {feet} from '../core/walk-plane.js'
+import {passageStatus} from '../core/room-sight.js'
 import {centimeters,wallHeight as crown} from '../core/home-scale.js'
 import {ground,group} from './estate-craft.js'
 
@@ -35,7 +36,7 @@ export function pocketPanel(a,parent,side,width){
   return p
 }
 
-function partition(a,passage){
+export function partition(a,passage){
   const {beam}=a,{length,width,center}=passage
   const base=ground(a.scene,...passage.point())
   base.name=passage.name
@@ -70,20 +71,20 @@ function partition(a,passage){
   beam(base,'wood',oak,0,.4,0,width,1,24)
   const leaves=sides.map(s=>pocketPanel(a,upper,s,half))
   let last,hold=0,open=0
-  return (t,people)=>{
+  return (t,people,occupied=false)=>{
     let nearby=false,crossing=false,behind=false
     for(const p of people){
       if(p.absent||p.private||p.zone&&p.zone!=='hall')continue
       const y=feet(p)
       const [along,out]=passage.local(p.x,y)
-      const near=Math.abs(along)<half+21
-      if(near&&Math.abs(out)<142)nearby=true
-      if(near&&Math.abs(out)<48)crossing=true
+      const status=passageStatus(passage,p,occupied)
+      if(status)nearby=true
+      if(status===2)crossing=true
       // Section this wall alone when it would obscure the bed-side aisle.
       if(passage===mainPassage){
-        if(p.id==='zhou'&&out>12&&p.x<540&&y<530)behind=true
-      }else if(out<0&&along>-center&&along<length-center){
-        if(p.x>=passage.x-19&&p.x<=right+19&&y<front-6)behind=true
+        if(out>12&&p.x<540&&y<530&&(p.id==='zhou'||p.visibility>=.42))behind=true
+      }else if(passage===sparePassage&&out<0&&along>-center&&along<length-center){
+        if(p.x>=passage.x-19&&p.x<=right+19&&y<front-6&&p.visibility!==0)behind=true
       }
     }
     const dt=last==null||t<last?1:Math.min(.2,t-last)

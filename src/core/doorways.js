@@ -1,4 +1,5 @@
 import {door} from './property-space.js'
+import {inPrimaryBath,primaryPassage} from './primary-bath.js'
 import {hayBarn} from './estate-layout.js'
 import {ironEntry} from './property-line.js'
 import {rainfallAt} from './rain-cycle.js'
@@ -200,6 +201,14 @@ function pass(room,p,route){
 export function doorTravel(p,route,dt){
   const room=occupants.get(p)
   if(!room)return Infinity
+  // A floor click or held movement key must respect the same occupied
+  // bathroom as the action menu. Keep the route and let residents leave.
+  const occupied=room.life.plan?.primary
+  if(occupied&&occupied.id!==p.id&&p.zone==='hall'&&route.length&&
+    inPrimaryBath(...route[0])&&!inPrimaryBath(p.x,p.y)){
+    const [along,out]=primaryPassage.local(p.x,p.y)
+    if(Math.abs(along)<primaryPassage.width/2&&out>=-62){p.speed=0;return 0}
+  }
   if(p.doorAction&&turn(room,p,dt,route))return 0
   const limit=pass(room,p,route)
   if(!limit)p.speed=0

@@ -1,5 +1,6 @@
 import {dawn,depart,advance,discover,record,decision} from '../core/estate.js'
-import {onEstate} from '../core/property-space.js'
+import {seeHousehold} from '../core/room-sight.js'
+import {queued} from '../core/washroom.js'
 import {build,feed,assign,members,transact,price,pursuits,places,plots,jobs,lossEnding} from '../core/provisions.js'
 import {prepare,hazards} from '../core/weather.js'
 import {practice} from '../core/fieldwork.js'
@@ -7,10 +8,10 @@ import {workPage,cursorPosition} from './fieldwork.js'
 import {travel,tripIssue} from '../core/expeditions.js'
 import {question,inspectSite,compareBoots} from '../core/inquiry.js'
 import {syncPeople} from '../core/checkpoint.js'
-import {perception} from '../core/senses.js'
+
 import {advanceLife,newMorning,catchUpLife} from '../core/daily-life.js'
 import {sleepClock,sleepToNight} from '../core/bedtime-skip.js'
-import {samePlace} from '../core/grounds.js'
+
 import {lightLevel} from '../render/sight.js'
 import {fx,nightSound,setAmbience} from '../ambience.js'
 import {isSetting,changeSetting} from './display-settings.js'
@@ -94,18 +95,7 @@ export function campaign(s,world,saveData,hooks,muted){
       if(cue.type==='flush'&&cue.source===hero.id)save()
     }
     if(reply){toast(reply);save()}
-    const dark=lightLevel(s)
-    const observer=world.player.person
-    for(const p of world.all){
-      if(p.private&&!p.bed||p.absent){p.visibility=0;continue}
-      const [x,y]=onEstate(p.zone,p.x,p.y),[u,v]=onEstate(observer.zone,observer.x,observer.y)
-      const d=Math.hypot(x-u,y-v)
-      const open=samePlace(observer,p)||p.zone==='outside'&&observer.zone==='yard'
-      const light=perception(observer,{x:observer.x+x-u,y:observer.y+y-v},true)
-      // Distant silhouettes do not unlock facts, conversation or names.
-      p.visibility=open?Math.max(light,(1-dark)*.42,d<430?.46:0):
-        p.zone==='outside'&&s.life.gate ? .4 : Math.max(.19,Math.min(.40,light))
-    }
+    seeHousehold(world.player.person,world.all,s.life,lightLevel(s))
     if(!s.people.zhou.alive){s.ending=lossEnding(s.people.zhou);finish();return}
     refresh-=dt;saving-=dt
     if(refresh<=0)sync()
@@ -178,7 +168,7 @@ export function campaign(s,world,saveData,hooks,muted){
     if(!command||busy||reading())return
     const [key,k]=command.split(' ')
     if(world.player.person.bed&&key==='page'&&k!=='pause'&&k!=='settings')return
-    if(!ui.page&&key==='page'&&(world.player.person.private||world.player.person.serving||s.life.plan.queue.includes(world.player.person.id)||s.life.plan.indoorQueue?.includes(world.player.person.id))){
+    if(!ui.page&&key==='page'&&(world.player.person.private||world.player.person.serving||queued(s.life.plan,world.player.person.id))){
       toast(msg('yard.finishFirst'))
       return
     }

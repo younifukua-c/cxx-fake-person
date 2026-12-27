@@ -3,6 +3,8 @@ import {atBarn,farmTrees} from './estate-layout.js'
 import {groundRise} from './terrain.js'
 import {trailHeight,riverX} from './valley-space.js'
 import {fruitTrees} from './orchard.js'
+import {yardOrigin} from './property-space.js'
+import {inPrimaryBath} from './primary-bath.js'
 
 import {barnStops} from './barn-space.js'
 export const axeRack=atBarn(292,-354)
@@ -65,3 +67,22 @@ stand(2050,765,5030,1710,83,hardwood,275,553,(x,y,h)=>y<trailHeight(x)-127||y>tr
 stand(5180,118,10920,1890,530,ridge,248,647,(x,y,h)=>y<trailHeight(x)-134||y>trailHeight(x)+h*.82+112)
 stand(riverX(1902),-630,riverX(4790),575,174,ridge,285,621,(x,y)=>Math.abs(x-riverX(3370))>140||y<50)
 stand(riverX(1920),1502,riverX(4488),2055,69,hardwood,219,432,(x,y,h)=>y-h*.84>1300)
+
+// Survey after generation so the original spacing tests, IDs and harvest
+// history of the surrounding grove are unchanged by the west foundation.
+for(const tree of estateTrees){
+  const {x,y,clearance}=tree
+  if(!inPrimaryBath(x+yardOrigin[0],y+yardOrigin[1],clearance+14))continue
+  for(let west=x-360;west> -2000;west-=20){
+    const neighbors=nearby(west-240,y-120,west+240,y+120)
+    if(neighbors.some(t=>Math.hypot(t.x-west,(t.y-y)/depth)<2*(clearance+t.clearance)))continue
+    const row=Math.floor(y/300),old=trunks.get(cell(Math.floor(x/500),row))
+    old.splice(old.indexOf(tree),1)
+    tree.x=west
+    tree.altitude=groundRise(west,y)
+    const key=cell(Math.floor(west/500),row)
+    if(!trunks.has(key))trunks.set(key,[])
+    trunks.get(key).push(tree)
+    break
+  }
+}

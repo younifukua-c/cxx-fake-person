@@ -1,7 +1,7 @@
 import * as T from '/three/three.module.js'
 import {depth} from '../core/gait.js'
 import {feet} from '../core/walk-plane.js'
-import {cleaningRack,rackCenter} from '../core/house-stations.js'
+import {cleaningRack,rackCenter,rackYaw} from '../core/house-stations.js'
 
 const v=(...xyz)=>new T.Vector3(...xyz)
 const up=v(0,1,0),wood=0x99613a,brass=0xac783e,iron=0x393633
@@ -66,7 +66,7 @@ export function cleaningTools(scene){
   const frame=new T.Group()
   frame.name='Cleaning stand'
   frame.position.set(rackCenter[0],0,rackCenter[1]/depth)
-  frame.rotation.y=.133
+  frame.rotation.y=rackYaw
   scene.add(frame)
   rods(frame,bar=>{
     for(const z of [-39,39]){
@@ -85,7 +85,7 @@ export function cleaningTools(scene){
       if(!group.visible)continue
       const [x,y]=state?.at??cleaningRack[id].at
       group.position.set(x,0,feet({x,y,zone:'hall'})/depth)
-      group.rotation.set(0,-1.44,0)
+      group.rotation.set(0,rackYaw-Math.PI/2,0)
       if(state?.at){
         group.position.y=6
         group.rotation.set(Math.PI*.5,state.yaw??0,0,'YXZ')

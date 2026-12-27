@@ -3,7 +3,7 @@ import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
 import {countryView} from './estate-country.js'
 import {estateWoods} from './estate-woods.js'
 import {estateDetail,focusShadows} from './estate-detail.js'
-import {walkingHeight} from '../core/terrain.js'
+import {grade,yardLevel} from './estate-grade.js'
 import {harvestLift} from './harvest-motion.js'
 import * as T from '/three/three.module.js'
 import {W,H} from './lens.js'
@@ -13,7 +13,7 @@ import {moveSun,refreshShadow} from './room-daylight.js'
 import {wearRain} from './wet-clothing.js'
 import {estateGear} from './estate-gear.js'
 import {cleaningTools} from './housekeeping-tools.js'
-import {door,onEstate,yardOrigin} from '../core/property-space.js'
+import {onEstate,yardOrigin} from '../core/property-space.js'
 import {feet} from '../core/room.js'
 import {furniture} from '../core/furniture.js'
 import {buildInterior} from './interior-models.js'
@@ -38,16 +38,7 @@ import {bankAngle} from './river-camera.js'
 import {batchFurniture,batchFittings} from './estate-batches.js'
 import {primeEstate,prepareGrounds} from './estate-warmup.js'
 
-const yardLevel=-21
-function grade(x,y,zone){
-  if(zone==='yard'){
-    const u=x-yardOrigin[0],v=y-yardOrigin[1]
-    const rise=walkingHeight(u,v)
-    if(rise)return yardLevel+rise
-  }
-  if(x<1335||x>1630||y<740||y>920)return zone==='hall'?0:yardLevel
-  return yardLevel*T.MathUtils.smoothstep(y+.21*(x-1470),828,875)
-}
+
 
 // Measure each assembly in its own axes before batching the wooden parts.
 // The open space under a tabletop admits more sky than a solid cupboard.
@@ -282,11 +273,10 @@ export function createEstate(interactive=false){
     if(!interactive)reflect()
     // The contact pass still follows each sole between shadow updates.
     shadowInterval=scale>1.1&&hero?.walking&&hero.speed>140?1/20:.1
-    // Restore the exterior when looking beyond the house from an indoor
-    // position. Leave a margin for the door crossing and its foot contacts.
-    const yardView=cy-yardOrigin[1]>door.yard[1]+60||cx-yardOrigin[0]>684||cx-yardOrigin[0]<-1180
-    const exterior=!hero||hero.zone==='yard'&&(hero.y>485||hero.x>643)||yardView
-    if(section?.(hero)||front.visible!==exterior)shadowTime=-Infinity
+    // Only crossing the threshold can change the cut. Panning and
+    // zooming never restore a section over an indoor walker.
+    const exterior=!hero||hero.zone!=='hall'
+    if(section?.(hero,people)||front.visible!==exterior)shadowTime=-Infinity
     front.visible=exterior
     hearth(t,!!props.heat?.cooking,exterior,props.life?.devices?.tv!=null,darkness,people,props.life)
     gear?.(props.life,hero,t)
@@ -308,7 +298,7 @@ export function createEstate(interactive=false){
       const p=people[i]
       const [x,y]=onEstate(p.zone,p.x,feet(p))
       const altitude=grade(x,y,p.zone)
-      o.visible=!p.absent&&(!!p.bed||!p.private&&(p.visibility!==0||!!p.arriving))
+      o.visible=!p.absent&&p.visibility!==0&&(!!p.bed||!p.private)
       if(!o.visible)return
       if(p.id==='zhou'&&!p.bed){
         halo.visible=true
@@ -383,7 +373,7 @@ export function estateView(main,actors){
   const pivot=v()
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),body=new T.Sphere(v(),232)
   function visible(p){
-    if(p.absent||!p.bed&&(p.private||p.visibility===0&&!p.arriving))return false
+    if(p.absent||p.visibility===0||!p.bed&&p.private)return false
     if(p.onLoft||p.active?.ladder)return true
     const [x,y]=onEstate(p.zone,p.x,feet(p))
     const level=grade(x,y,p.zone)

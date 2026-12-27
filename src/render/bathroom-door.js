@@ -1,5 +1,5 @@
 import {bathroomPassage} from '../core/wash-layout.js'
-import {feet} from '../core/walk-plane.js'
+import {passageStatus} from '../core/room-sight.js'
 import {group} from './estate-craft.js'
 import {pocketPanel} from './estate-bedroom-doors.js'
 
@@ -38,16 +38,9 @@ export function bathroomDoor(a,outer){
   return (time,people)=>{
     let near=false,crossing=false
     for(const person of people){
-      if(person.absent||person.private||person.zone!=='hall')continue
-      const [u,v]=bathroomPassage.local(person.x,feet(person))
-      if(Math.abs(u)>half+22)continue
-      const distance=Math.abs(v-(frontTrack+rearTrack)/2)
-      if(distance<61)crossing=true
-      if(distance>=144||!person.walking)continue
-      if(!person.goal){near=true;continue}
-      const [x,y]=person.goal
-      const [,target]=bathroomPassage.local(x,feet({x,y,zone:person.zone}))
-      if(v*target<=0)near=true
+      const status=passageStatus(bathroomPassage,person)
+      if(status)near=true
+      if(status===2)crossing=true
     }
     const dt=previous==null||time<previous?1:Math.min(.2,time-previous)
     previous=time

@@ -4,7 +4,9 @@ import {withCountry} from './country-path.js'
 import {withTrunks} from './woodland-path.js'
 import {atPen,siloBase,granary,insideBarnFace,insidePen,farmService,bathroomEntry} from './estate-layout.js'
 import {barnFootprint as barn} from './barn-space.js'
-import {door} from './property-space.js'
+import {door,yardOrigin} from './property-space.js'
+import {primaryYardBoundary} from './primary-bath.js'
+import {porchPoint} from './door-space.js'
 export {door,yardOrigin,onEstate} from './property-space.js'
 import {level} from './room.js'
 import {walkY} from './walk-plane.js'
@@ -32,7 +34,12 @@ const leftPass=[gatePass(-62,0),gatePass(-62,-190)]
 // Leave the chopping stance clear on the west and follow the offset stack
 // on the north so a person can reach the block without crossing the firewood.
 const woodlotBase=[[2118,1220],[2210,1220],[2210,1189],[2378,1189],[2378,1303],[2118,1303]].map(atRiver)
-const porchEdge=[[246,454],[342,485],[397,438],[406,381],[486,374],[538,414],[604,366],[650,244],[726,246],[785,297]]
+// Keep shoulders clear of both posts until the walker has descended the
+// stairs. Leaving sideways used to send the left boot through a column.
+const porchEdge=[[246,454],porchPoint(-182,265),porchPoint(-78,265),porchPoint(-78,188),
+  porchPoint(-108,145),porchPoint(-108,70),[406,381],[486,374],
+  porchPoint(95,70),porchPoint(95,158),porchPoint(80,186),porchPoint(80,265),porchPoint(182,265),
+  porchPoint(182,34),[650,244],[726,246],[785,297]]
 const gateEast=[[1321,459],[1292,484],...rightPass,[1427,648],[1650,763]]
 const gateWest=[[1590,1065],[1416,879],...leftPass,[1199,531],[1168,531],[1137,565],[1089,578]]
 const garden=[[564,827],[492,777],[481,701],[260,631],[188,596],[69,603],[-52,707],[-28,861],[130,886],[358,928]]
@@ -53,7 +60,7 @@ export function farmGrounds(apron){
 // A walker may now circle the house, silo and working buildings. Follow
 // the front steps but keep the former shed spur open for through traffic.
 const house=[...porchEdge,[805,95],[605,94],[595,-75],[170,-308],
-  [-1066,-185],[-1060,295],[-869,530],...shedEdge.slice(0,3),[233,542]]
+  [-1066,-185],...primaryYardBoundary(yardOrigin),[-1060,295],[-869,530],...shedEdge.slice(0,3),[233,542]]
 const silo=Array.from({length:12},(_,i)=>[siloBase[0]+(granary.r+50)*Math.cos(i*Math.PI/6),
   siloBase[1]+depth*(granary.r+50)*Math.sin(i*Math.PI/6)])
 const pen=[atPen(-306,190),atPen(306,190),atPen(306,-307),atPen(-306,-307)]

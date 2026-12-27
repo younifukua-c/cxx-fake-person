@@ -145,20 +145,20 @@ export function lifeUI(s,w,hooks){
       }))
       return
     }
-    if(key==='shed'||key==='indoor'){
-      if((key==='indoor')!==(hero.zone==='hall'))return
+    if(key==='shed'||key==='indoor'||key==='primary'){
+      if((key!=='shed')!==(hero.zone==='hall'))return
       hooks.clear();endTalk(w,hero)
       player.stop()
-      if(requestWash(s,hero.id,key==='indoor',mode))hooks.save()
+      if(requestWash(s,hero.id,key==='primary'?key:key==='indoor',mode))hooks.save()
       return
     }
     move(sites[key].at,()=>menu.open(key))
   }
   function reach(id,done){
     const align=['river','fishing','woodlot','fridge'].includes(id)
-    const [x,y]=placePoint(id)
+    const [x,y]=placePoint(id,hero)
     if(inReach(hero,id)&&(!align||Math.hypot(x-hero.x,y-hero.y)<1)){done();return}
-    cross(placeZone(id),()=>move(placePoint(id),()=>{
+    cross(placeZone(id),()=>move(placePoint(id,hero),()=>{
       if(inReach(hero,id)&&(!align||Math.hypot(x-hero.x,y-hero.y)<1))done()
       else toast(msg('yard.away'))
     }))
@@ -191,7 +191,7 @@ export function lifeUI(s,w,hooks){
       if(hero.walking){
         hooks.clear()
         player.stop()
-        const [x,y]=placePoint(id)
+        const [x,y]=placePoint(id,hero)
         if(Math.hypot(x-hero.x,y-hero.y)>1)player.face({x,y})
       }
       menu.open(id)

@@ -1,7 +1,7 @@
 import * as T from '/three/three.module.js'
 import {ground,group} from './estate-craft.js'
 import {centimeters} from '../core/home-scale.js'
-import {bathroom,familyBasin,vanityRim,bathCaddy,dispensers} from '../core/wash-layout.js'
+import {bathroom,primaryBathroom,vanityRim,bathCaddy,dispensers} from '../core/wash-layout.js'
 import {bathMode,doses} from '../core/bath-care.js'
 import {bathTowels} from './bath-linen.js'
 import {cutSlab,drain,mixer,runningWater,vessel,waterSurface} from './plumbing.js'
@@ -92,8 +92,8 @@ function vanity(a,unit,master=false){
   return {p,water}
 }
 
-function closet(a){
-  const p=fixture(a,bathroom.wc,'Water closet')
+function closet(a,unit,name){
+  const p=fixture(a,unit,name)
   const seat=centimeters(43),tank=centimeters(80)
   const {rounded,turn,rod,oval}=a
   a.shade(p,0,40,76,94,1)
@@ -117,9 +117,9 @@ function closet(a){
   rounded(p,'matte',0xefe2c9,-43,63,18.4,14,11,.43,.16)
 }
 
-function bath(a){
-  const p=fixture(a,bathroom.tub,'Bathtub')
-  const {width:w,length:d}=bathroom.tub,h=bathCaddy.height
+function bath(a,unit,name){
+  const p=fixture(a,unit,name)
+  const {width:w,length:d}=unit,h=bathCaddy.height
   a.shade(p,0,0,w*1.65,d*1.45,1)
   a.rounded(p,'wood',walnut,0,5,0,w-15,10,d-21,4)
   vessel(a,p,'enamel',china,[
@@ -150,25 +150,34 @@ function bath(a){
   return {water,stream,pumps}
 }
 
-export function washroomFittings(a){
-  const indoor=vanity(a,bathroom.basin),family=vanity(a,familyBasin,true)
-  closet(a)
-  const tub=bath(a)
+function fittings(a,layout,key){
+  const master=key==='primary'
+  const sink=vanity(a,layout.basin,master)
+  closet(a,layout.wc,master?'En suite toilet':'Water closet')
+  const tub=bath(a,layout.tub,master?'En suite bathtub':'Bathtub')
   function update(people,life){
-    const use=life?.plan?.indoor,ritual=bathMode(use?.mode)
+    const use=life?.plan?.[key],ritual=bathMode(use?.mode)
     const progress=use?T.MathUtils.clamp(((life.bodyMinute??use.started)-use.started)/(use.until-use.started||1),0,1):0
-    indoor.water.visible=!!use&&!ritual&&(use.mode==='wash'||progress>.76)
-    family.water.visible=people.some(p=>p.active?.washing==='familyBasin'&&p.active.started)
+    sink.water.visible=!!use&&!ritual&&(use.mode==='wash'||progress>.76)||
+      master&&people.some(p=>p.active?.washing==='familyBasin'&&p.active.started)
     tub.stream.visible=!!ritual&&(progress<.26||progress>.76&&progress<.9)
     tub.water.visible=!!ritual&&progress>0
     const full=ritual?.uses.includes('gel')
     const fill=Math.min(1,progress/.25,(1-progress)/.16)*(full?1:.16)
     tub.water.position.y=16+fill*38
     tub.water.scale.set(.74+fill*.26,1,.78+fill*.22)
-    for(const [i,key] of ['shampoo','gel'].entries()){
-      const push=ritual?.uses.includes(key)&&Math.abs(progress-(.32+i*.14))<.036
-      tub.pumps[i].position.y=life&&(!doses(life,key)||push)?18.7:20.8
+    for(const [i,item] of ['shampoo','gel'].entries()){
+      const push=ritual?.uses.includes(item)&&Math.abs(progress-(.32+i*.14))<.036
+      tub.pumps[i].position.y=life&&(!doses(life,item,key)||push)?18.7:20.8
     }
   }
-  return {vanity:indoor.p,update}
+  return {vanity:sink.p,update}
+}
+
+export function washroomFittings(a){
+  const shared=fittings(a,bathroom,'indoor'),family=fittings(a,primaryBathroom,'primary')
+  return {vanity:shared.vanity,update(people,life){
+    shared.update(people,life)
+    family.update(people,life)
+  }}
 }

@@ -1,18 +1,21 @@
 import {bathMode,doses,missingDose,washAtBasin} from '../core/bath-care.js'
 import {handsBusy} from '../core/drinking.js'
 import {placePoint} from '../core/interaction-range.js'
-import {bathFixtures,familyBasin} from '../core/wash-layout.js'
+import {bathFixtures,familyBasin,primaryFixtures,primaryLanding} from '../core/wash-layout.js'
+import {inPrimaryBath} from '../core/primary-bath.js'
+import {feet} from '../core/walk-plane.js'
 import {msg} from '../languages.js'
 import {toast} from './paper.js'
 
 const t=key=>msg('bath.'+key)
 const row=(id,shape='soap')=>({id:'care-'+id,shape,label:t(id)})
 export function bathOptions(life,fixture){
-  const selected=bathFixtures[fixture]?.mode
+  const room=primaryFixtures[fixture]?'primary':'indoor'
+  const selected=(primaryFixtures[fixture]??bathFixtures[fixture])?.mode
   const choices=(selected?[selected,'full']:['rinse','hair','bathe','full']).map(mode=>{
     const {uses}=bathMode(mode)
-    const hint=uses.map(key=>t(key)+' × '+doses(life,key))
-    return {...row(mode,uses.length?'soap':'drop'),blocked:!!missingDose(life,mode),
+    const hint=uses.map(key=>t(key)+' × '+doses(life,key,room))
+    return {...row(mode,uses.length?'soap':'drop'),blocked:!!missingDose(life,mode,room),
       hint:hint.join(' · ')||t('fresh')}
   })
   return {id:'bathing',shape:'drop',label:t('tub'),children:choices}
@@ -21,17 +24,25 @@ export const basinOptions=()=>[row('hands'),row('face','drop')]
 
 // Approaching a menu must not let a player bypass the privacy queue.
 export function browsingPoint(id,plan){
+  if(Object.hasOwn(primaryFixtures,id)&&(plan.primary||plan.primaryQueue?.length))return 'primaryDoor'
   if(Object.hasOwn(bathFixtures,id)&&(plan.indoor||plan.indoorQueue?.length))return 'indoor'
   return id
 }
 
 export function useCare(s,w,id,key,hooks,move,interact){
   const p=w.player.person,mode=key.slice(5)
+  const primary=primaryFixtures[id]
+  if(id==='primaryDoor'){
+    const inside=inPrimaryBath(p.x,feet(p))
+    if(!inside&&(s.life.plan.primary||s.life.plan.primaryQueue?.length))return toast(msg('yard.busy'))
+    return move(primaryLanding(!inside))
+  }
   if(handsBusy(p)||p.active)return toast(msg('cup.hands'))
   if(!hooks.stowCamera())return toast(msg('cup.recording'))
-  const selected=bathFixtures[id]?.mode
-  if((id==='indoor'||id==='bathTub'||selected&&(selected===mode||mode==='full'))&&bathMode(mode))
-    return interact('indoor',mode)
+  if(id==='primaryWC'&&mode==='toilet')return interact('primary',mode)
+  const selected=(primary??bathFixtures[id])?.mode
+  if((id==='indoor'||id==='bathTub'||id==='primaryTub'||selected&&(selected===mode||mode==='full'))&&bathMode(mode))
+    return interact(primary?'primary':'indoor',mode)
   if(!['basin','familyBasin'].includes(id))return
   const at=placePoint(id)
   move(at,()=>{

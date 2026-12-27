@@ -36,6 +36,7 @@ export function doorSide(p,id){
   if(id==='front')return p.zone==='hall'?-1:1
   return p.zone==='yard'&&doorLocal(p.zone,id,p.x,p.y)[1]>0?1:-1
 }
+export const porchPoint=(along,out)=>place('yard','front',along,out)
 
 // The inner gate leaves need room to swing back into the driveway.
 export const doorStop=(id,side)=>entries[id][side<0?'inside':'outside']

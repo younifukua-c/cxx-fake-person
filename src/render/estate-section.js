@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {depth,vertical,group} from './estate-craft.js'
 import {perception} from '../core/senses.js'
+import {feet} from '../core/walk-plane.js'
 import {hearth} from '../core/hearth.js'
 import {entrySpan} from '../core/bedroom-passages.js'
 import {bathroomPassage} from '../core/wash-layout.js'
@@ -21,7 +22,7 @@ export function intersectsView(observer,span,alreadyCut=false){
   const u=T.MathUtils.clamp(observer.x-x,0,width)
   const edge=y+dy*u/width
   const margin=alreadyCut?28:0
-  const front=edge-observer.y
+  const front=edge-feet(observer)
   if(front<8-margin*.5||front>top+margin)return false
   const d=Math.abs(observer.x-x-u)
   if(d<66+margin)return true
@@ -74,11 +75,13 @@ export function roomSections(a){
   }
   a.flush()
   const intersects=(observer,{span,base})=>observer?.zone==='hall'&&intersectsView(observer,span,base.visible)
-  function clip(observer){
+  let residents=[]
+  function clip(observer,people=[]){
+    residents=people
     let changed=false
     for(const part of panels){
       const {panel,attachment,base}=part
-      const cut=intersects(observer,part)
+      const cut=blocked(observer,part)
       if(base.visible===cut)continue
       base.visible=cut
       panel.visible=!cut
@@ -87,6 +90,15 @@ export function roomSections(a){
     }
     return changed
   }
+  function blocked(observer,part){
+    if(observer?.zone!=='hall')return false
+    if(intersects(observer,part))return true
+    // A visible companion can be just inside an open doorway. Cut only
+    // the partitions that actually cover their silhouette.
+    const {x,width}=part.span
+    return residents.some(p=>p!==observer&&!p.absent&&!p.private&&p.visibility>=.42&&
+      p.x>=x-46&&p.x<=x+width+46&&intersects(p,part))
+  }
   // HUD layout precedes drawing. Predict from the same spans and hysteresis
   // without changing the wall state or consuming the shadow invalidation.
   const hidden=new Set()
@@ -94,7 +106,7 @@ export function roomSections(a){
     hidden.clear()
     for(const part of panels){
       const ids=attachedPlaces[part.panel.name]
-      if(ids&&intersects(observer,part))for(const id of ids)hidden.add(id)
+      if(ids&&blocked(observer,part))for(const id of ids)hidden.add(id)
     }
     return hidden
   }

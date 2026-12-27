@@ -383,8 +383,7 @@ export function catchUpLife(s,w,start,trip){
     endTalk(w,p)
     if(p.focus)w.people[p.id].resume()
     p.absent=true
-    if(plan.using?.id===p.id)plan.using=null
-    if(plan.indoor?.id===p.id)plan.indoor=null
+    for(const room of ['using','indoor','primary'])if(plan[room]?.id===p.id)plan[room]=null
   }
   s.stock.food-=food
   try{

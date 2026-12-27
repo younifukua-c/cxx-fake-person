@@ -13,14 +13,15 @@ const care={
 }
 export const bathing=mode=>Object.hasOwn(care,mode)
 export const bathMode=mode=>bathing(mode)?care[mode]:null
-export const doses=(life,key)=>life.toiletries?.[key]??supply[key]
-export const missingDose=(life,mode)=>bathMode(mode)?.uses.find(key=>doses(life,key)<1)
-export function finishBath(life,stats,record,mode,minute){
+const bottles=room=>room==='primary'?'primaryToiletries':'toiletries'
+export const doses=(life,key,room)=>life[bottles(room)]?.[key]??supply[key]
+export const missingDose=(life,mode,room)=>bathMode(mode)?.uses.find(key=>doses(life,key,room)<1)
+export function finishBath(life,stats,record,mode,minute,room){
   const ritual=bathMode(mode)
-  if(!ritual||missingDose(life,mode))return false
+  if(!ritual||missingDose(life,mode,room))return false
   for(const key of ritual.uses){
-    const count=doses(life,key)
-    ;(life.toiletries??={})[key]=count-1
+    const count=doses(life,key,room)
+    ;(life[bottles(room)]??={})[key]=count-1
   }
   stats.cleanliness=Math.min(100,stats.cleanliness+ritual.clean)
   record.bath=minute
@@ -31,6 +32,7 @@ export function finishBath(life,stats,record,mode,minute){
 export function washAtBasin(s,p,place,mode){
   const at=place==='familyBasin'?familyBasin.at:place==='basin'?kitchenLayout.sink:null
   const stats=s.people[p.id],plan=s.life.plan
+  if(place==='familyBasin'&&(plan.primary||plan.primaryQueue?.length))return false
   if(!at||!stats?.alive||!stats.home||p.zone!=='hall'||p.absent||p.private||p.walking||
     p.recovery||handsBusy(p)||mode!=='hands'&&!(place==='familyBasin'&&mode==='face')||
     Math.hypot(p.x-at[0],p.y-at[1])>6)return false

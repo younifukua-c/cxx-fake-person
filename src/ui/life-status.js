@@ -7,7 +7,7 @@ import {atGate,sites} from '../core/grounds.js'
 import {recoverAt} from '../core/exertion.js'
 import {washing} from '../core/washroom.js'
 import {bathing} from '../core/bath-care.js'
-import {bathFixtures} from '../core/wash-layout.js'
+import {bathFixtures,primaryFixtures} from '../core/wash-layout.js'
 
 export const positionLabel=(el,frame,x,y)=>{
   el.style.left=clamp(100*(x*frame.scale+frame.x)/W,9,91)+'%'
@@ -26,15 +26,17 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free,gatePending){
     const outside=hero.zone==='yard'
     document.body.dataset.zone=hero.zone
     const active=washing(l.plan,hero.id)
-    const queue=outside?l.plan.queue:l.plan.indoorQueue||[]
+    const primary=l.plan.primary?.id===hero.id||l.plan.primaryQueue?.includes(hero.id)
+    const queue=outside?l.plan.queue:primary?l.plan.primaryQueue||[]:l.plan.indoorQueue||[]
     const ahead=queue.indexOf(hero.id)
-    const occupied=outside?l.plan.using:l.plan.indoor
+    const occupied=outside?l.plan.using:primary?l.plan.primary:l.plan.indoor
     const air=outside&&ahead===0&&l.plan.airUntil>s.minute&&l.plan.smelled===l.plan.airUntil
     const purpose=l.plan.purpose?.[hero.id]
     const hands=purpose==='wash'
     const facility=outside?sites.shed:sites.indoor
     const mode=active?.mode??purpose
-    const fixture=bathing(mode)?bathFixtures.bathTub:mode==='wash'?bathFixtures.bathVanity:null
+    const fixture=primary?primaryFixtures[bathing(mode)?'primaryTub':mode==='wash'?'familyBasin':'primaryWC']:
+      bathing(mode)?bathFixtures.bathTub:mode==='wash'?bathFixtures.bathVanity:null
     const [dx,dy]=!outside&&fixture?fixture.icon.slice(2):facility.iconAt||facility.at
     const tx=dx*frame.scale+frame.x,ty=dy*frame.scale+frame.y
     status.hidden=!active||tx<0||tx>W||ty<0||ty>H
@@ -45,7 +47,7 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free,gatePending){
       hero.wind>.5&&hero.fatigue>.01?'pant':''
     const overnight=s.minute>=1200
     const key=[document.documentElement.lang,available,hero.zone,free(),tired,hero.bed?.id,overnight,hero.serving,
-      hero.private,air,purpose,ahead,l.plan.indoor?.id,l.plan.using?.id,atGate(hero),gatePending(),l.answered].join()
+      hero.private,air,purpose,ahead,primary,occupied?.id,atGate(hero),gatePending(),l.answered].join()
     const finished=!active&&tools.querySelector('.washProgress')
     if(finished){toast(msg(finished.dataset.bath?'bath.done':'yard.done'));save()}
     if(key!==previous){

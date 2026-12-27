@@ -5,6 +5,11 @@ import {depth,vertical,group} from './estate-craft.js'
 import {forestSpecimens} from './forest-specimens.js'
 import {woodlandGrass} from './estate-woodgrass.js'
 import {W,H} from './lens.js'
+import {primaryOutline} from '../core/primary-bath.js'
+import {yardOrigin} from '../core/property-space.js'
+
+const west=primaryOutline[0][0]-yardOrigin[0],north=primaryOutline[1][1]-yardOrigin[1]
+const east=primaryOutline[2][0]-yardOrigin[0],south=primaryOutline[3][1]-yardOrigin[1]
 
 // The surveyed grounds and the remote forest share shape/material buffers.
 // Camera batches contain live trees only. Rebuild on tile, growth or cut changes.
@@ -39,6 +44,7 @@ export function estateWoods(a,yard,interactive){
       // Section foreground crowns with the roof while viewing the hall.
       // Projection and clearance use different radii. No tree is cut in the save.
       if(indoors&&t.y>=498&&t.y-t.height<493&&t.x+t.height*.5> -1024&&t.x-t.height*.5<580)continue
+      if(indoors&&t.y>=north&&t.y-t.height<south&&t.x+t.height*.5>west&&t.x-t.height*.5<east)continue
       const f=treeGrowth(life,day,t)
       if(t.elm!=null){
         const elm=a.farmElms[t.elm]

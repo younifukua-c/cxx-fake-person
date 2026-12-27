@@ -2,7 +2,8 @@ import * as T from '/three/three.module.js'
 import {ground,depth,group} from './estate-craft.js'
 import {wallHeight,roofLift} from '../core/home-scale.js'
 import {timberForms,finishSurface} from './estate-surfaces.js'
-import {brickGable} from './estate-brickwork.js'
+import {chimney} from './estate-brickwork.js'
+import {entrance} from './entry-bay.js'
 import {slateRoof} from './estate-slate.js'
 import {wallIvy} from './estate-ivy.js'
 import {casement,dormer,ivory,green,sill,lintel} from './estate-casement.js'
@@ -14,7 +15,7 @@ const peak=551,half=177,rise=104
 const south=Object.values(homeWindows).filter(w=>w.facade)
 const windows=south.map(({x,width,count})=>[x,width,count])
 
-// Keep the brick gable, window recesses and both timber extensions on the
+// Keep the timber gable, window recesses and both side extensions on the
 // same local axes. Only the caller decides when to cut this wall away.
 export function facade(a){
   const root=ground(a.scene,150,938)
@@ -84,10 +85,8 @@ export function facade(a){
   // Leave openings all the way through the wall and its inside lining.
   const bays=[[0,peak-half,windows[0]],[peak-half,peak+half,windows[1]],[peak+half,length,windows[2]]]
   for(const [left,right,[cx,w]] of bays){
-    const masonry=cx===peak
     const span=(lo,hi,bottom,top)=>{
-      beam(root,'matte',masonry?0x594c3e:0x39271d,(lo+hi)/2,(bottom+top)/2,4,hi-lo,top-bottom,14)
-      if(masonry)return
+      beam(root,'matte',0x39271d,(lo+hi)/2,(bottom+top)/2,4,hi-lo,top-bottom,14)
       const rows=Math.round((top-bottom)/14),step=(top-bottom)/rows
       for(let i=0;i<rows;i++){
         const y=bottom+(i+.5)*step
@@ -102,14 +101,20 @@ export function facade(a){
         }
       }
     }
-    span(left,cx-w/2,32,wallHeight)
-    span(cx+w/2,right,32,wallHeight)
-    span(cx-w/2,cx+w/2,32,sill)
-    span(cx-w/2,cx+w/2,lintel,wallHeight)
+    span(left,right,32,sill)
+    span(left,cx-w/2,sill,lintel)
+    span(cx+w/2,right,sill,lintel)
+    span(left,right,lintel,wallHeight)
   }
   westReturn(a,root,painted,blocks)
   for(let row=0;row<3;row++)stone(0,length,row*18-13,18,row,25)
-  brickGable(a,root,peak,half,rise,windows[1][1],sill,lintel)
+  const step=rise/8
+  for(let i=0;i<8;i++){
+    const y=wallHeight+step*(i+.5),w=2*half*(1-i/8)
+    board(i%3?0x879696:0x8b9999,peak,y,13,w,step+.85,4,-.154,0,'clapboard')
+    beam(root,'matte',0x40332a,peak,y,5,w,step,12)
+  }
+  chimney(a,root,peak)
   board(0xdcd0b4,length/2,36,25,length,9,21)
   for(const x of [4,peak-half,peak+half,length-4]){
     board(0xded5b9,x,(wallHeight+32)/2,18,12,wallHeight-32,11)
@@ -120,42 +125,37 @@ export function facade(a){
   wallIvy(a,root,windows,lintel)
   const attic=group(root,0,roofLift,0)
   roof(a,attic,boards(attic),length)
-  entryReturn(a,root,board)
+  entryReturn(a,root,boards)
   dormer(a,attic,boards(attic))
   return root
 }
 
-// Keep this casing with the exterior cutaway. The playable porch itself
-// stays visible and the left half of the threshold remains passable.
-function entryReturn(a,p,board){
-  const {beam}=a
-  const east=1544,west=1136,cx=1340
-  for(const end of [west,east]){
-    beam(p,'matte',0x676357,end,140,-275,14,306,694)
-    beam(p,'enamel',ivory,end,284,-276,20,15,708)
-    for(let j=0;j<21;j++){
-      const y=7+14*j
-      beam(p,'clapboard',0x8c9999,end+Math.sign(end-cx)*8,y,-275,4,14,693)
-    }
+// The door, jambs and handle are supplied by porchDoor on the same plane.
+function entryReturn({beam},p,boards){
+  const {x,z,yaw,half}=entrance
+  const face=group(p,x,0,z)
+  face.name='Entrance siding'
+  face.rotation.y=yaw
+  const board=boards(face),cx=1340-x
+  for(const side of [-1,1]){
+    const edge=cx+side*204,end=z-Math.sin(yaw)*edge
+    const back=side<0?0:-622,run=end-back,mid=back+run/2
+    beam(p,'matte',0x676357,x+edge,140,mid,14,306,run)
+    beam(p,'enamel',ivory,x+edge,284,mid,20,15,run)
+    for(let j=0;j<21;j++)
+      beam(p,'clapboard',0x8c9999,x+edge+side*8,7+14*j,mid,4,14,run)
+    const w=Math.abs(edge)-half,u=edge-side*w/2
+    beam(face,'matte',0x49493c,u,140,-6,w,316,14)
+    for(let j=0;j<19;j++)board(0x89999b,u,40+14*j,2,w,14.7,4,-.16,0,'clapboard')
+    for(const y of [-10,6,22])beam(face,'stone',0x908171,u,y,2,w,16,16)
+    for(const a of [edge,side*half])board(ivory,a,149,6,11,292,13)
+    board(0xcbb99d,u,33,7,w,9,14)
   }
-  for(const [l,r] of [[west,1210],[1351,east]]){
-    const x=(l+r)/2,w=r-l
-    beam(p,'matte',0x49493c,x,140,68,w,316,14)
-    for(let j=0;j<19;j++)
-      board(0x89999b,x,40+14*j,76,w,14.7,4,-.16,0,'clapboard')
-    for(const y of [-10,6,22])beam(p,'stone',0x908171,x,y,76,w,16,16)
-    for(const u of [l,r])board(ivory,u,149,80,11,292,13)
-    board(0xcbb99d,x,33,81,w,9,14)
-  }
-  board(ivory,cx,292,75,421,12,22)
-  // Cut both ends of each course to the verge, including its visible top.
+  board(ivory,cx,292,1,421,12,22)
   for(let i=0;i<8;i++){
     const y=303+12*i
-    const width=2*(402-y-6.5)*226/107
-    board(0x798788,cx,y,75,width,12.5,5,-.14,0,'clapboard')
+    board(0x798788,cx,y,1,2*(402-y-6.5)*226/107,12.5,5,-.14,0,'clapboard')
   }
-  // An inset threshold joins the exposed deck to the entrance floor.
-  for(let i=0;i<9;i++)beam(p,'wood',0x77533b,1219+i*16,-5,27,15.8,9.6,129)
 }
 
 // Close the west end down to the stone plinth. Its far end runs into the

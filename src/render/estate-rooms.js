@@ -13,6 +13,7 @@ import {homeWindows} from '../core/home-windows.js'
 import {medicineShelf} from '../core/house-stations.js'
 import {householdSupplies} from './house-carry.js'
 import {bathroomDoor,washOpening} from './bathroom-door.js'
+import {primarySuite} from './primary-suite.js'
 import {advanceWindows} from './window-motion.js'
 import {fitCover} from './bed-quilt.js'
 import {stoneSurround} from './hearth-masonry.js'
@@ -346,6 +347,10 @@ function windowGlass(){
     roughness:.19,metalness:.16})
 }
 
+export function primaryBathroomShell(a){
+  return primarySuite(a,deck,wall)
+}
+
 export function modeledRooms(a){
   const {beam,surfaces}=a
   surfaces.oakFloor=finishedWood(0xffffff,1.97)
@@ -356,14 +361,14 @@ export function modeledRooms(a){
   surfaces.cabinetGlass=new T.MeshPhongMaterial({transparent:true,opacity:.2,specular:0x8f908d,depthWrite:false})
   surfaces.windowGlass=windowGlass()
   deck(a,'Oak floor',[[20,217],[504,150],[947,92],[954,116],[1380,57],[1564,389],[1497,599],
-    [1390,633],[1351,763],[1235,724],[596,864],[160,941],[53,788],[67,611],[129,554]])
+    [1677,776],[1306,854],[1192,738],[596,864],[160,941],[53,788],[67,611],[129,554]])
   deck(a,'Tiled floor',[[1170,366],[1420,328],[1555,389],[1492,596],[1171,483]],true)
   rug(a)
 
   const animate=[]
   const glazing=(name,id)=>wall(a,name,homeWindows[id].wall,wallHeight,homeWindows[id])
   const main=glazing('Main bedroom','familyWindow')
-  wall(a,'Bedroom side',[20,217,129,554],115)
+  const suite=primaryBathroomShell(a)
   wall(a,'Pantry wall',[504,150,512,472],wallHeight)
   glazing('North kitchen','kitchenWindow')
   wall(a,'Scullery',[947,92,1014,220],wallHeight)
@@ -395,7 +400,8 @@ export function modeledRooms(a){
   ivyPot(a,fireplaceWall,456,157,19)
   foliage(a,office,157,178,19)
   shelves(a,store,245,188,176,4,false)
-  wall(a,'Store partition',[406,732,579,822],97)
+  // End the divider before the through aisle from reception to the store.
+  wall(a,'Store partition',[406,732,487,774],97)
   for(const [x,y,u,v] of [[53,788,160,941],[129,554,67,611],[67,611,53,788],[1390,633,1351,763]]){
     const {p,length}=span(a.scene,'Cutaway sill',x,y,u,v)
     beam(p,'wood',walnut,length/2,9,0,length,23,16)
@@ -405,6 +411,7 @@ export function modeledRooms(a){
   return (time,life,people=[])=>{
     advanceWindows(a,time,life,people)
     bathDoor(time,people)
+    suite(time,people,life?.plan?.primary)
     flames(time)
     for(const step of animate)step(time,life?.bedrooms,people)
     supplies(time,life)

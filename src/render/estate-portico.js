@@ -26,8 +26,7 @@ function shaft(lower){
     [10,17],[11,18],[11,20],[10.1,21],[10,28],[10.1,103],[9.7,164],
     [8.65,262],[8.4,285],[9.3,286],[9.4,288],[8.4,289],[8.5,294],
     [10,296],[11.8,298],[12.4,301],[12.4,303]]
-  // Section above the switch. The cap is inside the upper shaft in the
-  // exterior view and closes the cut when the canopy is out of sight.
+  // The lower shaft seats inside the neck of the upper one.
   const section=lower?[...profile.slice(0,13),[9.68,164],[0,164]]:profile.slice(12)
   const g=new T.LatheGeometry(section.map(pair=>new T.Vector2(...pair)),32)
   const {position,uv}=g.attributes
@@ -62,7 +61,7 @@ export function portico(a,porch,canopy,deck=porch){
   }
   for(const side of [-1,1]){
     const x=127*side
-    piece(deck,base,'limestone',pale,x,0,99,1,.97,1)
+    piece(porch,base,'limestone',pale,x,0,99,1,.97,1)
     piece(porch,columns,'limestone',pale,x,0,99,1,.97,1)
     beam(deck,'stone',edge,x,2,99,28,13,28)
     for(const [y,w,h,tint] of [[8,26,3,pale],[292,27,3,edge],[295,30,4,pale]])
@@ -85,18 +84,5 @@ export function portico(a,porch,canopy,deck=porch){
   }
   porchSlates(a,canopy)
   rod(porch,'brass',0x634a30,[91,307,105],[91,319,105],3)
-  // Stop the panel and brass hardware short of the clear side.
-  for(const [y,h] of [[80,82],[199,112]]){
-    for(const x of [47,89]){
-      beam(porch,'wood',0x533622,x,y,-107,40,h,5)
-      beam(porch,'wood',0x825231,x,y,-104,32,h-10,4)
-      for(const s of [-1,1]){
-        beam(porch,'wood',0x976848,x+s*17.8,y,-102,2.6,h-6,4)
-        beam(porch,'wood',0x976848,x,y+s*(h/2-3),-102,38,2.8,4)
-      }
-    }
-  }
-  beam(porch,'brass',0xab8453,23,120,-102,9,29,3)
-  rod(porch,'brass',0xcc9a54,[23,121,-101],[23,121,-94],5)
-  a.oval(porch,'brass',0xd2a75e,23,121,-93,5,5,4)
+  // The landing opens onto the single hinged door in porch-door.js.
 }

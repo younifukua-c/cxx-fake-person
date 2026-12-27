@@ -70,7 +70,7 @@ export function advanceNeeds(s,residents,dt){
   for(const p of residents){
     const stats=s.people[p.id]
     // Both a closed bathroom door and sleeping hide the actor from view.
-    const inBathroom=plan.indoor?.id===p.id||plan.using?.id===p.id
+    const inBathroom=plan.indoor?.id===p.id||plan.primary?.id===p.id||plan.using?.id===p.id
     const asleep=!!p.bed||s.day>1&&p.private&&!inBathroom&&s.minute<plan.wake[p.id]
     const sitting=p.seat&&p.gait?.seat>=.99&&!p.walking&&!p.active
     const dozing=sitting&&p.dailyTarget==='doze'&&p.task==='rest'&&!p.focus

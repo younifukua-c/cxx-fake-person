@@ -10,13 +10,13 @@ import {television,tvClearance} from './estate-layout.js'
 import {hearthBoundary,hearthMarks} from './hearth.js'
 import {mainPassage,sparePassage} from './bedroom-passages.js'
 import {doorTravel} from './doorways.js'
-import {bathroomFloor,familyBasinStation} from './wash-layout.js'
+import {bathroomFloor,primaryFloor,primaryHits} from './wash-layout.js'
 export {feet}
 
 // The polygons describe the floor at boot height, independent of camera zoom.
 const floor=[
   [154,602],mainPassage.point(19,-55),mainPassage.point(19,52),
-  [153,455],[135,387],[238,371],[409,344],
+  [153,455],...primaryFloor,[135,387],[238,371],[409,344],
   ...[[392,232],[465,223],[489,304],[508,396]].map(([x,y])=>[x,walkY(x,y,'hall')]),
   [430,411],[283,450],mainPassage.point(-19,54),mainPassage.point(-19,-55),[321,551],
   [498,465],[610,453],[621,402],[614,345],[613,184],[656,161],[875,153],[960,172],[969,225],
@@ -28,7 +28,7 @@ const floor=[
   [1049,311],[949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],...bathroomFloor,[1275,504],
   [1384,563],[1364,639],[1324,683],[1350,742],[1434,781],[1558,767],[1573,813],[1490,840],[1435,835],[1406,838],[1316,739],[1225,737],[701,837],
   [655,826],[592,810],[502,846],[335,887],[275,897],[261,870],[309,854],
-  [414,834],[531,789],[570,777],[591,796],[648,782],[648,750],[611,728],[560,738],
+  [414,826],[487,810],[531,789],[570,777],[591,796],[648,782],[648,750],[611,728],[560,738],
   [517,738],[443,649],[411,589],[330,581],[245,640],[155,646],
 ]
 const fittings=Object.values(furniture)
@@ -50,21 +50,21 @@ export const porch=plan([[1474,788],[1556,777],[1568,809],[1491,836],[1474,826]]
 export const stops={
   desk:[1197,530],visitor:[1413,822],rates:[1413,822],ledger:[1413,822],drawer:[1003,548],
   stove:hearthMarks.stove.at,radio:[1337,573],tv:television.stand,father:furniture.fireside.seat.approach,mother:kitchenLayout.drink,
-  exit:[1300,691],store:[442,842],phone:[1294,565],map:[801,437]
+  exit:[1300,691],store:[371,852],phone:[1294,565],map:[801,437]
 }
 // Heading at the contact point, separate from the direction of travel.
 export const facing={store:-2.24,radio:-1.05,drawer:-1.55,phone:-1.92,
   ledger:-.52,rates:-.52,stove:hearthMarks.stove.face,kitchen:-1.16,exit:.2,map:-1.49,tv:-2.88}
 const [tvX,tvY]=television.screen
 export const fixtures=[
-  ['familyBasin',...familyBasinStation.hit],
+  ...primaryHits,
   ['ledger',1413,697,1498,751],
   ['rates',1310,360,1420,498],
   ['ledger',1105,495,1234,565],['phone',1235,511,1292,574],
   ['radio',1292,487,1376,559],['tv',tvX-39,tvY-34,tvX+52,tvY+34],['drawer',941,367,1071,490],
   ['stove',336,368,494,491],
   ...Object.entries(kitchenStations).map(([id,item])=>[id,...item.hit]),
-  ...kitchenHits,['store',274,647,424,821],
+  ...kitchenHits,['store',245,716,365,837],
   ['exit',1350,600,1640,838],['map',730,273,943,371],
 ]
 export function target(x,y){

@@ -19,7 +19,10 @@ function siteActions(id,l,hero,{meal,gatePending,work,water,heat}){
   switch(id){
     case 'basin':return [basinOptions()[0],...water.options('cups')]
     case 'familyBasin':return basinOptions()
+    case 'primaryDoor':return [action('care-cross','door','bedroom.pass')]
+    case 'primaryWC':return [action('care-toilet','toilet','yard.use')]
     case 'bathVanity':return [action('wash','soap','yard.hands')]
+    case 'primaryTub':case 'primaryShampoo':case 'primaryGel':
     case 'bathTub':case 'shampoo':case 'gel':return bathOptions(l,id).children
     case 'board':return [action('kitchen','bowl','place.meals'),action('open-warehouse','crate','yard.warehouse')]
     case 'fridge':return [action('check-stores','crate','cook.check')]

@@ -2,8 +2,7 @@ import {actorScale,angle,depth} from './gait.js'
 import {feet,walkY} from './walk-plane.js'
 import {areas,atGate,onEstate,samePlace} from './grounds.js'
 import {level,porch,walkingArea} from './room.js'
-import {mainPassage,sparePassage} from './bedroom-passages.js'
-import {hearth} from './hearth.js'
+import {throughWall} from './room-sight.js'
 import {conversationRange,present} from './recollections.js'
 import {sightRange} from './senses.js'
 
@@ -15,28 +14,6 @@ function position(p){
     ? p.seatContact.setback*p.gait.seat*actorScale(p) : 0
   if(!setback)return [x,y]
   return [x-setback*Math.cos(p.heading),y-depth*setback*Math.sin(p.heading)]
-}
-
-function crossesPartition(a,b,wall){
-  const [u,v]=wall.local(...a),[s,t]=wall.local(...b)
-  if(v*t>=0)return false
-  const hit=u+(s-u)*v/(v-t)
-  return hit>=-wall.center&&hit<=wall.length-wall.center&&Math.abs(hit)>wall.width/2
-}
-
-function crossesHearth([ax,ay],[bx,by]){
-  const [x,y,r,s]=hearth.wall
-  const side=(u,v)=>(r-x)*(v-y)-(s-y)*(u-x)
-  const a=side(ax,ay),b=side(bx,by)
-  if(a*b>=0)return false
-  const hit=ax+(bx-ax)*a/(a-b)
-  // The west end is the bedroom entrance. Its two jambs are checked
-  // separately by crossesPartition, alongside the second bedroom.
-  return hit>=mainPassage.x&&hit<=r
-}
-
-function throughWall(a,b){
-  return crossesHearth(a,b)||crossesPartition(a,b,mainPassage)||crossesPartition(a,b,sparePassage)
 }
 
 // A drag follows one continuous arc. Check the chord as well as the line

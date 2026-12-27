@@ -13,7 +13,7 @@ export {cleaningRack}
 const table=[711,309,-1.35],lounge=[763,485,2.64],passage=[843,550,-1.1]
 const entry=[967,680,-.87],rug=[811,657,2.69],sideboard=[961,617,-1.28]
 const rounds=[
-  {start:535,tool:'broom',checks:[table,lounge,rug],work:[773,457],face:-1.34},
+  {start:535,tool:'broom',checks:[table,lounge,rug],work:[829,488],face:-1.34},
   {start:800,tool:'mop',checks:[sideboard,entry,rug],work:[919,654],face:.31},
   {start:1110,tool:'broom',checks:[table,lounge,passage],work:[864,621],face:2.1}
 ]
@@ -123,7 +123,7 @@ function patrol(s,w,state,p,go,dt){
       return
     }
     if(tool?.holder){release(s,h);r.time=0;return}
-    const take=nearby('take-'+r.tool,tool?.at??rack.stand,-.35,
+    const take=nearby('take-'+r.tool,tool?.at??rack.stand,tool?.at?p.heading:rack.face,
       r.tool==='mop'?'取拖把':'取扫帚',.7)
     if(r.time>0)p.housework.reach=tool?.at??rack.at
     if(take){
@@ -138,7 +138,7 @@ function patrol(s,w,state,p,go,dt){
     p.housework.cleaning=r.time>0&&Math.cos(heading-p.heading)>.95
     if(done&&finishFloor(s,p,r.tool))phase(r,'return')
   }else{
-    const done=nearby('return-'+r.tool,rack.stand,-.35,atRack,.7)
+    const done=nearby('return-'+r.tool,rack.stand,rack.face,atRack,.7)
     if(r.time>0)p.housework.park=Math.min(1,r.time/.62)
     if(done){
       delete state.tools[r.tool]
@@ -155,7 +155,10 @@ export function housekeeping(s,w,free,go,sink,dt){
   const slot=rounds.findLastIndex(r=>s.minute>=r.start)
   const cook=free.find(p=>p!==w.player.person&&p.nature.skills.cooking)
   const route=rounds[slot],end=s.life.plan.meals[slot+1]?.start??(cook?retiringMinute(s,cook):0)
-  const available=route&&s.minute<end&&cook&&cook.zone==='hall'&&(s.day>1||s.minute>=570)
+  // Finish the short return to the store before heading to bed. Never
+  // defer cooking or urgent personal care, or start a new job in this time.
+  const returning=state.active?.action==='return'&&state.active.who===cook?.id&&slot===rounds.length-1
+  const available=route&&s.minute<end+(returning?10:0)&&cook&&cook.zone==='hall'&&(s.day>1||s.minute>=570)
   if(state.active&&(!available||state.day!==s.day||state.active.who!==cook.id||
     state.active.slot!==slot))leave(s,w,state)
   if(state.day!==s.day){state.day=s.day;state.finished=[];delete state.floor}

@@ -333,7 +333,7 @@ export function buildInterior(layout){
   for(const [id,seat] of Object.entries(seats)){
     add('dining-'+id,p=>diningChair(p,id,seat),{anchor:'dining'})
   }
-  add('crate',crate,{at:[364,810],offset:6,slope:-.18})
+  add('crate',crate,{at:[302,818],offset:6,slope:-.18})
   add('pot',root=>({cook:kettle(root)}),{at:kitchenLayout.pot,ground:false})
   add('rail',root=>({hang:kitchenRack(root)}),{at:kitchenLayout.rail,ground:false})
   return parts

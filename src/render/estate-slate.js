@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {noise} from './garden-craft.js'
 import {finishSurface} from './estate-surfaces.js'
 import {roofLift} from '../core/home-scale.js'
+import {entrance} from './entry-bay.js'
 
 function courses(seed){
   const rng=noise(seed)
@@ -113,15 +114,15 @@ export function slateRoof(a,p,length,peak){
   // The stairwell over the entry turns across the main roof. Carry only
   // this wing back to the original reception wall.
   // This cross gable sits on its own jambs, independent of the parlour.
-  const entry=1340,entryRun=226,entryRidge=402-roofLift,entryRise=107
+  const entry=1340,entryRun=226,entryRidge=402-roofLift,entryRise=107,lip=entrance.z+26
   for(const s of [-1,1]){
-    face(14,()=>s<0?[-655,94]:[-94,655],
+    face(14,()=>s<0?[-655,lip]:[-lip,655],
       (u,t,h)=>[entry+s*entryRun*(1-t),entryRidge-entryRise*(1-t)+h,-s*u])
     const x=entry+s*entryRun
-    rod(p,'iron',0x4c514e,[x,294-roofLift,95],[x,294-roofLift,-655],8)
-    beam(p,'enamel',0xe5dcc8,entry+s*113,342-roofLift,93,251,10,9,0,0,-s*Math.atan2(entryRise,entryRun))
+    rod(p,'iron',0x4c514e,[x,294-roofLift,lip+1],[x,294-roofLift,-655],8)
+    beam(p,'enamel',0xe5dcc8,entry+s*113,342-roofLift,lip-1,251,10,9,0,0,-s*Math.atan2(entryRise,entryRun))
   }
-  rod(p,'iron',0x59656a,[entry,entryRidge+2,99],[entry,entryRidge+2,-655],10)
+  rod(p,'iron',0x59656a,[entry,entryRidge+2,lip+5],[entry,entryRidge+2,-655],10)
   // Narrow lead flashings where the roof meets the sides of the dormer.
   for(const s of [-1,1]){
     const x=attic+s*62

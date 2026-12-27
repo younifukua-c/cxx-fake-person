@@ -1,7 +1,7 @@
 import {icon} from '../icons.js'
 import {kitchenLayout,kitchenStations,pantryIcon} from '../core/kitchen-layout.js'
 import {bedroomItems} from '../core/bedroom-layout.js'
-import {bathFixtures,familyBasinStation} from '../core/wash-layout.js'
+import {bathFixtures,primaryFixtures} from '../core/wash-layout.js'
 import {msg} from '../languages.js'
 import {visiblePlace,placeZone,roomPoints} from '../core/interaction-range.js'
 import {sites} from '../core/grounds.js'
@@ -19,8 +19,7 @@ import {localized} from './localized-view.js'
 // Selectable marks and the art below them have distinct lifetimes. The TV
 // and radio stay in the room even when the player's gaze moves away.
 const fixtures={
-  familyBasin:familyBasinStation.icon,
-  ...Object.fromEntries(Object.entries(bathFixtures).map(([id,item])=>[id,item.icon])),
+  ...Object.fromEntries(Object.entries({...primaryFixtures,...bathFixtures}).map(([id,item])=>[id,item.icon])),
   pantry:pantryIcon,
   ...Object.fromEntries(Object.entries(kitchenStations).map(([id,item])=>[id,item.icon])),
   ...Object.fromEntries(Object.entries(bedroomItems).map(([id,item])=>[id,item.icon])),
@@ -28,7 +27,7 @@ const fixtures={
   radio:['radio','place.radio',1337,514],kitchen:['pot','kitchen',...kitchenLayout.pot],
   cups:['cup','cup.cups',...shelfFoot(1.5)],
   ledger:['book','ledger',1151,517],rates:['list','heat.rates',1362,432],
-  drawer:['drawer','drawer',1005,399],store:['crate','supplyBox',357,712],
+  drawer:['drawer','drawer',1005,399],store:['crate','supplyBox',302,748],
   stove:['stove','stove',350,411],
   map:['dining','place.table',...tableFoot()],
   ...Object.fromEntries(Object.entries(seats).map(([id,seat])=>[id,['chair','place.seat',...seat.pad]]))

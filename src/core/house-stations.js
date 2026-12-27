@@ -8,16 +8,21 @@ const yaw=-Math.atan2((484-544)/depth,1171-852)
 const office=(x,z)=>[852+x*Math.cos(yaw)+z*Math.sin(yaw),544+depth*(z*Math.cos(yaw)-x*Math.sin(yaw))]
 const vertical=Math.sqrt(1-depth*depth)
 
-export const cleaningRack={
-  broom:{at:[875,468],stand:[824,476]},
-  mop:{at:[882,492],stand:[831,500]}
+// Keep the free-standing rack on the store side of the divider. The
+// handles face the aisle and line up with the two pairs of hooks.
+export const rackCenter=[433,799]
+export const rackYaw=Math.PI/2+Math.atan2(61/depth,351)
+const c=Math.cos(rackYaw),s=Math.sin(rackYaw)
+function hook(z){
+  const spot=d=>[rackCenter[0]+z*s-d*c,rackCenter[1]+depth*(z*c+d*s)]
+  return {at:spot(6),stand:spot(69),face:-rackYaw}
 }
-export const rackCenter=[883,480]
+export const cleaningRack={broom:hook(-26),mop:hook(26)}
 
 export function installStations(items,rooms,top,drawerY){
   const [rx,ry]=rackCenter,mark=ry-85*vertical
   items.cleaningRack={kind:'tools',at:cleaningRack.broom.stand,icon:['broom','house.cleaningRack',rx,mark],
-    hit:[rx-19,mark-50,rx+19,mark+52]}
+    hit:[rx-41,mark-50,rx+41,mark+52]}
   function add(id,point,h,at,yaw,icon){
     const [x,y]=point
     const mark=y-h*vertical

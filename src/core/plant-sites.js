@@ -1,5 +1,6 @@
 import {depth} from './country-space.js'
 import {yardOrigin} from './property-space.js'
+import {inPrimaryBath,primaryOutline} from './primary-bath.js'
 import {pathAt} from './yard-tracks.js'
 import {onPaving} from './well-site.js'
 
@@ -17,10 +18,14 @@ const bedroomSlope=(1564-1380)*depth/(389-57),bathSlope=(1497-1564)*depth/(599-3
 export function groundHerbs(blade,stem,stone){
   const rng=plantNoise(17559)
   for(let i=0;i<1400;i++){
-    const x=-1060+2820*rng(),y=-260+1400*rng()
-    if(x>-975&&x<352||x>=0&&y>60)continue
+    const root=-1060+2820*rng(),y=-260+1400*rng()
+    if(root>-975&&root<352||root>=0&&y>60)continue
     const z=y/depth
     const size=rng()*45+17,slope=z<eastZ?bedroomSlope:bathSlope
+    // Move the affected west-border plants out past the new foundation.
+    // The original root IDs, counts and random sequence stay intact.
+    const moved=root<0&&inPrimaryBath(root+yardOrigin[0],y+yardOrigin[1],size*1.6)
+    const x=moved?root+primaryOutline[0][0]-160:root
     const clearance=(x-eastX-(z-eastZ)*slope)/Math.hypot(1,slope)
     const r=x<0?size:Math.min(size,clearance/1.2)
     const habit=plantNoise(17003+i*379)

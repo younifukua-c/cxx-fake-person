@@ -1,4 +1,5 @@
 import {valleyOffset} from './valley-space.js'
+import {primaryScreen} from './primary-bath.js'
 import {insideBarnFace} from './estate-layout.js'
 import {country,depth} from './country-space.js'
 // Shared by navigation, gait, rendering and pointer projection.
@@ -16,7 +17,7 @@ export function onEstate(zone,x,y){
 export function groundPoint(frame,u,v){
   const f=frame.hall||frame
   const x=(u-f.x)/f.scale,y=(v-f.y)/f.scale
-  if(frame.hall&&(x<0||y<0||x>1615||y>970))
+  if(frame.hall&&((x<0&&!primaryScreen(x,y))||y<0||x>1615||y>970))
     return {zone:'yard',local:[x-yardOrigin[0],y-yardOrigin[1]]}
   if(frame.hall&&insideBarnFace(x-yardOrigin[0],y-yardOrigin[1]))
     return {zone:'yard',local:[x-yardOrigin[0],y-yardOrigin[1]]}

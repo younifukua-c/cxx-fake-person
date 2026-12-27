@@ -2,6 +2,9 @@ import * as T from '/three/three.module.js'
 import {ground,depth,vertical,group} from './estate-craft.js'
 import {portico} from './estate-portico.js'
 import {porchDoor} from './porch-door.js'
+import {deckOffset,showPortico} from './entry-bay.js'
+import {door} from '../core/property-space.js'
+import {porchEntry} from '../core/door-space.js'
 import {modeledRooms} from './estate-rooms.js'
 import {kitchenAndBath} from './estate-kitchen.js'
 import {hoodState} from '../core/range-hood.js'
@@ -84,10 +87,8 @@ export function house(a){
     const x=176+39*i
     beam(foundation,'stone',i%3?0x463e37:0x655448,x,-17,(942-(x-150)*.19)/depth,43,24,32,0,.39)
   }
-  const surround=ground(scene,1290,774)
-  surround.rotation.y=-.46
-  beam(surround,'wood',dark,0,-14,0,173,18,93)
-  for(let i=0;i<4;i++)beam(surround,'wood',i%2?wood:dark,0,-4,i*22-33,173,9,21.4)
+  for(const [a,b] of [[[1497,599],[1677,776]],[[1677,776],[1306,854]],[[1306,854],[1192,738]]])
+    beamBetween(a,b,-11,19,wood)
   for(const x of [170,425,625,813,1226]){
     const z=(938-(x-150)*.19)/depth
     beam(scene,'wood',dark,x,5,z,32,52,33)
@@ -98,10 +99,12 @@ export function house(a){
   const flame=glow(fire,0,2,16,168,0xff7e26,.32)
   const ember=new T.PointLight(0xff963c,21400,320)
   ember.position.set(0,1,36);fire.add(ember)
-  const deck=ground(scene,1470,793)
+  const deck=ground(scene,...door.hall)
+  deck.rotation.y=porchEntry.yaw
+  deck.translateZ(deckOffset)
   beam(deck,'wood',dark,0,-15,-1,265,15,221)
   deck.name='Entry porch'
-  deck.rotation.y=.43
+
   const porch=group(deck)
   porch.name='Porch uprights'
   for(let i=0;i<13;i++)beam(deck,'wood',i%3?wood:0x94613e,0,-6,i*17-110,266,12,16.7)
@@ -138,17 +141,13 @@ export function house(a){
     rod(canopy,'iron',iron,[x,205,-109],[s*139,177,-109],7)
     rod(porch,'iron',iron,[s*139,281,-109],[s*139,-1,-109],7)
   }
-  // The right return is fixed panelling. The actual door swings on
-  // the shared hall / yard sill and is animated by the walking motor.
   const front=porchDoor(a)
-  for(let i=0;i<7;i++)beam(porch,'wood',dark,i*15+23,149,-113,14.8,298,9)
-  for(const y of [25,269])beam(porch,'wood',wood,68,y,-104,105,12,9)
   beam(porch,'wood',wood,0,305,-112,253,15,16)
   return (t,cooking,exterior=true,tvOn=false,darkness=0,people=[],life)=>{
     updateDoors(t,people)
     front(life,exterior)
     updateTV(t,tvOn,darkness)
-    porch.visible=exterior
+    porch.visible=exterior&&showPortico(people.find(p=>p.id==='zhou'),porch.visible)
     fire.visible=hearthWall.visible
     flicker(t,life,people);kitchen(cooking,life?.pantry?.held,people,hoodState(life,cooking),life)
     const f=Math.sin(t*8)*.09+Math.sin(t*17)*.06+Math.sin(t*3.7)*.12

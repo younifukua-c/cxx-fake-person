@@ -18,7 +18,7 @@ function mount(scene,light,bulb){
     const side=bulb.position.z>0?1:-1
     return [parent,side*barnSwitch.offset,barnSwitch.height,barnSwitch.z+barnSwitch.depth/2]
   }
-  if(parent.name==='Store shelves')return [scene.getObjectByName('Store partition'),157,78,5]
+  if(parent.name==='Store shelves')return [scene.getObjectByName('Store partition'),105,78,5]
   if(parent.name==='Bed'){
     const main=parent.parent.name==='Main bedroom'
     const passage=main?mainPassage:sparePassage

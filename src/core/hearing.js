@@ -3,7 +3,7 @@ import {affinity} from './relationships.js'
 import {atGate,gate,sites,onEstate} from './grounds.js'
 import {hoodState} from './range-hood.js'
 import {kitchenStations} from './kitchen-layout.js'
-import {bathroom} from './wash-layout.js'
+import {bathroom,primaryBathroom} from './wash-layout.js'
 import {bathing} from './bath-care.js'
 
 // Intensity is evaluated at the listener. Cadence is independent: a distant
@@ -126,9 +126,10 @@ export function listening(life){
       if(now>=until||!life.cues.includes(cue)){events.delete(cue);continue}
       add(cue,cue,cue.type,{text:cue.text})
     }
-    for(const [site,active] of [['shed',life.plan.using],['indoor',life.plan.indoor]]){
+    for(const [site,active] of [['shed',life.plan.using],['indoor',life.plan.indoor],['primary',life.plan.primary]]){
       if(!active||(!active.mode||active.mode==='toilet')&&s.minute<active.started+(active.until-active.started)*.76)continue
-      const water=bathing(active.mode)?bathroom.tub:bathroom.basin
+      const unit=site==='primary'?primaryBathroom:bathroom
+      const water=bathing(active.mode)?unit.tub:unit.basin
       const [x,y]=site==='shed'?sites.shed.at:water.origin,zone=site==='shed'?'yard':'hall'
       const own=active.id===listener.id
       // Water is heard at the basin. Never expose a private occupant or their task.

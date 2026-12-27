@@ -4,6 +4,10 @@ import {registerHooks} from 'node:module'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {centimeters,wallHeight} from '../src/core/home-scale.js'
+import {homeWindows} from '../src/core/home-windows.js'
+import {door} from '../src/core/property-space.js'
+import {depth} from '../src/core/country-space.js'
+import {porchEntry} from '../src/core/door-space.js'
 
 registerHooks({resolve:(id,ctx,next)=>next(id==='/three/three.module.js'?'three':id,ctx)})
 const {estateCraft,group}=await import('../src/render/estate-craft.js')
@@ -30,14 +34,15 @@ function craft(t){
   }
 }
 
-test('正篇外墙可整组剖开，砖面各通道配准且窗内没有砌体，屋瓦留出山墙圆窗',t=>{
+test('正篇外墙可整组剖开，三段木挂板同材质且窗洞贯通，烟囱独立，屋瓦留出山墙圆窗',t=>{
   const a=craft(t),house=facade(a)
   a.flush()
-  const wall=house.getObjectByName('Parlour brickwork')
+  const wall=house.getObjectByName('Chimney stack')
+  assert.equal(house.getObjectByName('Parlour brickwork'),undefined)
   const roof=house.getObjectByName('Hipped roof')
   assert.equal(wall.material.map.colorSpace,T.SRGBColorSpace)
   assert.equal(wall.material.aoMap,wall.material.roughnessMap)
-  for(const [channel,suffix] of [['map','diff'],['normalMap','nor_gl'],['aoMap','arm'],['displacementMap','disp']]){
+  for(const [channel,suffix] of [['map','diff'],['normalMap','nor_gl'],['aoMap','arm']]){
     const texture=wall.material[channel]
     assert.equal(texture.name,'/art/estate/oldbrick-'+suffix+'.webp')
     assert.equal(texture.wrapS,T.RepeatWrapping)
@@ -45,13 +50,24 @@ test('正篇外墙可整组剖开，砖面各通道配准且窗内没有砌体�
     const bytes=readFileSync(new URL('../public'+texture.name,import.meta.url))
     assert.equal(bytes.toString('ascii',8,12),'WEBP')
   }
-  const {position,uv}=wall.geometry.attributes
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i),y=position.getY(i)
-    assert.ok(Math.abs(x-551)>=95.5||y<=73||y>=245)
-    assert.ok(Math.abs(uv.getX(i)*375-(x-369))<.001)
-    assert.ok(Math.abs(uv.getY(i)*375-(y-32))<.001)
+  house.updateMatrixWorld(true)
+  const wood=house.children.filter(m=>m.material===a.surfaces.clapboard)
+  const ray=new T.Raycaster()
+  const siding=(x,y)=>{
+    ray.set(house.localToWorld(new T.Vector3(x,y,32)),new T.Vector3(0,0,-1).transformDirection(house.matrixWorld))
+    ray.far=35
+    return ray.intersectObjects(wood,false).length>0
   }
+  for(const {x,width} of Object.values(homeWindows).filter(w=>w.facade)){
+    for(const side of [-1,1])assert.ok(siding(x+side*(width/2+19),156))
+    for(const y of [51,267])assert.ok(siding(x,y))
+    for(const y of [82,156,238])assert.ok(!siding(x,y))
+  }
+  assert.ok(siding(551,361))
+  const entry=house.getObjectByName('Entrance siding')
+  const hub=entry.getWorldPosition(new T.Vector3())
+  assert.ok(Math.hypot(hub.x-door.hall[0],hub.z*depth-door.hall[1])<.01)
+  assert.ok(Math.abs(entry.rotation.y+house.rotation.y-porchEntry.yaw)<.001)
   const pos=roof.geometry.attributes.position
   const rise=roof.parent.position.y
   let eaves=Infinity

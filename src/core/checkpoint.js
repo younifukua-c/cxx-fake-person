@@ -63,7 +63,7 @@ export function restoreWorld(saved){
     const [u,v]=standingPoint([x,y])
     Object.assign(world.player.person,{x:u,y:v,heading,target:heading})
   }
-  for(const slot of ['using','indoor']){
+  for(const slot of ['using','indoor','primary']){
     const using=s.life?.plan?.[slot]?.id
     if(using&&world.people[using])world.people[using].person.private=true
   }

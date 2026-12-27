@@ -99,9 +99,10 @@ export function retiringMinute(s,p){
 }
 function finishing(s,p){
   const plan=s.life.plan
+  if(p.housework?.tool&&s.life.housekeeping?.active?.who===p.id)return true
   if(p.private||p.recovery||p.active||p.focus||p.exchange||p.reserved||p.reaction||
     p.serving||p.holding||p.cupId||p.rising||p.arriving||p.signal||p.tidying)return true
-  if(plan.queue.includes(p.id)||plan.indoorQueue?.includes(p.id))return true
+  if(plan.queue.includes(p.id)||plan.indoorQueue?.includes(p.id)||plan.primaryQueue?.includes(p.id))return true
   return plan.meals.some(m=>m.began!=null&&!m.done&&!m.cleaned&&
     (m.cook===p.id||m.service?.who===p.id||m.calls?.helper?.id===p.id&&!m.ready))
 }
