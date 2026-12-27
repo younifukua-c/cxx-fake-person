@@ -23,7 +23,20 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     else if(item)act('item',item)
     else if(id)act(id)
   })
-  document.addEventListener('pointerdown',()=>{keys.clear();unlockAudio()},{capture:true})
+  const stopLook=()=>active?.()?.stopLook?.()
+  document.addEventListener('pointerdown',()=>{stopLook();keys.clear();unlockAudio()},{capture:true})
+  // The game is letterboxed on wide displays. Keep turning through the
+  // empty bars, but release the view over a real control or outside the tab.
+  document.addEventListener('pointermove',e=>{
+    if(e.target===stage)return
+    const lens=active?.()
+    if(!lens?.look)return
+    if(!drag&&!paused()&&!working?.()&&(e.target===document.body||e.target===document.documentElement))
+      lens.look(e,...coords(e))
+    else lens.stopLook()
+  },{capture:true})
+  document.addEventListener('pointerout',e=>{if(!e.relatedTarget)stopLook()})
+  document.addEventListener('pointercancel',stopLook)
   document.addEventListener('focusin',e=>{
     if(e.target.matches?.('input,select,textarea,[contenteditable]'))keys.clear()
   })
@@ -41,7 +54,7 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(command){keys.clear();e.preventDefault();act(command)}
   })
   document.addEventListener('keyup',e=>{keys.up(e);if(e.code==='KeyC')identify(false)})
-  function blur(){keys.clear();identify(false)}
+  function blur(){stopLook();keys.clear();identify(false)}
   window.addEventListener('blur',blur)
   document.addEventListener('visibilitychange',()=>{if(document.hidden){blur();act('pause')}})
   stage.oncontextmenu=e=>e.preventDefault()
@@ -54,6 +67,7 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
   }
   stage.onwheel=e=>{
     e.preventDefault()
+    stopLook()
     lastTap=null
     if(paused())return
     const [u,v]=coords(e)
@@ -73,11 +87,11 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     stage.setPointerCapture(e.pointerId)
   }
   stage.onpointermove=e=>{
-    if(paused())return
+    if(paused())return stopLook()
     const [u,v]=coords(e)
     if(!drag){
       const lens=active()
-      if(working?.()){aim?.((lens.workPoint??lens.point)(u,v));stage.style.cursor='crosshair'}
+      if(working?.()){stopLook();aim?.((lens.workPoint??lens.point)(u,v));stage.style.cursor=lens.eyes?'default':'crosshair'}
       else{lens.look?.(e,u,v);stage.style.cursor=hover(u,v)}
       return
     }
@@ -87,13 +101,15 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(drag.moved){
       if(drag.lens.rotate&&!drag.pan)drag.lens.rotate(u-drag.x,v-drag.y)
       else drag.lens.pan(u-drag.x,v-drag.y)
+      drag.lens.dragEdge?.(u,v)
       drag.x=u;drag.y=v
       moveCamera()
       stage.style.cursor='grabbing'
     }
   }
-  stage.onlostpointercapture=()=>{if(drag?.work)release?.();drag=null}
+  stage.onlostpointercapture=()=>{stopLook();if(drag?.work)release?.();drag=null}
   stage.onpointerup=e=>{
+    stopLook()
     if(!drag||paused()||drag.lens!==active()||e.button!==0&&drag.work)return
     const [u,v]=coords(e)
     const {moved,work,u:x,v:y,lens,second,pan}=drag

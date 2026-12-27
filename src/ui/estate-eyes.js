@@ -1,4 +1,5 @@
-import {W,H,clamp} from '../render/lens.js'
+import {W,H} from '../render/lens.js'
+import {freeLook} from './eye-look.js'
 import {eyeCamera} from '../render/eye-camera.js'
 import {manorCamera} from '../render/manor-camera.js'
 
@@ -18,30 +19,12 @@ export function estateCamera(stage,firstPerson){
   const plan=manorCamera()
   if(!firstPerson)return plan
   const eyes=eyeCamera()
-  let edge=0,last
-  function clear(){edge=0;last=null}
-  stage.addEventListener('pointerleave',clear)
-  stage.addEventListener('pointerdown',clear)
-  window.addEventListener('blur',clear)
-  function look(e,u,v){
-    if(e.pointerType!=='mouse'||e.buttons||e.altKey||e.shiftKey||e.ctrlKey){
-      clear()
-      return
-    }
-    // Decouple small pointer corrections from a full turn. A deliberate
-    // move to either edge pans continuously without trapping the cursor.
-    if(last&&e.timeStamp-last.time<240){
-      const dx=u-last.u,dy=v-last.v
-      if(Math.hypot(dx,dy)<W*.35)eyes.pan(dx*.48,dy*.42)
-    }
-    last={u,v,time:e.timeStamp}
-    edge=Math.sign(u-W/2)*clamp((Math.abs(2*u/W-1)-.925)/.075,0,1)
-  }
+  const {move:look,stop:clear,step:turn,edge}=freeLook(eyes)
   function step(dt){
     plan.step(dt)
-    if(edge)eyes.pan(edge*dt*920,0)
+    turn(dt)
   }
-  return {...plan,eyes,step,look,pan:eyes.pan,zoom:eyes.zoom,
+  return {...plan,eyes,step,look,stopLook:clear,dragEdge:edge,pan:eyes.pan,zoom:eyes.zoom,
     connect(p){clear();plan.connect(p);eyes.connect(p)},
     homestead(){clear();eyes.cut();plan.homestead()},
     workPoint:eyes.point,

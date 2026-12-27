@@ -2,6 +2,8 @@
 
 ## 正篇第一人称
 
+- 鼠标自由转头和边缘转向速度见 `src/ui/eye-look.js`，画面外的留黑区及按钮边界由 `src/ui/input.js` 区分。以鼠标指向缩放的透视计算在 `src/render/eye-camera.js`。浏览器验证用 `--eyes --look`。
+
 - `render/eye-hands.js` 在原始握持控制点之间细分手指和手掌，`eye-body.js` 在眼高、镜面和离开场景时切换。接触点与闭拳形变见 `tests/first-person-hands.test.mjs`。
 
 - 窗下盆栽的落脚点和湿度见 `core/step-over.js`、`core/window-ivy.js`。交互由 `ui/window-ivy.js` 分发，`render/eye-planter.js` 画盆土，`cup-motion.js` 计算杯口。运行 `tests/farmstead.mjs` 的 `--eyes --ivy` 分支检查浇灌。

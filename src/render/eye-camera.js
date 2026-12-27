@@ -11,6 +11,23 @@ import {mountEyeBody} from './eye-body.js'
 
 const wrap=r=>Math.atan2(Math.sin(r),Math.cos(r))
 const eyeRatio=.932
+const tilt=value=>clamp(value,-1.48,1.39)
+
+// For an upright camera a pixel ray is forward + x * right + y * up.
+// Preserve its world elevation first, then its azimuth. Recompute per
+// frame so the cursor stays on the target even during damped zoom.
+function anchoredAngles(yaw,pitch,x,y,from,to){
+  const a=x/from,b=y/from,c=x/to,d=y/to
+  const elevation=(Math.sin(pitch)+b*Math.cos(pitch))/Math.hypot(1,a,b)
+  const s=elevation*Math.hypot(1,c,d)/Math.hypot(1,d)
+  const angle=Math.asin(clamp(s,-1,1))
+  const other=Math.sign(angle)*Math.PI-angle
+  const before=pitch+Math.atan(b)
+  const nearest=Math.abs(other-before)<Math.abs(angle-before)?other:angle
+  const next=tilt(nearest-Math.atan(d))
+  const heading=(p,u,v)=>Math.atan2(u,Math.cos(p)-v*Math.sin(p))
+  return [wrap(yaw+wrap(heading(pitch,a,b)-heading(next,c,d))),next]
+}
 export function eyePosition(person,point){
   const [x,y]=onEstate(person.zone,person.x,feet(person))
   const h=grade(x,y,person.zone)
@@ -30,8 +47,10 @@ export function eyeCamera(){
   const camera=new T.PerspectiveCamera(65,W/H,1.7,7200)
   const aim=new T.Vector3(),origin=new T.Vector3(),nodes=new Map()
   const pick=eyeTarget(camera)
+  let anchor
   let yaw=0,pitch=-.15,zoom=1,hero,subject,last,trackSubject=false,ignoredReach,stoop=0
   function reset(){
+    anchor=null
     yaw=hero?.heading??0
     pitch=-.15
     zoom=1
@@ -48,12 +67,13 @@ export function eyeCamera(){
   function pan(dx,dy){
     const k=.00222/camera.zoom
     yaw=wrap(yaw+dx*k)
-    pitch=clamp(pitch-dy*k,-1.48,1.39)
+    pitch=tilt(pitch-dy*k)
     trackSubject=false
     ignoredReach=hero?.active?.homeReach
     if(hero&&!hero.walking&&!hero.active&&!hero.seat&&!hero.bed&&!subject)hero.target=yaw
   }
   function focus(p){
+    anchor=null
     subject=p
     trackSubject=!!p
     zoom=1
@@ -88,12 +108,15 @@ export function eyeCamera(){
       pitch+=k*(clamp(Math.atan2(delta.y,distance),-1.48,1.39)-pitch)
     }
     last=t
-    camera.rotation.set(pitch,-yaw-Math.PI/2,0,'YXZ')
     if(camera.zoom!==zoom){
+      const from=camera.zoom
       camera.zoom=T.MathUtils.damp(camera.zoom,zoom,18,dt)
       if(Math.abs(camera.zoom-zoom)<.002)camera.zoom=zoom
+      if(anchor)[yaw,pitch]=anchoredAngles(yaw,pitch,anchor.x,anchor.y,from,camera.zoom)
+      if(camera.zoom===zoom)anchor=null
       camera.updateProjectionMatrix()
     }
+    camera.rotation.set(pitch,-yaw-Math.PI/2,0,'YXZ')
     camera.updateMatrixWorld()
     return onEstate(hero.zone,hero.x,feet(hero))
   }
@@ -130,11 +153,10 @@ export function eyeCamera(){
       if(next===zoom)return
       const slope=Math.tan(camera.fov*Math.PI/360)
       const dx=(2*u/W-1)*camera.aspect*slope,dy=(1-2*v/H)*slope
-      const shift=axis=>Math.atan(axis/zoom)-Math.atan(axis/next)
-      if(next>zoom&&(dx||dy)){
-        yaw=wrap(yaw+shift(dx)/Math.max(.44,Math.cos(pitch)))
-        pitch=clamp(pitch+shift(dy),-1.48,1.39)
+      anchor=dx||dy?{x:dx,y:dy}:null
+      if(anchor){
         trackSubject=false
+        ignoredReach=hero?.active?.homeReach
       }
       zoom=next
     },

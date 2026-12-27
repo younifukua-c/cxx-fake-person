@@ -30,7 +30,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     return item&&!life?.menu.hiddenByWall(item[0])?item:null
   }
   function hover(u,v){
-    if(first&&focus.view==='room')return 'crosshair'
+    if(first)return 'default'
     if(focus.view!=='room')return 'grab'
     const {local:xy,zone}=groundPoint(room.frame(),u,v)
     if(life){

@@ -13,5 +13,5 @@ body[data-eyes] #verbs {
 }
 body[data-eyes] #placeMenu { left:auto !important;right:3.4% !important }
 body[data-eyes] #fieldIntent { left:48% !important;top:62% !important }
-body[data-eyes] #stage { cursor:crosshair }
+body[data-eyes] #stage { cursor:default }
 body[data-eyes] #sounds :is(.soundMark:not([data-cue=bell]),.footfall) { display:none }
