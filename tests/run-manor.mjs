@@ -21,7 +21,7 @@ try{
   await p.route('**/src/vigil.js*',async route=>{
     const res=await route.fetch()
     await route.fulfill({response:res,body:await res.text()+
-      '\nwindow.lowReserve=()=>{run.people[actor.person.id].energy=1.55};'+
+      '\nwindow.lowReserve=(value=1.55)=>{run.people[actor.person.id].energy=value};'+
       'window.readWalk=()=>{const p=actor.person;return {x:p.x,y:p.y,zone:p.zone,goal:p.goal,running:p.running,speed:p.speed,walking:p.walking,nature:p.nature,energy:run.people[p.id].energy,frame:room.frame(),pace:p.pace,unpaid:p.runTravel,rest:p.recovery,wind:p.wind}}'})
   })
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?campaign=0&new=1')
@@ -104,6 +104,9 @@ try{
   }
   await p.evaluate(()=>lowReserve())
   await click(1945,922,2)
+  await p.waitForFunction(()=>readWalk().walking&&readWalk().energy>1.55)
+  assert.ok(!(await read()).running)
+  await p.evaluate(()=>lowReserve(1))
   await p.waitForFunction(()=>readWalk().rest?.weight===1)
   const seated=await read()
   assert.ok(!seated.walking&&!seated.running&&seated.wind>.7)

@@ -4,7 +4,6 @@ import {btn,$} from './controls.js'
 import {toast} from './paper.js'
 import {msg} from '../languages.js'
 import {sites} from '../core/grounds.js'
-import {recoverAt} from '../core/exertion.js'
 import {washing} from '../core/washroom.js'
 import {bathing} from '../core/bath-care.js'
 import {bathFixtures,primaryFixtures} from '../core/wash-layout.js'
@@ -41,10 +40,7 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free){
     const tx=dx*frame.scale+frame.x,ty=dy*frame.scale+frame.y
     status.hidden=!active||tx<0||tx>W||ty<0||ty>H
     const available=panel.available()
-    const tired=active?'':hero.recovery?hero.recovery.rising!=null?'rising':'recover':
-      !free()?'':hero.seat&&hero.gait?.seat>.99&&s.people[hero.id].energy<100?'seated':
-      hero.walking&&!hero.running&&hero.fatigue>.72?'drag':hero.running&&hero.fatigue>.14?'jog':
-      hero.wind>.5&&hero.fatigue>.01?'pant':''
+    const tired=active||!hero.recovery?'':hero.recovery.rising!=null?'rising':'recover'
     const overnight=s.minute>=1200
     const key=[document.documentElement.lang,available,hero.zone,free(),tired,hero.bed?.id,overnight,hero.serving,
       hero.private,air,purpose,ahead,primary,occupied?.id].join()
@@ -54,7 +50,7 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free){
       previous=key
       tools.innerHTML=(available?lifeButton('nature',msg(editStats?'place.people':'stats.self')+' <kbd>P</kbd>','adjust'):'')+
         (hero.bed?lifeButton('wake',msg('bedroom.wake'),'back')+(overnight?lifeButton('sleepNight',msg('bedroom.night'),'moon'):''):
-          tired?'<span class="winded" data-state="'+tired+'" role="status"></span>':free()?'':
+          tired?'<span class="winded" data-state="'+tired+'" role="status" aria-label="'+msg('place.'+tired)+'">'+icon('bolt')+'</span>':free()?'':
           hero.serving?'<span>'+msg('heat.'+({pot:'lift',table:'carry'}[hero.serving]||hero.serving))+'</span>':
           active?'<span class="washProgress" role="status"></span>':
           '<span class="washWait">'+(air?msg('yard.air'):ahead>0||occupied?msg('yard.queue')+' '+(ahead+Number(!!occupied)):msg('yard.walk'))+'</span>'+
@@ -62,11 +58,6 @@ export function lifeStatus(s,hero,root,{save,editStats},panel,free){
           (air?lifeButton('spray',msg('yard.spray'),'drop'):''))
       tools.classList.toggle('washing',!!active||ahead>=0||!!tired)
       tools.classList.toggle('catchingBreath',!!tired)
-    }
-    if(tired){
-      const text=msg('place.'+tired)+(tired==='recover'?'　'+Math.floor(s.people[hero.id].energy)+'% / '+recoverAt+'%':'')
-      const note=tools.querySelector('.winded')
-      if(note.textContent!==text)note.textContent=text
     }
     if(active){
       const progress=tools.querySelector('.washProgress')

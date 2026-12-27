@@ -6,6 +6,7 @@ import {initLife} from '../src/core/daily-life.js'
 import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {clothesLoad,soakClothes} from '../src/core/clothing-weather.js'
 import {applyNature,runCost} from '../src/core/nature.js'
+import {energyLimit} from '../src/core/stamina.js'
 import {profiles} from '../src/core/catalog.js'
 import {hurry} from '../src/core/exertion.js'
 import {closesBehind} from '../src/core/doorways.js'
@@ -79,11 +80,12 @@ test('可选人物按实际值调力量、谨慎和技能，在本人身上生�
   const {s,dad,me,set}=game()
   const base=structuredClone(profiles.father),unchanged=structuredClone(me.nature)
   set(dad,'strength',0)
-  const tired=runCost(dad)
+  const cost=runCost(dad),capacity=energyLimit(s.people.dad)
   assert.equal(dad.nature.strength,0)
   set(dad,'strength','100')
   assert.equal(s.people.dad.strength,100)
-  assert.ok(runCost(dad)<tired)
+  assert.equal(runCost(dad),cost)
+  assert.ok(energyLimit(s.people.dad)>capacity)
   set(dad,'caution',1)
   assert.equal(closesBehind(s,dad),false)
   set(dad,'caution',96)

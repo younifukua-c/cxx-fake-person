@@ -1,4 +1,5 @@
-import {pick,day,svg,vitals,t,m} from './paper.js'
+import {pick,day,svg,t,m} from './paper.js'
+import {updateBodyMeters} from './body-meters.js'
 import {msg} from '../languages.js'
 import {displaySettings} from './display-settings.js'
 import {members} from '../core/provisions.js'
@@ -16,7 +17,7 @@ export const hotkeys=Object.fromEntries(Object.entries(tabs).filter(([,tab])=>ta
   .map(([page,[,,key]])=>['Key'+key,page]))
 const nav=(s,selected)=>Object.entries(tabs).map(([key,[name,icon]])=>
   pick('page '+key,t('dock.'+key,name),icon,selected===key?'chosen':key==='trade'&&s.trader?'available':'')).join('')
-export function dock(s){
+export function dock(s,hero){
   const bar=document.getElementById('dock')
   const available=String(!!s.trader)
   if(bar.dataset.trader!==available){
@@ -29,7 +30,7 @@ export function dock(s){
       item.insertAdjacentHTML('beforeend','<kbd aria-hidden="true">'+key+'</kbd>')
     }
   }
-  document.getElementById('vitals').innerHTML=vitals(s.people.zhou)
+  updateBodyMeters(document.getElementById('vitals'),s.people[hero?.id??'zhou'],hero?.wind)
   document.getElementById('phaseLabel').textContent=day(s,sceneClock(s))
   document.getElementById('time').hidden=!s.clock
   for(const [id,key,n] of [['food','rice',s.stock.food],['cash','coin',s.stock.cash],['population','group',members(s).length+'/6']]){

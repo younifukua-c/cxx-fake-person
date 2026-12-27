@@ -31,6 +31,13 @@ export function settled(p){
 }
 const blend=(a,b,k)=>a+(b-a)*k
 
+export function paceFactor(p){
+  if(p.serving==='table')return .91
+  const tired=p.fatigue||0
+  if(!p.running)return 1-.28*tired
+  return p.sprinting?2.35-.97*tired:1.72-.54*tired
+}
+
 // Length is heel-to-heel in rig coordinates. Tempo changes with the weight
 // of a bowl, but the listener and the player use identical contact rules.
 function spot(g,sign,ahead,spread,yaw=g.yaw){
@@ -68,6 +75,7 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
   const tired=p.fatigue||0
   const drive=p.running?smooth(95,255,p.speed)*(1-.48*tired):0
   g.run=blend(g.run??0,drive,damping)
+  g.sprint=blend(g.sprint??0,p.sprinting?drive*smooth(270,420,p.speed):0,damping)
   g.turn=blend(g.turn,Math.max(-1,Math.min(1,turn/(dt*4||1))),damping)
   // The passing direction is world-relative. Rotate it with the feet so
   // a person who pivots beside a neighbour keeps yielding the same way.
@@ -81,7 +89,8 @@ export function advanceGait(p,ground,dt,remaining,stepSound){
   // Slow steps shorten and spend longer on both feet. Fatigue shortens the
   // stride further, with a small cadence change over the breathing cycle.
   const effort=smooth(.16,1,g.velocity)
-  const length=stride*(.44+.56*g.velocity)*(1-tired*(.29+.035*sin(p.breathPhase||0))+.41*g.run)*(1-.18*Math.abs(g.squeeze||0))
+  const reachFactor=1-tired*(.29+.035*sin(p.breathPhase||0))+.41*g.run+.1*g.sprint
+  const length=stride*(.44+.56*g.velocity)*reachFactor*(1-.18*Math.abs(g.squeeze||0))
   const pivot=smooth(.08,1,Math.max(abs(turn)/(5*dt||1),abs(g.turn)))
   const remainingYaw=angle(p.target-g.yaw)
   const stopping=!moving&&abs(remainingYaw)<.28

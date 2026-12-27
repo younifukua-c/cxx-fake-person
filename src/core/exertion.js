@@ -1,4 +1,4 @@
-import {runCost} from './nature.js'
+import {jogCost,sprintCost,tenMetres,regain} from './stamina.js'
 import {checkExhaustion,condition,energyReserve,spendEnergy} from './provisions.js'
 import {smooth} from './gait.js'
 import {recordChange} from './relationships.js'
@@ -7,7 +7,7 @@ import {endTalk} from './small-talk.js'
 import {seats} from './furniture.js'
 
 export const recoverAt=15
-export const tenMetres=1250
+export {tenMetres}
 const settle=.28,lower=1.04,rise=1.18
 const tooTiredToRun=stats=>stats.fatigue>=86
 
@@ -35,38 +35,47 @@ export function fatigueOnset(p,stats){
   return Math.round(42+(50-willpower)*.24+(caution-50)*.1+(stats.strain??0)*.08)
 }
 export const walkAt=(p,stats)=>Math.round(fatigueOnset(p,stats)*.23)
-export function hurry(s,p){
+export function hurry(s,p,fast=false){
   const stats=s.people[p.id]
-  if(!stats.alive||stats.recovery||stats.energy<=walkAt(p,stats)||tooTiredToRun(stats)||!p.walking||p.running)return false
+  const minimum=p.running?walkAt(p,stats):Math.max(recoverAt,walkAt(p,stats))
+  if(!stats.alive||stats.recovery||stats.energy<=minimum||tooTiredToRun(stats)||!p.walking)return false
+  if(p.running&&!!p.sprinting===fast)return false
   p.running=true
+  p.sprinting=fast
   return true
 }
 function settleCost(s,p,stats){
-  const distance=p.runTravel||0
-  p.runTravel=0
-  if(distance){
+  const cost=((p.runTravel||0)*jogCost+(p.sprintTravel||0)*sprintCost)/tenMetres
+  p.runTravel=p.sprintTravel=0
+  if(cost){
     p.runStart??=Math.round(stats.energy)
-    spendEnergy(stats,distance*runCost(p)/tenMetres)
+    spendEnergy(stats,cost)
   }
   if(stats.energy<=walkAt(p,stats)||tooTiredToRun(stats))p.running=false
-  if(p.runStart!=null&&!p.running&&(!p.walking||stats.energy<=energyReserve)){
+  if(!p.running)p.sprinting=false
+  if(p.runStart!=null&&!p.running){
     const to=Math.round(stats.energy)
     if(to!==p.runStart)recordChange(s,p,'rush',[{key:'energy',from:p.runStart,to}])
     delete p.runStart
   }
+  return cost
 }
-function rest(p,stats,dt){
+function rest(p,stats,dt,spent){
   const r=stats.recovery
   if(!r){
-    if(p.seat&&p.gait?.seat>=.99&&!p.walking&&!p.active)spendEnergy(stats,-dt*.82)
+    if(spent||p.running||p.active||p.bed||p.private||p.rising||p.transfer||
+        p.holding||p.serving||p.feedCarry||p.fishing||p.housework||p.jump)return
+    if(p.walking)regain(stats,'walk',dt)
+    else if(p.seat){
+      if(p.gait?.seat>=.99)regain(stats,'sit',dt)
+    }else regain(stats,'stand',dt)
     return
   }
   r.elapsed+=dt
   if(r.rising==null){
     r.weight=smooth(settle,settle+lower,r.elapsed)
     if(r.weight===1){
-      const rate=1.25*(p.profile.personality.fitness??1)*(.7+.3*Math.min(stats.water,stats.full,35)/35)
-      spendEnergy(stats,-rate*dt)
+      regain(stats,'recovery',dt)
       if(stats.energy>=recoverAt&&(stats.fatigue??0)<=64)r.rising=0
     }
   }else{
@@ -82,7 +91,7 @@ export function exertion(s,w,p,dt){
   const stats=s.people[p.id]
   checkExhaustion(stats)
   if(!stats.alive){w.people[p.id].stop();p.absent=true;return}
-  settleCost(s,p,stats)
+  const paid=settleCost(s,p,stats)
   const canStop=!p.holding&&!p.feedCarry&&!p.doorAction&&!p.arriving&&!p.seat&&!p.focus&&!p.exchange&&
     !p.reserved&&!p.reaction&&!(s.day===1&&p.daily)
   const spent=stats.energy<=energyReserve||stats.fatigue>=97&&canStop
@@ -93,13 +102,13 @@ export function exertion(s,w,p,dt){
     p.target=p.heading
     p.recovery=stats.recovery={elapsed:0,weight:0}
   }
-  rest(p,stats,dt)
+  rest(p,stats,dt,paid)
   p.condition=condition(stats)
   const onset=fatigueOnset(p,stats)
   p.fatigue=Math.max(1-smooth(energyReserve,onset,stats.energy),smooth(38,96,stats.fatigue??0))
   const effort=Math.min(1,p.speed/300)
   const demand=p.recovery?1-.57*smooth(1,recoverAt,stats.energy):
-    Math.max((p.running?.54:.2)*effort,p.fatigue*.8,.9*(1-smooth(1,onset+15,stats.energy))*(p.seat?.52:1))
+    Math.max((p.sprinting?.94:p.running?.54:.2)*effort,p.fatigue*.8,.9*(1-smooth(1,onset+15,stats.energy))*(p.seat?.52:1))
   const wind=p.wind??0
   p.wind=wind+(demand-wind)*(1-Math.exp(-dt*(demand>wind?1.75:.49)))
   p.breathPhase=((p.breathPhase||0)+dt*(1.85+p.wind*3.8))%(Math.PI*2)

@@ -1,6 +1,6 @@
 import {furniture} from './furniture.js'
 import {kitchenLayout,kitchenStations,kitchenHits} from './kitchen-layout.js'
-import {advanceGait,angle,depth,height,makeGait} from './gait.js'
+import {advanceGait,angle,depth,height,makeGait,paceFactor} from './gait.js'
 import {floorClearance,plan} from './navigation.js'
 import {obstruction,passBy,walkPast,stepAside} from './traffic.js'
 import {strideFactor} from './nature.js'
@@ -93,9 +93,9 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
   function clearTraffic(){
     waiting=bay=null;hold=0;person.blocker=null;person.yielding=false
   }
-  function stop(){route=[];next=null;clearTraffic();person.walking=false;person.speed=0;person.running=false}
+  function stop(){route=[];next=null;clearTraffic();person.walking=false;person.speed=0;person.running=person.sprinting=false}
   function go(u,v,then,via=[]){
-    person.running=false
+    person.running=person.sprinting=false
     route=[]
     clearTraffic()
     let from=[person.x,person.y]
@@ -162,7 +162,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       }
       const pivot=Math.max(0,Math.cos(p.target-p.heading))
       const pace=maxSpeed*(p.condition??1)*Math.min(1.06,height(p)/195)*p.actionStyle.pace*
-        strideFactor(p)*(1-.05*clothesLoad(p))*(p.serving==='table'?.91:p.running?1.72-.54*(p.fatigue||0):1-.28*(p.fatigue||0))
+        strideFactor(p)*(1-.05*clothesLoad(p))*paceFactor(p)
       const targetSpeed=Math.min(Math.sqrt(2*520*Math.min(remaining,limit)),pace*corner*(.06+.94*pivot)*(1-.11*Math.abs(p.gait.squeeze)))
       const accel=dt*(targetSpeed>p.speed?550:850)
       p.speed+=Math.max(-accel,Math.min(accel,targetSpeed-p.speed))
@@ -175,8 +175,8 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
       remaining=Math.max(0,remaining-travel)
       p.pace+=travel
       // Distance on the floor, independent of clicks, frame rate and door transitions.
-      if(p.running)p.runTravel=(p.runTravel||0)+travel
-      else if(p.fatigue>.7)p.runTravel=(p.runTravel||0)+travel*.32
+      if(p.running&&p.sprinting)p.sprintTravel=(p.sprintTravel||0)+travel
+      else if(p.running)p.runTravel=(p.runTravel||0)+travel
       if(distance-travel>.012){
         p.x+=dx*travel/distance
         p.y+=dy*depth*travel/distance

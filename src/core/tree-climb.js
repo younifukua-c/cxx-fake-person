@@ -1,6 +1,7 @@
 import {depth} from './country-space.js'
 import {rainfallAt} from './rain-cycle.js'
 import {treeDistance,treeGrowth} from './timber.js'
+import {energyReserve,spendEnergy} from './provisions.js'
 
 // Feet, shoulders and the camera share the same unprojected .8 cm units.
 const bark={birch:1.2,pine:1.04,maple:1,cedar:.96,oak:.94,elm:1.08}
@@ -73,8 +74,8 @@ function advance(stats,p,c,dt,area,rain){
   if(c.lift){
     const work=Math.abs(rise)*(rise>0?1:.4)+Math.abs(side)*.8
     c.load=clamp(c.load+(work+8*dt)/(880*grip))
-    stats.energy=Math.max(0,stats.energy-(work+3*dt)/108)
-    if(c.load>=1||!stats.energy){c.fellFrom=c.lift;c.fallSpeed=0}
+    spendEnergy(stats,(work+3*dt)/108)
+    if(c.load>=1||stats.energy<=energyReserve){c.fellFrom=c.lift;c.fallSpeed=0}
   }
 }
 

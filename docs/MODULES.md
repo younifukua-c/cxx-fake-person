@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 精力与体感
+
+- [体感与步速](requests/精力与体感.md)的上限、恢复率和劳动成本见 `src/core/stamina.js`。移动在 `room.js` 累计路程，`exertion.js` 结算和换挡，`body-needs.js` 计算睡眠与长期疲劳。点击与方向键分别由 `route-pace.js`、`manual-walk.js` 传递步速。
+- 正篇顶栏见 `src/ui/body-meters.js`、`public/manor-hud.css` 和 `src/stories/body-meters-*.json`。专项为 `tests/stamina.test.mjs`、`tests/pace-input.test.mjs`、`tests/body-meters.test.mjs`。
+
 ## 手中物与场景动作
 
 - `src/ui/action-button.js` 和 `action-glyph.js` 生成动画按钮，`room-pointer.js` 负责命中。`src/core/hand-placement.js` 验证手中物及落点，`src/ui/hand-placement.js` 负责走近和中断，`src/render/placed-items.js` 显示放下的物件。

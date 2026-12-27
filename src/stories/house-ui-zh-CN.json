@@ -300,7 +300,7 @@
   "house.seatBusy": "这把椅子有人了，选一把空椅子",
   "house.character": "人物参数",
   "house.years": " 岁",
-  "house.running": "跑步每 10 米 −{cost} 精力　·　疲惫 {fatigue}%　·　{onset}% 放缓　·　{walk}% 停跑",
+  "house.running": "每 10 米精力消耗　慢跑 {jog} · 快跑 {sprint}　疲劳 {fatigue}% · 剩 {onset} 点放缓 · 剩 {walk} 点转走",
   "house.separator": "、",
   "house.traitsHelp": "重视家人影响主动照应和帮忙。谨慎提高警觉，学会核验后可以约定动作。健谈影响措辞。",
   "house.name.keeper": "周野",

@@ -42,6 +42,7 @@ export function startSleep(s,w,id,confirmed=false){
   const data=bedroomState(s.life)
   data.plans??={}
   data.last=s.minute
+  if(s.life.bodyMinute>s.minute)s.life.bodyMinute=s.minute
   data.elapsed=0
 }
 
@@ -157,8 +158,6 @@ export function bedtime(s,w,go){
     const dt=Math.max(0,s.minute-data.last)
     data.last=s.minute
     data.elapsed+=dt
-    const stats=s.people[hero.id]
-    stats.energy=Math.min(100,stats.energy+dt*.17)
     if(s.minute<1200&&data.elapsed>=60)wakePlayer(s,w)
   }
   if(s.minute<1260)return

@@ -6,7 +6,8 @@ import {visitMirror} from './self-talk.js'
 import {heatPanel} from './heat-panel.js'
 import {msg} from '../languages.js'
 import {atGate,gate,door,sites,enterZone} from '../core/grounds.js'
-import {hurry,requestWash,deodorize,tableSeat,takeMeal} from '../core/daily-life.js'
+import {requestWash,deodorize,tableSeat,takeMeal} from '../core/daily-life.js'
+import {routePace} from '../core/route-pace.js'
 import {endTalk} from '../core/small-talk.js'
 import {seats} from '../core/furniture.js'
 import {queued,leaveQueue} from '../core/washroom.js'
@@ -69,12 +70,7 @@ export function lifeUI(s,w,hooks){
   }
   root.hidden=false
 
-  let sprintGoal=null
-  function sprint(){
-    if(!hero.walking||hero.running||hero.serving||hero.holding||hero.transfer||hero.cupMotion)return
-    if(!hurry(s,hero))return toast(msg('place.walkTired'))
-    sprintGoal=hero.goal
-  }
+  const pace=routePace(s,hero)
   function move(point,done){
     endTalk(w,hero)
     hooks.clear()
@@ -87,7 +83,7 @@ export function lifeUI(s,w,hooks){
       if(!enterZone(w,player,dest))return toast(msg('house.doorBusy','门边有人，稍等一下。'))
       hooks.arrivedAtDoor()
       after?.()
-      if(threshold&&threshold===sprintGoal&&hero.walking)hurry(s,hero)
+      pace.crossed(threshold)
     })
   }
   function approachGate(run=false){
@@ -99,7 +95,7 @@ export function lifeUI(s,w,hooks){
         hooks.arrive()
       })
     })
-    if(run)sprint()
+    if(run)pace.jog()
   }
   sounds.addEventListener('click',e=>{
     const event=e.target.closest('[data-cue]')?.dataset.cue
@@ -313,7 +309,7 @@ export function lifeUI(s,w,hooks){
     panel.update(frame,t)
     return occupiedMarks
   }
-  return {update,command,menu,work,farm,water,inspect,takeJar,panel,free,cross,sprint,gatePending,addressed,joinMeal,
+  return {update,command,menu,work,farm,water,inspect,takeJar,panel,free,cross,pace,gatePending,addressed,joinMeal,
     passDoor,useBedsideLight:(id,on)=>bedroom.choose(id,on?'on':'off'),
     note:hooks.note,stowCamera:hooks.stowCamera,reply:chat.reply,gardening:()=>gardening}
 }

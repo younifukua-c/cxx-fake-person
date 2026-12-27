@@ -1,5 +1,7 @@
 // Only cut trees cost save space. Untouched forest cells are deterministic.
 import {depth} from './country-space.js'
+import {fellingCost} from './stamina.js'
+import {spendEnergy} from './provisions.js'
 
 export const treesByKind={
   pine:['东部白松',154,4],oak:['北美红橡',286,6],maple:['糖枫',216,5],
@@ -20,7 +22,7 @@ export function canFell(s,p,tree){
   if(!s.life.timber?.axe||s.life.placed?.axe)return '手里没有斧头'
   if(p.zone!=='yard'||treeDistance(p,tree)>(tree.radius??23)+112)return '靠近树干再挥斧'
   if(treeGrowth(s.life,s.day,tree)<.85)return '让幼树再长一阵'
-  if(s.people[p.id].energy<=5)return '先歇一歇再伐木'
+  if(s.people[p.id].energy<=fellingCost)return '先歇一歇再伐木'
 }
 export function storeAxe(life,carry){
   life.timber??={cuts:{}}
@@ -39,7 +41,7 @@ export function fellTree(s,p,tree){
   }
   timber.cuts[tree.id]=s.day
   timber.revision=(timber.revision??0)+1
-  s.people[p.id].energy-=5
+  spendEnergy(s.people[p.id],fellingCost)
   s.stock.wood+=logs
   return logs
 }

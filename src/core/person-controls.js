@@ -4,6 +4,7 @@ import {skills} from './skills.js'
 import {adjust,opinion,affinity} from './relationships.js'
 import {clothesLoad} from './clothing-weather.js'
 import {condition,energyReserve} from './provisions.js'
+import {capEnergy,energyLimit} from './stamina.js'
 
 // The same live fields feed the read-only personal sheet and the local
 // control panel. No debug copy is kept in parallel with simulation state.
@@ -30,7 +31,7 @@ export function bodyControls(s,p){
   const stats=s.people[p.id]
   const rows=[]
   for(const [key,label] of Object.entries(bodyLabels)){
-    if(Number.isFinite(stats[key]))rows.push(meter(key,'身体',label,stats[key],minimum[key]))
+    if(Number.isFinite(stats[key]))rows.push(meter(key,'身体',label,stats[key],minimum[key],key==='energy'?energyLimit(stats):100))
   }
   const cloth=stats.clothing??p.clothing??{}
   rows.push(
@@ -106,6 +107,10 @@ export function setPersonControl(s,p,key,raw){
   const [relation,other]=key.split('-')
   if(Object.hasOwn(bodyLabels,key)||Object.hasOwn(digestion,key)){
     stats[key]=value
+    if(key==='endurance'){
+      delete stats.trainingOverflow
+      capEnergy(stats)
+    }
     p.condition=condition(stats)
   }else if(key==='surface'||key==='lining'||key==='dryness')moisture(p,stats,key,value)
   else if(Object.hasOwn(social,key))adjust(s,p,'tuned',{[key]:value-stats[key]})

@@ -8,6 +8,7 @@ import {hayBarn} from '../src/core/estate-layout.js'
 import {plan} from '../src/core/navigation.js'
 import {tenMetres} from '../src/core/exertion.js'
 import {runCost} from '../src/core/nature.js'
+import {energyLimit} from '../src/core/stamina.js'
 import {newHousehold} from '../src/core/household.js'
 import {estate} from '../src/core/estate.js'
 import {initLife} from '../src/core/daily-life.js'
@@ -44,8 +45,8 @@ function checkPath(from,to){
   assert.deepEqual(before,to)
 }
 
-test('eight routes beyond ten theoretical full runs go through the gate and back',()=>{
-  const range=tenMetres*100/runCost({nature:{strength:100}})
+test('eight routes beyond ten full sprints at maximum fitness go through the gate and back',()=>{
+  const range=tenMetres*energyLimit({strength:100,endurance:100})/runCost({sprinting:true})
   assert.ok(country.radius>=10*range)
   for(let i=0;i<8;i++){
     const angle=i*Math.PI/4

@@ -300,7 +300,7 @@
   "house.seatBusy": "That seat's taken. Choose an empty chair.",
   "house.character": "Character stats",
   "house.years": " years old",
-  "house.running": "Running −{cost} energy per 10 m · Fatigue {fatigue}% · Slow at {onset}% · Walk at {walk}%",
+  "house.running": "Energy per 10 m · Jog {jog} · Sprint {sprint} · Fatigue {fatigue}% · Slow at {onset} points · Walk at {walk} points",
   "house.separator": ", ",
   "house.traitsHelp": "Family comes first for those who often lend a hand. Caution improves alertness. Verification lets you agree on a signal. Talkativeness affects how people speak.",
   "house.name.keeper": "Zhou Ye",

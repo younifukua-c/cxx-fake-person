@@ -120,34 +120,104 @@ body[data-run=true][data-view=room] #game {
   }
   & #heatPanel { top: max(48px, 5.15cqw); left: var(--hud-edge) }
 
-  /* Read the value and the fill together. Keep the original low-state cue. */
+  /* Each felt condition keeps its own hit area as the simulation updates. */
   & #vitals {
-    top: 1.36cqw;
+    top: .95cqw;
     left: 19.15cqw;
-    width: 36.4cqw;
+    width: 37cqw;
     padding: 0;
-    gap: 1.68cqw;
-    font: var(--hud-unit)/1.16 var(--hud-label);
+    gap: 0;
+    font: max(12px, .92cqw)/1.45 var(--hud-label);
   }
-  & #vitals .meter { gap: .48em; min-width: 0; color: var(--hud-paper); --tone: #d2bc86 }
-  &:lang(en) #vitals .energy { flex: 1.13 }
-  & #vitals .health { --tone: #d99279 }
-  & #vitals .energy { --tone: #aec3a0 }
-  & #vitals .water { --tone: #92baca }
-  & #vitals .low { --tone: #ff916c; color: #ffc2a2 }
+  & #vitals .bodyGauge {
+    --tone: #e7cf99;
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: max(3px, .37cqw);
+    padding: max(3px, .3cqw) 0;
+    border-radius: .36em;
+    color: var(--tone);
+    outline-offset: -1px;
+  }
+  & #vitals .health, & #vitals .strain { --tone: #eea18b }
+  & #vitals .energy, & #vitals .cleanliness, & #vitals .mood { --tone: #baddae }
+  & #vitals .water, & #vitals .wet, & #vitals .wind { --tone: #a7d3e3 }
+  & #vitals .sleepiness, & #vitals .fatigue { --tone: #cec4e6 }
+  & #vitals .urgent { --tone: #ff906b }
+  & #vitals .bodyGauge:has(.bodyTip:not([hidden])) { background: #17130dc9; color: var(--hud-bright) }
   & #vitals svg {
-    width: 1.38em;
-    height: 1.38em;
-    stroke-width: 1.7;
+    width: max(15px, 1.45cqw);
+    height: max(15px, 1.45cqw);
+    stroke-width: 1.75;
     filter: drop-shadow(0 1px 2px #060705cc);
   }
-  & #vitals .meter span { white-space: nowrap; font-size: .94em }
-  & #vitals b { font: 500 1.07em/1.1 var(--hud-label); font-variant-numeric: tabular-nums }
   & #vitals i {
+    width: 71%;
     height: max(2px, .2cqw);
-    margin-top: .38em;
+    border-radius: 1em;
     box-shadow: 0 1px 2px #050809bf;
     background: linear-gradient(90deg, var(--tone) var(--value), #ebe7d337 var(--value));
+  }
+  & #vitals .bodyTip {
+    position: absolute;
+    top: calc(100% + .45em);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 18em;
+    max-width: 80cqw;
+    padding: .68em .94em;
+    text-align: left;
+    white-space: normal;
+    color: var(--hud-paper);
+    border: 1px solid var(--hud-fine);
+    border-radius: .62em;
+    background: linear-gradient(155deg, #201e18fc, #0c1010fa);
+    box-shadow: 0 .38em 1em #08070469;
+    pointer-events: none;
+  }
+  & #vitals .bodyTitle {
+    display: flex;
+    justify-content: space-between;
+    color: var(--tone);
+    font-size: 1.1em;
+    margin-bottom: .34em;
+    border-bottom: 1px solid var(--hud-fine);
+    padding-bottom: .34em;
+  }
+  & #vitals .effect { display: flex; gap: .52em }
+  & #vitals .effect::before { content: '↑'; color: var(--tone); font-weight: bold }
+  & #vitals .effect + .effect { margin-top: .25em }
+  & #vitals .effect + .effect::before { content: '↓' }
+  @container (max-width: 860px) {
+    & #vitals { display: grid; grid-template-columns: repeat(7, 1fr); top: .42cqw }
+    & #vitals .bodyGauge { position: static }
+    & #vitals i { width: min(73%, 25px) }
+  }
+  @container (max-width: 540px) {
+    & #vitals .bodyTip {
+      left: calc(50cqw - 19.15cqw);
+      width: min(25em, 94cqw);
+      max-width: none;
+      padding: .42em .76em;
+      line-height: 1.3;
+    }
+    & #vitals .bodyTitle { padding-bottom: .2em; margin-bottom: .2em }
+  }
+  @container (max-width: 456px) {
+    & #vitals {
+      top: max(30px, 7cqw);
+      left: 0;
+      width: 100cqw;
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      background: linear-gradient(#0c0f10a3, #0c0f1073);
+    }
+    & #vitals .bodyTip { left: 50% }
+    & #lifeTools.washing:not(.catchingBreath) { top: 62px }
   }
   & #lifeTools {
     left: 57.4cqw;
@@ -360,11 +430,8 @@ body[data-run=true][data-view=room] #game {
   & #line:has(> .manorGuide)::before { inset: -2.1em -8cqw -2em }
   & #line:not([hidden]):has(> .manorGuide) ~ #toast { bottom: max(94px, 10.7cqw) }
 
-  /* Compact, letterboxed windows. Keep the four meters, time and cash readable. */
+  /* Compact, letterboxed windows. */
   @container (max-width: 1050px) {
-    & #vitals { width: 37cqw; gap: 1.12cqw; font-size: 1.18cqw }
-    & #vitals svg { width: 1.2em; height: 1.2em }
-    &:lang(en) #vitals .meter { gap: .28em }
     & #phaseLabel { font-size: 1.36cqw; letter-spacing: .04em }
     & #heatChip { font-size: 1.18cqw; letter-spacing: .03em }
     & #lifeTools, & #dock, & #action { font-size: 1.18cqw }
@@ -376,10 +443,6 @@ body[data-run=true][data-view=room] #game {
     & #tools span { padding-inline: .77cqw }
   }
   @container (max-width: 760px) {
-    & #vitals { font-size: 1.37cqw; gap: .96cqw }
-    & #vitals .meter { gap: .28em }
-    & #vitals svg { width: 1.07em; height: 1.07em }
-    &:lang(en) #vitals { font-size: 1.14cqw }
     & #time, & #cash { display: flex }
     & #time { top: 4.86cqw; font-size: 1.43cqw }
     & #tools { font-size: 1.48cqw }

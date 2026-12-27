@@ -53,7 +53,7 @@ test('伐木斧有独立取放位置，打断、跨天、重复回调不结算�
   const logs=finishTreeAction(s,p,hit,action,s.day).logs
   assert.equal(finishTreeAction(s,p,hit,action,s.day),undefined)
   assert.equal(s.stock.wood,wood+logs)
-  assert.equal(s.people[p.id].energy,energy-5)
+  assert.equal(s.people[p.id].energy,energy-16)
   const saved=JSON.parse(JSON.stringify(checkpoint(s,w,{box:{},soup:{}},{})))
   const loaded=restoreWorld(saved)
   assert.ok(saved.estate.life.timber.axe)

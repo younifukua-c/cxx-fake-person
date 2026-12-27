@@ -1,6 +1,7 @@
 import hazards from '../stories/hazards.json' with {type:'json'}
 import {draw} from './random.js'
-import {canPay,change,clamp,members,checkExhaustion} from './provisions.js'
+import {canPay,change,members,checkExhaustion} from './provisions.js'
+import {capEnergy} from './stamina.js'
 
 export {hazards}
 
@@ -32,7 +33,8 @@ export function weatherLoss(s){
   }
   if(rule.fatigue)for(const id of members(s)){
     const p=s.people[id]
-    p.energy=clamp(p.energy-rule.fatigue)
+    p.energy-=rule.fatigue
+    capEnergy(p)
     p.health=Math.max(1,p.health-rule.chill)
     checkExhaustion(p)
   }

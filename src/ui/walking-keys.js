@@ -17,8 +17,22 @@ function blocked({world,run,life,visit,props,panels,review}){
 // An interrupted hold cannot resume after a popup, focus change or reset.
 export function walkingKeys(walking,suspended){
   const held=new Set()
-  let controller,owner,climbing,shift=false
+  let controller,owner,climbing,shift=false,jog=false,tap,route
+  function accelerate(){
+    if(held.size||suspended())return
+    const scene=walking?.()
+    if(!scene||blocked(scene)||scene.world.player.person.active?.treeClimb)return
+    route=scene.life.pace
+    route?.hold()
+  }
+  function release(){
+    route?.release()
+    route=null
+  }
   function clear(){
+    release()
+    tap=null
+    jog=false
     held.clear()
     if(climbing)climbing.up=climbing.side=0
     climbing=null
@@ -27,21 +41,31 @@ export function walkingKeys(walking,suspended){
     shift=false
   }
   function down(e){
-    if(modifier(e.code)){shift=true;return false}
+    if(modifier(e.code)){shift=true;accelerate();return false}
     if(!directions[e.code])return false
     const scene=walking?.()
     // Classic mode and close-up inspection retain their original shortcuts.
     if(scene?.visit.focus.view!=='room')return false
     if(suspended()||blocked(scene))clear()
     else{
+      release()
+      if(!held.size){
+        const canJog=!e.shiftKey&&!scene.world.player.person.active?.treeClimb
+        jog=canJog&&tap?.world===scene.world&&tap.code===e.code&&e.timeStamp-tap.time<350
+        tap=canJog&&!jog?{world:scene.world,code:e.code,time:e.timeStamp}:null
+      }else tap=null
       held.add(e.code)
-      shift=e.shiftKey
+      shift=!!e.shiftKey
     }
     return true
   }
   function up(e){
-    if(modifier(e.code))shift=e.shiftKey
-    if(held.delete(e.code)&&!held.size)clear()
+    if(modifier(e.code)&&!e.shiftKey){shift=false;release()}
+    if(held.delete(e.code)&&!held.size){
+      const first=tap
+      clear()
+      tap=first
+    }
   }
   function direction(props,angle){
     let x=0,z=0
@@ -79,7 +103,7 @@ export function walkingKeys(walking,suspended){
     }
     const zone=world.player.person.zone
     const [dx,dz]=direction(props,scene.angle)
-    if(!controller.steer(dx,dz,shift))return clear()
+    if(!controller.steer(dx,dz,shift,jog))return clear()
     if(zone!==world.player.person.zone)visit.overlay.hud()
   }
   function jump(){
@@ -87,5 +111,5 @@ export function walkingKeys(walking,suspended){
     if(!scene||suspended()||blocked(scene)||scene.world.player.person.active?.treeClimb)return false
     return jumpFromStride(scene.world,...direction(scene.props,scene.angle))
   }
-  return {down,up,step,clear,jump}
+  return {down,up,step,clear,jump,accelerate}
 }

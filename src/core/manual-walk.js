@@ -62,6 +62,7 @@ export function manualWalk(world,run){
   endTalk(world,p)
   if(p.walking||p.seatGoal)actor.stop()
   let own=null,previous='',renewAt=0,wall=null
+  let pressing=false,winded=false
   function stop(){
     // A click or scripted action may have taken ownership in the same
     // frame. Releasing a key must not cancel the new destination.
@@ -69,10 +70,14 @@ export function manualWalk(world,run){
     own=null
     previous=''
     wall=null
+    pressing=winded=false
   }
-  function steer(x,z,shift){
+  function steer(x,z,shift=false,jog=false){
     if(p.goal&&p.goal!==own||p.active||p.recovery||p.private||p.transfer||p.cupMotion||p.serving)return false
     if(!x&&!z){stop();return true}
+    // Don't alternate between walking and running whenever recovery
+    // restores a fraction of energy during the same uninterrupted hold.
+    if(pressing&&p.walking&&!p.running)winded=true
     const size=Math.hypot(x,z)
     x/=size
     z/=size
@@ -96,8 +101,10 @@ export function manualWalk(world,run){
       own=actor.go(point)
       previous=direction
     }
-    if(!shift||p.holding)p.running=false
-    else if(!p.running)hurry(run,p)
+    pressing=(shift||jog)&&!p.holding
+    if(!pressing)winded=false
+    if(!pressing||winded)p.running=p.sprinting=false
+    else if(!p.running||!!p.sprinting!==shift)winded=!hurry(run,p,shift)
     return true
   }
   return {steer,stop}

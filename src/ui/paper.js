@@ -1,6 +1,7 @@
 import {icon} from '../icons.js'
 import {msg} from '../languages.js'
 import {goods} from '../core/provisions.js'
+import {energyLimit} from '../core/stamina.js'
 import {profiles} from '../core/catalog.js'
 export const t=(key,value)=>msg('estate.'+key,value)
 export const m=(key,value)=>msg('management.'+key,value)
@@ -15,8 +16,11 @@ export const time=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(Math
 export const day=(s,minute=s.minute)=>msg('front.day').replace('{n}',s.day)+'　'+
   t(minute<300||minute>=1260?'phase.night':minute<720?'phase.morning':minute<1080?'phase.afternoon':'phase.evening')
 export const title=(tag,label,sub='')=>'<div class="eyebrow">'+tag+'</div><h2>'+label+'</h2>'+(sub?'<p class="sub">'+sub+'</p>':'')
-export const meter=(id,n,label)=>'<span class="meter '+id+(n<30?' low':'')+'" title="'+label+' '+Math.round(n)+'">'+icon(({health:'heart',energy:'bolt',full:'rice',water:'drop'})[id])+'<span>'+label+' <b>'+Math.round(n)+'</b><i style="--value:'+n+'%"></i></span></span>'
-export const vitals=p=>Object.entries({health:'生命',energy:'精力',full:'饱食',water:'水分'}).map(([id,label])=>meter(id,p[id],t(id,label))).join('')
+export function meter(id,n,label,limit=100){
+  const fill=Math.max(0,Math.min(100,n/limit*100))
+  return '<span class="meter '+id+(fill<30?' low':'')+'" title="'+label+' '+Math.round(n)+' / '+limit+'">'+icon(({health:'heart',energy:'bolt',full:'rice',water:'drop'})[id])+'<span>'+label+' <b>'+Math.round(n)+'</b><i style="--value:'+fill+'%"></i></span></span>'
+}
+export const vitals=p=>Object.entries({health:'生命',energy:'精力',full:'饱食',water:'水分'}).map(([id,label])=>meter(id,p[id],t(id,label),id==='energy'?energyLimit(p):100)).join('')
 let timer
 export function toast(message){
   const node=document.getElementById('toast')

@@ -185,11 +185,12 @@ async function routine(){
   await snap('distant')
   assert.equal(await p.locator('.murmur:visible:not(.invite)').first().innerText(),'•••')
   await enter()
+  const beforeJog=(await read()).estate.people.zhou.energy
   await walkToGate(p,{run:true})
   await show('#verbs')
   await key('q')
   await act('refuse')
-  assert.ok((await read()).estate.people.zhou.energy<80)
+  assert.ok((await read()).estate.people.zhou.energy>beforeJog-4)
   assert.deepEqual(errors,[])
   console.log('PASS live editing, gate, walk, observation, small talk, agreement, morning, toilet, breakfast and sprint')
 }

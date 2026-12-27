@@ -8,7 +8,7 @@ export async function keyboardCheck(page){
   const {keyboard,mouse}=page
   const sample=()=>page.evaluate(()=>{
     const p=window.farm.player()
-    return {zone:p.zone,x:p.x,y:p.y,speed:p.speed,walking:p.walking,running:!!p.running,
+    return {zone:p.zone,x:p.x,y:p.y,speed:p.speed,walking:p.walking,running:!!p.running,sprinting:!!p.sprinting,
       goal:p.goal,energy:window.farm.state().people[p.id].energy}
   })
   const wait=async(fn,arg)=>{
@@ -20,7 +20,7 @@ export async function keyboardCheck(page){
   const stop=async key=>{
     await keyboard.up(key)
     const stopped=await sample()
-    assert.ok(!stopped.walking&&!stopped.running&&stopped.speed===0&&stopped.goal==null,
+    assert.ok(!stopped.walking&&!stopped.running&&!stopped.sprinting&&stopped.speed===0&&stopped.goal==null,
       key+' release '+JSON.stringify(stopped))
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
     const later=await sample()
@@ -33,16 +33,21 @@ export async function keyboardCheck(page){
       const p=window.farm.player()
       return p.walking&&!p.running&&p.x<x-16&&p.speed
     },report.start.x)
+    const beforeSprint=await sample()
     await keyboard.down('Shift')
-    report.runSpeed=await wait(()=>{
-      const p=window.farm.player()
-      return p.walking&&p.running&&p.speed>215&&p.speed
-    })
+    const sprint=await wait(energy=>{
+      const p=window.farm.player(),now=window.farm.state().people[p.id].energy
+      return p.walking&&p.running&&p.sprinting&&p.speed>215&&now<energy&&{speed:p.speed,energy:now}
+    },beforeSprint.energy)
+    report.runSpeed=sprint.speed
     assert.ok(report.runSpeed>report.walkSpeed)
     await keyboard.up('Shift')
-    await wait(()=>window.farm.player().walking&&!window.farm.player().running)
+    await wait(()=>{
+      const p=window.farm.player()
+      return p.walking&&!p.running&&!p.sprinting
+    })
     report.a=await stop('a')
-    assert.ok(report.a.energy<report.start.energy)
+    assert.ok(sprint.energy<beforeSprint.energy)
     for(const [key,axis,sign] of [['d','x',1],['w','y',-1],['s','y',1]]){
       const before=await sample()
       const target=key==='d'?report.start.x-20:before[axis]+sign*9

@@ -1,5 +1,6 @@
 import {visitGarden,gardenState,tools,work,practice,difficulty} from '../core/garden.js'
 import {canReadStats} from '../core/skills.js'
+import {energyLimit} from '../core/stamina.js'
 import {msg} from '../languages.js'
 import {fx} from '../ambience.js'
 import {toast} from './paper.js'
@@ -48,7 +49,7 @@ function measures(root,s,p,g,save,update){
   const block=node('b','')
   list.append(block)
   for(const key of ['moisture','growth'])field(key,()=>g.beds[index],100,.1)
-  field('speed',()=>g,10000,.1);field('energy',()=>s.people[p.id],100,.25)
+  field('speed',()=>g,10000,.1);field('energy',()=>s.people[p.id],energyLimit(s.people[p.id]),.25)
   field('delay',()=>g,14400);field('penalty',()=>g,100)
   const guide=node('div','gardenGuide')
   list.append(guide)

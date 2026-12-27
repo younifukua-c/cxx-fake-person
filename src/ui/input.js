@@ -60,7 +60,7 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(command){keys.clear();e.preventDefault();act(command)}
   })
   document.addEventListener('keyup',e=>{keys.up(e);if(e.code==='KeyC')identify(false)})
-  function blur(){stopLook();keys.clear();identify(false)}
+  function blur(){stopLook();lastTap=null;keys.clear();identify(false)}
   window.addEventListener('blur',blur)
   document.addEventListener('visibilitychange',()=>{if(document.hidden){blur();act('pause')}})
   stage.oncontextmenu=e=>e.preventDefault()
@@ -151,11 +151,12 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(!pan&&first?.lens===lens&&(second||e.timeStamp-first.time<350)&&
       Math.hypot(e.clientX-first.x,e.clientY-first.y)<9){
       ran=true
-      first.sprint()
+      first.jog()
       return
     }
-    const sprint=point(u,v)
-    if(!pan&&sprint)lastTap={x:e.clientX,y:e.clientY,time:e.timeStamp,lens,sprint}
+    const jog=point(u,v)
+    if(e.shiftKey&&jog)keys.accelerate()
+    else if(!pan&&jog)lastTap={x:e.clientX,y:e.clientY,time:e.timeStamp,lens,jog}
   }
   return Object.assign(()=>!!drag,{step:keys.step,clear:keys.clear})
 }

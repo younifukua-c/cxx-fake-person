@@ -51,17 +51,20 @@ test('身体能累到需要坐下，休息不补觉，真正睡眠才降低困�
 test('同一段路，耐力影响身体疲劳，不更改移动距离与既有精力消耗',()=>{
   function run(endurance){
     const {s,w,p,stats}=home()
-    Object.assign(stats,{endurance,fatigue:0,sleepiness:0})
+    Object.assign(stats,{endurance,energy:65,fatigue:0,sleepiness:0})
     moveZone(w.player,'yard',[535,487],0)
     w.player.go([949,478])
     assert.ok(hurry(s,p))
-    tick(s,w,28)
+    for(let i=0;i<40&&p.walking;i++)tick(s,w)
     assert.ok(!p.walking)
-    return {pace:p.pace,energy:stats.energy,fatigue:stats.fatigue}
+    const {energy,fatigue}=stats
+    tick(s,w,50)
+    return {pace:p.pace,energy,fatigue,rested:stats.energy-energy}
   }
   const fit=run(100),weak=run(0)
   assert.equal(fit.pace,weak.pace)
   assert.equal(fit.energy,weak.energy)
+  assert.ok(fit.energy<65&&fit.rested>weak.rested&&weak.rested>0)
   assert.ok(fit.fatigue<weak.fatigue)
 })
 

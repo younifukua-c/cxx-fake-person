@@ -2,16 +2,17 @@ import rules from '../stories/survival.json' with {type:'json'}
 import {qualified} from './skills.js'
 import {draw} from './random.js'
 import {digest,exertBody,nightNeeds} from './body-needs.js'
+import {energyLimit,energyReserve} from './stamina.js'
 
 export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
 export const members=s=>Object.keys(s.people).filter(id=>s.people[id].alive&&s.people[id].home)
 export const clamp=n=>Math.min(100,Math.max(0,n))
-export const energyReserve=1
+export {energyReserve}
 // Voluntary effort always leaves enough energy to stop and recover.
 export function spendEnergy(p,cost){
   if(p.alive!==false&&p.energy>0){
     exertBody(p,cost)
-    p.energy=clamp(Math.max(energyReserve,p.energy-cost))
+    p.energy=Math.min(energyLimit(p),Math.max(energyReserve,p.energy-cost))
   }
 }
 export function checkExhaustion(p){
@@ -132,7 +133,7 @@ export function overnight(s){
     const p=s.people[id],rest=['rest','isolate'].includes(p.job)
     if(rationDue(s,id,'food'))feed(s,id,'food')
     if(rationDue(s,id,'water'))feed(s,id,'water')
-    drain(p,rest?-68:p.job==='watch'?22:14,32,39)
+    drain(p,rest?-68*energyLimit(p)/100:p.job==='watch'?22:14,32,39)
     if(p.alive)nightNeeds(p,rest)
     if(rest&&p.full>26&&p.water>26&&p.alive)p.health=clamp(p.health+8)
     if(!p.alive)lines.push({id,starved:true})

@@ -209,8 +209,8 @@ const keys=bindInput(stage,{
   context:(u,v)=>fieldReady()&&pointer.context?.(u,v),
   paused:()=>paused||orbit.pending||visit.pending||camp?.blocked(),
   act:(...args)=>act(...args),hover:(u,v)=>pointer.hover(u,v),point(u,v){
-    const source=pointer,sprint=source.point(u,v)
-    if(sprint)return ()=>{if(pointer===source)sprint()}
+    const source=pointer,jog=source.point(u,v)
+    if(jog)return ()=>{if(pointer===source)jog()}
   },
   moveCamera(){if(visit.focus.view==='room')visit.overlay.align()},
   working:()=>visit.focus.view==='room'&&life?.work.valid(),

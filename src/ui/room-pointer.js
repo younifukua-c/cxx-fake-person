@@ -168,7 +168,7 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
     if(focus.view!=='room'||!p?.walking||!p.goal||previous===p.goal)return
     return ()=>{
       if(focus.view!=='room'||p!==actor.person||!p.walking||p.seatGoal||p.holding||p.transfer)return
-      if(life)life.sprint()
+      if(life)life.pace.jog()
       else p.running=true
     }
   }

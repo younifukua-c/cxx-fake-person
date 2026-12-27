@@ -1,4 +1,5 @@
-import {applyNature,attributes,motives,careers,nameOf,runCost} from '../core/nature.js'
+import {applyNature,attributes,motives,careers,nameOf} from '../core/nature.js'
+import {jogCost,sprintCost} from '../core/stamina.js'
 import {fatigueOnset,walkAt} from '../core/exertion.js'
 import {skills} from '../core/skills.js'
 import {bodyControls,setPersonControl} from '../core/person-controls.js'
@@ -43,7 +44,7 @@ export function naturePanel(root,s,w,save,canEdit=false){
   }
   function values(){
     const p=subject(),n=p.nature,stats=s.people[id]
-    const body=tab===2?new Map(bodyControls(s,p).map(row=>[row.key,row.value])):null
+    const body=tab===2?new Map(bodyControls(s,p).map(row=>[row.key,row])):null
     header()
     if(chart){
       const updated=selfRadar(s,p,canEdit)
@@ -65,13 +66,15 @@ export function naturePanel(root,s,w,save,canEdit=false){
           term('基础')+' 50　'+term('年龄')+' '+signed(years)+'　'+term('经历')+' '+signed(training)+
           (temperament?'　'+term('性格')+' '+signed(temperament):'')+'　'+term('微调')+' '+signed(offset)
       }else if(!key.startsWith('social-')){
-        const v=key.startsWith('skill-')?n.skills[key.slice(6)]||0:body?.get(key)??n[key]
+        const row=body?.get(key)
+        if(row)slider.max=row.max
+        const v=key.startsWith('skill-')?n.skills[key.slice(6)]||0:row?.value??n[key]
         slider.value=v
         slider.nextElementSibling.textContent=slider.value
       }
     }
-    const condition=canEdit?msg('house.running','跑步每 10 米 −{cost} 精力　·　疲惫 {fatigue}%　·　{onset}% 放缓　·　{walk}% 停跑')
-      .replace('{cost}',runCost(p)).replace('{fatigue}',Math.round(stats.fatigue??(p.fatigue||0)*100))
+    const condition=canEdit?msg('house.running')
+      .replace('{jog}',jogCost).replace('{sprint}',sprintCost).replace('{fatigue}',Math.round(stats.fatigue??(p.fatigue||0)*100))
       .replace('{onset}',fatigueOnset(p,stats)).replace('{walk}',walkAt(p,stats)):msg('stats.self')
     root.querySelector('.natureReadout').textContent=condition+'　·　'+term(stats.armed?'能持枪值守':n.skills.firearms?'会用枪，未装备':'未掌握枪械')+
       (p===w.player.person?'':'　·　'+term('与我亲近')+' '+affinity(s,w.player.person,p))

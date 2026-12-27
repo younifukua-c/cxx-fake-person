@@ -31,7 +31,7 @@ test('直走与斜走的地面速度相同，续走不间歇，Shift 透支前�
     for(let i=0;i<180;i++){
       keys.steer(x,z,true)
       advance()
-      if(i>60)assert.ok(p.walking&&p.running&&p.speed>230)
+      if(i>60)assert.ok(p.walking&&p.running&&p.sprinting&&p.speed>230)
     }
     distances.push(Math.hypot(p.x-5500,(p.y-780)/depth))
     assert.ok(stats.energy<energy)
@@ -41,7 +41,7 @@ test('直走与斜走的地面速度相同，续走不间歇，Shift 透支前�
     keys.steer(x,z,true)
     assert.ok(!p.running&&p.walking)
     keys.stop()
-    assert.ok(!p.walking&&!p.running&&!p.goal)
+    assert.ok(!p.walking&&!p.running&&!p.sprinting&&!p.goal)
   }
   assert.ok(Math.max(...distances)-Math.min(...distances)<.01)
 })
@@ -105,10 +105,10 @@ test('按键、鼠标、弹窗和失焦切换不会续走或抢走观察操作',
   tick()
   dispatch('keydown','ShiftLeft',{shiftKey:true})
   tick()
-  assert.ok(p.walking&&p.running)
+  assert.ok(p.walking&&p.running&&p.sprinting)
   dispatch('keyup','ShiftLeft')
   tick()
-  assert.ok(p.walking&&!p.running)
+  assert.ok(p.walking&&!p.running&&!p.sprinting)
   dispatch('keydown','KeyA')
   tick()
   assert.ok(!p.walking)

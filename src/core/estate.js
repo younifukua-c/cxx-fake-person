@@ -39,7 +39,8 @@ export function advance(s,minutes){
   const next=Math.min(1439,s.minute+minutes)
   const hours=(next-s.minute)/60
   s.minute=next
-  for(const id of members(s))drain(s.people[id],hours*1.35,hours*.85,hours*1.15)
+  // The clock governs hunger and thirst. Movement, work and rest own energy.
+  for(const id of members(s))drain(s.people[id],0,hours*.85,hours*1.15)
 }
 export function dawn(s){
   if(s.ending)return

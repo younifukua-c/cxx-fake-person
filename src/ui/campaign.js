@@ -45,7 +45,7 @@ export function campaign(s,world,saveData,hooks,muted){
   }
   function sync(){
     syncPeople(s,world)
-    dock(s)
+    dock(s,world.player.person)
     refresh=1
   }
   function close(){
@@ -185,7 +185,7 @@ export function campaign(s,world,saveData,hooks,muted){
       busy=true
       try{
         muted=await changeSetting(key,muted,true)
-        dock(s);show()
+        dock(s,world.player.person);show()
         folio.querySelector('[data-cmd="'+key+'"]')?.focus({preventScroll:true})
       }finally{busy=false}
       return
