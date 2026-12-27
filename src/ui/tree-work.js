@@ -1,6 +1,7 @@
 import {treeAction,treeApproach,treeLabel,finishTreeAction,wateringCup,treeHandsBusy} from '../core/tree-work.js'
 import {advanceClimb} from '../core/tree-climb.js'
 import {fruitAccess} from '../core/orchard.js'
+import {canHoldPlant} from '../core/held-plant.js'
 import {axeRack} from '../core/woodland.js'
 import {depth} from '../core/country-space.js'
 import {yard} from '../core/grounds.js'
@@ -34,7 +35,7 @@ export function treeChoices(s,p,hit,run){
   if(wateringCup(s,p,hit))return [row('waterRoots','drop',treeHint(s,hit,p))]
   if(treeHandsBusy(s,p))return []
   if(hit.rack)return s.life.placed?.axe?[]:[row(mayCut(s)?'rackAxe':'takeAxe','axe',axeLabel(s))]
-  if(hit.fruit)return [row('harvest','sprout',treeHint(s,hit,p))]
+  if(hit.fruit)return canHoldPlant(s,p)?[row('harvest','sprout',treeHint(s,hit,p))]:[]
   if(hit.growth<.85)return []
   const rows=[row('climb','climb',m('climbTree','爬树'),{...hit,climb:true})]
   if(mayCut(s))rows.push(row('fell','axe',msg('yard.fell'),{...hit,cut:true}))

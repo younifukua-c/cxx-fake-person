@@ -195,7 +195,7 @@ export function yardWork(s,w,hooks){
       if(strike)cancel()
       if(!finishChore(s,w,hero,id,day,action))return toast(t('away'))
       hooks.save()
-      toast(t('result'+id))
+      if(!hero.heldSupply)toast(t('result'+id))
     }
     if(w.player.perform(job.task,job.seconds,onDone)===false)return toast(t('away'))
     action=Object.assign(hero.active,{chore:id},strike)

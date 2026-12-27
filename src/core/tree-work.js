@@ -5,6 +5,7 @@ import {walkingHeight} from './terrain.js'
 import {treesIn,axeRack,axeStand} from './woodland.js'
 import {fruitStage,fruitAccess,fruitReach,treeStand,pickFruit} from './orchard.js'
 import {handsBusy,heldCup} from './drinking.js'
+import {canHoldPlant} from './held-plant.js'
 import {irrigate,roomForWater} from './orchard-care.js'
 import {beginClimb,climbRadius} from './tree-climb.js'
 
@@ -137,11 +138,12 @@ export function treeAction(s,p,hit){
   }
   const stage=fruitStage(s.life,s.day,fruit)
   if(!edible.has(stage))return {error:stage}
+  if(!canHoldPlant(s,p))return {error:'busy'}
   const reach=fruitReach(s.life,p,fruit,s.day)
   if(reach!=='ready'&&reach!=='climb')return {error:reach}
   const f=treeGrowth(s.life,s.day,tree),height=fruit.height*f
   const {lift}=fruitAccess(p,fruit,f,[p.x,p.y])
-  return {seconds:lift?2.85:1.45,treePick:{stage,fruitId:fruit.id,treeId:tree.id,height,lift,
+  return {seconds:lift?2.85:1.45,treePick:{stage,fruitId:fruit.id,treeId:tree.id,height,lift,size:fruit.size*f,
     dx:tree.x+fruit.dx*f-p.x,dz:(tree.y-p.y)/depth+fruit.dz*f}}
 }
 
@@ -170,8 +172,7 @@ export function finishTreeAction(s,p,hit,action,day){
     const growth=treeGrowth(s.life,s.day,hit.tree)
     const check=fruitAccess(p,hit.fruit,growth,[p.x,p.y])
     if(check.reach==='unreachable'||check.lift!==treePick.lift)return
-    const picker=treePick.lift?{...p,climbing:hit.tree.id}:p
-    const result=pickFruit(s,picker,treePick.fruitId)
+    const result=pickFruit(s,p,treePick.fruitId,treePick.lift?hit.tree.id:null)
     return result.ok?result:null
   }
   if(hit.tree===action.tree){

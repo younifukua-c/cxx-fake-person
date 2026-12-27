@@ -3,6 +3,9 @@ import {handleGear,takeHomeItem} from '../core/home-gear.js'
 import {shelfItems} from '../core/house-items.js'
 import {wildflowers,flowerState,flowerTip} from '../core/wildflowers.js'
 import {pullPlant} from '../core/foot-plants.js'
+import {leafGrip} from '../core/leaf-gather.js'
+import {canHoldPlant} from '../core/held-plant.js'
+import {flightOf} from '../core/hand-state.js'
 import {onEstate} from '../core/property-space.js'
 import {planPoint,planLocal} from '../core/plan-angle.js'
 import {areas} from '../core/grounds.js'
@@ -55,7 +58,7 @@ export function homeTarget(state,fixtures,frame,u,v){
   }
   const floor=zone=>zone==='yard'?((frame.yard?.rise??0)-(f.rise??0))/vertical:0
   for(const item of Object.values(state.gear??{})){
-    if(item.held||item.carrier||item.storedIn)continue
+    if(item.held||item.carrier||item.storedIn||flightOf(item))continue
     const [a,b]=onEstate(item.zone,item.x,item.y)
     const h=gearHeight(item.id,item.hanging)
     const small=item.id==='flashlight'
@@ -64,7 +67,7 @@ export function homeTarget(state,fixtures,frame,u,v){
   }
   for(const id of shelfItems){
     const item=state.houseItems?.[id]
-    if(!item?.zone||item.carrier)continue
+    if(!item?.zone||item.carrier||flightOf(item))continue
     const [a,b]=onEstate(item.zone,item.x,feet(item))
     match(a,b-5,21,17,{...item,id,kind:'loose',height:6,hint:msg('house.take').replace('{item}',msg('house.'+id))},
       null,5/vertical+floor(item.zone))
@@ -101,6 +104,8 @@ export function homeActions(s,actor,life,props,visit,save){
   const p=actor.person
   function approach(item){
     if(p.active||p.transfer)return
+    const plant=item.kind==='grass'||item.kind==='flower'
+    if(plant&&!canHoldPlant(s,p))return
     life.menu.close()
     visit.showActions(false)
     props.cancel()
@@ -120,7 +125,11 @@ export function homeActions(s,actor,life,props,visit,save){
         actor.face(item.kind==='light'?{x:item.x,y:p.y+feet(item)-feet(p)}:item)
         if(actor.perform('handleItem',item.fixture?1.42:h<55?1.04:.7,finish)===false)return
         if(item.fixture&&['rinse','scoop','pour','stack','openValve','shutValve'].includes(item.action))p.active.farmFixture=item.id
-        p.active.homeReach={x:item.x,y:item.tap?.[1]??feet(item),h:Math.min(h,197)}
+        if(plant){
+          const grip=leafGrip(p,item)
+          grip.h+=Math.max(4,h*.22)
+          p.active.homeReach=grip
+        }else p.active.homeReach={x:item.x,y:item.tap?.[1]??feet(item),h:Math.min(h,197)}
         if(item.kind==='light'&&item.stand){
           p.active.lightSwitch=item.id
           p.active.homeReach.moving=true
@@ -135,11 +144,15 @@ export function homeActions(s,actor,life,props,visit,save){
         if(item.fixture){
           const result=useFixture(s,p,item.fixture,item.action)
           if(['washed','lifted','returned','scooped','flowing','stopped'].includes(result))save()
+          if(result==='lifted'&&p.heldSupply)return
           return toast(m('farm.'+result))
         }
         if(changed())return
-        const plant=item.kind==='grass'||item.kind==='flower'
-        if(!(plant?pullPlant(s,p,item.id):takeHomeItem(s,p,item)))return toast(m('reach','够不到，或手上还拿着东西'))
+        if(plant){
+          if(pullPlant(s,p,item.id))save()
+          return
+        }
+        if(!takeHomeItem(s,p,item))return toast(m('reach','够不到，或手上还拿着东西'))
         save()
       }
     })

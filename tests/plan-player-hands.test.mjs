@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
+import {grip} from '../src/render/actor-contacts.js'
 
 const alias=registerHooks({resolve(id,ctx,next){
   if(id.startsWith('/studio/'))id=new URL('../portrait-studio/'+id.slice(8),import.meta.url).href
@@ -90,6 +91,41 @@ test('主角使用本人的骨架与双手扫描，工具不移位，戴手套�
   draw()
   assert.equal(scan(right),r)
   assert.equal(scan(left),l)
+})
+test('从普通提柄切到细茎握姿时，拇指指蹼给草茎留出贯通的空间，松开后还原',()=>{
+  const {right,p,draw}=wearer()
+  draw()
+  const mesh=scan(right),{index,attributes:{position}}=mesh.geometry
+  const open=position.array.slice()
+  for(const finger of right.fingers)finger.rotation.z=1.2
+  draw()
+  const handle=position.array.slice()
+  p.heldPlant={kind:'grass'}
+  draw()
+  assert.notDeepEqual(position.array,handle)
+  if(process.env.WRIST_MESH){
+    mesh.updateWorldMatrix(true,false)
+    const local=right.hand.matrixWorld.clone().invert().multiply(mesh.matrixWorld)
+    const axis=new T.Vector3(...grip)
+    const points=Array.from({length:position.count},(_,i)=>{
+      const point=new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(local)
+      return point.setZ(axis.z)
+    })
+    // Check the triangles too. A web spanning both sides of the axis
+    // can seal the grip even when no single vertex is near the stem.
+    const tri=new T.Triangle(),closest=new T.Vector3()
+    for(let i=0;i<index.count;i+=3){
+      tri.setFromPointsAndIndices(points,index.getX(i),index.getX(i+1),index.getX(i+2))
+      tri.closestPointToPoint(axis,closest)
+      assert.ok(closest.distanceTo(axis)>5.8,'blocked at triangle '+i/3)
+    }
+  }
+  delete p.heldPlant
+  draw()
+  assert.deepEqual(position.array,handle)
+  for(const finger of right.fingers)finger.rotation.z=0
+  draw()
+  assert.deepEqual(position.array,open)
 })
 test('手心翻转后扫描断面始终在卷袖前臂内，指尖与手腕同步',()=>{
   const {right,draw}=wearer()

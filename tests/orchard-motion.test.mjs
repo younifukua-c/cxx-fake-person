@@ -109,6 +109,15 @@ test('ground and supported picks make actual contact with the fruit and release 
           assert.ok(Math.abs(foot.y+harvestLift(p)-h)<3.5,fruit.id+' · sole')
         }
       }
+      for(const phase of [.83,.94,.97,1]){
+        p.phase=phase
+        rig.update(p,1/60)
+        assert.equal(rig.harvest?.mesh,mesh,fruit.id+' · '+phase)
+        assert.equal(mesh.parent,rig.limbs[0].hand)
+      }
+      assert.equal(harvestLift(p),0)
+      const up=new T.Vector3(0,1,0).applyQuaternion(mesh.getWorldQuaternion(new T.Quaternion()))
+      assert.ok(up.y>.99,fruit.id+' · stalk')
       p.active=null
       rig.update(p,1/60)
       assert.equal(mesh.parent,null)

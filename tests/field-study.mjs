@@ -71,6 +71,11 @@ export async function studyField(p,out,report,measure){
       await p.waitForFunction(()=>farm.player().active?.homeReach)
       await p.waitForFunction(id=>farm.state().life.trampled?.marks[id]?.pulled,id)
       report[item.kind]=await p.evaluate(()=>({grass:farm.state().life.cutGrass,flowers:farm.state().life.cutFlowers}))
+      const held=await p.evaluate(()=>farm.player().heldPlant)
+      assert.equal(held.sourceId,id)
+      await p.mouse.click(...await face(),{button:'right'})
+      await p.locator('[data-intent=dropHeld]').click()
+      await p.waitForFunction(key=>!farm.player().heldPlant&&farm.state().life.placed?.[key]?.item.id===key,held.id)
     }
     assert.equal(report.grass.grass,1)
     assert.equal(report.flower.flowers.daisy,1)

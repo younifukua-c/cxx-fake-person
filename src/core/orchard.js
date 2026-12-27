@@ -1,6 +1,7 @@
 import {fruitTrees,treeById,treeStand} from './orchard-branches.js'
 import {treeDistance,treeGrowth} from './timber.js'
 import {lostToDrought} from './orchard-care.js'
+import {holdPlant} from './held-plant.js'
 import {depth} from './country-space.js'
 export {fruitTrees,fruitPoint,treeStand} from './orchard-branches.js'
 
@@ -12,19 +13,17 @@ export const orchardBlocks=[[[l-26,t-12],[r+26,t-12],[r+26,b+12],[l-26,b+12]],
   ...orchardTrees.map(([x,y])=>Array.from({length:8},(_,i)=>[x+54*Math.cos(i*Math.PI/4),y+25*Math.sin(i*Math.PI/4)]))]
 
 const fruitById=new Map(fruitTrees.flatMap(tree=>tree.fruit.map(f=>[f.id,f])))
-const yieldPoints={apple:100,pear:100,peach:80,plum:40,cherry:10}
-const ration=200
+export const orchardFruit=id=>fruitById.get(id)
+export const fruitRadius=(size,stage)=>size*(stage==='green'?.76:stage==='overripe'?.97:1)
 const bearing=.85
 const armReach=85
 
-// Only harvested spurs and the basket need saving. Rendering an old save
-// is read-only, even if it predates the orchard.
+// The orchard remembers only the bare spur. The actual fruit stays with the
+// picker or where they placed it. Older basket totals are left untouched.
 export function ensureOrchard(s){
   s.life??={}
   const state=s.life.orchard??={}
   state.picked??={}
-  state.basket??={}
-  state.portion??=0
   state.revision??=0
   return state
 }
@@ -77,21 +76,22 @@ export function fruitReach(life,p,fruit,day=life?.plan?.day??1){
   return reach==='climb'&&p.climbing===tree.id?'ready':reach
 }
 
-export function pickFruit(s,p,id){
-  const fruit=fruitById.get(id)
+export function pickFruit(s,p,id,fork){
+  const fruit=orchardFruit(id)
   if(!fruit)return {ok:false,reason:'invalid'}
   if(!p||p.walking||s.ending||s.people?.[p.id]?.alive===false)return {ok:false,reason:'busy'}
   const stage=fruitStage(s.life,s.day,fruit)
   if(stage!=='ripe'&&stage!=='overripe')return {ok:false,reason:stage}
-  const reach=fruitReach(s.life,p,fruit,s.day)
+  // The fork changes the reach test only. Transfer to the real hand even
+  // when the temporary climbing pose has ended by the completion callback.
+  const reach=fruitReach(s.life,fork?{...p,climbing:fork}:p,fruit,s.day)
   if(reach!=='ready')return {ok:false,reason:reach}
-  const {treeId,species}=fruit,state=ensureOrchard(s)
+  const {treeId,species}=fruit
+  const size=fruit.size*treeGrowth(s.life,s.day,treeById.get(treeId))
+  const radius=fruitRadius(size,stage)
+  if(!holdPlant(s,p,{id,kind:'fruit',species,stage,size,radius,height:radius*2}))return {ok:false,reason:'busy'}
+  const state=ensureOrchard(s)
   state.picked[id]=s.day
-  state.basket[treeId]=(state.basket[treeId]??0)+1
-  state.portion+=yieldPoints[species]*(stage==='overripe'?.5:1)
-  const food=Math.floor(state.portion/ration)
-  state.portion-=food*ration
   state.revision++
-  s.stock.food+=food
-  return {ok:true,species,food,stage}
+  return {ok:true,species,stage}
 }

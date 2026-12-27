@@ -5,7 +5,8 @@ import {furniture} from '../core/furniture.js'
 import {planPoint,planLocal} from '../core/plan-angle.js'
 import {leafGrip} from '../core/leaf-gather.js'
 import {throughWall} from '../core/room-sight.js'
-import {heldForPlacement,placementStand,canRetrieve,retrieve,setDown} from '../core/hand-placement.js'
+import {heldForPlacement,placementStand,canRetrieve,retrieve,setDown,throwHeld} from '../core/hand-placement.js'
+import {throwStand} from '../core/hand-flight.js'
 import {diningTable} from '../render/dining-layout.js'
 import {msg} from '../languages.js'
 
@@ -38,9 +39,32 @@ export function handPlacement(s,room,actor,life,field,save){
       if(actor.perform('handleItem',1.12,()=>{
         const changed=held?setDown(s,p,held,spot):retrieve(s,p,spot)
         if(changed)save()
-      })!==false&&p.active)p.active.homeReach=spot.zone==='yard'&&held?.kind==='leaf'?
-        leafGrip(p,spot):{x:spot.x,y:feet(spot),h:(spot.height||0)+6}
+      })!==false&&p.active){
+        const kind=held?.kind??spot.kind
+        const ground=!spot.height&&['leaf','plant','supply'].includes(kind)
+        const grip=ground&&spot.zone==='yard'?leafGrip(p,spot):{x:spot.x,y:feet(spot),h:spot.height||0,groundLeaf:ground}
+        if(kind!=='leaf')grip.h+=6
+        p.active.homeReach=grip
+      }
     })
+  }
+  function toss(held,spot){
+    if(!life.free()||life.work.valid()||!life.stowCamera())return
+    const goal=throwStand(p,held,spot)
+    if(!goal)return
+    life.menu.close()
+    function start(){
+      const now=heldForPlacement(s.life,p)
+      if(!life.free()||life.work.valid()||p.zone!==spot.zone||now?.id!==held.id||now.kind!==held.kind)return
+      actor.face(spot)
+      if(actor.perform('handleItem',.72,()=>{
+        if(throwHeld(s,p,held,spot))save()
+      })!==false&&p.active)p.active.throwItem={...spot,...held}
+    }
+    if(p.x===goal[0]&&p.y===goal[1]){
+      actor.stop()
+      start()
+    }else actor.go(goal,start)
   }
   function pickup(u,v){
     const f=room.frame()[p.zone]
@@ -64,7 +88,7 @@ export function handPlacement(s,room,actor,life,field,save){
     if(!held||p.zone!==zone||p.seat||!life.free()||life.work.valid()||field.leaves.aiming())return false
     let spot
     if(surface){
-      if(zone!=='hall'||!['jar','cup','leaf'].includes(held.kind)||life.menu.hiddenByWall('map'))return false
+      if(zone!=='hall'||!['jar','cup','leaf','plant','supply'].includes(held.kind)||life.menu.hiddenByWall('map'))return false
       spot=tableLanding(room.frame().hall,u,v)
       if(!spot)return false
     }else{
@@ -79,8 +103,9 @@ export function handPlacement(s,room,actor,life,field,save){
       }else handle(spot,held)
     }
     const id=held.kind==='leaf'?'dropLeaf':'dropHeld'
-    return field.pin({zone,x:spot.x,y:feet(spot),height:spot.height/.56,drop:true},
-      [{id,shape:'hand',glyph:({cup:'cup-drop',jar:'returnBottle'})[held.kind],label:text(false,held.kind),run}])
+    const rows=[{id,shape:'hand',glyph:({cup:'cup-drop',jar:'returnBottle'})[held.kind],label:text(false,held.kind),run}]
+    if(!surface&&throwStand(p,held,spot))rows.push({id:'throwItem',shape:'hand',label:msg('field.throwItem'),run:()=>toss(held,spot)})
+    return field.pin({zone,x:spot.x,y:feet(spot),height:spot.height/.56,drop:true},rows)
   }
   return {pin,pickup}
 }

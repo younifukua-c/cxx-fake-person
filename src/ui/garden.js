@@ -167,7 +167,7 @@ export function openGarden(s,p,hooks,close){
     if(action==='harvest'){drag.crop=null;drag.fruit=null}
     sync()
     fx('soil-'+(jar?'jar':action))
-    if(action!=='seed')mark(({pest:jar?'jarReady':'clean',eggs:jar?'jarEggs':'eggsGone',till:'ready',cover:'sprout',harvest:'stored'})[action]||action,900)
+    if(action!=='seed'&&action!=='weed')mark(({pest:jar?'jarReady':'clean',eggs:jar?'jarEggs':'eggsGone',till:'ready',cover:'sprout',harvest:'stored'})[action]||action,900)
     return true
   }
   function sow(hit){
@@ -299,7 +299,12 @@ export function openGarden(s,p,hooks,close){
       if(b.seed&&!b.tilled)mark('miss')
       else if(hover.index===hit.index)finish('till',hit,n)
       else mark('further')
-    }else if(action==='weed'||action==='water')finish(action,hit,n)
+    }else if(action==='weed'){
+      if(finish(action,hit,n)&&p.heldPlant){
+        if(view.focus)view.inspect(null)
+        return leave()
+      }
+    }else if(action==='water')finish(action,hit,n)
     else if(action==='cover'){
       if(hover.index===hit.index&&hover.x>-.045)finish('cover',hit,n)
       else mark('further')

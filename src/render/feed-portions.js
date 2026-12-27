@@ -132,17 +132,22 @@ function nest(a,pen){
   }
   const eggs=group(basket)
   eggs.name='Nest eggs'
-  const shell=new T.SphereGeometry(.5,14,12)
+  const shell=eggShell()
+  for(const [x,z,color] of [[-13,0,0xe4bf93],[-3,3,0xffecd6],[8,-4,0xdea375],[16,4,0xf1c893]]){
+    a.piece(eggs,shell,'matte',color,x,12,z,8,11,8,1.04,rng()*4,.3)
+  }
+  return eggs
+}
+
+export function eggShell(){
+  const shell=new T.SphereGeometry(.5,28,24)
   const p=shell.attributes.position
   for(let i=0;i<p.count;i++){
     const s=1-.3*p.getY(i)
     p.setXYZ(i,p.getX(i)*s,p.getY(i),p.getZ(i)*s)
   }
   shell.computeVertexNormals()
-  for(const [x,z,color] of [[-13,0,0xe4bf93],[-3,3,0xffecd6],[8,-4,0xdea375],[16,4,0xf1c893]]){
-    a.piece(eggs,shell,'matte',color,x,12,z,8,11,8,1.04,rng()*4,.3)
-  }
-  return eggs
+  return shell
 }
 
 // Pen-local ballistics, at the estate's 125 units per metre. Sample by

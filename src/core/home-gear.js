@@ -5,6 +5,8 @@ import {privy} from './outhouse.js'
 import {treesIn} from './woodland.js'
 import {treeGrowth,treeDistance} from './timber.js'
 import {handsBusy} from './drinking.js'
+import {holdPlant} from './held-plant.js'
+import {flightOf} from './hand-state.js'
 import {soakClothes} from './clothing-weather.js'
 import {settleLeaves} from './leaf-litter.js'
 import {rainfallAt} from './rain-cycle.js'
@@ -143,6 +145,7 @@ export function takeHomeItem(s,p,item){
     const flower=wildflowers.find(f=>f.id===item.id)
     if(!flower||p.zone!=='yard'||Math.hypot(p.x-flower.x,(p.y-flower.y)/depth)>104||
       flowerState(life,item.id)!=='fresh')return false
+    if(!holdPlant(s,p,{...flower,kind:'flower',bloom:flower.kind}))return false
     setFlowerState(life,s.day,item.id,'picked')
     const bunch=life.cutFlowers??={}
     bunch[flower.kind]=(bunch[flower.kind]??0)+1
@@ -153,7 +156,7 @@ export function takeHomeItem(s,p,item){
     life.switches[item.id]=!(life.switches[item.id]??item.on)
   }else{
     const gear=coatStand(life)[item.id]
-    if(!gear||gear.held||gear.carrier||gear.storedIn||distance(p,gear)>111)return false
+    if(!gear||flightOf(gear)||gear.held||gear.carrier||gear.storedIn||distance(p,gear)>111)return false
     gear.held=true
     gear.hanging=false
     gear.on=gear.id==='raincoat'

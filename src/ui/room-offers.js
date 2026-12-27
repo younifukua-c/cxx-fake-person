@@ -50,8 +50,8 @@ export function spiceOffer(s,p,jar,life){
 
 export function selfOffer(field,torch){
   const rows=[]
-  field.ownActions((id,label,run)=>rows.push({id,label,run,shape:'hand',
-    glyph:id==='torch'?(torch?.on?'torchOff':'torchOn'):id}))
+  field.ownActions((id,label,run,shape='hand',glyph=id)=>rows.push({id,label,run,shape,
+    glyph:id==='torch'?(torch?.on?'torchOff':'torchOn'):glyph}))
   return {key:'self',rows}
 }
 

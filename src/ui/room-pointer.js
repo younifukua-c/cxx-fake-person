@@ -11,6 +11,7 @@ import {bathFixtureAt} from '../core/wash-layout.js'
 import {walkPoint as groundPoint,onPorchPanel} from './porch-ground.js'
 import {seatAt,seats} from '../core/furniture.js'
 import {handPlacement} from './hand-placement.js'
+import {canHoldPlant} from '../core/held-plant.js'
 import {endTalk} from '../core/small-talk.js'
 import {toast} from './paper.js'
 import {msg} from '../languages.js'
@@ -29,7 +30,11 @@ export function roomPointer(world,run,room,{props,life,orbit,visit,panels,walkTo
   const field=life&&fieldIntent(run,room,actor,life,home,save)
   const hand=life&&handPlacement(run,room,actor,life,field,save)
   const first=room.eyes&&eyeActions(room,run,actor,{life,visit,walkTo,sitHere,field,home,props})
-  const atHome=(u,v)=>home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
+  function atHome(u,v){
+    const item=home&&homeTarget(run.life,props.fixtures,room.frame(),u,v)
+    if(item?.kind==='flower'&&!canHoldPlant(run,p))return
+    return item
+  }
   const {focus,orbiting}=visit
   const p=actor.person
   const pick=planPicker(world,room)

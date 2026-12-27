@@ -12,6 +12,7 @@ import {msg} from '../languages.js'
 import {W,H} from '../render/lens.js'
 import {toast} from './paper.js'
 import {axeLabel} from './tree-work.js'
+import {putSupply,storageAction} from './supply-use.js'
 
 const t=id=>msg('yard.'+id)
 const stations={...barnStops,manger:feedSpots.hay,scatter:feedSpots.grain,eggs:feedSpots.eggs,patrol:barnStops.entry}
@@ -22,6 +23,7 @@ const proximity=(p,[x,y])=>Math.hypot(x-p.x,(y-p.y)/depth)
 const inside=p=>p.zone==='yard'&&barnCut(p.x,p.y)
 const landing=p=>p.zone==='yard'&&inBarn(p.x,p.y)
 const rackJob=(p,id)=>{
+  if(id==='stores'&&storageAction(p,id))return 'storeSupply'
   if(id==='straw'||id==='loft')return p.feedCarry==='hay'?'returnHay':'straw'
   if(id==='grain'&&p.feedCarry==='grain')return 'returnGrain'
   return id==='manger'?'feed':id
@@ -53,6 +55,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     return ''
   }
   function label(id){
+    if(id==='stores'&&storageAction(p,id))return msg('field.storeSupply')
     if(id==='patrol')return msg('rounds')+hooks.patrolAt('barn').time
     if(id==='ladder')return t(p.onLoft?'descend':'ascend')
     if(id==='fieldaxe')return axeLabel(s)
@@ -147,6 +150,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     if(id==='loft'&&!p.onLoft)id='ladder'
     if(!penParts.includes(id)&&!inside(p))return crossing('barn')
     if(id==='patrol')return move(sites.barn.at,()=>hooks.inspectStop('barn'))
+    if(id==='stores'&&storageAction(p,id))return putSupply(s,actor,id,hooks,move)
     if(p.cupId||p.holding||p.transfer||p.cupMotion||p.serving||!hooks.stowCamera())return toast(msg('cup.hands'))
     const station=stations[id]
     const approach=()=>move(station.at,()=>{
@@ -204,7 +208,7 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     const target=animalAt(s.life,x,y)
     if(!target){
       const id=hit(x,y)
-      return id?{id,shape:shapes[id],label:label(id),run:()=>use(id)}:null
+      return id?{id,glyph:rackJob(p,id),shape:shapes[id],label:label(id),run:()=>use(id)}:null
     }
     const job=p.feedCarry===target.food?(target.food==='hay'?'feed':'scatter'):'lookAnimal'
     return {id:job,shape:job==='feed'?'leaf':job==='scatter'?'rice':'eye',target:target.id,

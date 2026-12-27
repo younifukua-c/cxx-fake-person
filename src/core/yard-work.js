@@ -11,6 +11,7 @@ import {depth} from './country-space.js'
 import {canFeed,hasHens} from './animal-needs.js'
 import {gateNeedsClosing} from './doorways.js'
 import {doorSide,latchStand,inDoorSweep} from './door-space.js'
+import {holdSupply} from './held-supply.js'
 
 // Shared outbuildings. A job is paid for only at its physical completion.
 export const chores={
@@ -22,10 +23,10 @@ export const chores={
   grain:{site:'barn',task:'handleItem',seconds:1.15,effort:1,take:'grain',fact:'从谷袋里舀出一份碎谷。'},
   returnHay:{site:'barn',task:'handleItem',seconds:1,effort:0,put:'hay',fact:'把干草放回草堆。'},
   returnGrain:{site:'barn',task:'handleItem',seconds:1,effort:0,put:'grain',fact:'把碎谷倒回谷袋。'},
-  wood:{site:'barn',task:'inspect',seconds:2.4,effort:4,give:{wood:1},fact:'从谷仓柴垛搬了些干柴。'},
+  wood:{site:'barn',task:'inspect',seconds:2.4,effort:4,supply:'wood',give:{wood:1},fact:'从谷仓柴垛搬了些干柴。'},
   feed:{site:'pen',task:'tend',seconds:1.45,effort:2,offer:'hay',fact:'把干草放进了牛槽。'},
   scatter:{site:'pen',task:'tend',seconds:1.25,effort:1,offer:'grain',fact:'在鸡鸭面前撒了一把碎谷。'},
-  eggs:{site:'pen',task:'search',seconds:1.45,effort:1,give:{food:1},fact:'在鸡舍捡了鸡蛋。'},
+  eggs:{site:'pen',task:'search',seconds:1.45,effort:1,supply:'eggs',give:{food:1},fact:'在鸡舍捡了鸡蛋。'},
   latch:{site:'gate',task:'handleItem',seconds:2,effort:1,fact:'试了试铁门，确认门闩插稳了。'}
 }
 export const duties=site=>Object.keys(chores).filter(id=>chores[id].site===site)
@@ -81,6 +82,7 @@ export function obstacle(s,p,id){
     if(reason)return reason
   }else if(id!=='spear'&&!job.take&&!job.offer&&!job.put&&today(s)[id])return 'done'
   if(farm){
+    if(p.houseCarry)return 'carrying'
     const block=feedingBlock(s,job,p.onLoft)
     if(block)return block
   }else if(p.feedCarry&&id!=='latch')return 'carrying'
@@ -99,13 +101,15 @@ export function finishChore(s,w,p,id,day,strike){
     (strike.tool?.source==='sapling'&&!whittledTool(s.life,p))||
     (strike.run??0)!==(last?.count??0)))return false
   const job=chores[id],stats=s.people[p.id]
+  const carry=job.supply&&p===w.player.person
+  if(carry&&!holdSupply(s,p,{kind:job.supply}))return false
   if(job.take&&!takeFeed(s.life,day,job.take,p.onLoft))return false
   if(job.put&&!returnFeed(s.life,day,p.onLoft))return false
   if(job.offer&&!placeFeed(s.life,day,job.offer))return false
   if(job.take||job.offer||job.put)p.feedCarry=s.life.livestock.held
   const before=Math.round(stats.energy)
   if(job.cost)change(s,job.cost,-1)
-  if(job.give)change(s,job.give)
+  if(job.give&&!carry)change(s,job.give)
   if(id==='boil'&&s.life.drinking)s.life.drinking.boiled=job.give.water
   if(id==='draw'||id==='boil')s.life.riverBucket=id==='draw'
   spendEnergy(stats,job.effort)

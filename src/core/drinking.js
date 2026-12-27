@@ -10,6 +10,7 @@ import {counterHeight} from './kitchen-layout.js'
 import {depth} from './country-space.js'
 import {feet,walkY} from './walk-plane.js'
 import {throughWall} from './room-sight.js'
+import {flightOf} from './hand-state.js'
 
 export {cupSize}
 // Use the same precision as the HUD. A few simulated seconds of thirst
@@ -27,7 +28,7 @@ export function cupStand(c){
   return areas[zone].nearest([x,y])
 }
 export function besideCup(p,c){
-  if(!samePlace(p,c))return false
+  if(flightOf(c)||!samePlace(p,c))return false
   if(c.zone==='hall'&&throughWall([p.x,feet(p)],[c.x,cupFootY(c)]))return false
   if(c.height)return Math.hypot(p.x-c.x,(feet(p)-cupFootY(c))/depth)<=110
   const point=cupStand(c)
@@ -52,8 +53,7 @@ export function initDrinking(s,w){
   return state
 }
 export const heldCup=(s,p)=>s.life.drinking.cups.find(c=>c.holder===p.id)
-export const handsBusy=p=>!!(p?.houseCarry||p?.feedCarry||p?.cupId||p?.cupMotion||p?.holding||p?.transfer||p?.serving||
-  p?.heatGear||p?.fishing||p?.active?.task==='eat'||p?.active?.task==='drink')
+export {handsBusy} from './hand-state.js'
 export function strokesLeft(s){
   const state=s.life.drinking
   return manualLimit-(state.day===s.day?state.drawn:0)

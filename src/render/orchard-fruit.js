@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {fruitStage} from '../core/orchard.js'
+import {fruitStage,fruitRadius} from '../core/orchard.js'
 import {treeGrowth} from '../core/timber.js'
 import {v} from './garden-craft.js'
 import {appleForm,peelMaterial} from './estate-fruit.js'
@@ -55,7 +55,7 @@ function skinFor(species){
 }
 function appearance(f,stage){
   const index=stage==='green'?0:stage==='ripe'?1:2
-  const size=f.size*[.76,1,.97][index]
+  const size=fruitRadius(f.size,stage)
   const tint=new T.Color(skin[f.treeId][index]).multiplyScalar(.97+.12*Math.sin(f.turn))
   return {tint,scale:v(size,size*(f.species==='apple'?1.075:1),size)}
 }

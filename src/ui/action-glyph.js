@@ -116,6 +116,25 @@ function sip(){
   return svg(profile+move('sip',mug(9,12)+line('M11 15h6')))
 }
 
+function toss(){
+  const flight=line('M7 6q7-7 14 3m-5-1 5 1V4')
+  return svg(palm+flight+move('toss',dot(8,12,2.4)))
+}
+
+function storeSupply(){
+  const grip=line('M3 2h6l6 1q3 1 2 5l-1 1-2-4h-4L8 8q-2 1-2-1l1-3H3')
+  const box=line('M4 14v7h16v-7H4l-2-4m18 4 2-4m-12 7h4')
+  return svg(move('stow',grip)+move('pack',dot(12,9,2.65))+box)
+}
+
+function bite(fruit){
+  const face=line('M6 2v3l3 5H6v2h3')+dot(4,6,.85)
+  const jaw=move('chew',line('M9 16H6v2q0 3-4 3'))
+  const food=fruit?'M16 10c-6-3-6 9 0 8 6 1 7-11 0-8zm0 0q0-3 3-4':
+    'M12 15Q11 7 21 6q1 10-9 9zm-1 2 6-6'
+  return svg(face+jaw+move('bite',line(food)))
+}
+
 function climb(){
   const trunk=line('M16 22V7l-3-4m8 19V2M16 15l2-1')
   const climber=dot(8,7,2.35)+line('M8 11l4-1 3-4M8 11l-2 5 6-1 2 2M6 16l-3 5h3')
@@ -150,6 +169,7 @@ const actions={
   'hood-auto':svg(line('M8 14c0-2-2-2-2-5a5 5 0 0 1 10 0c0 3-2 3-2 5zM9 17h4')+
     move('glow',line('M20 6A10 10 0 1 1 3 5m0 5V5h5'))),
   climb:climb(),fell:fell(),pickUp:carry(parcel+palm,true),dropHeld:carry(parcel+palm,false),
+  throwItem:toss(),storeSupply:storeSupply(),eatPlant:bite(false),eatFruit:bite(true),
   pickLeaf:carry(leaf,true),dropLeaf:carry(leaf,false),sweepLeaves:rake(false),pileHere:rake(true),
   'cup-take':carry(mug(3,11),true),'cup-drop':carry(mug(3,11),false),'cup-fill':fillCup(),drink:sip(),
   'cup-wash':svg(move('swayCup',mug(5,10))+move('suds',dot(9,6,1.7)+dot(14,3)+dot(17,6))+
@@ -217,6 +237,7 @@ function stock(shape,motion){
 /** Match the command before the object so that opposite actions never share a gesture. */
 export function actionGlyph(shape,id){
   const key=typeof id==='string'?id:''
+  if(key==='eatPlant'&&(shape==='fruit'||shape==='eatFruit'))return actions.eatFruit
   if(key.startsWith('spice-take-'))return actions.takeBottle
   if(key.startsWith('spice-return-'))return actions.returnBottle
   if(key.startsWith('spice-add-'))return actions.addSpice

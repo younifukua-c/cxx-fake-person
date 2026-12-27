@@ -3,6 +3,7 @@ import {depth,locate} from './estate-craft.js'
 import {shelfItems} from '../core/house-items.js'
 import {bedroomItems} from '../core/bedroom-layout.js'
 import {feet} from '../core/walk-plane.js'
+import {animateLanding} from './toss-motion.js'
 import {onEstate} from '../core/property-space.js'
 import {walkingHeight} from '../core/terrain.js'
 import {supply} from './house-supplies.js'
@@ -29,6 +30,7 @@ export function householdSupplies(a){
         locate(root,x,y,base)
         root.position.y+=height
         root.rotation.set(id==='lighter'?Math.PI/2:0,item.yaw,0,'YXZ')
+        animateLanding(a.scene,root,item)
       }else if(id==='lighter'){
         // The back right corner of the owner's moving drawer. Leave the
         // forward well clear for the original full-length flashlight.

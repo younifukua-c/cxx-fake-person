@@ -1,7 +1,10 @@
 import * as T from '/three/three.module.js'
 import {actorScale,depth,smooth,solveLeg} from '../core/gait.js'
 import {treeById} from '../core/orchard-branches.js'
+import {fruitRadius} from '../core/orchard.js'
 import {fruitInHand} from './orchard-fruit.js'
+import {fruitPad} from './hand-fruit.js'
+import {holdTarget} from './plant-grip.js'
 import {reach,socket} from './arm-reach.js'
 import {climbPose} from './tree-climb-pose.js'
 
@@ -94,8 +97,8 @@ function brace(tree,p,pick,u,forward,side){
   return points[0]
 }
 
-// One mesh per active grip. Unparenting the fruit on cancellation is
-// independent of the basket, which changes only when the action finishes.
+// The picking grip hands off to the persistent carry pose on completion.
+// Cancellation releases only this temporary mesh, keeping the spur intact.
 function release(rig){
   if(!rig.harvest)return
   rig.harvest.mesh.removeFromParent()
@@ -103,13 +106,13 @@ function release(rig){
   rig.harvest=null
 }
 
-// A missed grip must not attach fruit as the hand comes back to the pouch.
+// A missed grip must not attach fruit as the hand comes back.
 const missed=new WeakSet()
 
 function carryFruit(rig,pick,fruit,pad,scale,u){
   const {hand}=rig.limbs[0]
   if(!rig.harvest){
-    const mesh=fruitInHand(fruit,pick.stage??'ripe')
+    const mesh=fruitInHand({...fruit,size:pick.size??fruit.size},pick.stage??'ripe')
     mesh.scale.divideScalar(scale)
     hand.add(mesh)
     rig.harvest={pick,mesh}
@@ -117,16 +120,17 @@ function carryFruit(rig,pick,fruit,pad,scale,u){
   const {mesh}=rig.harvest
   mesh.position.copy(pad)
   // Match the twist at the instant the stalk detaches, then let the
-  // wrist turn the fruit towards the pouch.
+  // wrist turn the fruit into the carrying pose.
+  const upright=new T.Quaternion().setFromUnitVectors(v(1,0,0),v(1,0,0).transformDirection(rig.root.matrixWorld))
+  const twist=new T.Quaternion().setFromAxisAngle(v(0,1,0),fruit.turn)
   mesh.quaternion.copy(hand.getWorldQuaternion(new T.Quaternion())).invert()
-    .multiply(new T.Quaternion().setFromAxisAngle(v(0,1,0),fruit.turn))
-    .slerp(new T.Quaternion(),smooth(.64,.86,u))
+    .multiply(twist.slerp(upright,smooth(.64,.86,u)))
 }
 
 export function harvestPose(rig,p){
   const pick=p.active?.started&&p.active.treePick
   const u=pick?progress(p):0
-  if(rig.harvest&&(rig.harvest.pick!==pick||u<.64||u>=.94))release(rig)
+  if(rig.harvest&&(rig.harvest.pick!==pick||u<.64))release(rig)
   if(p.active?.started&&p.active.treeClimb)return climbPose(rig,p,p.active.treeClimb)
   if(!pick)return
   const tree=treeById.get(pick.treeId)
@@ -140,7 +144,7 @@ export function harvestPose(rig,p){
   const support=climbing?windowAt(u,.025,.18,.81,.98):0
   const step=sin(climbAt(u)*Math.ceil(pick.lift/55)*PI+.31)
   const stretch=windowAt(u,climbing?.34:.09,.6,.66,.89)
-  const grasp=windowAt(u,.52,.64,.88,.98)
+  const grasp=smooth(.52,.64,u)
   const level=pick.height-lift
   const low=1-smooth(.58,.86,level/p.height)
   const turn=stretch*.14
@@ -175,27 +179,28 @@ export function harvestPose(rig,p){
     reach(left,socket(left.hand).lerp(world(contact),support))
     left.relaxHand?.(.59*support)
   }
-  const pad=v(13+fruit.size/scale*.86,-51,2)
+  const pad=fruitPad(fruitRadius(pick.size??fruit.size,pick.stage),scale)
   const hold=hand=>pad.clone().applyMatrix4(hand.matrixWorld)
   const goal=v(pick.dx,level,pick.dz)
-  const attempt=!rig.harvest&&u>=.64&&u<.94&&!missed.has(pick)
+  const attempt=!rig.harvest&&u>=.64&&!missed.has(pick)
   const tuck=attempt?0:smooth(.65,.93,u)
-  goal.lerp(forward.clone().multiplyScalar(24).addScaledVector(side,-22)
-    .add(v(0,p.height*.53,0)),tuck)
-  goal.y+=6*sin(tuck*PI)
   const hand=hold(right.hand)
   if(support&&u<.6){
     const grip=forward.clone().multiplyScalar(49).addScaledVector(side,-21)
     grip.y=p.height*(.96+.075*step)
     hand.lerp(world(grip),support*(1-stretch))
   }
-  const aim=windowAt(u,climbing?.34:.07,.60,.94,1)
+  const aim=smooth(climbing?.34:.07,.60,u)
   const target=world(goal)
+  if(tuck){
+    target.lerp(root.localToWorld(holdTarget(pelvis)),tuck)
+    target.y+=6*sin(tuck*PI)/scale
+  }
   const reached=reach(right,hand.lerp(target,aim),hold)
   if(attempt&&reached.distanceToSquared(target)>1e-12)missed.add(pick)
   if(width!==1){
     root.scale.x=width
     root.updateWorldMatrix(true,true)
   }
-  if(u>=.64&&u<.94&&!missed.has(pick))carryFruit(rig,pick,fruit,pad,scale,u)
+  if(u>=.64&&!missed.has(pick))carryFruit(rig,pick,fruit,pad,scale,u)
 }

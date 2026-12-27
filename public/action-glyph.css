@@ -39,6 +39,11 @@ svg.actionGlyph {
     & .ag-stream {--ag-motion:ag-stream;--ag-pivot:9.5px 10px}
     & .ag-level {--ag-motion:ag-level}
     & .ag-sip {--ag-motion:ag-sip;--ag-pivot:9px 12px}
+    & .ag-toss {--ag-motion:ag-toss}
+    & .ag-stow {--ag-motion:ag-stow}
+    & .ag-pack {--ag-motion:ag-pack}
+    & .ag-bite {--ag-motion:ag-bite;--ag-pivot:12px 14px}
+    & .ag-chew {--ag-motion:ag-chew;--ag-pivot:2px 21px}
     & .ag-swayCup {--ag-motion:ag-sway}
     & .ag-suds {--ag-motion:ag-suds}
     & .ag-pump {--ag-motion:ag-pump;--ag-pivot:11px 3px}
@@ -94,6 +99,32 @@ svg.actionGlyph {
 @keyframes ag-sip {0%,12%{transform:translateY(2px)}31%,72%{transform:translateX(-2px)}50%,62%{transform:translateX(-2px) rotate(-34deg)}}
 @keyframes ag-suds {0%,100%{opacity:0}23%,76%{opacity:1}82%{transform:translateY(-1.5px)}}
 @keyframes ag-pump {0%,44%,86%{transform:rotate(25deg)}22%,65%{transform:rotate(-12deg)}}
+@keyframes ag-toss {
+  0%,12%,100% {transform:translateY(1px)}
+  40% {transform:translate(5px,-8px)}
+  68%,79% {transform:translate(13px,1px);opacity:1}
+  84% {transform:translate(13px,1px);opacity:0}
+  87% {transform:translateY(1px);opacity:0}
+}
+@keyframes ag-stow {
+  0%,12%,79%,100% {transform:translateY(-1px)}
+  46%,53% {transform:translateY(4px)}
+}
+@keyframes ag-pack {
+  0%,12%,100% {transform:translateY(-1px)}
+  46% {transform:translateY(4px);opacity:1}
+  56%,82% {transform:translateY(6px);opacity:0}
+  84% {transform:translateY(-1px);opacity:0}
+}
+@keyframes ag-bite {
+  0%,100% {transform:translate(1px,2px)}
+  34%,45% {transform:translateX(-4px) rotate(12deg)}
+  58%,88% {transform:translate(1px,2px) scale(.78)}
+}
+@keyframes ag-chew {
+  0%,33%,55%,79%,100% {transform:rotate(0)}
+  43%,67%,89% {transform:rotate(-19deg)}
+}
 @keyframes ag-clamber {
   0%,100%{transform:translateY(1px);opacity:0}
   12%,82%{opacity:1}

@@ -13,6 +13,7 @@ import {requestWash,leaveQueue,deodorize} from '../src/core/washroom.js'
 import {bathroomEntry} from '../src/core/estate-layout.js'
 import {visitGarden} from '../src/core/garden.js'
 import {obstacle,finishChore} from '../src/core/yard-work.js'
+import {storeSupply,supplyStops} from '../src/core/held-supply.js'
 import {barnStops} from '../src/core/barn-space.js'
 import {feedSpots,advanceFeed} from '../src/core/livestock.js'
 import {village,dailyCaller,contacts,answerCall,deliver,parcelAction,statusOf} from '../src/core/neighbours.js'
@@ -161,6 +162,10 @@ test('farm proximity, daily costs, supplies, dry beds and gate do not overlap',(
   advanceFeed(s.life,2.5)
   moveZone(w.player,'yard',feedSpots.eggs.at,0)
   assert.ok(doWork('eggs'))
+  assert.equal(s.stock.food,before.food+1)
+  assert.equal(p.heldSupply.kind,'eggs')
+  moveZone(w.player,'hall',supplyStops.fridge.at,0)
+  assert.ok(storeSupply(s,p))
   assert.equal(s.stock.food,before.food+2)
   assert.equal(s.stock.water,before.water-1)
 })

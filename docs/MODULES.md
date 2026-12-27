@@ -1,5 +1,11 @@
 # 雾松庄园模块索引
 
+## 拿取、尝食和投放
+
+- `src/core/hand-state.js` 判断手是否空闲、物件是否在空中。`held-plant.js` 保留同一株的毒性、口感、份量和来源，`held-supply.js` 控制鸡蛋、柴捆与收纳点。`hand-placement.js` 处理落地和拾回，`hand-flight.js` 校验抛距、遮挡并推进飞行。
+- `src/ui/plant-use.js`、`supply-use.js`、`hand-placement.js` 分别处理人物自身、收纳点和落点图标。`src/render/plant-grip.js` 协调掌心、送入口中和离手位置，`plant-model.js`、`hand-fruit.js`、`harvest-supply.js` 管造型，`toss-motion.js` 管飞行。
+- [范围与验收](requests/手中植物与投放.md)。回归入口为 `tests/plant-placement.test.mjs`、`tests/held-plant.test.mjs` 和 `tests/plant-grip.test.mjs`。
+
 ## 精力与体感
 
 - [体感与步速](requests/精力与体感.md)的上限、恢复率和劳动成本见 `src/core/stamina.js`。移动在 `room.js` 累计路程，`exertion.js` 结算和换挡，`body-needs.js` 计算睡眠与长期疲劳。点击与方向键分别由 `route-pace.js`、`manual-walk.js` 传递步速。

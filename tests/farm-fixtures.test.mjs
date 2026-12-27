@@ -9,6 +9,7 @@ import {depth} from '../src/core/country-space.js'
 import {feedLimit} from '../src/core/livestock.js'
 import {penValve,penCapacity,advancePenWater,drinkingTub,overnightUse} from '../src/core/pen-water.js'
 import {atPen} from '../src/core/estate-layout.js'
+import {storeSupply,supplyStops} from '../src/core/held-supply.js'
 import {farmFixtures,casks,woodRack,siloHatch,fixtureAt,fixtureAction,useFixture,catchRain} from '../src/core/farm-fixtures.js'
 
 const setup=()=>({life:{},day:1,stock:{wood:4},people:{zhou:{cleanliness:60}}})
@@ -70,6 +71,9 @@ test('正篇存档恢复雨水、柴架和手中碎谷，不重复结算',()=>{
   }
   assert.equal(use(casks[0],'rinse'),'washed')
   assert.equal(use(woodRack,'stack'),'lifted')
+  assert.equal(use(siloHatch,'scoop'),'free')
+  moveZone(w.player,'yard',supplyStops.stores.at,0)
+  assert.ok(storeSupply(s,w.player.person))
   assert.equal(use(siloHatch,'scoop'),'scooped')
   const saved=JSON.parse(JSON.stringify(checkpoint(s,w,{box:{},soup:{}},{})))
   const restored=restoreWorld(saved),next=saved.estate
@@ -129,7 +133,15 @@ test('筒仓与饲料袋共用存量，重复回调、拿着干草和错层不�
 })
 test('檐下柴架取空后不再产柴，旧档有初始余量',()=>{
   const s=setup()
-  for(let i=0;i<3;i++)assert.equal(useFixture(s,stand(woodRack),woodRack,'stack'),'lifted')
+  for(let i=0;i<3;i++){
+    const p=stand(woodRack)
+    assert.equal(useFixture(s,p,woodRack,'stack'),'lifted')
+    assert.equal(s.stock.wood,4+i)
+    assert.equal(p.heldSupply.kind,'wood')
+    assert.equal(storeSupply(s,p),false)
+    ;[p.x,p.y]=supplyStops.stores.at
+    assert.ok(storeSupply(s,p))
+  }
   assert.equal(fixtureAction(s.life,woodRack),'bare')
   assert.equal(useFixture(s,stand(woodRack),woodRack,'bare'),'bare')
   assert.equal(s.stock.wood,7)

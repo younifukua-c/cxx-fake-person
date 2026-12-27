@@ -59,7 +59,7 @@ function relief(x,d){
 
 // The fitted actor has one continuous hand scan. Curl that surface rather
 // than its hidden joint guides, preserving the wrist seam and nail beds.
-export function gripLoop({hand,sign},centre,axis,amount,radius){
+export function gripLoop({hand,sign},centre,axis,amount,radius,stem=false){
   if(!amount)return
   let scan
   hand.traverseVisible(o=>{if(o.geometry?.attributes.tendon)scan=o})
@@ -71,11 +71,13 @@ export function gripLoop({hand,sign},centre,axis,amount,radius){
   const tilt=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),axis.normalize())
   contact.update(hand,(point,{x,y,z},thumb)=>{
     const d=-y,oppose=thumb*smoothstep(d,15,44)
-    const arc=lerp((d+centre.y)/(radius+9),Math.PI-(d-53)/19,oppose)
+    // On a narrow bundle the thumb web must wrap on the wrist side
+    // of the stalk. Interpolating through +PI seals the channel.
+    const arc=lerp((d+centre.y)/(radius+9),(stem?-Math.PI:Math.PI)-(d-53)/19,oppose)
     const pad=lerp(relief(sign*x,d),max(1,7-.82*(sign*x+23)),oppose)
     const r=radius+pad
     target.set(sign*r*cos(arc),-r*sin(arc),lerp(z,z*.61,oppose)).applyQuaternion(tilt).add(centre)
-    point.lerp(target,amount*smoothstep(d,18,51))
+    point.lerp(target,amount*(stem?smoothstep(d,12,35):smoothstep(d,18,51)))
   })
   return contact.reset
 }

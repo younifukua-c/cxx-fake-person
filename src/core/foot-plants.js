@@ -3,7 +3,7 @@ import {walkingHeight} from './terrain.js'
 import {trackWear} from './yard-tracks.js'
 import {draw} from './random.js'
 import {plantById,visitPlants} from './plant-index.js'
-import {handsBusy} from './drinking.js'
+import {canHoldPlant,holdPlant} from './held-plant.js'
 import {flowerState,setFlowerState,flowerTip} from './wildflowers.js'
 
 const reach=104
@@ -50,12 +50,12 @@ export function nearbyPlants(s,x,y,radius=110){
 // Complete once, after the reach animation releases the actor. Revalidate
 // both the original root and the hand, since either can change en route.
 export function pullPlant(s,p,id){
-  if(!s?.life||s.ending||!p||p.active||p.private||p.absent||p.zone!=='yard'||p.walking||
-    p.seat||p.onLoft||s.people?.[p.id]?.alive===false||handsBusy(p))return false
+  if(!canHoldPlant(s,p)||p.zone!=='yard'||p.walking||p.seat||p.onLoft)return false
   const {life}=s,item=position(plantById(id),life.trampled?.marks[id])
   if(!item||!available(life,item)||!(Math.hypot(p.x-item.x,(p.y-item.y)/depth)<=reach))return false
+  const dead=!!life.trampled?.marks[id]?.dead
+  if(!holdPlant(s,p,{...item,dead}))return false
   const group=field(life)
-  const dead=group.marks[id]?.dead
   if(item.kind==='flower'){
     if(!dead&&flowerState(life,id)==='fresh'){
       life.cutFlowers??={}

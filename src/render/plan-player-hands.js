@@ -19,7 +19,7 @@ function fittedHand(limb,parts,assets){
   const seams=new WeakMap()
   const shaftContact=new Vector3(-sign*grip[0],grip[1],grip[2])
   const across=new Vector3(0,0,1)
-  let device,amount=0,touch,release,shaft
+  let device,amount=0,touch,release,shaft,stem=false
   function loosen(){
     release?.()
     release=shaft=null
@@ -42,8 +42,10 @@ function fittedHand(limb,parts,assets){
     // Untracked handles, including the pail, retain a simple wrist grip.
     const held=!solved&&palm.visible&&!amount&&fingers.every(f=>-sign*f.rotation.z>1)
     const next=held&&palm.children.find(m=>m.visible)
-    if(release&&(!shaft||shaft!==next))loosen()
+    const bundle=!!(next&&sign<0&&p.heldPlant&&p.heldPlant.kind!=='fruit')
+    if(release&&(!shaft||shaft!==next||stem!==bundle))loosen()
     shaft=next
+    stem=bundle
     if(device){
       // The phone solver reads the wrist rotation. The actual scan layer
       // inherits it already, so restore its identity before drawing.
@@ -59,7 +61,7 @@ function fittedHand(limb,parts,assets){
   function finish(fixture){
     if(!palm.visible)return
     if(shaft){
-      release??=gripLoop(limb,shaftContact,across,1,8)
+      release??=gripLoop(limb,shaftContact,across,1,stem?6:8,stem)
     }else if(fixture?.moving&&fixture.hold&&sign<0){
       const closing=fixture.hold*(1-MathUtils.smoothstep(fixture.elapsed,.08,.33))
       hand.updateWorldMatrix(true,false)

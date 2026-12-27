@@ -17,43 +17,54 @@ export async function woodlandPlay(p,report,out){
   const tree=fruitTrees[0],ripe=tree.fruit.filter(f=>fruitStage({},1,f)==='ripe')
   const low=ripe.find(f=>f.height<200),high=ripe.find(f=>f.height>300)
   const log=report.actions=[]
-  async function click(x,y,k=2){
+  async function focus(x,y,k=2){
     await moveCamera(p,x,y,k)
     const stage=await p.locator('#stage').boundingBox()
-    await p.mouse.move(stage.x+stage.width/2,stage.y+stage.height/2)
-    const hint=await p.locator('#stage').getAttribute('title')
-    console.log('click',hint)
-    await p.mouse.down()
-    await p.mouse.up()
-    return hint
+    const at=[stage.x+stage.width/2,stage.y+stage.height/2]
+    await p.mouse.move(...at)
+    return at
+  }
+  async function choose(id,action,x,y,k){
+    await focus(x,y,k)
+    const bubble=p.locator('#actionBubbles[data-target^="tree:'+id+':"]')
+    await bubble.locator('[data-action="'+action+'"]').click()
   }
   const speed=n=>p.locator('[data-speed="'+n+'"]').click()
   try{
     await speed(1)
     for(const fruit of [low,high]){
-      assert.match(await click(...fruitPoint(fruit),2.35),/富士苹果/)
+      await choose(fruit.id,'harvest',...fruitPoint(fruit),2.35)
       await p.waitForFunction(id=>farm.player().active?.treePick?.fruitId===id&&
         farm.player().phase/farm.player().active.duration>.35,fruit.id,{timeout:68000})
       const lift=await p.evaluate(()=>farm.player().active?.treePick?.lift)
       await p.screenshot({path:out+(fruit===low?'/reach.png':'/climb.png')})
       assert.equal(lift>0,fruit===high)
       await p.waitForFunction(id=>farm.state().life.orchard?.picked?.[id]===1,fruit.id,{timeout:10000})
-      log.push({fruit:fruit.id,lift})
+      const held=await p.evaluate(()=>farm.player().heldPlant)
+      assert.equal(held.sourceId,fruit.id)
+      await p.mouse.click(...await focus(tree.x+(fruit===low?150:190),tree.y+52),{button:'right'})
+      await p.locator('#fieldIntent [data-intent=dropHeld]').click()
+      await p.waitForFunction(id=>!farm.player().heldPlant&&farm.state().life.placed?.[id]?.item?.id===id,
+        held.id,{timeout:18000})
+      log.push({fruit:fruit.id,lift,placed:held.id})
     }
     await speed(4)
-    assert.match(await click(axeRack[0],axeRack[1]-47),/取伐木斧/)
+    await choose('rack','takeAxe',axeRack[0],axeRack[1]-47)
     await p.waitForFunction(()=>farm.state().life.timber?.axe,null,{timeout:48000})
     const target=estateTrees.find(t=>t.kind==='elm')
-    assert.match(await click(target.x,target.y-49,1.55),/美洲榆/)
+    await choose(target.id,'fell',target.x,target.y-49,1.55)
     await p.waitForFunction(id=>farm.player().active?.tree?.id===id,target.id,{timeout:32000})
     await speed(1)
     await p.waitForTimeout(850)
     await p.screenshot({path:out+'/cut.png'})
     await p.waitForFunction(id=>farm.state().life.timber?.cuts?.[id]===1,target.id,{timeout:9000})
     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('pineveil.v1.auto')).estate.life)
-    assert.equal(saved.orchard.basket.fuji,2)
+    for(const {fruit,placed} of log){
+      assert.equal(saved.orchard.picked[fruit],1)
+      assert.equal(saved.placed[placed].item.sourceId,fruit)
+    }
     assert.equal(saved.timber.cuts[target.id],1)
-    log.push({timber:saved.timber,apples:saved.orchard.basket.fuji})
+    log.push({timber:saved.timber,apples:log.length})
     console.log(log)
     await p.waitForTimeout(850)
     await p.screenshot({path:out+'/fall.png'})
@@ -62,7 +73,7 @@ export async function woodlandPlay(p,report,out){
     if(process.argv.includes('--hike')){
       const pine=estateTrees.find(t=>t.kind==='pine'&&t.altitude>200&&t.x>11500&&!t.stump)
       await speed(4)
-      assert.match(await click(pine.x,pine.y-17,minEstateScale),/东部白松/)
+      await choose(pine.id,'fell',pine.x,pine.y-17,minEstateScale)
       await p.waitForFunction(id=>farm.player().active?.tree?.id===id,pine.id,{timeout:100000})
       await speed(1)
       await p.waitForTimeout(550)

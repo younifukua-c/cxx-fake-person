@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fruitTrees,fruitStage,fruitPoint,fruitAccess,pickFruit} from '../src/core/orchard.js'
 import {treeAction,treeAt,treeApproach,finishTreeAction} from '../src/core/tree-work.js'
+import {bitePlant} from '../src/core/held-plant.js'
+import {treeChoices} from '../src/ui/tree-work.js'
 import {estateTrees,axeRack,axeStand} from '../src/core/woodland.js'
 import {groundRise,elevation} from '../src/core/terrain.js'
 import {treeGrowth,woodType,storeAxe,fellTree} from '../src/core/timber.js'
@@ -76,11 +78,32 @@ test('树干和果实按世界投影命中，高低枝、手上占用和成熟�
     const action=treeAction(s,p,hit)
     assert.equal(action.treePick.lift>0,f.height>300)
     assert.ok(finishTreeAction(s,p,hit,action,1).ok)
+    const item=p.heldPlant
+    assert.equal(item.sourceId,f.id)
+    assert.equal(item.kind,'fruit')
+    assert.equal(item.species,'apple')
+    assert.equal(item,s.life.keptPlant.item)
+    assert.ok(!finishTreeAction(s,p,hit,action,1))
+    for(let n=0;n<3;n++)assert.equal(bitePlant(s,p,item.id,n).outcome,'swallowed')
     assert.equal(treeAction(s,p,hit).error,'picked')
     assert.ok(!finishTreeAction(s,p,hit,action,1))
   }
-  assert.equal(s.stock.food,start+1)
-  assert.equal(s.life.orchard.basket.fuji,2)
+  assert.equal(s.stock.food,start)
+  assert.equal(Object.keys(s.life.orchard.picked).length,2)
+})
+
+test('拿着关闭的手电时不出采摘图标，摘到一半手被占用也不会空摘',()=>{
+  const {w,s,p}=campaign(),tree=fruitTrees[0],fruit=tree.fruit[0]
+  const hit=treeAt(s,...fruitPoint(fruit),2)
+  moveZone(w.player,'yard',treeApproach(p,hit,yard),0)
+  const pick=treeAction(s,p,hit)
+  assert.ok(pick.treePick)
+  s.life.gear={flashlight:{held:true,on:false}}
+  assert.deepEqual(treeChoices(s,p,hit),[])
+  assert.equal(treeAction(s,p,hit).error,'busy')
+  assert.ok(!finishTreeAction(s,p,hit,pick,s.day))
+  assert.equal(fruitStage(s.life,s.day,fruit),'ripe')
+  assert.ok(!p.heldPlant)
 })
 
 test('果位不迁就身高，无处落脚不能空摘，攀爬中断不结算',()=>{

@@ -6,6 +6,7 @@ import {counterHeight} from '../core/kitchen-layout.js'
 import {vertical} from './actor-contacts.js'
 import {reach,origin} from './arm-reach.js'
 import {waterJet} from './water-jet.js'
+import {throwStroke} from './throw-pose.js'
 import {enamelCup,fraction,lip,radius} from './enamel-cup.js'
 import {crankContact,crankPhase,gripYaw} from './stone-well.js'
 
@@ -125,6 +126,12 @@ export function drinkingHand(rig,thumb){
     at.lerp(lipToMouth,sip)
     at.z+=Math.sin(sip*Math.PI)*55
     at.x+=wash*28*Math.sin(t*17)
+    if(p.active?.throwItem?.kind==='cup'){
+      const {wind,release}=throwStroke(p)
+      at.x-=68*wind
+      at.y+=96*release-89*wind
+      at.z+=145*release-82*wind
+    }
     model.fill(amount,cup.dirty&&!(wash&&t>.6),root.rotation.x)
     root.position.copy(at).sub(dock.clone().multiplyScalar(size).applyQuaternion(root.quaternion))
     if(transfer){

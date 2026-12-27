@@ -29,6 +29,7 @@ import {bellPost} from './property-line.js'
 import {sound,chat,quickExchange,witness,remember,sceneFact,distance,updateSigns} from './recollections.js'
 import {washroom,personalCare,queued,washing} from './washroom.js'
 import {initNeeds,advanceNeeds,digest} from './body-needs.js'
+import {advanceFlights} from './hand-flight.js'
 export {requestWash,deodorize} from './washroom.js'
 const {cut:kitchen,sink,wash:washSide,dry:drySide}=kitchenLayout
 const washMinutes=meal=>6+3*meal.ate.length // pot and serving bowl, then each place setting
@@ -301,7 +302,6 @@ export function tableSeat(s,p){
   return diningSeats[slot===0?chosen:slot===chosen?0:slot]
 }
 export const tablePlace=(s,p)=>seats[tableSeat(s,p)].at
-
 function downtime(s,w,p,free){
   const h=w.people[p.id],now=s.minute,l=s.life,plan=l.plan
   if(restBreak(w,p,s.people[p.id],tableSeat(s,p),go))return
@@ -326,9 +326,9 @@ function downtime(s,w,p,free){
   }
   spareTime(s,w,p,go)
 }
-
 export function advanceLife(s,w,dt){
   const l=s.life,plan=l.plan,home=residents(s,w),hero=w.player.person
+  advanceFlights(l,dt)
   updateDoors(s,w)
   advanceFeed(l,dt)
   settlePen(l,s.day,s.minute,dt)

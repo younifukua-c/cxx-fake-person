@@ -1,6 +1,7 @@
 import {atBarn,granary} from './estate-layout.js'
 import {depth} from './country-space.js'
 import {handsBusy} from './drinking.js'
+import {holdSupply} from './held-supply.js'
 import {takeFeed,returnFeed} from './livestock.js'
 import {penValve,tubAt,valveAction,turnValve} from './pen-water.js'
 import {casks} from './rain-casks.js'
@@ -58,8 +59,8 @@ export function useFixture(s,p,item,action){
     return 'washed'
   }
   if(action==='stack'){
+    if(!holdSupply(s,p,{kind:'wood'}))return 'free'
     life.porchBundles=woodBundles(life)-1
-    s.stock.wood++
     return 'lifted'
   }
   if(action==='pour'){

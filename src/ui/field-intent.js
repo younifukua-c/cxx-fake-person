@@ -7,6 +7,8 @@ import {feet} from '../core/walk-plane.js'
 import {seatedPosition} from '../core/seat-projection.js'
 import {barnOffset} from '../core/barn-ladder.js'
 import {nearbyPlants} from '../core/foot-plants.js'
+import {canHoldPlant} from '../core/held-plant.js'
+import {plantActions} from './plant-use.js'
 import {flowerTip} from '../core/wildflowers.js'
 import {plantById} from '../core/plant-index.js'
 import {think} from '../core/reflection.js'
@@ -106,7 +108,8 @@ export function fieldIntent(run,room,actor,life,home,save){
     if(p.cupId)for(const row of life.water.options('self')){
       if(!row.blocked)action(row.id,row.label,()=>life.water.command(row.id.slice(4)))
     }
-    if(!leaves.own(action))pocketActions(run,actor,life,save,action)
+    if(p.heldPlant)plantActions(run,actor,life,save,action)
+    else if(!leaves.own(action))pocketActions(run,actor,life,save,action)
     const torch=run.life?.gear?.flashlight
     if(torch?.held&&!p.houseCarry){
       action('torch',msg(torch.on?'house.torchOff':'house.torchOn'),()=>home.use('KeyF',false))
@@ -138,7 +141,7 @@ export function fieldIntent(run,room,actor,life,home,save){
   }
   function plant(u,v){
     const f=room.frame().yard
-    if(!f||p.zone!=='yard'||p.onLoft)return
+    if(!f||p.zone!=='yard'||p.onLoft||!canHoldPlant(run,p))return
     const [x,y]=planLocal(f,u,v)
     if(Math.abs(p.x-x)>400||Math.abs(p.y-y)>290)return
     return plantAt(run,p,x,y)

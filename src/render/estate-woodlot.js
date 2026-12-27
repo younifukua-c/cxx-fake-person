@@ -18,7 +18,7 @@ function mesh(vertices,uv,index){
 
 // Slice the curved bark at each kerf. All four pieces have real end grain,
 // a separate split face and matching rings, even when viewed edge-on.
-function firewood(a,p,r,height,lo=-r,hi=r){
+export function firewood(a,p,r,height,lo=-r,hi=r){
   const {piece,beam}=a
   const low=Math.asin(lo/r),high=Math.asin(hi/r)
   const steps=Math.ceil((high-low)*28)
@@ -150,8 +150,8 @@ export function axeModel(a,p){
   }
 }
 
-export function woodlot(a,yard){
-  const {surfaces}=a
+export function woodSurfaces(surfaces){
+  if(surfaces.sawRing)return
   surfaces.treeBark=surfaces.bark.clone()
   surfaces.treeBark.normalScale.set(1.3,1.3)
   surfaces.endWood=surfaces.wood.clone()
@@ -159,6 +159,11 @@ export function woodlot(a,yard){
   surfaces.sawRing=surfaces.endWood.clone()
   surfaces.sawRing.setValues({roughness:.88,side:T.DoubleSide})
   surfaces.sawRing.color.multiplyScalar(1.72)
+}
+
+export function woodlot(a,yard){
+  const {surfaces}=a
+  woodSurfaces(surfaces)
   const block=ground(yard,...blockCenter)
   block.name='Chopping block'
   const foot=group(block,0,-3,0)

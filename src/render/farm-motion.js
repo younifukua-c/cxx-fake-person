@@ -8,6 +8,7 @@ import {feedPickupPhase} from '../core/livestock.js'
 import {doorHeight,doorHandle} from '../core/door-space.js'
 import {reach,socket} from './arm-reach.js'
 import {heldFeed,bundleScale} from './feed-portions.js'
+import {throwStroke} from './throw-pose.js'
 
 const loads={straw:'hay',grain:'grain'}
 const returning=id=>id==='returnHay'||id==='returnGrain'
@@ -89,6 +90,11 @@ function carry(rig,p,t,kind){
   const size=hay?bundleScale/scale:1.93
   let x=-165*tuck,y=rig.pelvis.position.y+121-155*low-49*pour-35*tuck
   let z=212+119*low+142*pour-134*tuck,angle=tuck*(hay?1.35:0)
+  if(p.active?.throwItem?.kind==='feed'){
+    const {wind,release}=throwStroke(p)
+    y+=97*release-76*wind
+    z+=124*release-37*wind
+  }
   if(hay&&low&&p.active?.rackHeight!=null){
     const rack=p.onLoft?hayRacks.loft:hayRacks.floor
     const [u,v]=barnLocal(p.x,feet(p))

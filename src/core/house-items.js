@@ -4,6 +4,9 @@ import {bedroomItems} from './bedroom-layout.js'
 import {standingPoint} from './room.js'
 import {areas} from './grounds.js'
 import {handsBusy} from './drinking.js'
+import {restorePlant} from './held-plant.js'
+import {restoreSupply} from './held-supply.js'
+import {flightOf} from './hand-state.js'
 import {feed} from './provisions.js'
 
 export const shelfItems=['fieldGuide','recipeBook','lighter','firstAid']
@@ -39,6 +42,8 @@ export function restoreHouseItems(life,people){
       p.houseCarry='leaf'
       p.heldLeaf=kept.item
     }else delete p.heldLeaf
+    restorePlant(life,p)
+    restoreSupply(life,p)
   }
 }
 export function atHome(life,id){
@@ -88,7 +93,7 @@ export function useShelf(life,p,id,take){
 // Stationary items are absent from this list, including gear in a drawer.
 // Both the player and tidying residents claim the very same object.
 function loose(item){
-  return item?.zone&&!item.carrier&&!item.held&&!item.hanging&&!item.storedIn
+  return item?.zone&&!flightOf(item)&&!item.carrier&&!item.held&&!item.hanging&&!item.storedIn
 }
 export function misplacedItems(life){
   const results=[]

@@ -42,6 +42,18 @@ test('opposite household gestures retain distinct silhouettes when animations ar
   assert.match(actionGlyph('back','hangTool'),/ag-lower/)
 })
 
+test('toss, store, lower, chew a sprig and bite a fruit remain distinct without motion or text',()=>{
+  const toss=actionGlyph('hand','throwItem'),grass=actionGlyph('leaf','eatPlant')
+  const fruit=actionGlyph('fruit','eatPlant'),store=actionGlyph('box','storeSupply')
+  assert.equal(actionGlyph('eatFruit','eatPlant'),fruit)
+  assert.equal(new Set([toss,store,grass,fruit,actionGlyph('hand','dropHeld')].map(still)).size,5)
+  assert.match(store,/ag-stow.*ag-pack/)
+  assert.match(toss,/ag-toss/)
+  for(const mark of [grass,fruit])assert.match(mark,/ag-chew.*ag-bite/)
+  assert.doesNotMatch(toss+store+grass+fruit,/<(?:text|title|desc)\b|>[^<]+</)
+  for(const name of ['toss','chew','bite','stow','pack'])assert.ok(css.includes('.ag-'+name+' {--ag-motion:ag-'+name))
+})
+
 test('the kitchen uses separate carry, return and shake gestures for each spice',()=>{
   assert.ok(spices.length)
   for(const key of spices){

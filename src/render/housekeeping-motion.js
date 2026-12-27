@@ -7,6 +7,7 @@ import {feet} from '../core/walk-plane.js'
 import {gearHeight} from '../core/coat-hooks.js'
 import {gripTool,reach,socket} from './arm-reach.js'
 import {cleaningTool} from './housekeeping-tools.js'
+import {throwStroke} from './throw-pose.js'
 
 const v=(...xyz)=>new T.Vector3(...xyz),up=v(0,1,0)
 const toward=(now,goal,dt)=>now+(goal-now)*(1-Math.exp(-dt*12))
@@ -64,6 +65,13 @@ export function cleaningPose(rig,p,t,dt){
   const joint=floor.clone().addScaledVector(up,tool?.height??18)
   const top=turn(v(-11+x*.18,p.height*.69,28+z*.25))
   top.lerp(v(floor.x,p.height*.7,floor.z),contact)
+  if(p.active?.throwItem?.kind==='cleaner'){
+    const {wind,release}=throwStroke(p)
+    const offset=turn(v(0,19*release-7*wind,27*release-14*wind))
+    floor.add(offset)
+    joint.add(offset)
+    top.add(offset)
+  }
   const axis=top.clone().sub(joint).normalize()
   // Keep both hands on fixed sections of the handle throughout a stroke.
   top.copy(joint).addScaledVector(axis,Math.min(145,p.height*.7-(tool?.height??18)))

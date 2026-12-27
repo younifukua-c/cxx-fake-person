@@ -5,6 +5,7 @@ import {diningTableHeight,tableFoot} from './cup-positions.js'
 import {movingCups,cupFoot} from './water-models.js'
 import {grade} from './estate-grade.js'
 import {locate} from './estate-craft.js'
+import {animateLanding} from './toss-motion.js'
 
 export function stationaryCups(scene){
   const mugs=[],placing=new WeakMap()
@@ -25,6 +26,7 @@ export function stationaryCups(scene){
       locate(mug.root,u,w,height)
       mug.root.scale.setScalar(.208)
       mug.root.rotation.y=.47
+      animateLanding(scene,mug.root,cup)
       mug.fill(fraction(cup),cup.dirty)
     })
     return cups

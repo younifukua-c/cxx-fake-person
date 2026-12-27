@@ -1,13 +1,20 @@
 import {group} from './estate-craft.js'
 import {trackHandle} from './house-reach.js'
 import {spiceRack,spiceSlots,shelfHeights} from '../core/spice-layout.js'
+import {LatheGeometry,Vector2} from '/three/three.module.js'
 
 const oak=0xa56437,walnut=0x5b311c,honey=0xc68e55,brass=0xd4a360,cream=0xeee0c8
 
 export function spiceJar(a,parent,id){
   const index=spiceSlots.findIndex(slot=>slot.id===id)
   const {h,label,column}=spiceSlots[index]
-  const {turn,rod,oval}=a,jar=group(parent)
+  const {rod,oval}=a,jar=group(parent)
+  // The rack receives kitchen fittings. A jar created after the initial
+  // scene flush receives only the base estate builder.
+  const turn=a.turn??((p,k,c,x,y,z,profile,w=1,h=1,d=1)=>{
+    const shape=new LatheGeometry(profile.map(pt=>new Vector2(...pt)),28)
+    a.piece(p,shape,k==='enamel'?'glaze':k,c,x,y,z,w,h,d)
+  })
   jar.name=id
   const glaze=[cream,0x4b382b,0x6e8468,0xa54829,0xcb9142,0x486a6b][index]
   turn(jar,'enamel',glaze,0,0,0,[[0,0],[5,0],[6,1],[6,11],[4.8,13],[4.8,14],[0,14]],1,h/14,1)

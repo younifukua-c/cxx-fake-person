@@ -1,10 +1,13 @@
 import {msg} from '../languages.js'
 import {seats} from '../core/furniture.js'
 import {basinOptions,bathOptions} from './bath.js'
+import {storageAction} from './supply-use.js'
 
 // The menu is rebuilt on demand. Resolve the current seat, meal and tools
 // when the player opens a place, not once at the start of a game.
 export function placeOptions(id,l,hero,controls){
+  const store=storageAction(hero,id)
+  if(store)return [store]
   const options=siteActions(id,l,hero,controls)
   if(id==='bathVanity')options.push({id:'mirror',shape:'eye',label:msg('self.mirror')})
   const stop=controls.patrolAt?.(id)

@@ -1,6 +1,7 @@
 import {inReach} from './interaction-range.js'
 import {spendEnergy} from './provisions.js'
 import {handsBusy} from './drinking.js'
+import {holdPlant} from './held-plant.js'
 import {witness,remember} from './recollections.js'
 import {adjust,recordChange} from './relationships.js'
 import {sites} from './grounds.js'
@@ -130,7 +131,7 @@ export function visitGarden(s,p){
         g.water--;b.moisture=100;b.wiped=[]
         break
       case 'weed':
-        if(tool||!b.weed)return 'wrong'
+        if(tool||!b.weed||!holdPlant(s,p,{id:'weed:'+index,kind:'weed',height:22}))return 'wrong'
         b.weed=false
         break
       case 'pest':

@@ -6,6 +6,9 @@ import {initLife} from '../src/core/daily-life.js'
 import {checkpoint,restoreWorld} from '../src/core/checkpoint.js'
 import {yard,door,moveZone} from '../src/core/grounds.js'
 import {depth} from '../src/core/country-space.js'
+import {bitePlant} from '../src/core/held-plant.js'
+import {heldForPlacement,setDown,throwHeld,retrieve,placementStand} from '../src/core/hand-placement.js'
+import {advanceFlights} from '../src/core/hand-flight.js'
 import {fruitTrees,fruitPoint,fruitStage,fruitReach,treeStand,pickFruit} from '../src/core/orchard.js'
 
 function entry(){
@@ -51,7 +54,7 @@ test('six varieties have stable, separated fruit on branch tips and reachable pi
   assert.equal(keys.size,140)
 })
 
-test('a picked spur and fractional ration survive a real save, but climbing does not',()=>{
+test('a picked apple survives a save in the hand and blocks another pick until eaten',()=>{
   const {s,p,world}=entry(),tree=fruitTrees[0]
   const [low,second]=ripe(tree),high=ripe(tree).at(-1)
   delete s.life.orchard
@@ -63,21 +66,61 @@ test('a picked spur and fractional ration survive a real save, but climbing does
   const before=s.stock.food
   assert.ok(pickFruit(s,p,high.id).ok)
   assert.equal(pickFruit(s,p,high.id).reason,'picked')
+  const apple=p.heldPlant
+  assert.equal(apple.sourceId,high.id)
+  assert.equal(apple.radius,high.size)
+  assert.equal(bitePlant(s,p,apple.id,0).portion,2/3)
   assert.equal(s.stock.food,before)
   const save=JSON.parse(JSON.stringify(checkpoint(s,world,{box:{},soup:{}},{})))
   const fresh=restoreWorld(save),q=fresh.player.person,after=save.estate
   assert.ok(!q.climbing)
+  assert.equal(q.heldPlant,after.life.keptPlant.item)
+  assert.equal(q.heldPlant.id,apple.id)
+  assert.equal(q.heldPlant.portion,2/3)
   assert.equal(pickFruit(after,q,high.id).reason,'picked')
   assert.equal(fruitStage(after.life,2,high),'gone')
   assert.equal(fruitStage(after.life,3,high),'green')
   assert.equal(fruitStage(after.life,7,high),'ripe')
   assert.equal(fruitStage(after.life,10,high),'overripe')
   moveZone(fresh.player,'yard',treeStand(tree,low),0)
-  assert.equal(pickFruit(after,q,low.id).food,1)
-  assert.equal(after.stock.food,before+1)
-  assert.equal(after.life.orchard.basket.fuji,2)
-  assert.equal(after.life.orchard.portion,0)
+  assert.equal(pickFruit(after,q,low.id).reason,'busy')
+  assert.equal(fruitStage(after.life,1,low),'ripe')
+  assert.equal(bitePlant(after,q,apple.id,0),false)
+  assert.equal(bitePlant(after,q,apple.id,1).portion,1/3)
+  assert.equal(bitePlant(after,q,apple.id,2).portion,0)
+  assert.ok(!q.heldPlant)
+  assert.ok(pickFruit(after,q,low.id).ok)
+  assert.equal(q.heldPlant.sourceId,low.id)
+  assert.notEqual(q.heldPlant.id,apple.id)
+  assert.equal(after.stock.food,before)
+  assert.deepEqual(Object.keys(after.life.orchard.picked),[high.id,low.id])
+  assert.equal(after.life.orchard.basket,undefined)
   assert.equal(fruitStage(after.life,1,second),'ripe')
+})
+
+test('a bitten apple keeps its identity through placing, throwing, landing and picking back up',()=>{
+  const {world,p,s}=entry(),tree=fruitTrees[0],fruit=ripe(tree)[0],food=s.stock.food
+  moveZone(world.player,'yard',treeStand(tree,fruit),0)
+  assert.ok(pickFruit(s,p,fruit.id).ok)
+  const apple=p.heldPlant,held=heldForPlacement(s.life,p)
+  assert.equal(bitePlant(s,p,held.id).portion,2/3)
+  const spot={zone:'yard',x:tree.x+150,y:tree.y+52}
+  const land={...spot,x:spot.x+40}
+  moveZone(world.player,'yard',placementStand(p,spot),0)
+  assert.ok(setDown(s,p,held,spot))
+  assert.ok(!p.heldPlant)
+  assert.ok(retrieve(s,p,s.life.placed[held.id]))
+  assert.equal(p.heldPlant,apple)
+  assert.ok(throwHeld(s,p,held,land))
+  moveZone(world.player,'yard',placementStand(p,land),0)
+  const thrown=s.life.placed[held.id]
+  assert.ok(!retrieve(s,p,thrown))
+  advanceFlights(s.life,1)
+  assert.ok(retrieve(s,p,thrown))
+  assert.equal(p.heldPlant,apple)
+  assert.equal(p.heldPlant.portion,2/3)
+  assert.equal(s.stock.food,food)
+  assert.ok(!s.life.placed[held.id])
 })
 
 test('one cherry in a pair can ripen first, and cutting blocks fruit until regrowth',()=>{
@@ -87,7 +130,9 @@ test('one cherry in a pair can ripen first, and cutting blocks fruit until regro
   assert.equal(f.anchor,other.anchor)
   moveZone(world.player,'yard',treeStand(tree,other),0)
   assert.equal(pickFruit(s,p,other.id).stage,'overripe')
-  assert.equal(s.life.orchard.portion,5)
+  assert.equal(p.heldPlant.stage,'overripe')
+  assert.equal(p.heldPlant.radius,other.size*.97)
+  assert.equal(p.heldPlant.toxic,false)
   assert.equal(fruitStage(s.life,1,f),'ripe')
   const green=tree.fruit.find(f=>fruitStage(s.life,1,f)==='green')
   assert.equal(pickFruit(s,p,green.id).reason,'green')
@@ -99,7 +144,8 @@ test('one cherry in a pair can ripen first, and cutting blocks fruit until regro
   assert.equal(pickFruit(s,p,f.id).reason,'gone')
   assert.equal(fruitStage(s.life,57,f),'gone')
   assert.equal(fruitReachedAfterGrowth(s.life,p,f),true)
-  assert.equal(s.life.orchard.basket.cherry,1)
+  assert.equal(p.heldPlant.sourceId,other.id)
+  assert.deepEqual(Object.keys(s.life.orchard.picked),[other.id])
 })
 
 function fruitReachedAfterGrowth(life,p,f){

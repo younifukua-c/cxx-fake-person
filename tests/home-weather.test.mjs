@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {homeWeather,covered,takeHomeItem,handleGear} from '../src/core/home-gear.js'
 import {gearHeight} from '../src/core/coat-hooks.js'
+import {releasePlant} from '../src/core/held-plant.js'
 import {lightWanted} from '../src/core/lamp-use.js'
 import {newHousehold} from '../src/core/household.js'
 import {areas,moveZone} from '../src/core/grounds.js'
@@ -52,6 +53,8 @@ test('a flower has to be reached, cannot be collected twice and returns after tw
     assert.ok(takeHomeItem(s,p,item),item.id+' '+[p.x,p.y])
     assert.equal(takeHomeItem(s,p,item),false)
     assert.equal(flowerState(life,item.id),'picked')
+    assert.equal(p.houseCarry,'plant')
+    assert.equal(releasePlant(s,p).sourceId,item.id)
   }
   assert.equal(Object.values(life.cutFlowers).reduce((a,b)=>a+b),wildflowers.length)
   s.day+=2

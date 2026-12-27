@@ -18,6 +18,7 @@ import {homeBend,touchFixture} from './house-reach.js'
 import {farmPose,farmBend} from './farm-motion.js'
 import {workingArm} from './worktop-pose.js'
 import {cleaningPose} from './housekeeping-motion.js'
+import {bindDailyRig,handfulPose} from './plant-grip.js'
 import {ankleTarget,balanceArms,jumpPose} from './stride-pose.js'
 
 export {handAnatomy}
@@ -39,6 +40,7 @@ export function actorRig(scene,id){
   const ladle=group(limbs[0].hand),knife=group(limbs[0].hand),handset=group(limbs[1].hand)
   const rig={model:id,version:skeleton.version,root,pelvis,spine,head,limbs,rifle,bowl,ladle,knife,handset,update}
   checkRig(rig)
+  bindDailyRig(scene,rig)
   let lean=0,swing=0,turn=0,nod=0,crouch=0,followGaze=0,initialized=false
   let floorReach=0
   const wrist=new T.Vector3(),origin=new T.Vector3()
@@ -314,6 +316,7 @@ export function actorRig(scene,id){
     if(p.active?.homeReach||rig.returnGrip)touchFixture(rig,p,stage,dt)
     farmPose(rig,p,stage)
     if(p.housework||p.active?.floorTool||rig.cleaners)cleaningPose(rig,p,t,dt)
+    if(p.heldPlant||p.heldSupply||p.active?.throwItem)handfulPose(rig,p,stage)
     if(knife.visible||ladle.visible||p.serving)rig.worktop?.(p,t)
     if(device){
       if(!showHandset||carryingSide!==phoneSide){

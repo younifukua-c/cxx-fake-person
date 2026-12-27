@@ -22,6 +22,7 @@ import {inReach,placePoint,placeZone,roomPoints,visiblePlace} from '../core/inte
 import {lifeStatus} from './life-status.js'
 import {residentChat} from './resident-chat.js'
 import {placeOptions} from './place-options.js'
+import {putSupply} from './supply-use.js'
 import {bedroomMenu} from './bedroom.js'
 import {seasoningMenu,jarOption} from './seasoning.js'
 import {hoodOptions,operateHood} from './range-hood.js'
@@ -200,6 +201,7 @@ export function lifeUI(s,w,hooks){
   }
   function choose(id,key){
     if(!free()||!visiblePlace(hero,id))return
+    if(key==='storeSupply')return putSupply(s,player,id,hooks,move)
     if(key.startsWith('cup-'))return water.command(key.slice(4))
     if(key.startsWith('care-'))return useCare(s,w,id,key,hooks,move,interactSite)
     if(id==='bathVanity')id='indoor'

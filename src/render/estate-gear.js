@@ -1,6 +1,8 @@
 import * as T from '/three/three.module.js'
 import {gearHeight} from '../core/coat-hooks.js'
 import {ease,gearMotion,settle,stow} from './gear-motion.js'
+import {animateLanding} from './toss-motion.js'
+import {flightOf} from '../core/hand-state.js'
 import {skeleton} from '../core/actor-spec.js'
 import {grip} from './actor-contacts.js'
 import {reach,origin} from './arm-reach.js'
@@ -10,6 +12,8 @@ import {fitInCabinet} from './bedroom-rack.js'
 import {carryHousehold} from './house-carry.js'
 import {spiceJar} from './spice-rack.js'
 import {handleSocket} from './house-reach.js'
+import {dailyRig,lastRelease,plantGrip} from './plant-grip.js'
+import {heldTool} from './throw-pose.js'
 
 export {gearHeight}
 const {PI,sin}=Math
@@ -77,10 +81,12 @@ export function estateGear(a){
   const cover=new T.Vector4(),canopyAxis=new T.Vector3()
   let time=0,wet=0
   const jars=new Map()
+  const mountPlant=plantGrip(a)
   let owner,jar
   function step(life,player,t){
     time=t??0
     owner=player
+    mountPlant.hide()
     if(jar)jar.visible=false
     const held=life.pantry?.held
     if(held&&!jars.has(held)){
@@ -88,6 +94,7 @@ export function estateGear(a){
       grip.visible=false
       a.scene.add(grip)
       spiceJar(a,grip,held).position.y=-8
+      a.flush()
       jars.set(held,grip)
     }
     jar=jars.get(held)
@@ -97,6 +104,7 @@ export function estateGear(a){
     for(const id in models){
       const item=life?.gear?.[id],model=models[id]
       const state=motion[id]=item&&progress[id](item,time)
+      if(flightOf(item))state.carry=state.draw=0
       model.root.visible=!!item&&!item.carrier&&fitInCabinet(a.scene,model,item,state)&&(!item.held||!state.carry)
       if(!model.root.visible)continue
       if(id==='raincoat')raincoat.dress(null,state,0,time)
@@ -108,6 +116,7 @@ export function estateGear(a){
           model.frame.position.set(state.hanging?7:0,-51,0)
         }else model.loop.visible=!state.stored
       }
+      animateLanding(a.scene,model.root,item)
     }
     const rain=player?.rainExposure??0
     const surface=player?.clothing?.surface??0
@@ -119,10 +128,12 @@ export function estateGear(a){
   step.cover=cover
   step.canopyAxis=canopyAxis
   step.mount=(node,p)=>{
-    if(!node.visible||!jar&&!p.houseCarry&&!motion.raincoat?.carry&&!motion.flashlight?.carry&&!motion.umbrella?.carry)return
-    const rig=joints(node)
+    if(!node.visible||!jar&&!p.houseCarry&&!p.heldPlant&&!p.active?.throwItem&&
+      !motion.raincoat?.carry&&!motion.flashlight?.carry&&!motion.umbrella?.carry)return
+    const rig=dailyRig(node)??joints(node)
     if(!rig)return
     rig.spine.updateWorldMatrix(true,true)
+    mountPlant(rig,p)
     if(p.houseCarry)carryHousehold(a.scene,models,rig,p,grasp,time)
     if(p!==owner)return
     const yaw=rig.root.rotation.y
@@ -180,6 +191,8 @@ export function estateGear(a){
       raincoat.root.visible=true
       raincoat.dress(rig,motion.raincoat,wet,time,p,[motion.flashlight?.draw,motion.umbrella?.draw])
     }
+    const thrown=p.active?.started&&p.active.throwItem
+    if(thrown)heldTool(a.scene,models,thrown,yaw,lastRelease(a.scene,thrown.id))
   }
   return step
 }
