@@ -77,7 +77,9 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     lastTap=null
     if(paused())return
     const [u,v]=coords(e)
-    active().zoom(Math.exp(-e.deltaY*(e.deltaMode===1?.034:.00196)),u,v)
+    const lens=active()
+    if(lens.overToolbelt?.(v))return
+    lens.zoom(Math.exp(-e.deltaY*(e.deltaMode===1?.034:.00196)),u,v)
     moveCamera(u,v)
   }
   stage.onpointerdown=e=>{
@@ -85,6 +87,7 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     if(e.button===2&&working?.()){act('escape');return}
     const [u,v]=coords(e)
     const lens=active()
+    if(lens.overToolbelt?.(v))return
     // In the continuous estate both buttons can pan. A drag must never
     // walk up to the selected resident or open their observation view.
     if(e.button===2&&!lens.rotate&&!lens.frame().hall){act('observe');return}
@@ -97,17 +100,31 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     const [u,v]=coords(e)
     if(!drag){
       const lens=active()
+      if(lens.overToolbelt?.(v)){stopLook();stage.style.cursor='default';return}
       if(working?.()){stopLook();aim?.((lens.workPoint??lens.point)(u,v));stage.style.cursor=lens.eyes?'default':'crosshair'}
-      else{lens.look?.(e,u,v);stage.style.cursor=hover(u,v)}
+      else{
+        lens.look?.(e,u,v)
+        const cursor=hover(u,v)
+        if(stage.style.cursor!==cursor)stage.style.cursor=cursor
+      }
       return
     }
     if(drag.work&&drag.lens===active())aim?.((drag.lens.workPoint??drag.lens.point)(u,v))
     if(drag.lens!==active()||drag.work)return
+    // Pointer capture still delivers events to the canvas above HUD buttons.
+    // Forget the last scene pixel so returning from the camera cannot jump.
+    if(drag.lens.overToolbelt?.(v)){
+      drag.moved=true
+      drag.x=null
+      stage.style.cursor='default'
+      return stopLook()
+    }
+    if(drag.x===null){drag.x=u;drag.y=v;return}
     if(Math.hypot(u-drag.u,v-drag.v)>6)drag.moved=true
     if(drag.moved){
       if(drag.lens.rotate&&!drag.pan)drag.lens.rotate(u-drag.x,v-drag.y)
       else drag.lens.pan(u-drag.x,v-drag.y)
-      drag.lens.dragEdge?.(u,v)
+      drag.lens.dragEdge?.(u,v,u-drag.x,v-drag.y)
       drag.x=u;drag.y=v
       moveCamera()
       stage.style.cursor='grabbing'

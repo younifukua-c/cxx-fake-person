@@ -63,6 +63,7 @@ export function handCamera(stage,occupied=()=>false){
   })
   function updateButtons(){
     if(!recording&&!shooting)for(const resolve of idle.splice(0))resolve()
+    model?.status(lit,!!recording,shooting)
     root.classList.toggle('lit',lit)
     root.classList.toggle('recording',!!recording)
     control('light').setAttribute('aria-pressed',String(lit))
@@ -75,6 +76,8 @@ export function handCamera(stage,occupied=()=>false){
     control('open').setAttribute('aria-expanded',String(open))
   }
   function reveal(value){
+    hand=null
+    back.classList.remove('turning')
     open=value
     root.classList.toggle('open',open)
     back.hidden=true
@@ -96,22 +99,34 @@ export function handCamera(stage,occupied=()=>false){
   // return to the same projection when the spring-loaded view settles.
   let hand=null
   screen.onpointerdown=e=>{
-    if(e.button||!model)return
-    hand={x:e.clientX,y:e.clientY,width:root.clientWidth}
+    if(e.button||!model||back.classList.contains('turning')||hand)return
+    hand={x:e.clientX,y:e.clientY,width:root.clientWidth,id:e.pointerId}
     screen.setPointerCapture(e.pointerId)
   }
   screen.onpointermove=e=>{
-    if(!hand)return
+    if(hand?.id!==e.pointerId)return
     const yaw=(e.clientX-hand.x)/hand.width*5.5
     const pitch=Math.min(.78,Math.max(-.68,(e.clientY-hand.y)/hand.width*2.6))
-    if(Math.abs(yaw)+Math.abs(pitch)<.055)return
+    if(!hand.angle&&Math.abs(yaw)+Math.abs(pitch)<.055)return
+    hand.angle={yaw,pitch}
     back.classList.add('turning')
     model(1,yaw,pitch)
   }
-  screen.onlostpointercapture=()=>{
+  screen.onlostpointercapture=e=>{
+    if(hand?.id!==e.pointerId)return
+    const angle=hand.angle
     hand=null
-    back.classList.remove('turning')
-    model?.(rotation)
+    if(!angle)return
+    const start=performance.now()
+    const animate=!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+    const yaw=angle.yaw-Math.round(angle.yaw/(2*Math.PI))*2*Math.PI
+    function settle(now){
+      const t=animate?Math.max(0,1-(now-start)/190)**2:0
+      model(1,yaw*t,angle.pitch*t)
+      if(t>0)raf=requestAnimationFrame(settle)
+      else back.classList.remove('turning')
+    }
+    settle(start)
   }
   let hideNotice
   function notice(id){
@@ -124,6 +139,7 @@ export function handCamera(stage,occupied=()=>false){
   }
   import('../render/field-camera.js').then(({fieldCamera})=>{
     model=fieldCamera(find('.casework'))
+    model.status(lit,!!recording,shooting)
     model(rotation)
     root.classList.add('modeled')
   }).catch(()=>{model=null})
@@ -217,7 +233,12 @@ export function handCamera(stage,occupied=()=>false){
     const clock=time(minute),date=dayText(metadata.day)
     if(digital.textContent!==clock)digital.textContent=clock
     if(day.textContent!==date)day.textContent=date
-    lcd.drawImage(stage,0,0,448,252)
+    const width=Math.min(1280,Math.max(448,Math.ceil(screen.clientWidth*devicePixelRatio/16)*16))
+    if(lcd.canvas.width!==width){
+      lcd.canvas.width=width
+      lcd.canvas.height=width*9/16
+    }
+    lcd.drawImage(stage,0,0,width,lcd.canvas.height)
   }
   window.addEventListener('beforeunload',e=>{
     if(!recording&&!shooting&&!saving)return

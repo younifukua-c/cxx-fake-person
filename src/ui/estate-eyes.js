@@ -1,5 +1,5 @@
 import {W,H} from '../render/lens.js'
-import {freeLook} from './eye-look.js'
+import {freeLook,overToolbelt} from './eye-look.js'
 import {sensitivity} from './mouse-sensitivity.js'
 import {eyeCamera} from '../render/eye-camera.js'
 import {manorCamera} from '../render/manor-camera.js'
@@ -26,7 +26,7 @@ export function estateCamera(stage,firstPerson){
     plan.step(dt)
     turn(dt)
   }
-  return {...plan,eyes,step,look,stopLook:clear,dragEdge:edge,pan,zoom:eyes.zoom,
+  return {...plan,eyes,step,look,stopLook:clear,dragEdge:edge,overToolbelt,pan,zoom:eyes.zoom,
     connect(p){clear();plan.connect(p);eyes.connect(p)},
     homestead(){clear();eyes.cut();plan.homestead()},
     workPoint:eyes.point,

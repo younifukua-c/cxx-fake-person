@@ -1,5 +1,5 @@
 /* Coordinates follow the 180 × 116 orthographic back of the instrument. */
-#fieldCamera,#sounds{--camera-width:clamp(248px,26cqw,470px);--camera-room-bottom:4.6cqw}
+#fieldCamera,#sounds{--camera-width:clamp(248px,26cqw,max(470px,19cqw));--camera-room-bottom:4.6cqw}
 #fieldCamera{
   position:absolute;right:.95cqw;bottom:.2cqw;width:clamp(50px,5.85cqw,105px);
   aspect-ratio:180/116;z-index:5;isolation:isolate;container-type:inline-size;
@@ -25,7 +25,7 @@ body[data-view=room] #fieldCamera.open{bottom:var(--camera-room-bottom)}
   background:radial-gradient(#06141a,#204051 33%,#070b0e 40%,#141414 61%,#ab9674)
 }
 #fieldCamera:not(.open):hover{filter:brightness(1.3) drop-shadow(0 0 .4em #cf993781)}
-#fieldCamera.lit:not(.open) [data-cam=open]::after{content:"";position:absolute;top:19%;right:10%;width:.55em;height:.55em;border-radius:100%;background:#d9f5ff;box-shadow:0 0 .55em #9dd9ff}
+#fieldCamera.lit:not(.open,.modeled) [data-cam=open]::after{content:"";position:absolute;top:19%;right:10%;width:.55em;height:.55em;border-radius:100%;background:#d9f5ff;box-shadow:0 0 .55em #9dd9ff}
 #game:has(#fieldCamera:not([hidden])) #speed{right:max(55px,7cqw)}
 body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:18.2cqw}
 body:not([data-view=room]) #game:has(#fieldCamera:not([hidden])) footer{padding-right:7.7cqw}

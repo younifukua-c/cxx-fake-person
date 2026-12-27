@@ -6,6 +6,7 @@ import {mainPassage,sparePassage} from './bedroom-passages.js'
 import {bathroomPassage} from './wash-layout.js'
 import {primaryPassage} from './primary-bath.js'
 import {ceilingHeight,pendants} from './ceiling-layout.js'
+import {advanceVault} from './vault-step.js'
 
 const gravity=centimeters(981),settle=.15,headRadius=centimeters(14)
 const doors=[mainPassage,sparePassage,primaryPassage,bathroomPassage]
@@ -34,13 +35,17 @@ export function jumpHeadroom(p,x=p.x,y=p.y){
   return Math.max(0,high-p.height-centimeters(4))
 }
 
-// One impulse per accepted key press. Horizontal travel remains under the
-// regular route motor so walls, occupied doorways and furniture still apply.
-export function tryJump(p){
+// Only a checked vault may leave the walking area. Ordinary jumps keep
+// their current horizontal route, including stops at walls and furniture.
+export function tryJump(p,vault){
   if(!p||p.jump||!Number.isFinite(p.height)||p.height<=0||p.private||p.absent||p.recovery||
     p.seat||p.seatGoal||p.rising||p.bed||p.active||p.doorAction||p.reserved||p.focus||p.exchange||
     p.reaction||p.holding||p.transfer||p.serving||p.houseCarry||p.feedCarry||p.cupId||p.cupMotion||
     p.heatGear||p.fishing||p.housework||p.phonePose||p.task&&p.task!=='idle')return false
+  if(vault){
+    p.jump={height:0,velocity:0,phase:0,landing:0,duration:vault.duration,elapsed:0,vault}
+    return true
+  }
   let rise=Math.min(jumpHeadroom(p),centimeters(p.running?39:p.walking?35:31))
   // Anticipate a lintel on the approach, before a running head reaches it.
   if(p.walking&&p.speed>0){
@@ -56,11 +61,13 @@ export function tryJump(p){
   return true
 }
 
-export function advanceJump(p,dt,footstep){
+export function advanceJump(p,dt,footstep,people){
   const j=p.jump
   if(!j||!(dt>0))return
-  j.elapsed+=dt
+  if(j.vault)advanceVault(p,j,dt,people)
+  else j.elapsed+=dt
   if(j.elapsed<j.duration){
+    if(j.vault)return
     j.phase=j.elapsed/j.duration
     j.velocity=gravity*(j.duration/2-j.elapsed)
     j.height=.5*gravity*j.elapsed*(j.duration-j.elapsed)

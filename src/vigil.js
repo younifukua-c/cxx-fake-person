@@ -289,6 +289,7 @@ function renderFrame(dt){
   props.speaker=visit.focus.subject
   props.speech=talking
   const {view}=visit.focus
+  props.cameraLit=device.lit
   props.life=run?.life
   props.riverJob=life?.work.current()
   props.bankAngle=0
@@ -304,14 +305,15 @@ function renderFrame(dt){
 }
 
 reset(true)
-await opening.ready(world.all,()=>{
+await opening.ready(world.all,async()=>{
   visit.overlay.hud()
   life?.update(room.frame(),elapsed,panels.occupied,props.box.lid>0)
   visit.overlay.update(life)
   renderFrame(0)
+  if(room.eyes)await orbit.prepare().then(()=>room.eyes.prepareNearby(world.all,actor.person))
+    .catch(error=>console.warn('Resident detail',error))
 })
 then=performance.now()
 requestAnimationFrame(tick)
 if(classic)previewVisitor(query,visit,act,panels.clearLine)
 else installParameters(query,()=>({run,world,fixtures:props.fixtures,save:camp.save,redraw:()=>camp.blocked()&&renderFrame(0)}))
-if(room.eyes)orbit.prepare().catch(error=>console.warn('Resident detail',error))

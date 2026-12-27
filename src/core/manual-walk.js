@@ -7,6 +7,7 @@ import {loftFloor} from './barn-ladder.js'
 import {feet,walkY} from './walk-plane.js'
 import {doorLocal,porchEntry} from './door-space.js'
 import {approachPassage} from './passage-stride.js'
+import {aisleStep} from './aisle-step.js'
 
 // The motor brakes on approach. Extend a clear run before that braking
 // distance, instead of re-issuing a new route every frame.
@@ -39,17 +40,8 @@ function ahead(p,x,z){
     return lo>1?to(lo):null
   }
   const goal=along(x,z)
+  if(p.zone==='hall')return aisleStep(p,area,x,z,goal)
   if(goal)return goal
-  // Retain the component parallel to an angled edge. Do not snap to a
-  // point across a corner or slide along a wall the player faces head-on.
-  if(p.zone==='hall'){
-    const tx=p.x+32*x
-    const slide=area.nearest([tx,walkY(tx,foot+32*z*depth,p.zone)])
-    const dx=slide[0]-p.x,dz=(feet({x:slide[0],y:slide[1],zone:p.zone})-foot)/depth
-    const length=Math.hypot(dx,dz)
-    if(length>2&&length<=35&&x*dx+z*dz>.43*length&&area.clear(start,slide))return slide
-    return null
-  }
   if(!x||!z)return null
   const a=along(x,0),b=along(0,z)
   return a&&(!b||gap(p,a)>=gap(p,b))?a:b
@@ -69,7 +61,7 @@ export function manualWalk(world,run){
   const actor=world.player,p=actor.person
   endTalk(world,p)
   if(p.walking||p.seatGoal)actor.stop()
-  let own=null,previous='',long=false,wall=null
+  let own=null,previous='',renewAt=0,wall=null
   function stop(){
     // A click or scripted action may have taken ownership in the same
     // frame. Releasing a key must not cancel the new destination.
@@ -92,14 +84,15 @@ export function manualWalk(world,run){
       stop()
       if(!enterZone(world,actor,dest))return true
     }
-    if(previous!==direction||!own||!p.walking||long&&gap(p,own)<extendAt){
+    if(previous!==direction||!own||!p.walking||renewAt&&gap(p,own)<renewAt){
       const point=crossing(p,x,z)?door[p.zone]:ahead(p,x,z)
       if(!point){
         stop()
         wall={direction,zone:p.zone,x:p.x,y:p.y}
         return true
       }
-      long=gap(p,point)>=lead-1
+      const reach=gap(p,point)
+      renewAt=reach>=lead-1?extendAt:p.zone==='hall'&&reach>65&&!dest?Math.min(54,reach*.58):0
       own=actor.go(point)
       previous=direction
     }

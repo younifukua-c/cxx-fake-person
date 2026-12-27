@@ -45,7 +45,9 @@ function exposedEdges(polygons){
   }
   return edges
 }
-export function plan(floor,furniture){
+// Direct moves such as climbing only need the actual edges, not a second
+// visibility graph of every possible route around them.
+export function floorClearance(floor,furniture){
   const edges=exposedEdges([floor,...furniture])
   // Bounds include both the foot clearance tolerance and the extension
   // accepted by the segment intersection test at either end of a long edge.
@@ -100,6 +102,10 @@ export function plan(floor,furniture){
     }
     return true
   }
+  return {edges,walkable,nearest,between,clear}
+}
+export function plan(floor,furniture){
+  const {edges,walkable,nearest,between,clear}=floorClearance(floor,furniture)
   const corners=[...new Map(edges.flat().map(p=>[p.map(n=>n.toFixed(5)).join(),p])).values()]
   const links=corners.map(a=>corners.map(b=>between(a,b)?length(a,b):Infinity))
   function route(from,to,avoid){

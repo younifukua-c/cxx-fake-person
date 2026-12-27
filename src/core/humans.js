@@ -55,7 +55,7 @@ export function human(id,options={},routine){
     p.active={task,duration:seconds*taskStyle(task).duration,then,seat,stay:!!seat&&p.seat===seat}
   }
   function to(point,then,travel=false,destination){
-    if(p.recovery)return false
+    if(p.recovery||p.jump?.vault)return false
     if(typeof travel==='string'&&!p.can(travel))return false
     // Leave the narrow way out open for a seated player. A scheduled
     // resident resumes the same job once the previous diner has stood up.

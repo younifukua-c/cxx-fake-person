@@ -44,6 +44,18 @@ async function assignResident(id,job){
   const aim={dad:[545,552],mom:[765,235],gu:[744,460]}[id]
   // On a reload at dawn the guest can still be asleep or washing.
   if(id==='gu')await p.locator('[data-speed="4"]').click()
+  // After a night or a reload, panning alone cannot reveal someone on
+  // the other side of a closed bedroom door. Walk to the open aisle first.
+  if(!await p.locator('[data-person='+id+']').isVisible()){
+    const aisle=id==='mom'?[670,280]:[762,516]
+    await p.mouse.click(...await groundPixel(p,'hall',aisle))
+    await p.waitForFunction(()=>new Promise(done=>{
+      const player=document.querySelector('[data-person=zhou]')
+      const before=[player.style.left,player.style.top]
+      requestAnimationFrame(()=>requestAnimationFrame(()=>done(
+        player.style.left===before[0]&&player.style.top===before[1])))
+    }))
+  }
   await p.keyboard.down('Shift')
   try{
     await p.mouse.move(...await groundPixel(p,'hall',aim),{steps:5})

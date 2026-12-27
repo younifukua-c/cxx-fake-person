@@ -41,7 +41,7 @@ export async function gameStart(query,stage){
     try{
       loadingStep('estate')
       await draw.prepare(people,loadingStep)
-      paint()
+      await paint()
       await entry.reveal()
     }catch(error){entry.failure(error)}
   }

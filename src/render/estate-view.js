@@ -2,6 +2,8 @@ import {encloseHouse} from './eye-enclosure.js'
 import {pendants} from './eye-pendants.js'
 import {eyeExposure} from './eye-daylight.js'
 import {bathMirrors} from './eye-mirrors.js'
+import {outdoorCulling} from './eye-outdoor-culling.js'
+import {actorVisibility} from './estate-visibility.js'
 import {projectPlan} from './estate-plan.js'
 import {valleyOffset} from '../core/valley-space.js'
 import {counterHeight,kitchenLayout,railHeight} from '../core/kitchen-layout.js'
@@ -17,6 +19,7 @@ import {onMattress} from './bedroom-pose.js'
 import {moveSun,refreshShadow} from './room-daylight.js'
 import {wearRain} from './wet-clothing.js'
 import {estateGear} from './estate-gear.js'
+import {cameraLight} from './camera-light.js'
 import {cleaningTools} from './housekeeping-tools.js'
 import {onEstate,yardOrigin} from '../core/property-space.js'
 import {feet} from '../core/room.js'
@@ -258,6 +261,7 @@ export function createEstate(interactive=false,firstPerson=false){
   scene.add(sky,key,key.target,amber)
   if(interactive)batchFittings(scene)
   const gear=interactive?estateGear(a):null
+  const fill=firstPerson&&interactive?cameraLight(scene,a.surfaces.plaster):null
   const cleaners=interactive?cleaningTools(scene):null
   const trees=estateWoods(a,yard,interactive)
   const landscape=interactive?countryView(a,yard):null
@@ -366,7 +370,7 @@ export function createEstate(interactive=false,firstPerson=false){
     key.position.copy(target).add(sunOffset)
   }
   const primeGrounds=interactive?prepareGrounds(trees,weather,lamps):null
-  return {scene,step,place,sunlight,shadow:key.shadow,primeGrounds,steam:furniture.steam,hiddenPlaces:section?.hiddenPlaces}
+  return {scene,fill,step,place,sunlight,shadow:key.shadow,primeGrounds,steam:furniture.steam,hiddenPlaces:section?.hiddenPlaces}
 }
 
 export function estateView(main,actors){
@@ -381,20 +385,11 @@ export function estateView(main,actors){
     }
   })
   const world=createEstate(true,!!main.canvas.ownerDocument?.body.dataset.eyes)
-  let mirrors
-  const silhouette=new T.MeshLambertMaterial({color:0x362e28,side:T.DoubleSide})
+  let mirrors,cullOutside
+  const {silhouette,update,visible,mask}=actorVisibility()
   const plan=new T.OrthographicCamera(0,W,0,-H,1,11000)
   let turn=0,last=0
   const pivot=v()
-  const frustum=new T.Frustum(),matrix=new T.Matrix4(),body=new T.Sphere(v(),232)
-  function visible(p){
-    if(p.absent||p.visibility===0||!p.bed&&p.private)return false
-    if(p.onLoft||p.active?.ladder)return true
-    const [x,y]=onEstate(p.zone,p.x,feet(p))
-    const level=grade(x,y,p.zone)
-    body.center.set(x,level+110,(y+level*vertical)/depth)
-    return frustum.intersectsSphere(body)
-  }
   function render(frame,t,people,facts,props,darkness,c=main){
     const {x,y,scale}=frame
     const eyes=props.eyes,camera=eyes?.camera??plan
@@ -410,30 +405,28 @@ export function estateView(main,actors){
     last=t
     const angle=props.bankAngle=bankAngle*T.MathUtils.smoothstep(turn,0,1)
     if(!eyes)projectPlan(frame,camera,world.scene.fog,pivot,angle,hero,cx,cy)
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    update(camera)
     let shown
     actors.world(people,cups,(renderer,nodes,subset)=>{
       shown=subset
       world.place(subset,nodes,eyes)
       eyes?.mount(world.scene,renderer,nodes,subset,t,props)
+      world.fill?.(camera,!!eyes&&props.cameraLit)
       if(renderer.domElement.width!==c.canvas.width||renderer.domElement.height!==c.canvas.height)
         renderer.setSize(c.canvas.width,c.canvas.height,false)
-      // Outside perception retain a lit silhouette and real depth, without
-      // revealing the person's clothes or turning their body translucent.
       const masked=[]
       try{
-        nodes.forEach((node,i)=>{
-          if(!node.visible||subset[i].arriving||!(subset[i].visibility<.42))return
-          node.traverseVisible(o=>{
-            if(!o.isMesh||o.material.transparent)return
-            masked.push([o,o.material])
-            o.material=silhouette
-          })
-        })
-        if(eyes)(mirrors??=bathMirrors(world.scene))(renderer,camera,hero)
+        mask(nodes,subset,masked)
+        if(eyes){
+          mirrors??=bathMirrors(world.scene)
+          mirrors(renderer,camera,hero)
+          cullOutside??=outdoorCulling(world.scene)
+          cullOutside(camera,hero,world.shadow,t,props.heat?.canopy)
+        }
         renderer.render(world.scene,camera)
         estateDetail(renderer,world.scene,camera,detail)
       }finally{
+        cullOutside?.restore()
         for(const [o,m] of masked)o.material=m
       }
       c.save()

@@ -71,12 +71,14 @@ test('步行跑动均保留水平路线和碰撞，空中不播放脚步，迎�
     assert.ok(Math.abs(peak-(run?48.75:43.75))<.1)
     assert.equal(p.jump,null)
   }
-  const {world,keys,p}=setup([560,738],Math.PI/2)
+  // Sprint into the solid wall behind the store shelves, not the open
+  // stretch of flooring between the sofa and the lounge window.
+  const {world,keys,p}=setup([300,700],Math.PI/2)
   assert.equal(tryJump(p),true)
   for(let i=0;i<70;i++){
     keys.steer(0,1,true)
     world.tick(1/60)
-    assert.ok(p.y<=738.01)
+    assert.ok(p.y<=730)
   }
 })
 

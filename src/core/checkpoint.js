@@ -1,8 +1,11 @@
 import {household} from './household.js'
 import {condition} from './provisions.js'
-import {level,standingPoint} from './room.js'
+import {feet,level,standingPoint} from './room.js'
 import {areas,moveZone,entryLane} from './grounds.js'
-import {initLife} from './daily-life.js'
+import {initLife,tableSeat} from './daily-life.js'
+import {makeGait} from './gait.js'
+import {seats} from './furniture.js'
+import {sit} from './seat-actions.js'
 import {restoreBeds} from './bedroom-life.js'
 import {restoreLoft} from './barn-ladder.js'
 import {restoreHouseItems} from './house-items.js'
@@ -25,6 +28,21 @@ export function checkpoint(s,world,props,flags){
     people:Object.fromEntries(world.all.map(p=>[p.id,p.memory.snapshot()])),
     events:world.events.snapshot(),box:props.box.taken,soup:props.soup.delivered||props.soup.owner==='gu'}
 }
+// A resting diner is already on the cushion. Snapping to the nearest aisle
+// makes neighbours get up together and block each other on the way back.
+function resumeSeatedBreak(s,h,seat){
+  const p=h.person,intent=s.people[p.id]?.restIntent
+  if(!seat||intent!=='doze'&&intent!=='rest-legs')return false
+  if(seat!==tableSeat(s,p)||!h.available(seat))return false
+  const chair=seats[seat]
+  moveZone(h,'hall',chair.at,chair.face)
+  sit(p,{seat,action:'rest'})
+  p.task='rest'
+  p.dailyTarget=intent
+  p.gait=makeGait(p,feet(p))
+  return true
+}
+
 export function restoreWorld(saved){
   const s=saved.estate
   // Older saves allowed a living runner to spend the final point on a click.
@@ -52,6 +70,7 @@ export function restoreWorld(saved){
       h.person.daily=true
       if(data.tidying)h.person.tidying=true
       const zone=areas[data.zone]?data.zone:'hall'
+      if(zone==='hall'&&resumeSeatedBreak(s,h,data.seat))continue
       const point=zone==='yard'?areas.yard.restoredPoint([data.x,data.y],!saved.woodland):[data.x,data.y]
       moveZone(h,zone,zone==='hall'?standingPoint(point):point,data.heading)
     }else h.restoreActivity(data)

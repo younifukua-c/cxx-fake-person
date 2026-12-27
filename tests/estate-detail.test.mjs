@@ -66,6 +66,22 @@ test('正篇近景扫描逐张检查 8192 方图，木桶维持 ARM 三通道',(
   }
 })
 
+test('第一人称连续转头不重复扫描，视线停稳后仍挑选原生近景材质',()=>{
+  const camera=new T.PerspectiveCamera(),cache=detailCache()
+  let scans=0
+  const renderer={domElement:{width:7680},capabilities:{maxTextureSize:8192},
+    renderLists:{get(){scans++;return {opaque:[]}}}}
+  cache.draw(renderer,{},camera,2,0)
+  for(let frame=1;frame<=90;frame++){
+    camera.rotation.y+=.023
+    cache.draw(renderer,{},camera,2,frame*20)
+  }
+  assert.equal(scans,1)
+  cache.draw(renderer,{},camera,2,1950)
+  assert.equal(scans,2)
+  cache.release()
+})
+
 test('大面积地表按真实平面命中，前景实物优先，移出边界不选地表',async t=>{
   const camera=new T.OrthographicCamera(-5,5,5,-5,.1,100)
   camera.position.z=10

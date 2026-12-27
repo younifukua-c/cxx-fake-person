@@ -1,7 +1,7 @@
 import {furniture} from './furniture.js'
 import {kitchenLayout,kitchenStations,kitchenHits} from './kitchen-layout.js'
 import {advanceGait,angle,depth,height,makeGait} from './gait.js'
-import {plan} from './navigation.js'
+import {floorClearance,plan} from './navigation.js'
 import {obstruction,passBy,walkPast,stepAside} from './traffic.js'
 import {strideFactor} from './nature.js'
 import {clothesLoad} from './clothing-weather.js'
@@ -29,20 +29,29 @@ const floor=[
   ...[[1023,287],[1041,302],sparePassage.point(-15,55),sparePassage.point(4,-66),
     [1162,259],[1160,241],[1188,223],[1141,152],[1150,151],[1203,231],[1286,236],
     [1335,216],[1371,199],[1337,125],[1390,124],[1464,283],[1368,316],[1257,333],[1202,337],
-    sparePassage.point(18,-66),sparePassage.point(17,55),[1058,330]
+    sparePassage.point(18,-66),sparePassage.point(17,55),
+    // Follow the bedroom jamb to the washroom return. The whole floor
+    // behind the reception wall is part of the dining room.
+    [1120,384],[1120,465],[853,518],[820,528],[810,543],[828,560],[861,566]
   ].map(([x,y])=>[x,walkY(x,y,'hall')]),
-  [1049,311],[949,336],[856,406],[836,448],[865,546],[1046,522],[1148,491],...bathroomFloor,[1275,504],
+  [938,551],[1046,522],[1148,491],...bathroomFloor,[1275,504],
   [1384,563],[1364,639],[1324,683],[1350,742],[1434,781],[1558,767],[1573,813],[1490,840],[1435,835],[1406,838],[1316,739],[1225,737],[701,837],
   [655,826],[592,810],[502,846],[335,887],[275,897],[261,870],[309,854],
-  [414,826],[487,810],[531,789],[570,777],[591,796],[648,782],[648,750],[611,728],[560,738],
-  [517,738],[443,649],[411,589],[330,581],[245,640],[155,646],
+  // Round the actual end of the store divider (487,774) and follow its
+  // return to the wall behind the shelves. The west lounge is open floor.
+  [414,826],[487,810],[531,789],[529,765],[506,752],[433,714],[404,710],
+  [100,762],[111,618],
 ]
 const fittings=Object.values(furniture)
 const fixed=[tvClearance,hearthBoundary]
 export const level=plan(floor,[...fittings.map(item=>item.boundary),...fixed])
 // The chair slides out for its occupant. Keep through traffic away from
 // the parked chairs, including the strip a diner uses to step into a seat.
-const aisles=plan(floor,[...fittings.map(item=>item.aisle??item.boundary),...fixed])
+const through=[...fittings.map(item=>item.aisle??item.boundary),...fixed]
+const aisles=plan(floor,through)
+// Reclip the other obstacles against the room so a table hidden inside
+// the sofa's walking allowance still stops a vault.
+export const clearOverSofa=floorClearance(floor,through.filter(edge=>edge!==furniture.sofa.boundary)).clear
 // An unseated arrival (including a restored save) cannot spawn inside a
 // parked chair. Explicit seat paths still have access to its entry strip.
 export const standingPoint=point=>aisles.nearest(point)
@@ -101,7 +110,7 @@ export function keeper(id='zhou',at=stops.visitor,heading=2.34,maxSpeed=189,area
   }
   function tick(dt,footstep){
     const p=person
-    if(p.jump)advanceJump(p,dt,footstep)
+    if(p.jump)advanceJump(p,dt,footstep,people)
     p.gait??=makeGait(p,feet(p))
     if(hold>0){
       hold-=dt

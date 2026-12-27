@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {placeDetail,solveInRigSpace} from './eye-detail.js'
+import {uploadMaps} from './estate-upload.js'
 
 const freeTasks=new Set(['idle','wait','look','listen','chat','watch','patrol','listenDoor'])
 const fullDistance=465,leaveDistance=565,limit=2
@@ -16,6 +17,34 @@ function free(p){
 
 export function nearbyDetails(field,load){
   const entries=new Map(),mounted=new Map(),retry=new Map()
+  // Prepare the first residents while the entry screen is still up. Use the
+  // actual lighting and fog, without mounting, moving or posing anyone.
+  field.prepareNearby=async(people,hero)=>{
+    const {renderer,camera,scene}=field
+    if(!renderer?.compileAsync||!scene||!hero)return
+    const distance=p=>Math.hypot(p.x-hero.x,p.y-hero.y)
+    const candidates=people.filter(p=>p!==hero&&!p.absent&&!p.private&&p.zone===hero.zone)
+      .sort((a,b)=>distance(a)-distance(b))
+    for(const p of candidates){
+      const key=p.profile?.appearance?.model
+      if(!key)continue
+      if(entries.has(key))return
+      const person=await load(key)
+      const visible=new T.Group()
+      person.root.traverseVisible(mesh=>{
+        if(!mesh.material)return
+        const view=Object.create(mesh)
+        view.children=[]
+        visible.children.push(view)
+      })
+      // The nearest rig covers shared shader variants. Do not pin another
+      // set of high-resolution maps before the second resident is visible.
+      await renderer.compileAsync(visible,camera,scene)
+      await uploadMaps(renderer,[visible],new Set())
+      entries.set(key,person)
+      return
+    }
+  }
   const where=new T.Vector3()
   let loading=false,count=0
   function begin(){

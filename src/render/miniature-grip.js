@@ -123,6 +123,9 @@ function carrying(limb,model,prop){
 // Displace the whole palm with its nails, feathering along the forearm.
 function support(limb,model,prop){
   const {hand,thigh}=limb
+  // Updating the wrist chain does not visit the other branch at the
+  // pelvis. Sample this step's knee, even before the first render pass.
+  thigh.updateWorldMatrix(true,false)
   const propInverse=new T.Matrix4().copy(prop.matrixWorld).invert()
   const toProp=new T.Matrix4().multiplyMatrices(propInverse,hand.matrixWorld)
   const kneeToProp=new T.Matrix4().multiplyMatrices(propInverse,thigh.matrixWorld)

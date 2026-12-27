@@ -133,6 +133,7 @@ export function placeMenu(s,w,actions,run){
     current=id
     category=group
     anchor=markers.get(id)
+    if(eyeAvailable){anchor.x=W*.54;anchor.y=H*.51}
     anchor.el.setAttribute('aria-expanded','true')
     fill()
     root.hidden=false
@@ -167,11 +168,24 @@ export function placeMenu(s,w,actions,run){
     close()
     run(target,row.id)
   }
-  let clipped
+  let clipped,eyeAvailable
   const hiddenByWall=id=>!!clipped?.has(id)
   function update(frame,free,hideStore,blocked,atEntrance,hiddenPlaces){
     clipped=hiddenPlaces
     const idle=free&&!blocked&&!hero.active&&!hero.holding&&!hero.rising
+    const available=id=>idle&&!hiddenByWall(id)&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
+      (!seats[id]||w.player.available(id))&&visiblePlace(hero,id)
+    // First person picks in 3D. Only the selected menu needs a screen
+    // anchor. Resolve other objects on demand without laying out hidden pins.
+    eyeAvailable=frame.eyes?available:null
+    if(eyeAvailable){
+      keeperX=W/2
+      if(current){
+        if(!available(current))close()
+        else{fill();position()}
+      }
+      return []
+    }
     const fHero=frame[hero.zone]
     const px=fHero.x+hero.x*fHero.scale,py=fHero.y+feet(hero)*fHero.scale
     keeperX=px
@@ -195,12 +209,8 @@ export function placeMenu(s,w,actions,run){
       const raised=id==='cups'?12*f.scale+radius:0
       const minY=x>W*.38&&x<W*.59?128:96
       mark.y=clamp(y-raised,minY+radius,H-85-radius)
-      const available=idle&&!hiddenByWall(id)&&!(hideStore&&id==='store')&&!(id==='gate'&&atEntrance)&&
-        (!seats[id]||w.player.available(id))&&
-        visiblePlace(hero,id)&&(frame.eyes||x>0&&x<W&&y>0&&y<H)
-      el.hidden=!available
-      if(frame.eyes){mark.x=W*.54;mark.y=H*.51;continue}
-      if(!available)continue
+      el.hidden=!(x>0&&x<W&&y>0&&y<H&&available(id))
+      if(el.hidden)continue
       // Keep the marker off the keeper's face and out of other hit areas.
       // Test sight BEFORE moving the UI, so moving a dot cannot reveal a prop.
       const shift=Math.max(margin,2*radius)
@@ -236,5 +246,6 @@ export function placeMenu(s,w,actions,run){
     return used
   }
   return {open,close,command,back,update,setMeal,hiddenByWall,showing:()=>!!current,
-    selected:id=>id===current,known:id=>markers.has(id),shown:id=>markers.get(id)?.el.hidden===false}
+    selected:id=>id===current,known:id=>markers.has(id),
+    shown:id=>eyeAvailable?markers.has(id)&&eyeAvailable(id):markers.get(id)?.el.hidden===false}
 }

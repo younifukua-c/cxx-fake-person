@@ -69,6 +69,9 @@ export function farmUse(s,w,hooks,work,town,cross,move,menu){
     return job?t(job):''
   }
   function update(frame,idle,occupied){
+    // Eye-level actions use the object hit in the scene. The projected
+    // buttons in #places belong exclusively to the floor plan.
+    if(frame.eyes)return
     const f=frame[p.zone]
     const radius=28
     const px=f.x+p.x*f.scale,py=f.y+(p.y-(p.onLoft?loftProjection:0))*f.scale

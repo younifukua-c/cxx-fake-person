@@ -1,5 +1,29 @@
+import {SpotLight} from '/three/three.module.js'
+import {centimeters} from '../core/home-scale.js'
 import {onEstate} from '../core/property-space.js'
 import {W,H} from './lens.js'
+import {torchShadow} from './torch-shadow.js'
+
+// The on-camera diffuser covers the unzoomed lens. Digital cropping does
+// not narrow the beam. Keep the same shadow slot through every toggle.
+export function cameraLight(scene,plaster){
+  const range=centimeters(480),power=1.2*centimeters(200)**2
+  const fill=new SpotLight(0xfff2d9,0,range,.64,.8,2)
+  fill.name='Camera fill'
+  scene.add(fill,fill.target)
+  const meter=torchShadow(scene,plaster,fill)
+  // The eye rig hides the wearer's head from colour, but still casts the
+  // full silhouette into sunlight. Skip its depth only for the camera LED.
+  fill.shadow.camera.near=centimeters(17)
+  return (camera,on)=>{
+    if(!on||!camera.isPerspectiveCamera)return meter(false)
+    camera.getWorldPosition(fill.position)
+    camera.getWorldDirection(fill.target.position).multiplyScalar(range).add(fill.position)
+    meter(true)
+    // The short-range diffuser needs less near-wall return than a torch.
+    fill.intensity=Math.min(power,fill.intensity*.48)
+  }
+}
 
 // The handheld lamp follows the keeper's aim on the floor. It adds reflected
 // light to the already visible pixels, never changes the sight test.

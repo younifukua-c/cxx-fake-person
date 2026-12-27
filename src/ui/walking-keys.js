@@ -1,5 +1,5 @@
 import {manualWalk} from '../core/manual-walk.js'
-import {tryJump} from '../core/player-jump.js'
+import {jumpFromStride} from '../core/sofa-vault.js'
 
 const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]}
@@ -40,16 +40,20 @@ export function walkingKeys(walking,suspended){
     if(modifier(e.code))shift=e.shiftKey
     if(held.delete(e.code)&&!held.size)clear()
   }
-  function step(){
-    if(!held.size)return
-    const scene=walking()
-    if(!scene||suspended()||blocked(scene)||owner&&scene.world!==owner)return clear()
-    const {world,run,props,visit}=scene
+  function direction(props){
     let x=0,z=0
     for(const key of held){
       x+=directions[key][0]
       z+=directions[key][1]
     }
+    return props.eyes?.direction(x,z)??[Math.sign(x),Math.sign(z)]
+  }
+  function step(){
+    if(!held.size)return
+    const scene=walking()
+    if(!scene||suspended()||blocked(scene)||owner&&scene.world!==owner)return clear()
+    const {world,run,props,visit}=scene
+    if(world.player.person.jump?.vault)return
     if(!controller){
       visit.showActions(false)
       props.cancel()
@@ -57,14 +61,14 @@ export function walkingKeys(walking,suspended){
       controller=manualWalk(world,run)
     }
     const zone=world.player.person.zone
-    const [dx,dz]=props.eyes?.direction(x,z)??[Math.sign(x),Math.sign(z)]
+    const [dx,dz]=direction(props)
     if(!controller.steer(dx,dz,shift))return clear()
     if(zone!==world.player.person.zone)visit.overlay.hud()
   }
   function jump(){
     const scene=walking?.()
     if(!scene||suspended()||blocked(scene))return false
-    return tryJump(scene.world.player.person)
+    return jumpFromStride(scene.world,...direction(scene.props))
   }
   return {down,up,step,clear,jump}
 }

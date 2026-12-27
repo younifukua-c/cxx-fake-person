@@ -79,8 +79,8 @@ export function positions(frame,world,pointed,panel,elapsed){
   const {x,y,scale}=frame
   const showNames=identifying&&!panel
   const occupied=[]
-  $('#residents').classList.toggle('identifying',showNames)
-  for(const p of world.all){
+  if(!frame.eyes)$('#residents').classList.toggle('identifying',showNames)
+  if(!frame.eyes)for(const p of world.all){
     const el=subjects[p.id]
     el.hidden=!!p.absent||!!p.private||p.visibility<.42||
       (world.player.person.zone==='yard')!==['yard','outside'].includes(p.zone)

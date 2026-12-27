@@ -129,6 +129,7 @@ export function eyeCamera(){
   }
   function mount(scene,renderer,figures,people,t,props){
     lens.scene=scene
+    lens.renderer=renderer
     nodes.clear()
     lens.beginNearby?.()
     const detail=lens.detail

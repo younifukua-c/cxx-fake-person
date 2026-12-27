@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
 import {showLeaves} from './leaf-master.js'
+import {scanBitmap} from './scan-bitmap.js'
 
 // Keep the same UVs, colour space, normal strength and lighting as the base
 // scan. Never replace a prop's packed AO/roughness/metal map with grey data.
@@ -158,7 +159,7 @@ async function decode(url,size,signal,height=size){
   if(!r.ok)throw Error(url+' '+r.status)
   const opts={imageOrientation:'flipY',colorSpaceConversion:'none',premultiplyAlpha:'none'}
   if(size<8192)Object.assign(opts,{resizeWidth:size,resizeHeight:height,resizeQuality:'high'})
-  const image=await createImageBitmap(await r.blob(),opts)
+  const image=await scanBitmap(await r.blob(),opts,signal)
   if(image.width!==size||image.height!==height){
     image.close()
     throw Error('Unexpected scan dimensions '+url)
@@ -169,6 +170,8 @@ async function decode(url,size,signal,height=size){
 export function detailCache(read=decode){
   const restore=new Map(),clones=new Map(),sources=new Map(),retry=new Map()
   const leaves=new Set()
+  const bearing=new T.Quaternion()
+  let lastTurn
   let pending,first,live,controller,lastDraw,retirement
   let chain=Promise.resolve()
   function release(){
@@ -277,6 +280,18 @@ export function detailCache(read=decode){
     })
   }
   function draw(renderer,scene,camera,scale,now){
+    if(camera.isPerspectiveCamera){
+      // Keep the resident scan while panning. Don't raycast the whole
+      // canopy or start another decode for every object swept past.
+      if(lastTurn===undefined)bearing.copy(camera.quaternion)
+      else if(1-Math.abs(bearing.dot(camera.quaternion))>.000008){
+        bearing.copy(camera.quaternion)
+        lastTurn=now
+        pending=undefined
+      }
+      lastTurn??=-Infinity
+      if(now-lastTurn<120)return
+    }
     if(now-lastDraw<320)return
     lastDraw=now
     const width=renderer.domElement.width

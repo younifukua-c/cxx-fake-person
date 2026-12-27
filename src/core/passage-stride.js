@@ -8,6 +8,14 @@ import {feet,walkY} from './walk-plane.js'
 const passages=[mainPassage,sparePassage,bathroomPassage,primaryPassage]
 const local=(d,[x,y])=>d.local(x,feet({x,y,zone:'hall'}))
 
+export function nearPassage(p){
+  const floor=feet(p)
+  return passages.some(door=>{
+    const [along,out]=door.local(p.x,floor)
+    return Math.abs(out)<150&&Math.abs(along)<door.width/2+75
+  })
+}
+
 // Once the intended bearing intersects the opening, use the same narrow
 // walk lane as a resident. Never pull a sideways walker around a wall.
 export function approachPassage(p,area,x,z){

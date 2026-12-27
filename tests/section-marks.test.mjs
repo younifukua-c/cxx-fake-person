@@ -61,4 +61,11 @@ test('餐桌遮住抽屉时保留椅面的操作点，切回未剖切的画面�
   menu.update(frame,true,false,false,false)
   assert.ok(!menu.hiddenByWall('drawer'))
   assert.ok(menu.shown('drawer'))
+  const eyes={...frame,eyes:true}
+  assert.deepEqual(menu.update(eyes,true,false,false,false,clip.hiddenPlaces(hero)),[])
+  assert.ok(!menu.shown('drawer')&&menu.shown('map'))
+  menu.update(eyes,false,false,false,false)
+  assert.ok(!menu.shown('map'))
+  menu.update(eyes,true,false,false,false)
+  assert.ok(menu.shown('drawer')&&!menu.shown('unknown'))
 })
