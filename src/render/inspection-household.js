@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {canvas,cutFabric} from './inspection-shell.js'
 import {tailoring,radius} from './inspection-tailoring.js'
+import {apronShoulders} from './apron-shoulders.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const span=Math.PI*radius
@@ -152,9 +153,16 @@ function cuffBand(lower,sign,m,wool){
 // all follow the same surface, also when taking off a layer.
 function neckline(coat){
   const {position:p,patternPoint:pattern}=coat.geometry.attributes
+  // Fold the crown (396) under the shirt facing (357 at the sides).
+  // Preserve the sloping shoulder beyond the fold so the apron straps
+  // keep riding over the sleeve cap instead of sinking into it.
+  const neckDrop=396-354,shoulderDrop=25
   for(let i=0;i<p.count;i++){
     const tuck=smoothstep(pattern.getY(i),321,393)
-    if(tuck)p.setXYZ(i,p.getX(i)*(1-.37*tuck),p.getY(i)-25*tuck,p.getZ(i)*(1-.37*tuck))
+    if(!tuck)continue
+    const x=p.getX(i)*(1-.37*tuck),z=p.getZ(i)*(1-.37*tuck)
+    const drop=lerp(neckDrop,shoulderDrop,smoothstep(Math.hypot(x,z-10),44,66))
+    p.setXYZ(i,x,p.getY(i)-drop*tuck,z)
   }
   p.needsUpdate=true
   coat.geometry.computeVertexNormals()
@@ -188,7 +196,7 @@ function materials(study){
   return m
 }
 
-function upper(coat,m,daily=false){
+function upper(coat,m,daily=false,limbs){
   cutFabric(coat,m.body,radius)
   const cut=tailoring(coat,32)
   // The contact rig runs continuously, including across the room.
@@ -196,7 +204,7 @@ function upper(coat,m,daily=false){
   if(daily)cut.stitch=()=>{}
   if(m.check)cardigan(cut,m)
   else apron(cut,m,daily)
-  cut.finish(m.body.name)
+  cut.finish(m.body.name,limbs&&m.binding?apronShoulders(coat,limbs,m):null)
 }
 
 // The folded leaves live on the outer hanger, not the torso mesh. Lay
@@ -229,7 +237,7 @@ function foldedCollar(root,fabric){
 export function householdTailoring({study,root,coat,limbs}){
   if(!cutByStudy[study]||!coat?.geometry?.attributes.patternPoint||limbs?.length!==2)return false
   const m=materials(study)
-  upper(coat,m)
+  upper(coat,m,false,limbs)
   neckline(coat)
   foldedCollar(root,m.check??m.trim)
   for(const {sleeve,sign,thigh} of limbs){

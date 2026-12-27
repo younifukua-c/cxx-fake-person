@@ -7,28 +7,47 @@ import {cupPose,drinkingHand,turnCrank} from './cup-motion.js'
 import {movingCups} from './water-models.js'
 import {tableFoot} from './cup-positions.js'
 import {inspectionGrips} from './inspection-motion-hands.js'
+import {wristSeam} from './wrist-seam.js'
+import {inspectionToolGrip} from './inspection-tool-grip.js'
 
 // A mitten covers the scan (or all the individual phalanges in the fallback
 // mesh). Never restore the five-finger scan over a selected six-finger hand.
-function textileSkin({hand,thumb,fingers}){
+function textileSkin(limb){
+  const {hand,thumb,fingers}=limb
   const skin=new T.Group()
+  const seams=new WeakMap()
+  let seam
   hand.add(skin)
   for(const node of [...hand.children]){
     if(node.isMesh||node===thumb||fingers.includes(node))skin.add(node)
   }
   // A replacement hand may be fitted later by the saved character's traits.
-  function sync(){
+  function sync(fitting){
     for(const node of [...hand.children]){
       if(node.isMesh&&node.geometry.attributes.tendon)skin.add(node)
     }
+    // Cache the untouched scan before the grip deforms its vertices.
+    if(!fitting)return
+    const scan=skin.children.find(node=>node.visible&&node.geometry?.attributes.palmRest)
+    if(!scan)return
+    if(!seams.has(scan))seams.set(scan,wristSeam(scan,limb))
+    seam=seams.get(scan)
   }
-  return {palm:skin,thenar:skin,digits:[],sync}
+  function fitCuff(){
+    seam?.()
+  }
+  function release(){
+    seam?.restore()
+    seam=null
+  }
+  return {palm:skin,thenar:skin,digits:[],sync,fitCuff,release}
 }
 
 export function inspectionProps(rig){
   const {limbs,rifle,knife,ladle,bowl}=rig
   const skins=limbs.map(textileSkin)
   const grips=inspectionGrips(rig,skins)
+  const tools=inspectionToolGrip(rig)
   const kitchen=kitchenTools(rig,limbs)
   const cloth=stockCloth(rifle)
   const wear=kitchenTextiles(rig,skins)
@@ -46,6 +65,7 @@ export function inspectionProps(rig){
     })
   }
   function prepare(p,props){
+    for(const skin of skins)skin.release()
     kitchen.prepare()
     const cups=movingCups(props?.life?.drinking?.cups,[p],placing,tableFoot())
     rig.cupPose=cupPose(p,cups)
@@ -61,13 +81,20 @@ export function inspectionProps(rig){
     kitchen.fit()
     sip(rig.cupPose,dt,p)
     turnCrank(rig,p)
-    for(const skin of skins)skin.sync()
+    const held=knife.visible||ladle.visible||bowl.visible||rifle.visible||rig.cupPose
+    const tool=tools.prepare(p,held||p.phonePose||p.transfer||p.houseCarry)
+    for(const skin of skins)skin.sync(tool||held)
     grips.fit()
+    if(tool)tools.fit(tool)
+    for(const skin of skins)skin.fitCuff()
     // The carried soup uses the full serving bowl instead of an empty dish.
     wear(p.holding&&bowl.visible?{...p,serving:'table'}:p)
   }
   function reset(){
+    for(const skin of skins)skin.release()
+    tools.reset()
     grips.reset()
+    for(const tool of Object.values(rig.cleaners??{}))tool.group.visible=false
     for(const obj of [rifle,knife,ladle,bowl,rig.handset])obj.visible=false
     rig.cupPose=null
     kitchen.prepare()

@@ -5,6 +5,8 @@ import {fieldBoot,soleHeight} from './footwear.js'
 import {keeperCollar} from './keeper-collar.js'
 import {packHandle} from './pack-handle.js'
 import {contactSkin} from './contact-skin.js'
+import {nailBed,digitRows} from './nail-bed.js'
+import {garmentFlex} from './garment-flex.js'
 
 const leather=paint(0x45271a,1),strap=paint(0x322118,1),brass=paint(0xc89048,2)
 const lining=0x392820
@@ -98,10 +100,13 @@ export function dress(spine,pelvis,id,{cut,amber}){
   // the hips, while the back stays with the pelvis.
   const pos=tunic.geometry.attributes.position
   const rest=pos.array.slice()
+  let cloth
   const longSkirt=T.MathUtils.smoothstep(-hem,85,145)
   const local=new T.Matrix4(),v=new T.Vector3()
   const legs=[0,1].map(()=>({into:new T.Matrix4(),out:new T.Matrix4()}))
   return (limbs,lean)=>{
+    cloth??=garmentFlex(tunic,spine)
+    cloth.restore(true)
     spine.updateMatrix();coat.updateMatrix()
     local.multiplyMatrices(spine.matrix,coat.matrix)
     for(const [i,{thigh}] of limbs.entries()){
@@ -152,8 +157,7 @@ export function dress(spine,pelvis,id,{cut,amber}){
       }
       pos.setXYZ(i,v.x,v.y,v.z)
     }
-    pos.needsUpdate=true
-    tunic.geometry.computeVertexNormals()
+    cloth.fit(limbs,lean)
     tunic.userData.fitTrim?.()
   }
 }
@@ -216,9 +220,9 @@ export function miniatureLeg(limb,outfit){
 
 // A relaxed running hand closes at the middle and distal knuckles as
 // well as the base. The original mesh stays intact for every prop grip.
-function looseFist({pad,plate,length},sign){
+function looseFist({pad,length,columns},sign){
   const geo=pad.geometry,bent=geo.clone()
-  const pos=bent.attributes.position,ring=pos.count/7
+  const pos=bent.attributes.position,ring=columns
   const knuckle=length*.47,tip=length*.8
   const mid=1.14,end=1.83
   function point(d,x,z){
@@ -240,11 +244,9 @@ function looseFist({pad,plate,length},sign){
   geo.morphAttributes.position=[pos]
   geo.morphAttributes.normal=[bent.attributes.normal]
   pad.updateMorphTargets()
-  const rest=plate.position.clone(),nail=point(length-8,sign*5.7,0)
   return weight=>{
     pad.morphTargetInfluences[0]=weight
-    plate.position.lerpVectors(rest,nail,weight)
-    plate.rotation.z=-sign*(.41+(end-.41)*weight)
+    pad.userData.fitNail()
   }
 }
 
@@ -275,22 +277,25 @@ export function sleeves(limb,id,{cut}){
     form(elbow,skin,[[-194,18,22,8,7*s],[-185,22,28,7,6*s],[-158,23,29,7,5*s]])
   }
   if(daily&&!rolled)lower.scale.x=lower.scale.z=id==='gu'?.97:id==='mom'?.84:.91
+  if(daily&&!rolled)limb.sleeve={top,lower}
   const palm=form(hand,skin,[[-55,10,26],[-47,15,30],[-36,18,32],[-20,19,29],[-8,19,25],[6,18,22],[19,17,20]])
   const digits=[]
-  const nail=paint(id==='gu'?0xd69370:0xe5a279)
+  const nail=id==='gu'?0xb77965:rolled?0xd3957c:id==='dad'?0xbf806d:0xc58a76
   for(let i=0;i<5;i++){
     const finger=joint(hand,0,-42,21-i*14)
     const length=[46,52,49,40,36][i]
-    const pad=form(finger,skin,[[-length,3,3,0,-s*13],[-length+5,6.5,6.1,0,-s*10],
-      [-length*.60,6,6,0,-s*3],[-length*.52,7,6.5,0,-s*2],[-13,6.5,6.5],[0,8,7.5],[7,8,7.2]],0,10)
-    const plate=oval(finger,nail,-s*3.4,10-length,0,1.25,5,4)
-    plate.rotation.z=-.41*s
-    digits.push({pad,plate,length})
+    const columns=rolled?10:16
+    const pad=form(finger,skin,digitRows(length,i,s,rolled),0,columns)
+    const plate=nailBed(pad,s,length,i,nail,columns)
+    digits.push({pad,plate,length,columns})
     fingers.push(finger)
   }
   const thumb=joint(hand,-s*9,-12,18)
   thumb.rotation.z=-s*.34;thumb.rotation.x=-.47
-  const thenar=form(thumb,skin,[[-46,5],[-41,9],[-24,9],[-18,12],[0,13],[8,7]],0,12)
+  const thumbRows=[[-46,2.5],[-44.5,5.5],[-41,8.1],[-37,8.55],[-31,8.25],[-25,8.9],
+    [-22,9.1],[-18,11.6],[-8,12.6],[0,13],[8,7]]
+  const thenar=form(thumb,skin,thumbRows,0,rolled?12:20)
+  nailBed(thenar,s,46,-1,nail,rolled?12:20)
   const parts={palm,digits,thumb,thenar,top,lower,cuff:elbow.children.filter(node=>node.isMesh)}
   if(!daily)return parts
   contactSkin(id,parts)

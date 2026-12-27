@@ -57,6 +57,7 @@ for(const variant of ['normal','explicit'])for(const side of ['left','right']){
     assert.equal(digits[4].pad.parent.visible,variant==='explicit')
     assert.equal(Math.sign(device.parent.scale.z),variant==='explicit'?-1:1)
     check(palm,device,side+' palm',f)
+    check(thenar.children[0],device,side+' thumbnail',f)
     check(thenar,device,side+' thumb',f)
     if(variant==='normal'&&p.phonePose.press>.95&&touches[p.phonePose.phase]){
       const point=new T.Vector3(),skin=thenar.geometry.attributes.position

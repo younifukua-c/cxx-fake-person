@@ -58,6 +58,33 @@ test('the detailed figure stands on the same floor at the declared height and fo
   assert.equal(revisit.root.scale.x,originalScale)
 })
 
+test('disabled hairstyles do not shorten a walker and an already planted gait receives no second sole offset',()=>{
+  const {field,node,subject,person,head}=fixture()
+  const oldHair=new T.Group()
+  oldHair.visible=false
+  oldHair.add(new T.Mesh(new T.BoxGeometry(100,750,170)))
+  head.add(oldHair)
+  person.motion={usesGait:p=>p.gait?.legs?.length===2}
+  subject.gait={legs:[{},{}]}
+  const detail=mountDetail(field,person,subject)
+  const floor=()=>person.root.getWorldPosition(new T.Vector3()).y-node.position.y
+  detail.update(node)
+  assert.ok(Math.abs(floor())<1e-6)
+  const top=()=>head.localToWorld(new T.Vector3(0,110,0)).y-node.position.y
+  assert.ok(Math.abs(top()-subject.height)<1e-6)
+  const scale=detail.root.scale.x
+  head.position.y-=180
+  detail.update(node)
+  assert.equal(detail.root.scale.x,scale)
+  assert.ok(top()<subject.height-25)
+  head.position.y+=180
+  subject.gait=null
+  detail.update(node)
+  assert.ok(Math.abs(floor()+standingFloor*detail.root.scale.x)<1e-6)
+  assert.ok(Math.abs(top()-subject.height)<1e-6)
+  detail.dispose()
+})
+
 test('a hidden walker leaves no close-up silhouette or interaction target in the scene',()=>{
   const {field,node,subject,person}=fixture()
   const detail=mountDetail(field,person,subject)

@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.js'
-import {form,oval} from './sculpt.js'
+import {form} from './sculpt.js'
+import {nailBed} from './nail-bed.js'
 
 // Keep the original hand and finger joints so motion and the existing
 // anatomy effect stay in charge. The close-up meshes belong to this view.
@@ -62,7 +63,7 @@ function shapeWrist(palm,sign,fingers){
 
 // Bend the finger rings around the leather loop. The nail follows the
 // distal phalanx. Keep the rest shape intact for the phone and idle poses.
-function gripShape(finger,mesh,nail,rows,sign,length,width){
+function gripShape(finger,mesh,rows,sign,length){
   const geo=mesh.geometry,live=geo.attributes.position,p=live.clone()
   const rest=live.array.slice(),segments=p.count/rows.length
   const gap=56+finger.position.y
@@ -78,9 +79,6 @@ function gripShape(finger,mesh,nail,rows,sign,length,width){
       p.setY(i,T.MathUtils.lerp(y,-gap-r*Math.sin(a),k))
     }
   }
-  const open=nail.position.clone(),tilt=nail.rotation.z
-  const a=angle(.84),r=radius(.84)+width*.92
-  const closed=new T.Vector3(sign*(r*Math.cos(a)-18),-gap-r*Math.sin(a),0)
   let last=0
   finger.userData.curlHandle=amount=>{
     if(amount===last)return
@@ -89,14 +87,13 @@ function gripShape(finger,mesh,nail,rows,sign,length,width){
     live.needsUpdate=true
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
-    nail.position.lerpVectors(open,closed,amount)
-    nail.rotation.z=T.MathUtils.lerp(tilt,-sign*a,amount)
+    mesh.userData.fitNail()
   }
 }
 
 export function detailHand({sign:s,hand,fingers,thumb},id,wrist=[[17,18,22],[27,19,23],[34,19,23]],tone){
   const skin=handSkin(id,tone)
-  const nail=new T.MeshStandardMaterial({color:id==='gu'?0xb58371:0xd9a18b,roughness:.37})
+  const nail=id==='gu'?0xb58371:0xd9a18b
   for(const o of [...hand.children])if(o.isMesh)hand.remove(o)
   const palm=form(hand,handSkin(id,tone,true),[[-55,6,23],[-52,10,27],[-45,13,29],[-38,14,29],
     [-29,14,28],[-19,15,25],[-12,16,22],[-7,16,21],[-4,17,21],
@@ -110,17 +107,16 @@ export function detailHand({sign:s,hand,fingers,thumb},id,wrist=[[17,18,22],[27,
       row(.44,1.05,2.2),row(.33,.99,1.1),row(.22,1.03,.52),row(.08,1.09,0),
       row(.01,1.25,0),row(-.22,1.38,0)]
     const mesh=form(finger,skin,rows,.014,20)
-    const plate=oval(finger,nail,-s*(9.1-w*.91),-length*.84,0,.94,length*.112,w*.62)
-    plate.rotation.z=-s*.45
-    gripShape(finger,mesh,plate,rows,s,length,w)
+    nailBed(mesh,s,length,i,nail,20)
+    gripShape(finger,mesh,rows,s,length)
   }
   if(thumb){
     thumb.clear()
     thumb.position.set(-s*6,-16,17)
     thumb.rotation.set(-.54,-s*.35,-s*.31)
-    form(thumb,skin,[[-48,2],[-47,5],[-44,7.3],[-38,8.3],[-33,8.15],[-29,8.6],
+    const pad=form(thumb,skin,[[-48,2],[-47,5],[-44,7.3],[-38,8.3],[-33,8.15],[-29,8.6],
       [-26,9],[-23,9.1],[-17,10],[-9,12],[0,13],[8,7]],.012,22)
-    oval(thumb,nail,0,-39,7.4,5.3,6.7,1.15)
+    nailBed(pad,s,48,-1,nail,22)
   }
   shapeWrist(palm,s,fingers)
 }

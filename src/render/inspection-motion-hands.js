@@ -148,11 +148,45 @@ function grasp(bound,handle,hand,radius=8){
   })
 }
 
+// The enamel loop curves back towards the lip at either end. Keep the
+// fingers around the central arc, in the vessel's units even for small hands.
+const handles=new WeakMap()
+function gripCup(bound,handle,hand){
+  const {path,radius,tubularSegments}=handle.geometry.parameters
+  if(!handles.has(handle)){
+    const points=path.getSpacedPoints(tubularSegments)
+    handles.set(handle,points.map((point,i)=>{
+      const tangent=path.getTangentAt(i/tubularSegments)
+      return {point,nx:tangent.y,ny:-tangent.x}
+    }))
+  }
+  const arc=handles.get(handle)
+  const size=handle.parent.scale.x,units=hand.scale.x/size
+  const target=new T.Vector3(),side=Math.sign(hand.scale.z)
+  const wall=-handle.userData.wallRadius-4
+  bound.update(handle,(point,{x,y,z},thumb)=>{
+    const d=-y,oppose=thumb*smoothstep(d,17,47)
+    if(d<=14)return
+    const along=(.5-.2*Math.tanh(side*z*.024))*tubularSegments
+    const i=Math.floor(along),a=arc[i],b=arc[i+1]
+    target.lerpVectors(a.point,b.point,along-i)
+    const angle=lerp((d*units-47/size)/(radius+8*units),-1.2-(d-34)/17,oppose)
+    const thickness=lerp(relief(-x,d),max(1,8+.8*(x-23)),oppose)
+    const distance=radius+thickness*units
+    const radial=cos(angle)*distance
+    target.x+=lerp(a.nx,b.nx,along-i)*radial
+    target.y+=lerp(a.ny,b.ny,along-i)*radial
+    target.z+=sin(angle)*distance
+    point.lerp(target,smoothstep(d,14,51))
+    // The enamel wall limits long fingertips on the inside of the loop.
+    const excess=point.x-wall
+    if(excess>0)point.x=wall+3*excess/(3+excess)
+  })
+}
+
 export function inspectionGrips(rig,skins){
   const {limbs,rifle,knife,ladle,bowl}=rig
-  // Wrist-local contact centres from drinkingHand and mealSpoon. These
-  // helper frames are empty; the visible props retain their existing mounts.
-  const cup=joint(limbs[0].hand,19,-47,0)
+  // The spoon grip is wrist-local. The mug supplies its own curved handle.
   const spoon=joint(limbs[0].hand,18.5,-54,0)
   const states=limbs.map(({hand},i)=>{
     let bound
@@ -163,15 +197,16 @@ export function inspectionGrips(rig,skins){
     function fit(){
       const cloth=i===0&&rifle.visible&&rifle.userData.wipe
       const stock=i===1&&rifle.visible
-      const drinking=rig.cupPose?.cup.place==='hand'
+      const cup=rig.cupPose?.cup.place==='hand'?rig.cupHandle:null
       const eating=bowl.visible&&bowl.userData.meal
-      const handle=i===0&&(knife.visible?knife:ladle.visible?ladle:drinking?cup:eating?spoon:null)
+      const handle=i===0&&(knife.visible?knife:ladle.visible?ladle:cup||(eating?spoon:null))
       if(!cloth&&!stock&&!handle){reset();return}
       const scan=skins[i].palm.children.find(node=>node.visible&&node.geometry?.attributes.tendon)
       if(!scan||scan!==bound?.mesh)reset()
       if(!scan)return
       bound??=bind(scan)
-      if(handle)grasp(bound,handle,hand,drinking?5:eating?4:8)
+      if(handle&&handle===cup)gripCup(bound,handle,hand)
+      else if(handle)grasp(bound,handle,hand,eating?4:8)
       else if(cloth)wipe(bound,rifle,cloth,hand)
       else carry(bound,rifle,hand)
     }

@@ -54,6 +54,7 @@ export async function prepareLodge(c,load,style,campaign){
     try{
       const next=await prepare(!current.print)
       if(next.world)await next.world().prepare(people)
+      else await next.actors.prepareCells?.(people)
       current=next
       return current.print?'woodcut':'sculpt'
     }finally{loading=false}

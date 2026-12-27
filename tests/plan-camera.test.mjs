@@ -1,7 +1,7 @@
 import test from 'node:test'
 import {registerHooks} from 'node:module'
 import assert from 'node:assert/strict'
-import {manorCamera} from '../src/render/manor-camera.js'
+import {manorCamera,maxEstateScale} from '../src/render/manor-camera.js'
 import {W,H} from '../src/render/lens.js'
 import {newHousehold} from '../src/core/household.js'
 import {estate} from '../src/core/estate.js'
@@ -36,6 +36,9 @@ test('有留黑的画布中滚轮放大，原位点击仍走到指向的地面',
     clientY:box.top+(y+680*scale)*box.height/H,button:0,pointerId:1}
   stage.onwheel({...cursor,deltaY:-250,deltaMode:0,preventDefault(){}})
   assert.ok(lens.frame().scale>scale)
+  for(let step=0;step<5;step++)
+    stage.onwheel({...cursor,deltaY:-250,deltaMode:0,preventDefault(){}})
+  assert.equal(lens.frame().scale,maxEstateScale)
   stage.onpointerdown(cursor)
   stage.onpointerup(cursor)
   assert.ok(player.walking)
@@ -59,7 +62,7 @@ for(const [zone,x,y] of locations){
       const u=px*W,v=py*H
       lens.pan(-92,47)
       const [a,b]=lens.point(u,v)
-      for(const [factor,k] of [[1.5,2.34],[8,5],[2,5],[.68,3.4],[.01,1.56]]){
+      for(const [factor,k] of [[1.5,2.34],[5/2.34,5],[8,maxEstateScale],[2,maxEstateScale],[.68,10.88],[.01,1.56]]){
         lens.zoom(factor,u,v)
         lens.step(1/30)
         const frame=lens.frame()

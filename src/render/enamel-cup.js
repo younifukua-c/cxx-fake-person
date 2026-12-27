@@ -19,7 +19,8 @@ export function enamelCup(parent){
   ring(root,blue,0,4,0,25.8,1.55)
   ring(root,blue,0,50,0,28.7,1.3)
   ring(root,gold,0,46,0,28.6,.57)
-  seam(root,blue,4.3,[[-26,49,0],[-41,50,0],[-51,42,0],[-51,22,0],[-43,14,0],[-25,11,0]])
+  const handle=seam(root,blue,4.3,[[-26,49,0],[-41,50,0],[-51,42,0],[-51,22,0],[-43,14,0],[-25,11,0]])
+  handle.userData.wallRadius=radius
   // A fired spruce sprig on both sides.
   for(const side of [-1,1]){
     seam(root,blue,1.23,[[0,15,27.4*side],[0,37,28.2*side]])
@@ -54,5 +55,5 @@ export function enamelCup(parent){
     level.geometry.computeVertexNormals()
     level.geometry.computeBoundingSphere()
   }
-  return {root,fill}
+  return {root,fill,handle}
 }

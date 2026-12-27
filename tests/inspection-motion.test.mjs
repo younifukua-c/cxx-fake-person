@@ -199,19 +199,24 @@ test('家务接触和松手不被衣袖拟合覆盖',()=>{
   world.tick(.02)
   const p={...world.people.mom.person,task:'idle',phase:1,
     active:{started:true,duration:1,homeReach:{x:765,y:245,h:80}}}
-  let solved
+  let solved,joined
   function fitMotion(){
-    const {arm}=rig.limbs[0]
+    const {arm,elbow}=rig.limbs[0]
     solved=arm.quaternion.clone()
     arm.rotation.set(0,0,0)
+    elbow.rotation.x=-1.8
+    elbow.userData.fitSleeve()
   }
   const {rig,motion}=actor('mom',false,fitMotion)
+  const {elbow}=rig.limbs[0]
+  elbow.userData.fitSleeve=()=>{joined=elbow.quaternion.clone()}
   for(const step of [0,.1,.2]){
     if(step)p.active=null
     p.elapsed+=step
     assert.ok(motion(p,p.elapsed,{}))
     assert.ok(rig.returnGrip)
     assert.ok(rig.limbs[0].arm.quaternion.angleTo(solved)<1e-6)
+    assert.ok(elbow.quaternion.angleTo(joined)<1e-6)
   }
   motion.reset()
   assert.ok(!rig.returnGrip)

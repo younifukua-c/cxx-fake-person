@@ -70,6 +70,9 @@ export function offerHand(limbs,{side,part,progress:u},atGrip){
   else for(const finger of giver.fingers)finger.rotation.z=mix(finger.rotation.z,-side*.86,reaching)
   if(atGrip)atGrip(hand)
   if(rest)for(const [i,node] of [arm,elbow,hand].entries())node.quaternion.slerp(rest[i],letGo)
+  // The hand-off runs after the usual pose. Bind the seam at the final
+  // giving angle, including the interpolation back after letting go.
+  elbow.userData?.fitSleeve?.()
   return hand
 }
 

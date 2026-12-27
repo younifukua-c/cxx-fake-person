@@ -75,7 +75,7 @@ export function inspectionHandoff(person){
     if(display){display.visible=true;display=null}
     if(releaseGrip){releaseGrip();releaseGrip=null}
   }
-  function pose(frame){
+  function pose(frame,{hasReceiver=false}={}){
     if(!frame)return
     const {viewer,part,progress:u,remove}=frame
     const support=person.rig.rifle.visible&&person.rig.rifle.children.length?limbs[1]:null
@@ -121,6 +121,8 @@ export function inspectionHandoff(person){
     const cargo=bag?moving.layer:remove?spine.children.find(o=>o!==outer&&o.userData.part==='coat'):null
     if(cargo&&u===1){cargo.visible=false;display=cargo}
     if(!taking||u===1)return
+    // The room already contains the player's whole body and reaching arm.
+    if(hasReceiver)return
     if(!receivers.has(side))receivers.set(side,receivingHand(spine,viewer,-side))
     receiver=receivers.get(side)
     receiver.hand.visible=true

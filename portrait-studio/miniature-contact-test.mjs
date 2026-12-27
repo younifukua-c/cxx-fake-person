@@ -91,6 +91,7 @@ for(f=1;f<=54*60;f++){
     violation(side+' sole',(p.gait.legs[index].lift===0?Math.abs(sole):-sole)-.001)
     check(side+' palm',palm)
     check(side+' thumb',thenar)
+    check(side+' thumbnail',thenar.children[0])
     for(const part of cuff)check(side+' cuff',part)
     for(const {pad,plate} of digits.slice(0,4)){
       check(side+' nail',plate)

@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {garmentFlex} from './garment-flex.js'
 
 const {clamp,lerp,smoothstep}=T.MathUtils
 
@@ -19,15 +20,15 @@ function panel(node,{pelvis,limbs}){
     geometry.computeVertexNormals()
     node.userData.fitButtons?.()
   }
-  function reset(){
+  function reset(refitting=false){
     if(!changed)return
     for(let j=0;j<hem.length;j++){
       pos.setXYZ(hem[j],rest[3*j],rest[3*j+1],rest[3*j+2])
     }
     changed=false
-    finish()
+    if(!refitting)finish()
   }
-  function drape(){
+  function drape(refitting=false){
     const [right,left]=limbs
     const a=-right.thigh.rotation.x,b=-left.thigh.rotation.x
     if(Math.max(a,b)<.12)return
@@ -53,7 +54,7 @@ function panel(node,{pelvis,limbs}){
       pos.setXYZ(i,point.x,point.y,point.z)
     }
     changed=true
-    finish()
+    if(!refitting)finish()
   }
   return {reset,drape}
 }
@@ -61,10 +62,17 @@ function panel(node,{pelvis,limbs}){
 export function lapCloth({coat,rig}){
   const shirt=rig.spine.children.find(o=>o.userData.part==='shirt')
   const garment=coat&&panel(coat,rig),lining=shirt&&panel(shirt,rig)
+  const cloth=coat&&garmentFlex(coat,rig.spine)
   return {
-    reset(){garment?.reset();lining?.reset()},
+    reset(refitting){cloth?.restore(refitting);garment?.reset(refitting);lining?.reset()},
     update(released){
-      if(!released)garment?.drape()
+      if(!released){
+        // The coat's final fold pass updates its normals. The shirt is
+        // fitted separately and still needs its own button anchors.
+        garment?.drape(true)
+        cloth?.fit(rig.limbs,rig.spine.rotation.x)
+        coat?.userData.fitButtons?.()
+      }
       if(released||shirt?.userData.underShell)lining?.drape()
     }
   }

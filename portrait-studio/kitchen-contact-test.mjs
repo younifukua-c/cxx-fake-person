@@ -50,7 +50,7 @@ for(const p of world.all){
         const intoBowl=utensil&&item.matrixWorld.clone().invert().multiply(utensil.matrixWorld)
         const info=results[utensil?'spoon':job]??={closest:Infinity,farthest:-Infinity}
         let distance=Infinity
-        for(const part of [hand.palm,hand.thenar,...hand.digits.slice(0,4).flatMap(d=>[d.pad,d.plate])]){
+        for(const part of [hand.palm,hand.thenar,hand.thenar.children[0],...hand.digits.slice(0,4).flatMap(d=>[d.pad,d.plate])]){
           const pos=part.geometry.attributes.position
           relative.copy((utensil??item).matrixWorld).invert().multiply(part.matrixWorld)
           function sample(){

@@ -90,9 +90,9 @@ export async function picture(canvas,campaign=false){
     }
     c.globalCompositeOperation='source-over';c.globalAlpha=1
   }
-  function drawPeople(people,outdoors=false,heat,t,cups){
+  function drawPeople(people,outdoors=false,heat,t,cups,props){
     const {actors,models}=lodge.current
-    if(!outdoors)actors.frame(people,c.getTransform().a,cups)
+    if(!outdoors)actors.frame(people,c.getTransform().a,cups,props)
     // A cup set down in front of a boot must also be in front of its shadow.
     const floor=cups?.filter(item=>item.place==='floor'&&item.zone===(outdoors?'yard':'hall'))||[]
     for(const p of [...people,...floor].sort((a,b)=>a.y-b.y)){
@@ -212,7 +212,7 @@ export async function picture(canvas,campaign=false){
     if(!lodge.current.models)kitchenLayer(c,props.heat,t,person,lodge.current.print)
     atmosphere('lodge',t)
     if(props.clock!=null)drawClock(c,props.clock)
-    drawPeople(person,false,props.heat,t,cups)
+    drawPeople(person,false,props.heat,t,cups,props)
     if(!frame.hall)lodge.current.stand()
     lodge.current.furnishingsLayer.objects(props,person,t)
     if(frame.hall){
@@ -256,7 +256,7 @@ export async function picture(canvas,campaign=false){
     coverNight(output,{...keeper,x:u-left,y:v-top},estateSight(darkness,W/scale),W/scale,H/scale)
   }
   render.hiddenPlaces=observer=>lodge.current.world?.().hiddenPlaces(observer)
-  render.prepare=(people,progress)=>lodge.current.world?.().prepare(people,progress)
+  render.prepare=(people,progress)=>lodge.current.world?.().prepare(people,progress)??lodge.current.actors.prepareCells?.(people)
   render.switchStyle=async people=>{
     if(lodge.current.world)await prepareBackdrop()
     const next=await lodge.switchStyle(people)

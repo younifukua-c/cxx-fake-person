@@ -79,14 +79,14 @@ async function preferences(){
 }
 
 async function interruptedVisit(){
-  // Hold just the first visitor texture so Esc occurs inside the asynchronous
-  // show, then let the real response complete while viewing a different actor.
+  // The room now needs the same face textures as the inspection. Gate only
+  // the independent camera, never the player's first playable frame.
   const hold=Promise.withResolvers()
-  const texture='**/inspect-gu-color.webp'
-  await p.route(texture,async route=>{await hold.promise;await route.continue()},{times:1})
+  const stage='**/src/render/inspection-stage.js'
+  await p.route(stage,async route=>{await hold.promise;await route.continue()},{times:1})
   await p.goto(base+'?seed=0&lang=en-US')
   await room()
-  const request=p.waitForRequest(texture)
+  const request=p.waitForRequest(stage)
   await key('e')
   await request
   try{

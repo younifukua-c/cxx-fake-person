@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js'
+import {skeleton} from '../core/actor-spec.js'
 import {standingFloor} from './footwear.js'
 
 // A close look changes magnification and aim only. The observer's position,
@@ -29,36 +30,50 @@ export function detailLens(field){
 
 // Fit once at rest, before the first gait sample. Recomputing a bounding
 // box during a crouch makes the wearer's entire body grow as they bend.
-const heights=new WeakMap()
-function dressedHeight(person,p){
-  if(!heights.has(person)){
+const crowns=new WeakMap()
+function crownHeight(person,p){
+  if(!crowns.has(person)){
     person.pose(p,0,0,false,0,0)
     person.root.updateWorldMatrix(true,true)
-    const crown=new T.Box3().setFromObject(person.rig.head,true).max.y
-    heights.set(person,crown-standingFloor)
+    // setFromObject also includes disabled grooms. Only the chosen cut
+    // should determine how tall the wearer stands next to other people.
+    let crown=-Infinity
+    person.rig.head.traverseVisible(node=>{
+      const points=node.geometry?.attributes.position
+      if(!points)return
+      const m=node.matrixWorld.elements
+      for(let i=0;i<points.count;i++){
+        const y=m[1]*points.getX(i)+m[5]*points.getY(i)+m[9]*points.getZ(i)+m[13]
+        if(y>crown)crown=y
+      }
+    })
+    crowns.set(person,crown>0&&Number.isFinite(crown)?crown:skeleton.units)
   }
-  return heights.get(person)
+  return crowns.get(person)
 }
 
 // Measure in rig space. A separate mount keeps the rig's scale and origin
 // untouched for pose constraints and for the dossier photographer.
-export function placeDetail(field,person,subject){
-  const height=dressedHeight(person,subject)
+export function placeDetail(field,person,subject,allowSilhouette=false){
+  const crown=crownHeight(person,subject)
   const root=new T.Group(),feet=new T.Group()
   root.name='Resident detail'
   root.visible=false
-  feet.position.y=-standingFloor
   root.add(feet)
   feet.add(person.root)
   let animate
   function update(node){
-    root.visible=!!node?.visible&&!subject.absent&&!(subject.visibility<.42)
+    root.visible=!!node?.visible&&!subject.absent&&(allowSilhouette||!(subject.visibility<.42))
     if(!root.visible)return
     if(root.parent!==field.scene)field.scene.add(root)
     root.position.copy(node.position)
     root.quaternion.copy(node.quaternion)
     root.rotateY(Math.PI/2-(subject.heading??0))
-    root.scale.setScalar(subject.height/height)
+    // In the gait frame an ankle target already includes sole thickness.
+    // Use the same crown in either frame, never remeasure a bent pose.
+    const floor=person.motion?.usesGait?.(subject)?0:standingFloor
+    feet.position.y=-floor
+    root.scale.setScalar(subject.height/(crown-floor))
     // Handset clipping planes and the offered bag are computed in world
     // space. Solve only after the daily actor's new foot position is known.
     animate?.()

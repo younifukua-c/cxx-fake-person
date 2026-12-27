@@ -17,7 +17,7 @@ function skin(node){
     toLocal.copy(toPart).invert()
     for(let i=0;i<pos.count;i++){
       v.fromArray(rest,3*i).applyMatrix4(toPart)
-      warp(v,rest[i*3],rest[i*3+1],rest[i*3+2])
+      warp(v,rest[i*3],rest[i*3+1],rest[i*3+2],i)
       v.applyMatrix4(toLocal)
       if(blend<1)v.lerp(previous.fromBufferAttribute(pos,i),1-blend)
       pos.setXYZ(i,v.x,v.y,v.z)
@@ -30,6 +30,7 @@ function skin(node){
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
     node.userData.fitTrim?.()
+    node.userData.fitNail?.()
   }
   return {node,rest,write,restore(){pos.array.set(rest);finish()}}
 }
@@ -41,12 +42,11 @@ function bind({palm,digits,thenar,cuff}){
     meshes.push(part)
     return part
   }
-  const fingers=digits.map(({pad,plate,length})=>({
-    pad:add(pad),plate,length
+  const fingers=digits.map(({pad,length,columns})=>({
+    pad:add(pad),length,columns
   }))
   return {palm:add(palm),thumb:add(thenar),fingers,cuff:cuff.map(add),restore(){
     for(const mesh of meshes)mesh.restore()
-    for(const {plate} of fingers){plate.matrixAutoUpdate=true;plate.updateMatrix()}
   }}
 }
 
@@ -83,9 +83,12 @@ function carrying(limb,model,prop){
   }
   const target=new T.Vector3()
   model.palm.write(prop,(v,x,y,z)=>{
-    const heel=smoothstep(y,-48,3)
+    const heel=smoothstep(y,-43,0)
     const t=clamp((-y-5)/50,0,1)
-    wrap(v,cx+sign*z*span/30,t*1.05-.51,15-x*.73)
+    const knuckles=smoothstep(-y,14,45)*(.5-.5*cos(Math.PI*z/7))
+    const ridge=knuckles*smoothstep(-x,2,11)
+    const taper=smoothstep(t,.67,1)
+    wrap(v,cx+sign*z*span/30,t*.93-.51,15-4*taper-x*(.73-.24*taper)+1.6*ridge)
     // Match the wrist ring to the sleeve, not to the rotation of the prop.
     target.set(x,y,z).applyMatrix4(toProp)
     target.y+=ny*push;target.z+=nz*push
@@ -95,27 +98,20 @@ function carrying(limb,model,prop){
   })
   model.thumb.write(prop,(v,x,y,z)=>{
     const t=clamp(-y/46,0,1)
-    wrap(v,cx-sign*(span*.68-9*t-z),-.14-1.55*t,13-3*t+x*.83)
+    wrap(v,cx-sign*(span*.43-3*t+x),-.14-1.55*t,13-3*t+z*.83)
   })
-  for(const [i,{pad,plate,length}] of model.fingers.entries()){
+  for(const [i,{pad,length,columns}] of model.fingers.entries()){
     if(i>=count)break
     const axis=cx+sign*(i-(count-1)/2)*14
     const angle=y=>.34-y/25
-    pad.write(prop,(v,x,y,z)=>{
+    pad.write(prop,(v,x,y,z,i)=>{
       const t=clamp(-y/length,0,1)
       const curl=t>.6?3+(t-.6)*25:t*5
-      wrap(v,axis+sign*z,angle(y),8.3-.86*(x+curl))
+      // Orient the back of the finger outwards without changing the
+      // centre or contact radius of any of the fitted sections.
+      const centre=pad.rest[3*(i-i%columns)]
+      wrap(v,axis+sign*z,angle(y),8.3+.86*(x-2*centre-curl))
     })
-    const a=angle(10-length)
-    const centre=new T.Vector3()
-    wrap(centre,axis,a,14)
-    const basis=new T.Matrix4().makeRotationX(phase+a)
-    basis.multiply(new T.Matrix4().makeRotationZ(Math.PI/2))
-    basis.multiply(new T.Matrix4().makeRotationX(Math.PI/2))
-    basis.scale(plate.scale).setPosition(centre)
-    plate.matrixAutoUpdate=false
-    plate.matrix.copy(plate.parent.matrixWorld).invert().multiply(prop.matrixWorld).multiply(basis)
-    plate.matrixWorldNeedsUpdate=true
   }
 }
 
@@ -157,15 +153,7 @@ function support(limb,model,prop){
   for(const sleeve of model.cuff)sleeve.write(prop,(v,x,y)=>v.addScaledVector(shift,smoothstep(-y,52,179)))
   model.palm.write(prop,move)
   model.thumb.write(prop,move)
-  for(const {pad,plate} of model.fingers){
-    pad.write(prop,move)
-    plate.updateMatrix()
-    const local=new T.Matrix4().copy(plate.parent.matrixWorld).invert().multiply(prop.matrixWorld)
-    const delta=shift.clone().applyMatrix3(new T.Matrix3().setFromMatrix4(local))
-    plate.matrixAutoUpdate=false
-    plate.matrix.setPosition(delta.add(plate.position))
-    plate.matrixWorldNeedsUpdate=true
-  }
+  for(const {pad} of model.fingers)pad.write(prop,move)
 }
 
 // The heel meets the cuff at the solved wrist. Four fingers follow the
@@ -181,14 +169,17 @@ function wipe(limb,model,prop,{x:cx,pressure}){
   model.palm.write(prop,(p,x,y,z)=>{
     const t=clamp(-y/52,0,1),u=cx+side*z*(count===5?1.08:.9)-7*(1-t)
     ref.set(x,y,z).applyMatrix4(wrist)
-    p.set(u,stockTop(u)+20+.74*x+4*sin(t*Math.PI)+lift,-33+48*t).lerp(ref,smoothstep(y,-32,2))
+    // Keep the wrist section's winding as its local X axis rolls down
+    // onto the cloth. A reflected section pinches the web to a point.
+    const end=smoothstep(t,.62,1)
+    p.set(u,stockTop(u)+19-4*end-(.74-.22*end)*x+4*sin(t*Math.PI)+lift,-33+46*t)
+      .lerp(ref,smoothstep(y,-34,2))
   },pressure)
   model.thumb.write(prop,(p,x,y,z)=>{
-    const t=clamp(-y/45,0,1),u=cx+side*(19+17*t+z*.82)
-    p.set(u,stockTop(u)+15-19*t+.77*x+lift,-27-6*t)
+    const t=clamp(-y/46,0,1),u=cx+side*(10+25*t+.53*z)
+    p.set(u,stockTop(u)+20-24*t+.64*z+lift,-28-6*t+.79*x)
   },pressure)
-  const nail=new T.Matrix4(),inv=new T.Matrix4()
-  for(const [i,{pad,length,plate}] of model.fingers.entries()){
+  for(const [i,{pad,length,columns}] of model.fingers.entries()){
     if(i>=count)break
     const axis=cx+side*((count-1)/2-i)*13.6
     function curve(p,x,y,z){
@@ -197,18 +188,12 @@ function wipe(limb,model,prop,{x:cx,pressure}){
       const depth=13+(16+x)*sin(a)+max(0,t-.63)*3
       p.set(u,stockTop(u)-2+(16+x)*cos(a)-max(0,t-.63)*length+lift,depth)
     }
-    pad.write(prop,(p,x,y,z)=>{
+    pad.write(prop,(p,x,y,z,i)=>{
       const t=clamp(-y/length,0,1)
       const offset=t>.60?3+(t-.6)*25:t*5
-      curve(p,(x-offset)*.81,y,z)
+      const centre=pad.rest[3*(i-i%columns)]
+      curve(p,(2*centre-x-offset)*.81,y,z)
     },pressure)
-    curve(ref,6,10-length,0)
-    nail.makeRotationY(-Math.PI/2).scale(plate.scale).setPosition(ref)
-    inv.copy(plate.parent.matrixWorld).invert().multiply(prop.matrixWorld).multiply(nail)
-    if(pressure===1)plate.matrix.copy(inv)
-    else for(let j=0;j<16;j++)plate.matrix.elements[j]+=pressure*(inv.elements[j]-plate.matrix.elements[j])
-    plate.matrixAutoUpdate=false
-    plate.matrixWorldNeedsUpdate=true
   }
 }
 

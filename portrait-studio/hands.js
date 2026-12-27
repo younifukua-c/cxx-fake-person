@@ -5,6 +5,14 @@ import {palmSurface} from './palm-surface.js'
 import {fingerPads} from './finger-pads.js'
 import {skinGrade,surfaces} from './dermis.js'
 
+// Share only the neutral scan and maps. Finger shape, handedness, contact
+// deformation and skin uniforms stay private to each fitted instance.
+let neutral
+export function cachedHandAssets(){
+ neutral??=handAssets().catch(error=>{neutral=null;throw error})
+ return neutral
+}
+
 export async function handAssets(){
  const loader=new T.TextureLoader()
  const [mesh,map,normalMap,roughnessMap]=await Promise.all([

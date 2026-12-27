@@ -3,16 +3,21 @@ import {onEstate,worldLimits} from '../core/property-space.js'
 import {barnOffset} from '../core/barn-ladder.js'
 import {depth} from '../core/country-space.js'
 import {turnPlane,planLocal,planPoint} from '../core/plan-angle.js'
+import {feet} from '../core/walk-plane.js'
+import {closeBodyScale,planBodyHeight} from './plan-body-hit.js'
 import {yardLevel} from './estate-grade.js'
 
-function focus(p){
-  if(!p.onLoft&&!p.active?.ladder)return onEstate(p.zone,p.x,p.y)
+const vertical=Math.sqrt(1-depth*depth)
+function focus(p,close=false){
+  if(!p.onLoft&&!p.active?.ladder)return onEstate(p.zone,p.x,close?feet(p):p.y)
   const [dx,h,dz]=barnOffset(p)
-  return onEstate(p.zone,p.x+dx,p.y+dz*depth-h*Math.sqrt(1-depth*depth))
+  return onEstate(p.zone,p.x+dx,p.y+dz*depth-h*vertical)
 }
 
 // Keep the distant view local. Panning still covers the full property.
 export const minEstateScale=1.56
+// A 100-unit hand on the 1100-unit rig spans about 320 stage pixels.
+export const maxEstateScale=16
 const dailyScale=minEstateScale
 const shift=(zone,x,y,scale)=>{
   const [u,v]=onEstate(zone,0,0)
@@ -24,10 +29,23 @@ const shift=(zone,x,y,scale)=>{
 export function manorCamera(){
   const classic=lens()
   let hero=null,x=0,y=0,scale=1,follow=true,walking=false,returning=false
-  let angle=0,goal=0
+  let angle=0,goal=0,wheel,pivot,walkingLift=0
   const turnSize=Math.PI/4,cycle=2*Math.PI
+  // A hand may be the only visible part of a character. Turning around
+  // the floor below that pixel would move it multiple screens away.
+  function detailPivot(){
+    if(follow)return
+    const [u,v]=wheel??[W/2,H/2]
+    const height=planBodyHeight(u,v)
+    if(!Number.isFinite(height))return
+    const lift=(height-(hero.zone==='yard'?yardLevel:0))*vertical
+    return [...planLocal(frame(),u,v,lift),lift]
+  }
   function turn(direction,reduced=false){
     if(!hero)return
+    // Retain the same physical point through consecutive turns, even when
+    // a profile brings that fingertip exactly onto the silhouette edge.
+    pivot??=detailPivot()
     if(direction)goal+=turnSize*Math.sign(direction)
     else goal=Math.round(angle/cycle)*cycle
     if(reduced)rotate(1)
@@ -39,8 +57,8 @@ export function manorCamera(){
   function rotate(dt){
     // A manual pan chooses a point on the floor. In follow mode use the
     // walker's feet instead, so a half turn cannot put their head offscreen.
-    const ground=follow&&focus(hero)
-    if(ground){
+    const ground=follow?focus(hero,scale>=closeBodyScale):pivot
+    if(follow){
       const [u,v]=onEstate(hero.zone,0,0)
       ground[0]-=u;ground[1]-=v
     }
@@ -66,7 +84,7 @@ export function manorCamera(){
         f.cy=(H/2-f.y)/scale
         f.angle=angle
       }
-      const rise=yardLevel*Math.sqrt(1-depth*depth)
+      const rise=yardLevel*vertical
       if(hero.zone==='yard')hall.rise=-rise
       else yard.rise=rise
     }
@@ -78,18 +96,31 @@ export function manorCamera(){
   }
   function pan(dx,dy){
     if(!hero)return classic.pan(dx,dy)
+    wheel=pivot=undefined
     follow=false
     if(angle)[dx,dy]=turnPlane(dx,dy,-angle)
     x+=dx;y+=dy;constrain()
   }
   function zoom(factor,u,v){
     if(!hero)return classic.zoom(factor,u,v)
-    const next=clamp(scale*factor,minEstateScale,5)
+    const next=clamp(scale*factor,minEstateScale,maxEstateScale)
     if(next===scale)return
+    pivot=undefined
+    wheel=[u,v]
     if(angle)[u,v]=turnPlane(u-W/2,v-H/2,-angle).map((d,i)=>d+(i?H:W)/2)
     x=u-(u-x)*next/scale
     y=v-(v-y)*next/scale
     scale=next;follow=false;constrain()
+    if(angle!==goal)pivot=detailPivot()
+  }
+  // When walking resumes at close range, keep the visible part of the
+  // body in view. Following just the soles would drag a face down to boots.
+  function walkingHeight(){
+    if(scale<closeBodyScale)return 0
+    const [px,py]=planPoint(frame().hall,...focus(hero,true))
+    const body=(hero.height||220)*vertical
+    if(px<0||px>W||py<0||py>H+body*scale)return body*.5
+    return clamp((py-H*.62)/scale,0,body)
   }
   function step(dt){
     if(!hero)return
@@ -97,6 +128,8 @@ export function manorCamera(){
     const moving=hero.walking||!!hero.active?.ladder
     if(moving&&!walking){
       returning=!follow
+      pivot=undefined
+      walkingLift=walkingHeight()
       follow=true
     }
     walking=moving
@@ -116,10 +149,10 @@ export function manorCamera(){
       return
     }
     if(!follow||!walking)return
-    const [u,v]=focus(hero)
+    const [u,v]=focus(hero,scale>=closeBodyScale)
     // Follow the body only at the edge of the frame. Turning, stopping or
     // redirecting a walk inside the frame must not yank the view around.
-    const [px,py]=planPoint(frame().hall,u,v)
+    const [px,py]=planPoint(frame().hall,u,v,walkingLift)
     const top=Math.min(H*.62,H*.13+(hero.height||220)*scale)
     const k=1-Math.exp(-dt*7)
     const trail=hero.zone==='yard'&&hero.x>1650
@@ -140,6 +173,8 @@ export function manorCamera(){
   function cut(id){
     if(!hero)return classic.cut(id)
     angle=goal=0
+    wheel=pivot=undefined
+    walkingLift=0
     scale=id==='carve'?2.9:id==='spear'?2.15:dailyScale;follow=true;returning=false
     const [u,v]=focus(hero)
     // Leave room under the top-left weather readout in the sitting room.

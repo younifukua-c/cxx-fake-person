@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 日常与观察人物同源
+
+- `src/render/resident-model.js` 与 `portrait-studio/game-cast.js` 按造型编号构建人物，`keeper-model.js` 装配主角的头、身体和服饰。`plan-figures.js` 负责开场装配和日常可见人物，`plan-resident.js` 绑定日常动作和观察小窗。`plan-player-hands.js`、`plan-forearm.js` 和 `wrist-seam.js` 对齐手掌与袖口。`inspection-tool-grip.js` 处理长柄工具。
+- `src/render/plan-surface.js` 和 `plan-body-hit.js` 从本帧网格取命中点与高度，`manor-camera.js` 保留鼠标锚点。验收用 `node tests/plan-models.mjs --draw`，比较各角色的脸部几何、UV、三角形及双手。
+
 ## 正篇转向、人物近看与附近说话
 
 - `src/core/plan-angle.js` 是地面正反投影。`src/render/manor-camera.js` 处理机位与复位，`estate-plan.js` 同步三维相机，`plan-cutaway.js` 只在当前帧移开遮挡。按钮、人物命中见 `src/ui/plan-compass.js` 和 `plan-pick.js`。验收用 `node tests/plan-turn.mjs`。

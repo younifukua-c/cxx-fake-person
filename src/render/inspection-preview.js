@@ -4,6 +4,10 @@ import {faceTransfer,receivePack} from './inspection-receive.js'
 
 let inset
 
+export function previewPose(person){
+  if(inset?.person===person)return inset
+}
+
 export function previewPalm(person,palm,draw){
   if(!palm)return draw()
   const previous=inset,frame={person,palm}

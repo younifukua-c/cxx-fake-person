@@ -18,6 +18,12 @@ function presentGait(gait){
   return {...gait,legs}
 }
 
+// The gait solver plants soles at zero. The unanimated portrait uses
+// its own floor. Let the scene choose the same frame as the pose solver.
+function usesGait(p){
+  return p?.gait?.legs?.length===2&&!!(p.gesture||actions[p.task])
+}
+
 function limbBinding({arm,elbow,hand,thigh,shin,boot,thumb}){
   const shoulder=arm.position.y
   const trousers=bindTrouserLeg(thigh,shin)
@@ -26,7 +32,12 @@ function limbBinding({arm,elbow,hand,thigh,shin,boot,thumb}){
   const fit=()=>boot.userData.fitShaft?.(boot,1/boot.scale.x,1/boot.scale.z)
   return {
     save(){for(const [node,q] of sleeve)q.copy(node.quaternion)},
-    restore(){for(const [node,q] of sleeve)node.quaternion.copy(q)},
+    restore(){
+      for(const [node,q] of sleeve)node.quaternion.copy(q)
+      // Tool and hand-off contacts win over the fitting pose. Rejoin
+      // the two halves at that final angle without moving the hand.
+      elbow.userData.fitSleeve?.()
+    },
     follow(reaching){
       if(!reaching)arm.position.y+=shoulder-skeleton.shoulderY
       trousers?.pose()
@@ -69,7 +80,7 @@ export function inspectionMotion(person){
     owner=last=undefined
   }
   function motion(p,t,world,removed=false,progress=0,exchange){
-    if(p?.gait?.legs?.length!==2||(!p.gesture&&!actions[p.task])){
+    if(!usesGait(p)){
       reset()
       return false
     }
@@ -80,20 +91,21 @@ export function inspectionMotion(person){
     last=time
     props??=inspectionProps(rig)
     props.prepare(p,world)
-    lap.reset()
+    const release=removed?1-progress:progress
+    const carrying=release>0
+    lap.reset(!carrying)
     // actorRig records projected palms. Keep those temporary coordinates
     // isolated from the hall's shared handoff and interaction hit targets.
     const phone=p.phonePose||p.gesture==='phone'||p.gesture==='use'
     const frame={...p,elapsed:time,gait:presentGait(p.gait),phonePose:phone?reserved:null}
-    const release=removed?1-progress:progress
-    const carrying=release>0
     if(carrying)for(const binding of bindings)binding.save()
     spine.position.x=0
     rig.update(frame,dt)
     // The fitted head and the overhead mesh have different neutral pitch.
     // Level the gaze at rest and fade out the correction as the chin lowers.
     const pitch=rig.head.rotation.x+spine.rotation.x
-    rig.head.rotation.x+=(person.face?.isMesh ? .165 : .092)*(1-smoothstep(pitch,.01,.33))
+    const correction=person.gazePitch??(person.face?.isMesh ? .165 : .092)
+    rig.head.rotation.x+=correction*(1-smoothstep(pitch,.01,.33))
     const action=p.gesture||actions[p.task].pose
     const tool=p.active?.treePick||p.active?.started&&p.active?.chore
     props.finish(frame,dt)
@@ -107,7 +119,12 @@ export function inspectionMotion(person){
         for(const limb of limbs)limb.hand.userData.fabricGrip=limb.sign===side?hold:0
       }
     }
-    const occupied=rig.rifle.visible||tool||carrying||rig.bowl.visible||rig.cupPose||p.cupMotion==='pump'||rig.returnGrip
+    // Worktop, cleaning and farm reaches have already placed a hand or
+    // utensil against a surface. Tailoring may refit the cuff, not the reach.
+    const contact=rig.knife.visible||rig.ladle.visible||p.serving||p.doorAction||p.feedCarry||
+      p.active?.ladder||p.housework||p.fishing?.tool||p.fishing?.craft||p.active?.started&&p.active.floorTool
+    const occupied=contact||rig.rifle.visible||tool||carrying||rig.bowl.visible||rig.cupPose||
+      p.cupMotion==='pump'||rig.returnGrip
     if(fitMotion){
       // Keep solved world-space reaches intact while binding the scanned
       // fingers, elbow seams and coat hem to the day's actual bend.
@@ -126,6 +143,7 @@ export function inspectionMotion(person){
     if(carrying)person.settle?.()
     return true
   }
+  motion.usesGait=usesGait
   motion.reset=reset
   return motion
 }

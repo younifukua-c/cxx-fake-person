@@ -46,11 +46,9 @@ import {estateLamps,rainFinish,forestMist} from './estate-weather.js'
 import {bankAngle} from './river-camera.js'
 import {batchFurniture,batchFittings} from './estate-batches.js'
 import {primeEstate,prepareGrounds} from './estate-warmup.js'
+import {planFigures} from './plan-figures.js'
 
-
-
-// Measure each assembly in its own axes before batching the wooden parts.
-// The open space under a tabletop admits more sky than a solid cupboard.
+// Measure sky exposure below each piece before batching the woodwork.
 function footprint({root}){
   root.updateMatrixWorld(true)
   const yaw=root.children.find(o=>o.isGroup)?.rotation.y??0
@@ -285,8 +283,7 @@ export function createEstate(interactive=false,firstPerson=false){
     if(!interactive)reflect()
     // The contact pass still follows each sole between shadow updates.
     shadowInterval=scale>1.1&&hero?.walking&&hero.speed>140?1/20:.1
-    // Only crossing the threshold can change the cut. Panning and
-    // zooming never restore a section over an indoor walker.
+    // Only crossing the threshold may restore walls over an indoor walker.
     const exterior=!hero||hero.zone!=='hall'
     const intact=!!props.eyes||exterior
     if(section?.(props.eyes?null:hero,people)||front.visible!==intact)shadowTime=-Infinity
@@ -375,8 +372,7 @@ export function createEstate(interactive=false,firstPerson=false){
 }
 
 export function estateView(main,actors){
-  // Subscribe before construction. The shared loaders deliver scanned
-  // props and animated animals while the base shaders compile.
+  // Subscribe before construction so late props join shader warmup.
   const assets=new Promise(resolve=>{
     const manager=T.DefaultLoadingManager,previous=manager.onLoad
     manager.onLoad=()=>{
@@ -385,7 +381,9 @@ export function estateView(main,actors){
       previous?.call(manager)
     }
   })
-  const world=createEstate(true,!!main.canvas.ownerDocument?.body.dataset.eyes)
+  const eyeView=!!main.canvas.ownerDocument?.body.dataset.eyes
+  const world=createEstate(true,eyeView)
+  const close=planFigures(world.scene)
   let mirrors,cullOutside
   const {silhouette,update,visible,mask}=actorVisibility()
   const cutaway=planCutaway(world.scene)
@@ -419,7 +417,8 @@ export function estateView(main,actors){
       const masked=[]
       try{
         if(!eyes&&!angle&&frame.angle)restore=cutaway(frame.angle,hero,people)
-        mask(nodes,subset,masked)
+        const bodies=eyes?nodes:close.pose(renderer,camera,c===main?scale:0,nodes,subset,t,props)
+        mask(bodies,subset,masked)
         if(eyes){
           mirrors??=bathMirrors(world.scene)
           mirrors(renderer,camera,hero)
@@ -427,6 +426,7 @@ export function estateView(main,actors){
           cullOutside(camera,hero,world.shadow,t,props.heat?.canopy)
         }
         renderer.render(world.scene,camera)
+        close.capture(renderer,camera,!eyes&&c===main?scale:0)
         estateDetail(renderer,world.scene,camera,detail)
       }finally{
         restore?.()
@@ -455,7 +455,7 @@ export function estateView(main,actors){
       camera.updateProjectionMatrix()
       world.sunlight(1348,-camera.bottom/2,-1)
       ready=actors.warmWorld(people,world.scene,camera,assets.then(world.primeGrounds),silhouette,
-        (renderer,figures)=>primeEstate(renderer,world.scene,camera,main.canvas,figures,silhouette),progress)
+        (renderer,figures)=>primeEstate(renderer,world.scene,camera,main.canvas,figures,silhouette),progress,eyeView?null:close)
     }
     return ready
   }

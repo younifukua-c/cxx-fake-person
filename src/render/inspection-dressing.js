@@ -54,6 +54,24 @@ function panel(layer,source,columns){
   return {source,view,animate}
 }
 
+// The two moving pieces are both in the spine frame. Use the neighbouring
+// rings for shading, excluding the caps facing into the hollow sleeve.
+function sleeveJoin(top,lower){
+  const a=top.geometry.attributes,b=lower.geometry.attributes
+  const columns=32,end=b.position.count-columns
+  const n=new T.Vector3(),m=new T.Vector3()
+  return ()=>{
+    for(let i=0;i<columns;i++){
+      b.position.copyAt(end+i,a.position,i)
+      n.fromBufferAttribute(a.normal,columns+i)
+      m.fromBufferAttribute(b.normal,end-columns+i)
+      n.add(m).normalize()
+      a.normal.setXYZ(i,n.x,n.y,n.z)
+      b.normal.setXYZ(end+i,n.x,n.y,n.z)
+    }
+  }
+}
+
 function garment(spine,outer,tunic,pack,cuffs,limbs){
   const layer=joint(spine)
   layer.userData.part='coat'
@@ -84,6 +102,15 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
   for(const [i,cuff] of cuffs.entries())cuff.traverse(o=>{
     if(o.isMesh)sleeves.push({...panel(layer,o),lower:i%2,limb:limbs[Math.floor(i/2)]})
   })
+  const joins=[]
+  for(const {elbow,sleeve} of limbs){
+    if(!elbow.userData.fitSleeve||!sleeve)continue
+    const top=sleeves.find(p=>p.source===sleeve.top)
+    const lower=sleeves.find(p=>p.source===sleeve.lower)
+    if(!top||!lower)continue
+    for(const part of [top,lower])part.pattern=part.source.geometry.attributes.patternPoint
+    joins.push(sleeveJoin(top.view,lower.view))
+  }
   const inverse=new T.Matrix4(),bagMatrix=new T.Matrix4()
   const handle=new T.Vector3()
   const grip=new T.Vector3(),start=new T.Vector3(),end=new T.Vector3()
@@ -153,7 +180,7 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
         })
       }else part.animate(inverse,wrap)
     }
-    for(const {animate,limb,lower} of sleeves){
+    for(const {animate,limb,lower,pattern} of sleeves){
       const s=limb.sign
       const lag=s===sign?0:.07
       const release=ease(u+lag,.54,.79)
@@ -165,7 +192,13 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
       const node=lower?limb.elbow:limb.arm
       const elbow=limb.elbow.position
       animate(inverse,(v,i,_,y)=>{
-        const h=lower?1-y/182:-y/184
+        // A bent elbow has two different local heights. At the joint
+        // use the cut's shared length, then fade to the shaped arm.
+        if(pattern){
+          const seam=pattern.getY(i)
+          y=mix(seam+(lower?0:elbow.y),y,ease(Math.abs(seam),0,55))
+        }
+        const h=lower?1-y/182:y/elbow.y
         const side=lower?7:elbow.x*s
         local.set(s*side*Math.max(0,h-lower),y,lower?8*(h-1):0)
           .applyMatrix4(node.matrixWorld).applyMatrix4(inverse)
@@ -187,6 +220,7 @@ function garment(spine,outer,tunic,pack,cuffs,limbs){
         v.add(local)
       })
     }
+    for(const join of joins)join()
     if(!cargo)return
     cargo.visible=withBag
     for(const band of webbing)band.view.visible=withBag

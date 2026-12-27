@@ -1,4 +1,6 @@
 import {W,H} from '../render/lens.js'
+import {closeBodyScale,planBodyHit,planBodyHeight} from '../render/plan-body-hit.js'
+import {yardLevel} from '../render/estate-grade.js'
 import {planPoint,planLocal} from '../core/plan-angle.js'
 import {depth} from '../core/country-space.js'
 import {feet} from '../core/walk-plane.js'
@@ -38,10 +40,10 @@ function plantAt(s,p,x,y){
 export function fieldIntent(run,room,actor,life,home,save){
   const p=actor.person
   document.getElementById('fieldIntent')?.remove()
-  let root,anchor
+  let root,anchor,touch,ownFocus
   function close(){
     root?.remove()
-    root=anchor=null
+    root=anchor=ownFocus=null
   }
   function refresh(frame,blocked=false){
     if(!root)return
@@ -49,7 +51,8 @@ export function fieldIntent(run,room,actor,life,home,save){
     const pos=anchor??ownPosition(p),f=frame[pos.zone]
     if(!f||p.zone!==pos.zone)return close()
     const tip=anchor?.tip?flowerTip(run.life,plantById(anchor.id)):pos
-    const [x,y]=planPoint(f,tip.x,tip.y,tip.height*up*(anchor?.tip?1:anchor?.56:.58))
+    const [x,y]=ownFocus?planPoint(f,pos.x+ownFocus.dx,pos.y+ownFocus.dy,ownFocus.lift):
+      planPoint(f,tip.x,tip.y,tip.height*up*(anchor?.tip?1:anchor?.56:.58))
     if(x<0||y<0||x>W||y>H)return close()
     const pad=anchor?18:110
     root.style.left=Math.max(pad,Math.min(W-pad,x))/W*100+'%'
@@ -80,9 +83,17 @@ export function fieldIntent(run,room,actor,life,home,save){
     return button
   }
   function onSelf(u,v){
+    touch=null
     if(p.active||p.transfer||life.work.valid())return false
     const pos=ownPosition(p),f=room.frame()[p.zone]
     if(!f)return false
+    if(!room.eyes&&f.scale>=closeBodyScale){
+      const hit=planBodyHit(u,v)
+      if(hit!==undefined){
+        if(hit===p)touch=[u,v]
+        return hit===p
+      }
+    }
     const [x,y]=planPoint(f,pos.x,pos.y)
     const h=(y-v)/(pos.height*up*f.scale)
     return h>.09&&h<1&&Math.abs(u-x)<(h>.8?23:35)*f.scale
@@ -106,6 +117,15 @@ export function fieldIntent(run,room,actor,life,home,save){
   }
   function self(){
     create(null)
+    // At arm's length the torso may be off screen. Pin the menu to the
+    // touched surface and keep it there while the camera or walker turns.
+    if(touch){
+      const pos=ownPosition(p),f=room.frame()[p.zone]
+      const level=p.zone==='yard'?yardLevel:0
+      const lift=((planBodyHeight(...touch)??level)-level)*up
+      const [x,y]=planLocal(f,...touch,lift)
+      ownFocus={dx:x-pos.x,dy:y-pos.y,lift}
+    }
     ownActions(action)
     refresh(room.frame())
   }

@@ -78,7 +78,7 @@ export function tailoring(parent,columns){
       })
     }
   }
-  function finish(label){
+  function finish(label,contact){
     const bound=[]
     for(const [material,{index,weights,uv,shade,sides}] of bins){
       const geo=new T.BufferGeometry()
@@ -90,7 +90,7 @@ export function tailoring(parent,columns){
       geo.setIndex(index)
       const piece=mesh(parent,geo,material)
       piece.name=label+'-'+material.name
-      bound.push({geo,position,weights:new Float32Array(weights)})
+      bound.push({geo,material,position,weights:new Float32Array(weights)})
     }
     bins.clear()
     let version=-1
@@ -98,7 +98,8 @@ export function tailoring(parent,columns){
       if(version===p.version)return
       version=p.version
       const q=p.array
-      for(const {geo,position,weights:w} of bound){
+      contact?.sample()
+      for(const {geo,material,position,weights:w} of bound){
         const dst=position.array
         for(let k=0,j=0;k<w.length;k+=10,j+=3){
           const a=3*w[k],b=3*w[k+1],c=3*w[k+2],u=w[k+3],v=w[k+4],t=w[k+5]
@@ -107,6 +108,7 @@ export function tailoring(parent,columns){
           dst[j+1]=q[a+1]*u+q[b+1]*v+q[c+1]*t+d*.28+w[k+9]
           dst[j+2]=q[a+2]*u+q[b+2]*v+q[c+2]*t+w[k+7]+d*.85
         }
+        contact?.fit(material,position)
         position.needsUpdate=true
         geo.computeVertexNormals()
         geo.computeBoundingSphere()

@@ -24,9 +24,9 @@ function bindPhone({hand,sign},parts,device,hook){
     const join=1-T.MathUtils.smoothstep(length,18,42)
     p.set(sign*(-20.5-(length-52)*.26+join*4)+p.x*.71,-length,34.5+(length-59)*.073+p.z*.75-join*10)
   })
-  for(const [j,{pad,length}] of parts.digits.entries()){
+  for(const [j,{pad,length,columns}] of parts.digits.entries()){
     add(pad,Math.min(j+1,4),(p,i,pos)=>{
-      const radial=p.x-pos.getX(i-i%10)
+      const radial=p.x-pos.getX(i-i%columns)
       fingerSection(j,-p.y/length,section)
       p.set(radial*.96+sign*section.x,section.y,section.z+p.z-(j>3?15:0))
     })
@@ -40,16 +40,18 @@ function bindPhone({hand,sign},parts,device,hook){
   const web=new T.Vector3(),point=new T.Vector3()
   function joinRoots(){
     const ring=parts.palm.geometry.attributes.position.count/7
-    for(const [digit,{offset}] of sections.slice(2).entries()){
+    for(const [digit,{offset,rest}] of sections.slice(2).entries()){
+      const {columns}=parts.digits[digit]
       const angle=Math.acos(T.MathUtils.clamp((1.5-digit)*.48,-1,1))
       const a=Math.round(angle*ring/(2*Math.PI))
       web.fromBufferAttribute(target,a).lerp(point.fromBufferAttribute(target,(ring-a)%ring),.5)
       if(digit===4)web.lerp(point.fromBufferAttribute(target,ring/2),.85)
-      for(let row=4;row<=6;row++){
-        const first=offset+row*10
-        origin.fromBufferAttribute(target,first).lerp(point.fromBufferAttribute(target,first+5),.5)
-        const shift=point.copy(web).sub(origin).multiplyScalar([.12,.55,.86][row-4])
-        for(let k=first;k<first+10;k++){
+      const rows=rest.length/(3*columns)
+      for(let row=rows-3;row<rows;row++){
+        const first=offset+row*columns
+        origin.fromBufferAttribute(target,first).lerp(point.fromBufferAttribute(target,first+columns/2),.5)
+        const shift=point.copy(web).sub(origin).multiplyScalar([.12,.55,.86][row+3-rows])
+        for(let k=first;k<first+columns;k++){
           p.fromBufferAttribute(target,k).add(shift)
           target.setXYZ(k,p.x,p.y,p.z)
         }
@@ -74,33 +76,9 @@ function bindPhone({hand,sign},parts,device,hook){
       pos.needsUpdate=true
       geo.computeVertexNormals()
       geo.computeBoundingSphere()
+      node.userData.fitNail?.()
     }
-    for(const {pad,plate} of parts.digits)followNail(pad,plate,sign,amount)
   }
-}
-
-// Carry the nail with the distal phalanx rather than the finger pivot.
-function followNail(pad,plate,sign,amount){
-  if(!amount){
-    plate.matrixAutoUpdate=true;plate.updateMatrix()
-    return
-  }
-  const {position}=pad.geometry.attributes
-  const ring=position.count/7
-  function centre(row){
-    const a=new T.Vector3().fromBufferAttribute(position,row*ring)
-    const b=new T.Vector3().fromBufferAttribute(position,row*ring+ring/2)
-    return a.lerp(b,.5)
-  }
-  const at=centre(1)
-  const y=centre(2).sub(centre(0)).normalize()
-  const z=new T.Vector3().fromBufferAttribute(position,ring).sub(at)
-  const x=y.clone().cross(z).normalize()
-  z.crossVectors(x,y)
-  at.addScaledVector(x,sign*5.2).addScaledVector(y,3.5)
-  plate.matrixAutoUpdate=false
-  plate.matrix.makeBasis(x,y,z).scale(plate.scale).setPosition(at)
-  plate.matrixWorldNeedsUpdate=true
 }
 
 export function miniaturePhone({limbs},hands){

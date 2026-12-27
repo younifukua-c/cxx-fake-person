@@ -4,7 +4,7 @@ import {complexion} from './surface.js'
 import {attachHair} from './groom.js'
 import {sections,validate} from './schema.js'
 import {appearance,identityShape} from './identity.js'
-import {handAssets} from './hands.js'
+import {cachedHandAssets} from './hands.js'
 import {dressPreview} from './wardrobe.js'
 import {attachAccessories} from './accessories.js'
 import {createBeard} from './whiskers.js'
@@ -15,15 +15,13 @@ import {browGrowthKeys} from './follicles.js'
 
 // Mesh sources and body textures are immutable across all three inspections.
 // The hand geometry, pose and material uniforms remain per wearer.
-let handSource
 export async function portrait(amber=false,studio=false,resident=false){
  const person=await inspectionPerson('gu',amber)
  const face=person.root.getObjectByName('MH_GuWeidong')
  const head=face.parent,{head:neck,spine,pelvis}=person.rig
  const eyes=head.children.find(c=>c.geometry?.attributes.optical)
  const hair=attachHair(head,face)
- handSource??=handAssets().catch(error=>{handSource=null;throw error})
- const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),handSource])
+ const [shade,shape,assets]=await Promise.all([complexion(face,eyes),identityShape(face),cachedHandAssets()])
  const outfit=bodyControls(person.rig,head,assets,studio,person.coat)
  const lashes=attachLashes(face)
  const brows=attachBrows(face)

@@ -28,9 +28,13 @@ export function shirtCollar(parent){
    for(let j=0;j<=steps;j++){
      const t=j/steps,flare=Math.exp(-t*11),a=.27+t*(Math.PI-.26)
      const s=Math.sin(a),c=Math.cos(a),y=361-16*c-23*flare
+     // Turn the facing inward above the knit neckline. Dropping it
+     // straight down leaves the cardigan protruding inside the collar
+     // when a narrow neck turns. Keep both front points tucked in.
+     const turn=T.MathUtils.smoothstep(t,.035,.22)
      const row=[
-       [41*s,y-41,46*c+11],
-       [47*s,y-4,57*c+9],
+       [(41-9*turn)*s,y-41+35*turn,(46-8*turn)*c+11],
+       [(47-3*turn)*s,y-4+4*turn,(57-3*turn)*c+9],
        [52*s,y+4,60*c+10],
        [57*s,y+2,63*c+10],
        [(64+6*flare)*s,y-13,70*c+10],

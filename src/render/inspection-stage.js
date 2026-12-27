@@ -1,18 +1,16 @@
 import * as T from '/three/three.module.js'
 import {H,W} from './lens.js'
-import {inspectionPerson} from '/studio/game-cast.js'
+import {residentModel} from './resident-model.js'
 import {detailOrbit,sightLine} from './inspection-orbit.js'
 import {inspectionGesture} from './inspection-gesture.js'
 import {inspectionPresentation} from './inspection-presentation.js'
 import {socialPose} from './social-pose.js'
 import {focusBackdrop} from './inspection-focus.js'
-import {inspectionComplexion} from './inspection-complexion.js'
-import {inspectionMotion} from './inspection-motion.js'
 import {inspectionHandoff} from './inspection-handoff.js'
 import {inspectionPockets} from './inspection-pockets.js'
 import {detailCache} from './estate-detail.js'
 import {portraitPass} from './identity-photo.js'
-import {detailLens,mountDetail,obstructed,skinInScene,solveInRigSpace} from './eye-detail.js'
+import {detailLens,mountDetail,obstructed,solveInRigSpace} from './eye-detail.js'
 import {nearbyDetails} from './eye-detail-nearby.js'
 
 export function inspectionStage(canvas,field){
@@ -48,7 +46,10 @@ export function inspectionStage(canvas,field){
   key.shadow.mapSize.set(2048,2048)
   key.shadow.normalBias=1.2
   key.shadow.bias=-.00018
-  key.shadow.radius=4
+  // The portrait key is a broad source. Leave some light in the shadow
+  // of the jaw across both the neck and the cloth immediately beneath it.
+  key.shadow.intensity=.68
+  key.shadow.radius=5
   const cache=new Map(),rays=new T.Raycaster()
   let current=null,revision=0
   const amber=new URLSearchParams(location.search).get('figures')!=='olive'
@@ -63,10 +64,8 @@ export function inspectionStage(canvas,field){
     current=null
   }
   function loadActor(id){
-    if(!cache.has(id))cache.set(id,inspectionPerson(id,amber).then(person=>{
-      const complexion=inspectionComplexion(person,id)
-      if(field)skinInScene(person.face?.material)
-      return {...person,gestures:new Map(),motion:inspectionMotion(person),complexion,handoff:inspectionHandoff(person)}
+    if(!cache.has(id))cache.set(id,residentModel(id,amber,!!field).then(person=>{
+      return {...person,gestures:new Map(),handoff:inspectionHandoff(person)}
     }).catch(e=>{cache.delete(id);throw e}))
     return cache.get(id)
   }
@@ -164,8 +163,10 @@ export function inspectionStage(canvas,field){
       person.neck.rotation.x+=beat.nod+beat.lean*.45
       person.neck.rotation.y+=beat.yaw
     }
+    person.finishHands?.(p)
     person.handoff.pose(exchange)
     current.study?.pose()
+    if(exchange||['lifting','lowering','open'].includes(current.study?.status))person.finishWrist?.()
     person.coat?.userData.fitTrim?.()
     person.shirt?.userData.fitTrim?.()
   }

@@ -47,7 +47,7 @@ try{
   await mkdir(out,{recursive:true})
   await p.goto('http://127.0.0.1:'+(process.env.PORT||2050)+'/?seed=0&figures=amber')
   await room()
-  assert.equal(maps.size,0,'Room must not load any close-up textures')
+  assert.deepEqual([...maps].sort(),['gu-cavity','gu-color','gu-normal'],'The room must already use the inspection skin atlas')
   const start=await player()
   await key('e');await live();await shot('visitor')
   assert.equal(await p.locator('[data-do=orbit]').count(),0)

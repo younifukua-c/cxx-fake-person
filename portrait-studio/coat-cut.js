@@ -136,7 +136,7 @@ export function elbowJoin(top,cuff,elbow,fullness){
  const normalA=new T.Matrix3(),normalB=new T.Matrix3()
  const invA=new T.Matrix3().getNormalMatrix(toUpper),invB=new T.Matrix3()
  const mid=new T.Quaternion(),rest=new T.Quaternion()
- const from=[],to=[]
+ const from=[],to=[],folds=[]
  const origin=new T.Vector3(),tip=new T.Vector3()
  for(let i=0;i<columns;i++){
    from.push(point.fromBufferAttribute(a,anchor+i).applyMatrix4(upperFrame).clone())
@@ -145,19 +145,34 @@ export function elbowJoin(top,cuff,elbow,fullness){
  }
  origin.divideScalar(columns);tip.divideScalar(columns)
  for(let i=0;i<columns;i++){from[i].sub(origin);to[i].sub(tip)}
- return ()=>{
+ // Cut diagonally across the join. The two halves share the same
+ // displacement at row five, including their inside/outside bias.
+ for(let row=1;row<10;row++){
+   const t=row/10,ease=Math.sin(Math.PI*t)**2
+   const band=[]
+   for(let i=0;i<columns;i++){
+     const {x,z}=from[i],inside=smoothstep(z,-32,38)
+     const u=t+.12*x/42+.05*z/42
+     const ripple=.64*Math.sin(12.6*u)+.36*Math.sin(20*u+.5)
+     band.push({rest:ease*(.013+.036*ripple),bend:ease*((.028+.089*ripple)*inside-.018*(1-inside))})
+   }
+   folds.push(band)
+ }
+ function join(){
    elbow.updateMatrix()
    forearm.multiplyMatrices(elbow.matrix,lowerFrame)
    toLower.copy(forearm).invert()
    finish.copy(tip).applyQuaternion(elbow.quaternion)
    start.subVectors(origin,pivot)
+   const bend=smoothstep(Math.abs(elbow.rotation.x),.08,1.58)
    for(let row=1;row<10;row++){
      const t=row/10
      mid.slerpQuaternions(rest,elbow.quaternion,t)
      shift.copy(pivot).addScaledVector(start,(1-t)**2).addScaledVector(finish,t*t)
      const radius=1+(.68*fullness-.038)*4*t*(1-t)
      for(let i=0;i<columns;i++){
-       point.lerpVectors(from[i],to[i],t).multiplyScalar(radius).applyQuaternion(mid).add(shift)
+       const fold=folds[row-1][i]
+       point.lerpVectors(from[i],to[i],t).multiplyScalar(radius+fold.rest+bend*fold.bend).applyQuaternion(mid).add(shift)
        if(row<=5){
          local.copy(point).applyMatrix4(toUpper)
          a.setXYZ(anchor-row*columns+i,local.x,local.y,local.z)
@@ -185,4 +200,6 @@ export function elbowJoin(top,cuff,elbow,fullness){
      nb.setXYZ(end+i,point.x,point.y,point.z)
    }
  }
+ elbow.userData.fitSleeve=join
+ return join
 }

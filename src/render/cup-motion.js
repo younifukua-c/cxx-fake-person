@@ -77,7 +77,8 @@ export function turnCrank({limbs,root},p){
   hand.updateWorldMatrix(false,true)
 }
 
-export function drinkingHand({limbs,spine,head,root:body},thumb){
+export function drinkingHand(rig,thumb){
+  const {limbs,spine,head,root:body}=rig
   let model,stream
   const arm=limbs[0]
   const {elbow,hand,fingers}=arm
@@ -95,7 +96,10 @@ export function drinkingHand({limbs,spine,head,root:body},thumb){
       }
       return
     }
-    model??=enamelCup(spine)
+    if(!model){
+      model=enamelCup(spine)
+      rig.cupHandle=model.handle
+    }
     const {cup,sip,tip,extend,wash,t,amount,transfer,sink,pour=0}=pose
     const {root}=model
     root.visible=cup.place==='hand'

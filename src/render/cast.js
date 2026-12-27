@@ -1,10 +1,9 @@
 import {huntingProp} from './hunting-prop.js'
 import {wardrobe} from './miniature-fabric.js'
-import {dress,miniatureLeg,sleeves} from './miniature-costume.js'
-import {headSculpt,faceData} from './miniature-head.js'
-import {joint as group,batchParts} from './sculpt.js'
+import {buildFigure} from './keeper-model.js'
+import {faceData} from './miniature-head.js'
+import {joint as group} from './sculpt.js'
 import * as T from '/three/three.module.js'
-import {actorRig} from './actor-rig.js'
 import {bindEyeBody} from './eye-body.js'
 import {restingPose} from './bedroom-pose.js'
 import {castPoses} from './cast-poses.js'
@@ -21,6 +20,7 @@ import {depth} from '../core/gait.js'
 import {wearRain} from './wet-clothing.js'
 import {uploadMaps,yieldToFrame} from './estate-upload.js'
 import {compileSilhouettes,shadowPrograms} from './estate-programs.js'
+import {planFigures,registerDailyRig,residentPhoto} from './plan-figures.js'
 
 const cuts={zhou:[226,605,1026],dad:[222,603,1021],mom:[226,605,1021],gu:[228,614,1021]}
 const {sin}=Math
@@ -40,18 +40,9 @@ function posedFigure(person){
   return {...person,gait:{...g,legs}}
 }
 
-function model(scene,id,maps,w,makeHead=headSculpt){
-  const rig=actorRig(scene,id)
-  const {root,pelvis,spine,head,limbs,rifle,handset}=rig
-  rig.expression=makeHead(head,id,maps)
-  rig.drape=dress(spine,pelvis,id,w)
-  const shoes=limbs.map(limb=>miniatureLeg(limb,w))
-  const hands=limbs.map(limb=>{
-    const parts=sleeves(limb,id,w)
-    limb.thumb=parts.thumb
-    return parts
-  })
-  batchParts(root)
+export function castModel(scene,id,maps,w,makeHead){
+  const {rig,shoes,hands}=buildFigure(scene,id,maps,w,makeHead)
+  const {root,pelvis,limbs,rifle,handset}=rig
   function prop(holder,size,position,color){
     const o=new T.Mesh(new T.BoxGeometry(...size),new T.MeshStandardMaterial({color}))
     holder.add(o);o.position.set(...position)
@@ -67,6 +58,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
   const phone=miniaturePhone(rig,hands)
   checkRig(rig,{phone:true})
   bindEyeBody(scene,rig)
+  const closeHands=registerDailyRig(scene,rig,hands)
   const update=(person,dt,cups)=>{
     kitchen.prepare()
     phone.prepare(person.effect)
@@ -85,6 +77,7 @@ function model(scene,id,maps,w,makeHead=headSculpt){
     holdCup(rig.cupPose,dt,person)
     turnCrank(rig,person)
     protective(person)
+    closeHands(person)
     projectBowl(person,rig)
     if(!rifle.visible&&(person.holding||person.transfer))return {p:person,rig}
   }
@@ -145,13 +138,14 @@ export async function cast(){
     const cache=variants[slot]
     if(!cache.has(key)){
       const node=group(cells[slot])
-      cache.set(key,{node,...model(node,key,maps,clothing[key],makeHead)})
+      cache.set(key,{node,...castModel(node,key,maps,clothing[key],makeHead)})
     }
     for(const [name,item] of cache)item.node.visible=name===key
     return cache.get(key)
   }
   const photo=portraitPass(renderer)
   const pose=castPoses(variant,placeSoup)
+  const sheet=planFigures(scene)
   async function prepareFigures(people){
     const figures=[]
     for(const person of people){
@@ -165,7 +159,7 @@ export async function cast(){
   return {
     // Prepare the current outfits with the estate's lighting. Building a
     // variant here must not advance its gait or touch any gameplay state.
-    async warmWorld(people,estate,camera,assets,silhouette,prime,progress){
+    async warmWorld(people,estate,camera,assets,silhouette,prime,progress,figuresInRoom){
       await yieldToFrame()
       const uploaded=new Set()
       const shadows=shadowPrograms(renderer,estate,camera)
@@ -188,6 +182,7 @@ export async function cast(){
         const [nodes]=await Promise.all([figures,scenery,depth,finish,outfits])
         progress?.('lights')
         await prime(renderer,nodes)
+        await figuresInRoom?.prepare(renderer,camera,nodes,people)
       }finally{shadows.dispose()}
     },
     world(people,cups,render,visible){
@@ -208,6 +203,8 @@ export async function cast(){
     portrait(p){
       // Use the same dressed miniature, including the selected colourway.
       const {node,rig:{root,pelvis,spine,head}}=variant(p)
+      const live=residentPhoto(node,photo,p)
+      if(live)return live
       const bones=[root,pelvis,spine,head],rotations=bones.map(o=>o.quaternion.clone())
       const position=pelvis.position.clone()
       try{
@@ -221,7 +218,11 @@ export async function cast(){
         node.updateWorldMatrix(true,true)
       }
     },
-    frame(people,magnification=1,cups){
+    async prepareCells(people){
+      const nodes=await prepareFigures(people)
+      await sheet.prepare(renderer,camera,nodes,people)
+    },
+    frame(people,magnification=1,cups,props){
       // Increase actor resolution only at close zoom. Keep the same world
       // extent and never change a foot position as resolution changes.
       const scale=magnification>2.35?1.65:1
@@ -230,7 +231,9 @@ export async function cast(){
         cell=width;tall=Math.round(cell*1670/1275)
         renderer.setSize(cell*ids.length,tall,false)
       }
-      pose(people,cups)
+      const {figures,subset}=pose(people,cups)
+      for(const node of figures)node.userData.figureCell=true
+      sheet.pose(renderer,camera,0,figures,subset,people[0]?.elapsed??0,props)
       renderer.render(scene,camera)
     },
     paint(c,p,h){
