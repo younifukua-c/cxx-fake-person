@@ -1,5 +1,11 @@
 # 雾松庄园模块索引
 
+## 年龄与体力
+
+- `src/core/aging.js` 定义游戏日、白发和静息前倾曲线。`life-years.js` 在开局、调参、过夜和读档接入同一年龄。`stamina.js` 处理职业训练、体力上限与恢复。
+- `src/render/age-appearance.js` 同步日常与观察的 `hair-age.js` 和 `skin-years.js`。`age-posture.js` 在手部求解前调整上身，保留抬眼和脚底接触。
+- [逐年体态与猎人体力](requests/逐年体态与猎人体力.md)收录设计目标及测试入口。
+
 ## 拿取、尝食和投放
 
 - `src/core/hand-state.js` 判断手是否空闲、物件是否在空中。`held-plant.js` 保留同一株的毒性、口感、份量和来源，`held-supply.js` 控制鸡蛋、柴捆与收纳点。`hand-placement.js` 处理落地和拾回，`hand-flight.js` 校验抛距、遮挡并推进飞行。

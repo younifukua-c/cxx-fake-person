@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {dailyHair} from './miniature-strands.js'
 import {earSteps} from './inspection-ear-clearance.js'
 import {drapeShader} from './inspection-hair-motion.js'
+import {hairAgeShader,hairRank} from './hair-age.js'
 
 // Keep the daily control points intact. Only insert samples on long
 // exposed chords between them and respect the ear clearance sampling.
@@ -41,7 +42,7 @@ export function closeStrands(id){
   let n=0,m=0
   for(let i=0;i<count;i++){
     const start=starts[i],end=starts[i+1]-1
-    const seed=(Math.imul(i+7,2654435761)>>>0)/4294967296
+    const seed=hairRank(i)
     for(let j=start;j<=end;j++){
       const before=Math.max(j-2,start)*6,prev=Math.max(j-1,start)*6,next=Math.min(j+1,end)*6
       for(let step=1;step<=split[j];step++,n++){
@@ -79,6 +80,7 @@ export function closeStrands(id){
 // clearance and angular spring, including during a change of clothes.
 export const strandShader=`
   ${drapeShader}
+  ${hairAgeShader}
   attribute vec3 halfWidth,hairFlow,hairTint;
   attribute vec2 lockPhase;
   attribute float fibre,templeX;
@@ -117,8 +119,8 @@ export const strandShader=`
     float variation=(.78+.28*cos(phase))*(.67+.33*smoothstep(-.46,.43,lift));
     float gloss=mix(42.,74.,hairWater);
     vec3 sheen=vec3(.041,.038,.034)*exp(-gloss*a*a)+vec3(.019,.024,.031)*exp(-57.*b*b);
-    vec3 pigment=hairTint*(1.-.24*hairWater)*(.74+.26*facing);
-    pigment/=1.+1.23*max(0.,pigment.r-.084);
+    float silver=hairPhase(fract(seed+fibre*.618034));
+    vec3 pigment=hairColour(hairTint,silver)*(1.-.24*hairWater)*(.74+.26*facing);
     float fade=(.55+.45*smoothstep(0.,.12,t))*(1.-.85*freeTip);
     vec3 tint=portraitColour();
     pigment*=mix(vec3(.44),tint*1.14,lit)*(.59+.41*smoothstep(.01,.28,t));

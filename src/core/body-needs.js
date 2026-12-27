@@ -1,5 +1,5 @@
 import {draw} from './random.js'
-import {energyLimit,regain} from './stamina.js'
+import {capacity,energyLimit,regain} from './stamina.js'
 
 // These are simulation points, not medical measurements. Save only the
 // accumulated pressures and the part of a meal or drink still in transit.
@@ -13,7 +13,10 @@ export function initNeeds(s,p){
   const n=p.nature
   const fit=p.profile.personality.fitness??1
   if(stats.endurance==null){
-    const trained=Math.round(45+(fit-1)*90+.38*(n.strength-50)+personal('effort')*15)+(stats.enduranceTraining??0)
+    // Keep the original personal draw. Its spread should not overwhelm
+    // the difference between a rested veteran and an untrained adult.
+    stats.baseEndurance=Math.round(50+(fit-1)*90+personal('effort')*5)
+    const trained=stats.baseEndurance+(stats.enduranceTraining??0)
     stats.endurance=points(trained)
     stats.trainingOverflow=trained-stats.endurance
     // At character creation the initial percentage becomes actual points.
@@ -85,23 +88,26 @@ export function advanceNeeds(s,residents,dt){
     p.needsPace=p.pace
     if(minutes>0)metabolism(stats,minutes,asleep||dozing)
     p.drowsiness=relative(stats.sleepiness,54)
+    // Muscle fatigue and short-term energy recover with the same fitness
+    // advantage. Sleep pressure still follows time, not athletic ability.
+    const recovery=capacity(stats)/100
     if(asleep){
       const slept=p.bed&&!p.bed.wakeDay?Math.min(minutes,Math.max(0,s.minute-(p.bed.at??0))):minutes
       regain(stats,'sleep',slept)
-      stats.fatigue=points(stats.fatigue-slept*.35)
+      stats.fatigue=points(stats.fatigue-slept*.35*recovery)
     }else if(p.recovery?.weight===1){
       // At the energy reserve even someone holding a bowl must recover.
-      stats.fatigue=points(stats.fatigue-3.2*dt)
+      stats.fatigue=points(stats.fatigue-3.2*dt*recovery)
     }else if(floorDistance>0){
       const outdoors=p.zone==='yard'
       // Running already adds fatigue when its distance is paid. A change
       // back to an easy walk lets breathing and muscle fatigue settle.
       if(!p.runTravel&&!p.sprintTravel&&!p.running&&!p.feedCarry&&!p.serving)
-        stats.fatigue=points(stats.fatigue-.035*dt)
+        stats.fatigue=points(stats.fatigue-.035*dt*recovery)
       stats.cleanliness=points(stats.cleanliness-floorDistance*(outdoors?.00053:.00009))
     }else if(!p.walking&&!p.active&&!p.serving&&!p.holding&&!p.fishing){
       const rate=sitting?2.1:p.task==='rest'?.63:.09
-      stats.fatigue=points(stats.fatigue-rate*dt)
+      stats.fatigue=points(stats.fatigue-rate*dt*recovery)
     }
   }
 }

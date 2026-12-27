@@ -14,6 +14,7 @@ export async function complexion(face,eyes){
  const tone=v4(),fiber=v4(),skinLight=v4(),creasesA=v4(),creasesB=v4(),pigment=v4(),roots=v4(),detail=v4()
  const tint=v4(),lesions=v4(),lidShape=v4(),localFinish=v4()
  const hairBase={value:new T.Color()}
+ skin.userData.hairBase=hairBase
  const silverRootColor=new T.Color(.21,.196,.18)
  // Chart coordinates and paint masks follow the neutral skin even while
  // the nose, jaw and mouth are sculpted. SRMF is a linear data texture.

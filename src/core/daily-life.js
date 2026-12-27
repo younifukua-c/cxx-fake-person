@@ -18,7 +18,8 @@ import {adjust,socialEffect,restOvernight,disposition,shareActivity} from './rel
 import {furniture,seats} from './furniture.js'
 import {spareTime} from './leisure.js'
 import {clamp} from './provisions.js'
-import {applyNature,nameOf} from './nature.js'
+import {nameOf} from './nature.js'
+import {ageHousehold,refreshAge} from './life-years.js'
 import {exertion,restBreak} from './exertion.js'
 import {bedtime,endBedNight} from './bedroom-life.js'
 import {kitchenLayout} from './kitchen-layout.js'
@@ -45,7 +46,7 @@ export function initLife(s,world,restored=false){
   life.bodyMinute=s.minute
   life.penWaterDay??=s.day
   for(const p of world.all){
-    applyNature(p,s.people[p.id])
+    refreshAge(s,p)
     initNeeds(s,p)
     const stats=s.people[p.id]
     p.recovery=stats.recovery
@@ -84,6 +85,7 @@ export function newMorning(s,world){
   world.player.person.inviter=null
   world.player.person.idleTime=0
   life.gate=false
+  ageHousehold(s,world)
   life.plan=dayPlan(s,world)
   for(const h of Object.values(world.people)){
     const p=h.person

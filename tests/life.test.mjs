@@ -38,7 +38,7 @@ test('training offsets age, tuning is private to this save and does not reroll a
   s.people.dad.tuning={age:71,skills:{firearms:0},hearing:12}
   applyNature(dad,s.people.dad)
   assert.ok(!s.people.dad.armed&&!dad.can('clean'))
-  assert.equal(profiles.father.identity.age,64)
+  assert.equal(profiles.father.identity.age,45)
   const restored=restoreWorld(save(s,w))
   assert.deepEqual(restored.all.map(p=>[p.profileId,p.traits,p.phoneHand]),original)
   assert.deepEqual(restored.people.dad.person.nature,dad.nature)

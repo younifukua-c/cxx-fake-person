@@ -43,6 +43,7 @@ export function visitorGroom(surface){
     }
   }
   const geo=new T.BufferGeometry()
+  geo.userData.hairStride=4
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.morphTargetsRelative=true

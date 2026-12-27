@@ -100,6 +100,7 @@ export function fitObservationScalp(face,id,wet){
   // streaks crossing a dark temple. Fine tips still blend into the skin.
   mat.depthWrite=true
   mat.uniforms.hairWater=wet
+  mat.uniforms.hairGrey={value:0}
   if(profile)mat.uniforms.crownRadius={value:profile}
   const fit=profile?crownFit:'vec3 liftCrown(vec3 p,float t,float seed){return p;}\n'
   mat.vertexShader=fit+strandShader

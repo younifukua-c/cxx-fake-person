@@ -1,4 +1,5 @@
 import {draw} from './random.js'
+import {earlyRoutine} from './aging.js'
 import {members} from './provisions.js'
 
 const mealNames=['早饭','午饭','晚饭']
@@ -13,7 +14,7 @@ export const residents=(s,world)=>members(s).map(id=>world.people[id].person).fi
 export function dayPlan(s,world){
   const people=residents(s,world),wake={}
   for(const p of people){
-    const start=p.nature.age>=55?330:353
+    const start=353-Math.round(23*earlyRoutine(p))
     wake[p.id]=start+Math.floor(roll(s,p.id,'rise')*49)
   }
   const meals=mealNames.map((name,i)=>{

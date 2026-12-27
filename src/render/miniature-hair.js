@@ -1,15 +1,17 @@
 import * as T from '/three/three.module.js'
 import {mesh,topology,oval} from './sculpt.js'
+import {hairRank,hairCore} from './hair-age.js'
 
 // Each tuft follows a cubic spine, lenticular at the root and tapered
 // to a fine point. Vary the ridges across a lock, not the whole scalp.
 export function hairSculpt(root,id,base){
   const points=[],faces=[],colors=[],strands=[],tints=[]
+  const ranks=[],fibres=[]
   const gray=id==='dad',tied=id==='mom',young=id==='zhou',wet=id==='gu'
   const color=new T.Color(base).multiplyScalar(gray?1.12:1.28)
   const v=coords=>new T.Vector3(...coords)
   let index=0
-  function tuft(nodes,width,depth,pigment=color){
+  function tuft(nodes,width,depth,pigment=color,ribbon=false){
     const path=new T.CubicBezierCurve3(...nodes.map(v))
     const shade=(gray?.78:1.03)+.28*Math.sin(++index*17)
     const steps=15,count=12
@@ -32,6 +34,8 @@ export function hairSculpt(root,id,base){
           .addScaledVector(forward,t*t*5.2*Math.sin(phase))
         if(j){
           strands.push(...previous[k].toArray(),...point.toArray())
+          const rank=ribbon?-1:hairRank(index*hairs+k)
+          fibres.push(rank,rank)
           const sheen=light*(gray?.17:tied?.054:.023)
           const r=pigment.r*.48+sheen,g=pigment.g*.48+sheen*.85,b=pigment.b*.48+sheen*.78
           tints.push(r,g,b,r,g,b)
@@ -44,6 +48,7 @@ export function hairSculpt(root,id,base){
         const pos=p.clone().addScaledVector(across,Math.sin(a)*width*size)
           .addScaledVector(normal,h*depth*size)
         points.push(...pos.toArray())
+        ranks.push(ribbon?-1:hairRank(index))
         const grain=(.87+.23*Math.cos(k*7.45+index)+.25*h+.14*Math.sin(t*7+index))*shade
         colors.push(pigment.r*grain,pigment.g*grain,pigment.b*grain)
         const m=points.length/3-1,n=k===count-1?m+1-count:m+1
@@ -52,7 +57,7 @@ export function hairSculpt(root,id,base){
     }
   }
   if(tied){
-    oval(root,base,0,68,-110,60,53,54)
+    hairCore(oval(root,base,0,68,-110,60,53,54))
     for(let i=0;i<23;i++){
       const theta=i*2.4,s=Math.sin(theta),c=Math.cos(theta)
       tuft([[21*s,72+16*c,-104],[86*s,68+75*c,-101],
@@ -60,7 +65,7 @@ export function hairSculpt(root,id,base){
     }
     oval(root,0x8c3824,0,96,-108,62,12,48)
     for(const s of [-1,1]){
-      tuft([[s*12,93,-137],[s*52,107,-166],[s*74,57,-178],[s*55,11,-167]],11,6,new T.Color(0xa94326))
+      tuft([[s*12,93,-137],[s*52,107,-166],[s*74,57,-178],[s*55,11,-167]],11,6,new T.Color(0xa94326),true)
       tuft([[s*5,191,54],[s*69,200,67],[s*105,120,53],[s*78,103,10]],12,6,new T.Color(0xb5a397))
     }
   }
@@ -139,9 +144,11 @@ export function hairSculpt(root,id,base){
     for(const [i,row] of fringe.entries())tuft(row,wet?(i<3?11:5):(i%2?10:16),wet?6:8)
   }
   const g=topology(points,faces)
+  g.setAttribute('hairRank',new T.Float32BufferAttribute(ranks,1))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   mesh(root,g,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x100e0c,shininess:27}))
   const detail=new T.BufferGeometry()
+  detail.setAttribute('hairRank',new T.Float32BufferAttribute(fibres,1))
   detail.setAttribute('position',new T.Float32BufferAttribute(strands,3))
   detail.setAttribute('color',new T.Float32BufferAttribute(tints,3))
   root.add(new T.LineSegments(detail,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:gray?.25:.34,depthWrite:false})))

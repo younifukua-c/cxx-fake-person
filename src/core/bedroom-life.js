@@ -1,4 +1,5 @@
 import {bedroomItems,mattresses} from './bedroom-layout.js'
+import {earlyRoutine} from './aging.js'
 import {depth} from './country-space.js'
 import {feet} from './walk-plane.js'
 import {draw} from './random.js'
@@ -94,7 +95,7 @@ export function endBedNight(s,w){
 // Independent of who uses a mattress. Age, sleep pressure and a stable personal
 // routine set the end of the evening. Finish work before leaving for bed.
 export function retiringMinute(s,p){
-  const start=p.nature.age>=55?1290:1330
+  const start=1330-Math.round(40*earlyRoutine(p))
   const sleepiness=s.people[p.id].sleepiness??58
   return start+Math.floor(46*draw(s.seed,'retire',s.day,p.id)+(58-sleepiness)*1.15)
 }

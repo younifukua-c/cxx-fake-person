@@ -7,26 +7,29 @@ import {nailBed} from './nail-bed.js'
 function handSkin(id,tone,palm=false){
   const color=tone??{dad:0xc99071,gu:0x825748,mom:0xd59778,zhou:0xbc8261}[id]??0xbc8261
   const skin=new T.MeshStandardMaterial({color,roughness:id==='gu'?.53:.64})
+  skin.userData.articulatedHand=true
   skin.onBeforeCompile=shader=>{
+    shader.uniforms.skinWear??={value:0}
     shader.uniforms.weathering={value:id==='dad'?.88:id==='mom'?.46:.72}
     shader.uniforms.palmSurface={value:palm}
     shader.vertexShader='varying vec3 handPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nhandPos=position;')
-    shader.fragmentShader='varying vec3 handPos; uniform float weathering; uniform bool palmSurface;\n'+shader.fragmentShader
+    shader.fragmentShader='varying vec3 handPos; uniform float weathering,skinWear; uniform bool palmSurface;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec3 q=handPos;
         float t=-q.y+.39*sin(q.z*1.3)+.72*sin(q.x*.7);
         float pore=fract(156.17*sin(dot(floor(q*2.),vec3(5.97,13.44,27.66))))-.5;
         float detail=1.-smoothstep(.18,1.5,length(fwidth(q)));
-        diffuseColor.rgb*=1.-weathering*.15*pore*detail;
+        float wear=weathering*.68+.61*skinWear;
+        diffuseColor.rgb*=1.-wear*.15*pore*detail;
         if(palmSurface){
           float mottling=sin(q.y*.21+sin(q.x*.45))*cos(q.z*.33+sin(q.y*.41));
-          diffuseColor.rgb*=vec3(1.,.99,.98)+vec3(.012,.023,.026)*mottling;
+          diffuseColor.rgb*=vec3(1.,.99,.98)+vec3(.012,.023,.026)*mottling*(1.+3.*skinWear);
         }else{
           float crease=exp(-pow(abs(t-13.),2.)*.46)+exp(-pow(abs(t-26.),2.)*.21);
           float fold=sin(t*6.+.46*sin(t*11.))*.13*detail+.15;
-          diffuseColor.rgb*=1.-weathering*(.145+crease*fold);
+          diffuseColor.rgb*=1.-wear*(.145+crease*fold);
           diffuseColor.rgb*=.81+.19*smoothstep(-9.,19.,t);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.94,.75,.69),smoothstep(26.,43.,t));
         }

@@ -1,5 +1,6 @@
 import {profiles} from './catalog.js'
-import {applyNature,attributes,motives,careers,proportions} from './nature.js'
+import {attributes,motives,careers,proportions} from './nature.js'
+import {refreshAge} from './life-years.js'
 import {skills} from './skills.js'
 import {adjust,opinion,affinity} from './relationships.js'
 import {clothesLoad} from './clothing-weather.js'
@@ -72,14 +73,15 @@ export function personControls(s,p){
   return rows
 }
 
-function tune(p,stats,key,value){
+function tune(s,p,stats,key,value){
   const edit=stats.tuning??={}
   if(Object.hasOwn(attributes,key)){
     const {years,training,temperament}=p.nature.parts[key]
     edit[key]=value-50-years-training-temperament
   }else if(key.startsWith('skill-'))(edit.skills??={})[key.slice(6)]=value
   else edit[key]=value
-  applyNature(p,stats)
+  if(key==='age')edit.ageDay=s.day
+  refreshAge(s,p)
 }
 
 // Keep the clothing reference shared with the renderer. An overall
@@ -98,7 +100,7 @@ export function setPersonControl(s,p,key,raw){
   if(!row||stats.alive===false)return false
   if(row.options){
     if(typeof raw!=='string'||!Object.hasOwn(row.options,raw))return false
-    tune(p,stats,key,raw)
+    tune(s,p,stats,key,raw)
     return true
   }
   if(typeof raw!=='number'&&(typeof raw!=='string'||!raw.trim()))return false
@@ -116,6 +118,6 @@ export function setPersonControl(s,p,key,raw){
   else if(Object.hasOwn(social,key))adjust(s,p,'tuned',{[key]:value-stats[key]})
   else if(Object.hasOwn(opinions,relation)){
     adjust(s,p,'tuned',{[relation]:value-row.value},{id:other})
-  }else tune(p,stats,key,value)
+  }else tune(s,p,stats,key,value)
   return true
 }

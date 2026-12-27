@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js'
 import {joint as group} from './sculpt.js'
 import {angle,depth,actorScale,solveLeg,smooth} from '../core/gait.js'
 import {strideHeight} from '../core/run-cycle.js'
+import {agePosture} from './age-posture.js'
 import {palm,seatOffset,shoulderOffset,vertical} from './actor-contacts.js'
 import {alignLongProp,carryingArm,longPropPose,wipeStock} from './long-prop.js'
 import {actions} from '../core/actions.js'
@@ -155,6 +156,7 @@ export function actorRig(scene,id){
       head.rotation.x+=.12*cup.extend-.21*cup.tip
       head.rotation.y*=1-.9*cup.sip
     }
+    agePosture(rig,p)
     if(tool){
       spine.rotation.set(tool.lean,tool.twist??(-.08*(tool.lift??0)),0)
       head.rotation.set(.4-tool.lean*.5,0,0)

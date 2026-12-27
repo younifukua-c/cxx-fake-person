@@ -1,4 +1,5 @@
 import {huntingProp} from './hunting-prop.js'
+import {ageAppearance} from './age-appearance.js'
 import {wardrobe} from './miniature-fabric.js'
 import {buildFigure} from './keeper-model.js'
 import {faceData} from './miniature-head.js'
@@ -78,6 +79,7 @@ export function castModel(scene,id,maps,w,makeHead){
     turnCrank(rig,person)
     protective(person)
     closeHands(person)
+    ageAppearance(rig.root,person)
     projectBowl(person,rig)
     if(!rifle.visible&&(person.holding||person.transfer))return {p:person,rig}
   }
@@ -150,7 +152,8 @@ export async function cast(){
     const figures=[]
     for(const person of people){
       await yieldToFrame()
-      const {node}=variant(person)
+      const {node,rig}=variant(person)
+      ageAppearance(rig.root,person)
       wearRain(node,person,0)
       figures.push(node)
     }

@@ -1,6 +1,7 @@
 import * as T from '/three/three.module.js'
 import {oval} from './sculpt.js'
 import {keeperHair} from './keeper-fit.js'
+import {hairCore} from './hair-age.js'
 
 const {lerp}=T.MathUtils,bell=x=>Math.exp(-x*x)
 // Hair curves in skull space, with independent roots, curl and tapered ends.
@@ -33,8 +34,7 @@ export function dailyHair(head,id){
       const u=rand(),v=rand(),frizz=free?3.8:1.75,phase=6.28*noise(),fork=rand()
       const luster=(.58+noise()*.78)*hue,shine=noise()*noise()
       const size=free?.32+noise()*.37:(i%3===0?2.35:1.23)*(.68+noise()*.65)*amount
-      // Salt and pepper in the bun, more silver around the face. Keep the
-      // roots darker than the lengths so the hair still reads as layers.
+      // Preserve the original lock lighting. Age controls the pigment.
       const frost=silver?.32+.68*noise():pinned?
         Math.min(1.12,.14+.79*shine+.62*grey+.12*fork):grey*(.27+.73*shine)
       const taper=rand()*7.5,roll=.3*rand()
@@ -265,11 +265,11 @@ export function dailyHair(head,id){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
+  geometry.userData.hairStride='ribbons'
   head.add(keeperHair(geometry,normals))
 }
 
-// Grow short whiskers from points on the actual deformed triangles. Skip
-// the mouth, nostrils and inward faces. No independent floating beard card.
+// Root whiskers on the deformed skin, clear of lips and nostrils.
 export function beard(head,face,grey){
   const {position,normal}=face.geometry.attributes
   const triangles=face.geometry.index.array,points=[],colors=[]
@@ -308,12 +308,12 @@ export function beard(head,face,grey){
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geometry.userData.hairStride=2
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   head.add(new T.LineSegments(geometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:grey?.115:.28,depthWrite:false})))
 }
 
-// From an off-centre part, carry the hair over the temples and gather it
-// low behind the ears. Only a few grey strands follow the front wave.
+// Carry the hair over the temples and gather it low behind the ears.
 function looseBun(head,bunch,rand){
   const crest=(x,z)=>105+102*Math.sqrt(Math.max(.1,1-((z+14)/109)**2-(x/89)**2))
   for(const s of [-1,1]){
@@ -390,7 +390,7 @@ function looseBun(head,bunch,rand){
       [-38+d,138+7*f,88],[-48-d,123+6*f,82],[-52+d,111+5*f,78],
       [-65+d,94+9*f,62],[-68+d,86+3*d,55]],3,7,25,.32,i%3?.18:.61)
   }
-  if(head)oval(head,0x524c48,0,61,-114,44,43,43)
+  if(head)hairCore(oval(head,0x524c48,0,61,-114,44,43,43))
   for(let j=0;j<39;j++){
     const a=2.4*j,c=Math.cos(a),s=Math.sin(a),r=rand()*4
     bunch([[14*c,74+22*s,-95],[46*c,62+45*s,-108],[46*c-13*s,60+46*s+15*c,-139],

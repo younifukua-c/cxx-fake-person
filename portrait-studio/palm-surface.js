@@ -39,6 +39,7 @@ export function palmSurface(geo,mat,local,rays,side,body){
    compile.call(mat,shader)
    shader.uniforms.palmId=identity
    shader.uniforms.printWear=wear
+   shader.uniforms.skinWear??={value:0}
    shader.vertexShader='attribute vec4 palmRest,padRest; varying vec4 wristPoint,padPoint;\n'+shader.vertexShader
     .replace('#include <begin_vertex>','#include <begin_vertex>\nwristPoint=palmRest;padPoint=padRest;')
    shader.fragmentShader=functions+shader.fragmentShader.replace('#include <lights_physical_fragment>',relief+'\n#include <lights_physical_fragment>')
@@ -53,7 +54,7 @@ export function palmSurface(geo,mat,local,rays,side,body){
 const functions=`
 varying vec4 wristPoint,padPoint;
 uniform vec2 palmId;
-uniform float printWear;
+uniform float printWear,skinWear;
 vec3 handNoise(float n){
  vec3 h=fract(vec3(palmId,palmId.x+palmId.y)*vec3(73.17,193.31,59.81)+n*vec3(.127,.831,.317));
  h+=dot(h,h.yzx+19.19);
@@ -187,12 +188,23 @@ if(abs(wristPoint.w)>.99){
  float thread=skinField(across*vec2(.19,1.22)+.14*warp);
  float secondary=smoothstep(.21,.43,abs(thread))*(.5+mottling)*closeUp;
  float pressure=mix(folds,creases,intoFinger);
- float groove=skin*min(1.22,pressure*(1.+.31*printWear)+secondary*(.48+.32*printWear)*(1.-.81*tip*intoFinger));
+ float groove=skin*min(1.45,pressure*(1.+.31*printWear+.29*skinWear)
+   +secondary*(.48+.32*printWear+.44*skinWear)*(1.-.81*tip*intoFinger));
  float facing=smoothstep(.14,.61,abs(dot(normal,normalize(vViewPosition))));
  float crest=mix(.61*palm,ridges,intoFinger)*(.93+.45*mottling+.44*warp+.65*fine+.81*pores);
  crest*=skin*facing*(1.-.8*min(1.,groove))*(1.+.17*printWear);
  float grain=skin*(.39*fine+.68*pores+.78*speck)*(1.+.34*printWear);
- float height=.010*crest+.011*grain-.060*groove;
+ // The back of the knuckles has crosswise folds, not fingerprint ridges.
+ // Use the rest pose so a closed fist doesn't drag these over the nail.
+ float backArea=(1.-front)*smoothstep(-3.,8.,v)*(1.-smoothstep(-9.,-3.,pad.y)*intoFinger);
+ float knuckle=v-52.+.008*u*u+jitter;
+ float fingerJoint=pad.y+.049*pad.x*pad.x+jitter;
+ float flexLines=handFold(knuckle,.65)+.61*handFold(knuckle+2.3,.47)
+   +intoFinger*(handFold(fingerJoint+14.,.56)+.67*handFold(fingerJoint+16.,.41)
+     +.79*handFold(fingerJoint+28.,.72));
+ float weathered=backArea*skinWear*(1.-smoothstep(.3,1.57,footprint));
+ float creasesBack=weathered*(flexLines+.67*secondary);
+ float height=.010*crest+.011*grain-.060*groove-.078*creasesBack+.021*weathered*warp;
  // Preserve the scan's knuckle detail but suppress the sharp tangent-space
  // highlights on the curved sides of the distal pads.
  float cushion=smoothstep(-1.5,4.,-padPoint.z)*intoFinger;
@@ -204,8 +216,9 @@ if(abs(wristPoint.w)>.99){
  normal=normalize(normal-gradient/max(abs(det)+length(gradient)*2.8,.000001));
  diffuseColor.rgb*=1.+.056*crest+.168*grain-.22*groove;
  diffuseColor.rgb*=1.+skin*(mottling+.54*warp)*vec3(.097,.186,.22);
+ diffuseColor.rgb*=1.-.21*creasesBack-weathered*vec3(.096,.17,.21)*smoothstep(.14,.41,mottling);
  float flush=mix(.42*handSpan(arc-10.,15.)+.35*handSpan(v-49.,12.),tip,intoFinger);
  diffuseColor.rgb*=1.+skin*(vec3(.094,.075,.085)+flush*vec3(.086,-.059,-.068));
- roughnessFactor=clamp(max(roughnessFactor,.64*max(skin,cushion))+.019*crest+.05*grain+.06*groove,.05,1.);
+ roughnessFactor=clamp(max(roughnessFactor,.64*max(skin,cushion))+.019*crest+.05*grain+.06*groove+.07*weathered,.05,1.);
 }
 `

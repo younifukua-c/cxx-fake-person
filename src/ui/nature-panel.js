@@ -1,4 +1,5 @@
-import {applyNature,attributes,motives,careers,nameOf} from '../core/nature.js'
+import {attributes,motives,careers,nameOf} from '../core/nature.js'
+import {refreshAge} from '../core/life-years.js'
 import {jogCost,sprintCost} from '../core/stamina.js'
 import {fatigueOnset,walkAt} from '../core/exertion.js'
 import {skills} from '../core/skills.js'
@@ -140,7 +141,7 @@ export function naturePanel(root,s,w,save,canEdit=false){
     if(b.dataset.tab)tab=Number(b.dataset.tab)
     if(editable()&&b.dataset.sheet==='reset'){
       delete s.people[id].tuning
-      applyNature(subject(),s.people[id])
+      refreshAge(s,subject())
       save()
     }
     paint()

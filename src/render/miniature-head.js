@@ -9,7 +9,7 @@ const fit={
   zhou:{atlas:0,eye:139,chin:264,center:172,ear:444,bridge:570,hair:0x241e1d,scale:.97},
   gu:{atlas:0,eye:434,chin:579,center:174,ear:427,bridge:570,hair:0x33251e,scale:1.05},
   mom:{atlas:1,eye:146,chin:268,center:161,ear:456,bridge:573,hair:0x382823,scale:1.01},
-  dad:{atlas:1,eye:451,chin:591,center:161,ear:435,bridge:570,hair:0xa99a8d,scale:1.05}
+  dad:{atlas:1,eye:451,chin:591,center:161,ear:435,bridge:570,hair:0x352c27,scale:1.05}
 }
 export function faceData(){
   return Promise.all(['visitor','family'].map(async name=>{
@@ -161,6 +161,7 @@ function whiskers(head,id){
     color.push(...root.toArray(),...light.toArray())
   }
   const strands=new T.BufferGeometry()
+  strands.userData.hairStride=2
   strands.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   strands.setAttribute('color',new T.Float32BufferAttribute(color,3))
   head.add(new T.LineSegments(strands,new T.LineBasicMaterial({vertexColors:true,opacity:grey?.31:.38,transparent:true,depthWrite:false})))
