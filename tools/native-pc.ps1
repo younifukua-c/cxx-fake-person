@@ -35,7 +35,7 @@ function Assert-Win64Sdk {
 # collect transitive dependencies, including the map's referenced skeletons.
 function Write-CookRoots {
     $standard = Get-Content "$root/Unreal/Content/Python/daily_standard.json" -Raw | ConvertFrom-Json
-    $source = Get-Content "$root/Unreal/Source/Pineveil/ManorDecor.cpp","$root/Unreal/Source/Pineveil/ManorStage.cpp" -Raw
+    $source = Get-Content "$root/Unreal/Source/Pineveil/ManorDecor.cpp","$root/Unreal/Source/Pineveil/ManorStage.cpp","$root/Unreal/Source/Pineveil/ManorRunCheck.cpp" -Raw
     $code = $source -join "`n"
     $list = @(
         foreach ($finish in $standard.finishes.PSObject.Properties) {
@@ -61,7 +61,7 @@ if ($Action -eq 'Sdk') { Assert-Win64Sdk; return }
 $isolated = @('-NoP4','-NoSplash','-NoSound','-NoLiveCoding','-NoAutoSave','-NoZenAutoLaunch',
     '-NoPythonPipInstall','-ddc=(Local)',"-LocalDataCachePath=$ddc","-UserDir=$run/User/",
     "-ShaderWorkingDir=$run/Shaders/","-abslog=$run/Logs/game.log",'-corelimit=2','-unattended',
-    '-DisablePlugins=MetaHumanCharacter','-AsyncStaticMeshCompilationMaxConcurrency=1',
+    '-AsyncStaticMeshCompilationMaxConcurrency=1',
     '-AsyncSkinnedAssetCompilationMaxConcurrency=1','-AsyncTextureCompilationMaxConcurrency=1')
 function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     if (!(Test-Path $ddc)) { throw 'Missing isolated E drive DDC' }
@@ -86,7 +86,7 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
     if ($Action -eq 'Contract') {
         $src = "$root/Unreal/Source/Pineveil"
         $objects = @()
-        foreach ($name in @('ManorFloor','ManorSession','ManorCheckpoint','SceneContract')) {
+        foreach ($name in @('ManorFloor','ManorFamily','ManorSession','ManorCheckpoint','SceneContract')) {
             $source = if ($name -eq 'SceneContract') { "$root/Unreal/Tests/$name.cpp" } else { "$src/$name.cpp" }
             $objects += "$run/$name.obj"
             & "$Llvm/clang++.exe" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -fno-math-errno -O2 -I $src -c $source -o "$run/$name.obj"
@@ -99,8 +99,11 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
         if ($LASTEXITCODE) { throw 'Map contract link failed' }
     }
     $env:PINEVEIL_CHECK_DIR = $run
+    $check = Get-Content "$root/Unreal/Source/Pineveil/ManorRunCheck.cpp" -Raw
+    $env:PINEVEIL_CHECK_RIG = [regex]::Match($check, 'Path=TEXT\("(/Game/[^"]+)"').Groups[1].Value
+    if (!$env:PINEVEIL_CHECK_RIG) { throw 'Missing delayed mesh reference' }
     $options = @($project, '/Game/Pineveil/Daily/Dusk?game=/Script/Engine.GameModeBase', '-game',
-        '-NullRHI','-NoShaderCompile','-ForceEnablePython',"-ExecutePythonScript=$root/Unreal/Content/Python/native_scene_check.py")
+        '-NullRHI','-NoShaderCompile','-DisablePlugins=MetaHumanCharacter','-ForceEnablePython',"-ExecutePythonScript=$root/Unreal/Content/Python/native_scene_check.py")
     Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 420
     $scene = Get-Content "$run/scene.json" -Raw | ConvertFrom-Json
     if (!$scene.ok) { throw $scene.error }
@@ -112,7 +115,7 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
 if ($Action -eq 'Rules') {
     $src = "$root/Unreal/Source/Pineveil"
     $modules = @()
-    foreach ($name in @('ManorFloor','ManorSession','ManorCheckpoint','ManorRules')) {
+    foreach ($name in @('ManorFloor','ManorFamily','ManorSession','ManorCheckpoint','ManorRules')) {
         $source = if ($name -eq 'ManorRules') { "$root/Unreal/Tests/$name.cpp" } else { "$src/$name.cpp" }
         $modules += "$run/$name.bc"
         & "$Llvm/clang++.exe" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -fno-math-errno -O2 -I $src -emit-llvm -c $source -o "$run/$name.bc"
@@ -165,9 +168,14 @@ if ($Action -eq 'Verify') {
     $success.Line
     $cold = "$run/Logs/first.log"
     Copy-Item -LiteralPath "$run/Logs/game.log" -Destination $cold
+    if (!(Select-String -LiteralPath $cold -Pattern 'PINEVEIL late-rig=/Game/.+ slots=[1-9]')) {
+        throw 'No evidence of delayed rig and material load'
+    }
     $slot = @(Get-ChildItem -LiteralPath "$run/User" -Recurse -File -Filter Pineveil_QA_01.sav)
     if ($slot.Count -ne 1) { throw 'Save did not land in the isolated profile' }
     Invoke-GameCheck $exe ($options + '-PineveilRestart') 11500 900
+    $faults = Select-String -LiteralPath $cold,"$run/Logs/game.log" -Pattern "Pineveil missing surface|PINEVEIL FAIL|(?:Failed to load|Couldn't find file|Can't find file|Missing package|Failed to find|default material|fallback).*Pineveil/|Pineveil/.*(?:default material|fallback|not found|missing package|unknown custom version)"
+    if ($faults) { throw "Staged asset error: $($faults[0].Line)" }
     $saved = Select-String -LiteralPath $cold -Pattern 'PINEVEIL saved-state=([a-fA-F0-9]{8})'
     $restored = Select-String -LiteralPath "$run/Logs/game.log" -Pattern 'PINEVEIL restored-state=([a-fA-F0-9]{8})'
     if (!$saved -or !$restored -or $saved.Matches[0].Groups[1].Value -ne $restored.Matches[0].Groups[1].Value -or

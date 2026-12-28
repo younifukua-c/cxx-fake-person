@@ -1,5 +1,6 @@
 #pragma once
 #include "ManorFloor.h"
+#include "ManorFamily.h"
 
 namespace Manor
 {
@@ -34,6 +35,7 @@ class Session
 {
 public:
     Walker Player{Hall,{0,-1}}, Father{{735,1212},{1,0}};
+    Family Home;
     Route Path, Errand;
     Point Cup=Table;
     Place Location=Place::Tabletop;
@@ -47,6 +49,8 @@ public:
     bool Visible() const;
     bool Watch();
     bool Follow();
+    bool Care();
+    bool CanCare() const { return Playing && Location!=Place::Hand && Together() && Home.CanHelp(); }
     bool Go(Point Destination);
     bool UseDoor();
     bool Take();
@@ -54,16 +58,20 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=1;
-    static constexpr int Fields=22;
+    static constexpr int Version=2;
+    static constexpr int LegacyFields=22;
+    static constexpr int Fields=LegacyFields+Family::Fields;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;
-    bool Restore(const float (&Data)[Fields]);
+    bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }
+    bool Restore(const float* Data,int Count);
 private:
     Point LastSeen=Father.Feet;
     float Repath=0;
     Point Drop;
-    void Live(float Dt);
+    bool Together() const;
+    bool Approach(Point At,float Dt);
+    void Live(float Dt,bool PlayerMoved);
     void Walk(float Dt, Point Input);
     void Resolve(Action Intent);
     void RefreshFollow();

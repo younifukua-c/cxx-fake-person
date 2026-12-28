@@ -4,12 +4,27 @@ import math
 import unreal as ue
 
 
-def check(output, tagged):
-    step = ctypes.CDLL(str(output / "Contract.dll")).SceneStep
+def check(output, tagged, world, actors):
+    contract = ctypes.CDLL(str(output / "Contract.dll"))
+    step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*26)()
-    slot = (ctypes.c_float*22)()
+    state = (ctypes.c_float*34)()
+    slot = (ctypes.c_float*contract.SceneFields())()
+    surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
+    masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
+    anchors = {}
+    for i, key in enumerate(("hall", "cup", "meal", "sofa", "inside", "outside", "well", "gate")):
+        if not contract.SceneAnchor(i, state):
+            raise RuntimeError("Missing native anchor " + key)
+        point = ue.Vector(*state[:3])
+        delta = ue.Vector(0, 0, 24)
+        anchors[key] = [name for name in surfaces if ue.SystemLibrary.line_trace_single(
+            world, point + delta, point - delta, ue.TraceTypeQuery.TRACE_TYPE_QUERY1,
+            True, masks[name], ue.DrawDebugTrace.NONE, False)]
+        allowed = surfaces[:1] + ("Tiled_floor",) if i < 5 else ("Entry_porch", "Estate_soil", "Courtyard_setts", "Landing")
+        if not set(anchors[key]).intersection(allowed):
+            raise RuntimeError("Missing support under " + key)
     # NullRHI probe only. Dusk's second rig is normally reserved for cup sections.
     # This validates body motion, not the third mesh in the packaged renderer.
     player, dad = tagged["Table_Cup"], tagged["Father_Table"]
@@ -72,5 +87,35 @@ def check(output, tagged):
             returned = True
     if not returned or closest <= 34:
         raise RuntimeError(f"return={returned}, closest={closest}")
-    return dict(returned=True, steps=n+1, playerCm=state[9], fatherCm=state[19], closestCm=closest,
-                player=player.get_name(), father=dad.get_name(), saveBytes=save.stat().st_size)
+    report = dict(returned=True, steps=n+1, anchors=anchors, playerCm=state[9], fatherCm=state[19],
+                  closestCm=closest, player=player.get_name(), father=dad.get_name(), saveBytes=save.stat().st_size)
+    drive(1)
+    drive(10)
+    drive(11)
+    drive(9)
+    if not state[32]:
+        raise RuntimeError("Care did not start")
+    drive(6)
+    drive(8)
+    if state[32]:
+        raise RuntimeError("Manual movement did not interrupt care")
+    drive(7)
+    for _ in range(3):
+        drive(9)
+    if state[32] or state[33] > 3:
+        raise RuntimeError("Care failed to resume")
+    drive(1)
+    meals = []
+    work = 0
+    for _ in range(1200):
+        remaining = state[29]
+        drive(9)
+        if state[29] != remaining:
+            meals.append([int(state[26]), round(state[27], 2), int(state[28]), int(state[29])])
+        work = max(work, state[31])
+    if (state[26] != 2 or abs(state[27]-540) > .01 or work <= 0 or state[30] >= 12 or
+            [m[2:] for m in meals] != [[2, 8], [6, 7], [1, 6]]):
+        raise RuntimeError(f"Household day diverged {meals}, {state[26:]}")
+    report["household"] = dict(steps=1200, meals=meals, workMinutes=work, drinksLeft=state[30],
+                               nextMinute=state[27], careResume=True)
+    return report

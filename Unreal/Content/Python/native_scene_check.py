@@ -40,13 +40,35 @@ try:
         result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]
     if (output / "Contract.dll").is_file():
         from native_scene_contract import check
-        result["contract"] = check(output, tagged)
+        result["contract"] = check(output, tagged, world, actors)
     registry = ue.AssetRegistryHelpers.get_asset_registry()
     deps = ue.AssetRegistryDependencyOptions()
     deps.set_editor_property("include_hard_package_references", True)
     deps.set_editor_property("include_soft_package_references", False)
     roots = registry.get_dependencies("/Game/Pineveil/Daily/Dusk", deps) or []
     result["directPackages"] = sorted(str(p) for p in roots)
+    # Query real component shapes in the transient world. A collision flag
+    # alone does not prove that the imported floor can support a character.
+    result["floorHits"] = {}
+    for tag in ("Oak_floor", "dining", "Entry_porch", "Well", "sofa", "Washroom", "Main_bedroom"):
+        actor = tagged[tag]
+        center, extent = actor.get_actor_bounds(False)
+        result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]
+        ignore = [a for a in actors if a != actor]
+        ray = ue.Vector(0, 0, extent.z + 50)
+        hit = ue.SystemLibrary.line_trace_single(world, center + ray, center - ray,
+            ue.TraceTypeQuery.TRACE_TYPE_QUERY1, True, ignore, ue.DrawDebugTrace.NONE, False)
+        result["floorHits"][tag] = bool(hit)
+    path = os.environ["PINEVEIL_CHECK_RIG"]
+    result["lateRig"] = dict(direct=path.split(".")[0] in result["directPackages"],
+                             resident=bool(ue.find_object(None, path)))
+    alternate = ue.load_object(None, path)
+    if not isinstance(alternate, ue.SkeletalMesh) or alternate.get_path_name() != path:
+        raise RuntimeError("Missing alternate mesh " + path)
+    slots = [s.get_editor_property("material_interface") for s in alternate.get_editor_property("materials")]
+    if not slots or any(not s or s.get_path_name().startswith("/Engine/EngineMaterials/Default") for s in slots):
+        raise RuntimeError("Missing or fallback material " + path)
+    result["lateRig"].update(path=path, materials=[s.get_name() for s in slots])
     result["ok"] = True
 except Exception:
     result["error"] = traceback.format_exc()

@@ -70,6 +70,25 @@ void APineveilHUD::DrawHUD()
         }
         if (State.Watching && State.Visible() && PC->ScreenAt(State.Father.Feet,Manor::Height(State.Father.Feet)+188,At))
             Label(TEXT("父亲"),At.X,At.Y,.8f,Pale);
+        if (PC->CareAt(At,Scale))
+        {
+            const auto& Family=State.Home;
+            const float Cx=At.X, Cy=At.Y;
+            DrawRect(Dark,Cx-20*Scale,Cy-20*Scale,40*Scale,40*Scale);
+            const float Pulse=Scale*(.72f+.07f*FMath::Sin(GetWorld()->GetTimeSeconds()*5));
+            float PrevX=Cx,PrevY=Cy-5*Pulse;
+            for (int I=1; I<=32; ++I)
+            {
+                const float T=I*PI/16, Sin=FMath::Sin(T);
+                const float NextX=Cx+16*Pulse*Sin*Sin*Sin;
+                const float NextY=Cy-Pulse*(13*FMath::Cos(T)-5*FMath::Cos(2*T)-2*FMath::Cos(3*T)-FMath::Cos(4*T));
+                DrawLine(PrevX,PrevY,NextX,NextY,Gold,2*Scale);
+                PrevX=NextX;
+                PrevY=NextY;
+            }
+            if (Family.Helping)
+                DrawRect(Gold,Cx-18*Scale,Cy+16*Scale,36*Scale*Family.Care/Family.HelpMinutes,2*Scale);
+        }
         if (PC->ProjectWorldLocationToScreen(PC->HandlePosition(),At))
         {
             float Mx=0,My=0;

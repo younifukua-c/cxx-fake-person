@@ -4,11 +4,11 @@ namespace Manor
 {
 namespace
 {
-struct Visit { Point At; float Pause; Point Look; };
+struct Visit { Point At; float Pause; Point Look; bool Work=false; };
 // Stops use the actual Dusk table aisle, window, well and entrance.
 constexpr Visit Rounds[]={
-    {{825,787},8,{-1,0}}, {{1026,1216},5,{0,-1}}, {Well,14,{-1,-1}},
-    {Gate,11,{1,0}}, {{1380,1612},5,{0,1}}, {{753,1214},12,{0,-1}}
+    {{825,787},8,{-1,0}}, {{1026,1216},5,{0,-1}}, {Well,14,{-1,-1},true},
+    {Gate,11,{1,0},true}, {{1380,1612},5,{0,1}}, {{753,1214},12,{0,-1}}
 };
 constexpr int Count=sizeof(Rounds)/sizeof(Rounds[0]);
 static_assert(Count==Session::VisitCount);
@@ -37,9 +37,14 @@ bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step)
     if (Along<=0 || Across*Across>=44*44) return false;
     const float Sign=Across<0 ? -1.f : 1.f;
     const Point Preferred=Side*Sign;
-    const Point Options[]={Preferred,Preferred*(-1),Lead.Facing,Away.Unit()};
+    // Along a wall even a slight component into the wall blocks a full
+    // stride. Slide along its free axis until the other walker can pass.
+    const Point AlongX=Point{Lead.Facing.X,0}.Unit();
+    const Point AlongY=Point{0,Lead.Facing.Y}.Unit();
+    const Point Options[]={Preferred,Preferred*(-1),Lead.Facing,Away.Unit(),AlongX,AlongY};
     for (const Point Direction : Options)
     {
+        if (Direction.Length()<.01f) continue;
         if (Gap<41 && Distance(Follower.Feet+Direction*Step,Lead.Feet)<Gap) continue;
         if (!Clear(Follower.Feet,Follower.Feet+Direction*Step,Open)) continue;
         // Do not oscillate at a wall. Back up if the opposite side cannot fit.
@@ -175,28 +180,70 @@ void Session::Resolve(Action Intent)
     }
 }
 
-void Session::Live(float Dt)
+bool Session::Together() const
 {
-    if (Rest>0) { Rest=Max(0,Rest-Dt); return; }
-    const Visit& Job=Rounds[Stop];
-    const bool Crossing=Outside(Job.At)!=Outside(Father.Feet);
+    return Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable());
+}
+
+bool Session::Care()
+{
+    if (!Playing || Location==Place::Hand || !Home.BeginCare(Together())) return false;
+    Path={};
+    return true;
+}
+
+bool Session::Approach(Point Target,float Dt)
+{
+    if (Distance(Father.Feet,Target)<.02f) return true;
+    const bool Crossing=Outside(Target)!=Outside(Father.Feet);
     if (Crossing && !Passable())
     {
         const Point At=Outside(Father.Feet) ? HandleOutside : HandleInside;
-        if (Distance(Father.Feet,At)<2) { Door=true; return; }
+        if (Distance(Father.Feet,At)<2) { Door=true; return false; }
         if (Errand.Intent==Action::None || Distance(Errand.Goal,At)>.1f)
             Errand.Set(Father.Feet,At,false,Action::Walk);
         Errand.Advance(Father,false,ResidentPace*Dt);
-        return;
+        return false;
     }
-    if (Errand.Intent==Action::None || Distance(Errand.Goal,Job.At)>.1f)
-        Errand.Set(Father.Feet,Job.At,Passable(),Action::Walk);
-    if (Errand.Advance(Father,Passable(),ResidentPace*Dt))
+    if (Errand.Intent==Action::None || Distance(Errand.Goal,Target)>.1f)
     {
+        if (!Errand.Set(Father.Feet,Target,Passable(),Action::Walk)) return false;
+    }
+    return Errand.Advance(Father,Passable(),ResidentPace*Dt);
+}
+
+void Session::Live(float Dt,bool PlayerMoved)
+{
+    if (Home.ServedDay!=Day) { Stop=0; Rest=0; Errand={}; }
+    Home.Plan(Day,Minute);
+    bool Working=false,Arrived=false;
+    if (Home.Task!=Occupation::Errand)
+    {
+        // Keep the next errand. Never finish old work from another room.
+        const bool Dining=Home.Task==Occupation::Eat || Home.Task==Occupation::Drink;
+        Arrived=Approach(Dining?MealSeat:SofaSide,Dt);
+        if (Arrived) Father.Facing={0,-1};
+    }
+    else if (Rest>0)
+    {
+        const Visit& Job=Rounds[(Stop+Count-1)%Count];
+        const bool Waking=Stop==0 && Home.Trips==0;
+        if (Waking || Approach(Job.At,Dt))
+        {
+            Rest=Max(0,Rest-Dt);
+            Working=!Waking && Job.Work;
+            if (!Waking) Father.Facing=Job.Look.Unit();
+        }
+    }
+    else if (Approach(Rounds[Stop].At,Dt))
+    {
+        const Visit& Job=Rounds[Stop];
         Father.Facing=Job.Look.Unit();
         Rest=Job.Pause;
         Stop=(Stop+1)%Count;
+        if (Stop==0) ++Home.Trips;
     }
+    Home.Advance(Dt*MinutesPerSecond,Arrived,Working,Together() && Location!=Place::Hand,PlayerMoved);
 }
 
 void Session::RefreshFollow()
@@ -247,8 +294,10 @@ void Session::Step(float Seconds, Point Input)
     if (!Playing || !(Seconds>0)) return;
     // Bound each movement sweep, not the elapsed time. Consume the final
     // fraction now so a fast display never waits or jumps an extra tick.
+    // Tests can explicitly advance a complete day. No caller should run
+    // an unbounded catch-up loop, even if it bypasses the live frame clock.
+    if (Seconds>1440./MinutesPerSecond) return;
     const double Due=double(Seconds)*StepsPerSecond;
-    if (Due>2147483646.) return; // invalid input, would overflow the loop index
     const int Whole=int(Due);
     const int Steps=Whole+(Due>Whole ? 1 : 0);
     const double Start=Minute;
@@ -268,7 +317,7 @@ void Session::Step(float Seconds, Point Input)
         }
         if (!Door && Opening>0 && (NearDoor(Player.Feet) || NearDoor(Father.Feet))) Door=true;
         Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
-        Live(Dt);
+        Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None);
         Walk(Dt,Input);
     }
 }

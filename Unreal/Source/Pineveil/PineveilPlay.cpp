@@ -5,6 +5,8 @@
 #include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
+#include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/CommandLine.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -18,6 +20,8 @@ APineveilMode::APineveilMode()
 void APineveilController::BeginPlay()
 {
     Super::BeginPlay();
+    FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&APineveilController::InterruptClock);
+    FCoreDelegates::ApplicationHasReactivatedDelegate.AddUObject(this,&APineveilController::InterruptClock);
     bShowMouseCursor=true;
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
@@ -60,10 +64,12 @@ bool APineveilController::ReadSlot()
     TArray<uint8> Bytes;
     float Fields[Manor::Session::Fields];
     uint32 Crc;
-    if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0) || Bytes.Num()!=int32(sizeof(Fields)+sizeof(Crc))) return false;
-    FMemory::Memcpy(Fields,Bytes.GetData(),sizeof(Fields));
-    FMemory::Memcpy(&Crc,Bytes.GetData()+sizeof(Fields),sizeof(Crc));
-    if (Crc!=FCrc::MemCrc32(Fields,sizeof(Fields)) || !Game.Restore(Fields)) return false;
+    if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
+    const int32 Size=Bytes.Num()-int32(sizeof(Crc));
+    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
+    FMemory::Memcpy(Fields,Bytes.GetData(),Size);
+    FMemory::Memcpy(&Crc,Bytes.GetData()+Size,sizeof(Crc));
+    if (Crc!=FCrc::MemCrc32(Fields,Size) || !Game.Restore(Fields,Size/int32(sizeof(float)))) return false;
     ResetLens();
     Focus={Game.Player.Feet.X,Game.Player.Feet.Y};
     OnStick=false;
@@ -76,9 +82,24 @@ void APineveilController::Report(const FString& Text)
     Feedback=1.6f;
 }
 
+bool APineveilController::CareAt(FVector2D& Pixel,float Scale) const
+{
+    if (!Game.Visible() || !(Game.Home.Helping || Game.CanCare())) return false;
+    if (!ScreenAt(Game.Father.Feet,Manor::Height(Game.Father.Feet)+141,Pixel)) return false;
+    float X=0,Y=0;
+    if (!Game.Home.Helping && (!GetMousePosition(X,Y) || (Pixel-FVector2D(X,Y)).Size()>78*Scale)) return false;
+    Pixel.X+=51*Scale;
+    return true;
+}
+
 void APineveilController::Click(FVector2D Pixel,float Size)
 {
     FVector2D At;
+    if (CareAt(At,Size) && (At-Pixel).Size()<=20*Size)
+    {
+        Game.Care();
+        return;
+    }
     auto Hit=[&](Manor::Point P,float Z,float Radius)
     {
         return ScreenAt(P,Z,At) && (At-Pixel).Size()<=Radius*Size;
@@ -109,14 +130,30 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         return;
     }
     Manor::Point Destination;
-    if (FloorAt(Pixel,Destination) && Game.Go(Destination) && !Game.Watching)
+    if (FloorAt(Pixel,Destination) && Supported(Destination) && Game.Go(Destination) && !Game.Watching)
         Offset=FVector2D::ZeroVector;
+}
+
+void APineveilController::InterruptClock()
+{
+    Clock.Suspend();
+    OnStick=false;
 }
 
 void APineveilController::PlayerTick(float Dt)
 {
     Super::PlayerTick(Dt);
     if (!Ready) return;
+    bool Foreground=FApp::HasFocus();
+#if !UE_BUILD_SHIPPING
+    Foreground|=FApp::IsUnattended() && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"))
+        && FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck"));
+#endif
+    if (!Foreground || UGameplayStatics::IsGamePaused(this))
+    {
+        InterruptClock();
+        return;
+    }
     int32 W=0,H=0;
     GetViewportSize(W,H);
     const float Size=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
@@ -153,6 +190,7 @@ void APineveilController::PlayerTick(float Dt)
         }
         if (Press(EKeys::O)) { Offset=FVector2D::ZeroVector; Game.Watch(); }
         if (Press(EKeys::F)) { Offset=FVector2D::ZeroVector; Game.Follow(); }
+        if (Press(EKeys::C)) Game.Care();
         if (Press(EKeys::Q)) DesiredOrbit-=45;
         if (Press(EKeys::R)) DesiredOrbit+=45;
         if (Press(EKeys::Home)) ResetLens();
@@ -178,7 +216,7 @@ void APineveilController::PlayerTick(float Dt)
         if (Cursor && Press(EKeys::RightMouseButton))
         {
             Manor::Point Target;
-            if (FloorAt(Pixel,Target)) Game.Put(Target);
+            if (FloorAt(Pixel,Target) && Supported(Target)) Game.Put(Target);
         }
         const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
         if (Wheel && Cursor)
@@ -199,7 +237,7 @@ void APineveilController::PlayerTick(float Dt)
         const FVector2D Direction=Axes.GetRotated(Orbit);
         // The world clamps physics delta to 400 ms by default. Use the
         // undilated frame duration before that clamp, never wall clock time.
-        if (!UGameplayStatics::IsGamePaused(this))
+        if (Clock.Accept(Foreground,!Game.Playing,GetWorld()->GetTime().GetDeltaRealTimeSeconds()))
             Game.Step(GetWorld()->GetTime().GetDeltaRealTimeSeconds(),{float(Direction.X),float(Direction.Y)});
     }
     SyncStage();

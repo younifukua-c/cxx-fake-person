@@ -6,12 +6,14 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "ManorSession.h"
+#include "ManorFrame.h"
 #include "PineveilPlay.generated.h"
 
 class ACameraActor;
 class ASkeletalMeshActor;
 class UDirectionalLightComponent;
 class USkyLightComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class APineveilMode : public AGameModeBase
@@ -34,6 +36,7 @@ public:
     FString Message;
     float Feedback=0;
     bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
+    bool CareAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
 private:
     UPROPERTY(Transient)
@@ -54,11 +57,16 @@ private:
     TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY(Transient)
     TObjectPtr<USkyLightComponent> Sky;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> Supports;
+    bool Supported(Manor::Point Target) const;
     FVector2D Focus=FVector2D(798.63,955);
     FVector2D Offset=FVector2D::ZeroVector;
     float Zoom=1.54f, Orbit=0, DesiredOrbit=0, Obscured=0;
     bool OnStick=false;
     bool Suspended=false;
+    Manor::FrameClock Clock;
+    void InterruptClock();
     int32 TestStage=0;
     double StageTime=0,LastFrameTime=0;
     TArray<double> FrameTimes;

@@ -26,6 +26,9 @@ struct Point
 
 inline constexpr Point Table{655.2f,656.41f};
 inline constexpr Point TableStand{650.805f,691.884f};
+// Temporary Dusk approach points, south of the table and sofa bounds.
+inline constexpr Point MealSeat{694,711};
+inline constexpr Point SofaSide{593,1189};
 // The operable west leaf is between the hinge and the fixed east leaf.
 // The old 1455/823 portal lies on the steps, well beyond the actual door.
 inline constexpr Point Sill{1097,1326};

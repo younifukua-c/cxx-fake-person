@@ -8,7 +8,30 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Crc.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/Material.h"
 #include "UnrealClient.h"
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+// An existing alternate rig outside Dusk's direct references. Load only after
+// gameplay began. Do not replace either live body or advance their animation.
+bool CheckDeferredRig()
+{
+    const TCHAR* Path=TEXT("/Game/Pineveil/Manor/Family/Father/SkeletalMeshes/Father.Father");
+    auto* Rig=LoadObject<USkeletalMesh>(nullptr,Path);
+    if (!Rig || Rig->GetPathName()!=Path || !Rig->GetSkeleton() || Rig->GetMaterials().IsEmpty()) return false;
+    for (const auto& Slot : Rig->GetMaterials())
+    {
+        const auto* Material=Slot.MaterialInterface.Get();
+        if (!Material || Material==UMaterial::GetDefaultMaterial(MD_Surface)) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL late-rig=%s slots=%d"),Path,Rig->GetMaterials().Num());
+    return true;
+}
+}
+#endif
 
 // Only in a separately launched, offscreen development process. Input enters
 // this controller's input stack, never the desktop or a second running game.
@@ -105,6 +128,12 @@ void APineveilController::CheckRun(float Dt)
     case 2:
         if (Game.Location==Manor::Place::Hand)
         {
+            if (!CheckDeferredRig())
+            {
+                UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL missing alternate rig or fallback material"));
+                FPlatformMisc::RequestExitWithStatus(false,4);
+                return;
+            }
             UE_LOG(LogTemp,Display,TEXT("PINEVEIL saved-state=%08x"),StateId());
             Shot(TEXT("cup"));
             Tap(EKeys::F5);

@@ -2,7 +2,7 @@
 
 namespace Manor
 {
-// Version 1 keeps the final field reserved. Rebuild paths on load, never replay an
+// The first 22 fields keep v1 offsets. Rebuild paths on load, never replay an
 // interrupted input. The previous anchor remains valid while the cup is held.
 void Session::Store(float (&Data)[Fields]) const
 {
@@ -16,14 +16,16 @@ void Session::Store(float (&Data)[Fields]) const
         float(Stop),Rest,Door?1.f:0.f,Opening,float(Location),Cup.X,Cup.Y,
         float(Day),float(int(Minute)),Fraction,0
     };
-    static_assert(sizeof(Snapshot)==sizeof(Data));
-    for (int I=0; I<Fields; ++I) Data[I]=Snapshot[I];
+    static_assert(sizeof(Snapshot)==LegacyFields*sizeof(float));
+    for (int I=0; I<LegacyFields; ++I) Data[I]=Snapshot[I];
+    Home.Store(Data+LegacyFields);
 }
 
-bool Session::Restore(const float (&Data)[Fields])
+bool Session::Restore(const float* Data,int Count)
 {
-    for (float Value : Data) if (!(Value>=-100000000 && Value<=100000000)) return false;
-    if (Data[0]!=Version || Data[21]!=0) return false;
+    if (!Data || (Count!=LegacyFields && Count!=Fields)) return false;
+    for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
+    if (Data[0]!=(Count==LegacyFields?1:Version) || Data[21]!=0) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
         Data[15]!=int(Data[15]) || Data[15]<0 || Data[15]>2 || Data[18]<1 || Data[18]!=int(Data[18]) ||
@@ -40,6 +42,8 @@ bool Session::Restore(const float (&Data)[Fields])
     Loaded.Cup={Data[16],Data[17]};
     Loaded.Day=int(Data[18]);
     Loaded.Minute=double(Data[19])+Data[20];
+    if (Count==LegacyFields) Loaded.Home.ServedDay=Loaded.Day;
+    else if (!Loaded.Home.Read(Data+LegacyFields,Loaded.Day)) return false;
     const Walker Both[]={Loaded.Player,Loaded.Father};
     for (const Walker& Who : Both)
         if (!Walkable(Who.Feet,Loaded.Passable()) || Who.Travel<0 ||

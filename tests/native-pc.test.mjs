@@ -67,6 +67,25 @@ test('原生运行目标禁带原型运行时，计时用未截短帧间隔，�
   assert.ok(check.includes('PINEVEIL saved-state='))
 })
 
+test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验证保留独立入口',async()=>{
+  const source=async file=>text('Source/Pineveil/'+file)
+  const family=await Promise.all(['ManorSession.h','ManorSession.cpp','ManorFamily.h','ManorFamily.cpp',
+    'ManorCheckpoint.cpp','ManorFloor.h','ManorFloor.cpp','ManorFrame.h'].map(source))
+  for(const code of family)assert.doesNotMatch(code,/CoreMinimal|GameFramework|UWorld|Engine\/|GameplayStatics|InputCore|PineveilPlay/)
+  const check=await source('ManorRunCheck.cpp')
+  const late=check.match(/Path=TEXT\("(\/Game\/[^".]+)\./)?.[1]
+  assert.ok(late)
+  await packageHeader(late.replace('/Game/','Content/')+'.uasset')
+  assert.ok(check.includes('CheckDeferredRig()') && check.includes('GetDefaultMaterial'))
+  const pack=await text('../tools/native-pc.ps1')
+  assert.ok(pack.includes('ManorRunCheck.cpp') && pack.includes('PINEVEIL late-rig='))
+  const stage=await source('ManorStage.cpp')
+  assert.ok(stage.includes('LineTraceComponent') && stage.includes('ProjectPointToNavigation'))
+  const pc=await source('PineveilPlay.cpp')
+  assert.ok(pc.includes('FApp::HasFocus()') && pc.includes('ApplicationWillDeactivateDelegate'))
+  assert.ok(pc.includes('Supported(Destination)') && pc.includes('Supported(Target)'))
+})
+
 test('实走采样从同一支撑脚回环，步距严格递增且根运动连续',async()=>{
   const stride=await text('Source/Pineveil/ManorStride.h')
   const data=[...stride.matchAll(/^\s*\{([\d.,f-]+)\},/gm)].map(([,line])=>line.replaceAll('f','').split(',').map(Number))

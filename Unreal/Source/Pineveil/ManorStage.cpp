@@ -6,6 +6,9 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "CollisionQueryParams.h"
+#include "NavigationSystem.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
@@ -56,6 +59,13 @@ bool APineveilController::BindStage()
         if (Part->ActorHasTag(TEXT("Table_Cup"))) Cup=Cast<ASkeletalMeshActor>(Part);
         if (Part->ActorHasTag(TEXT("FarmhouseFront"))) Front=Part;
         if (Part->ActorHasTag(TEXT("Cutaway_sill"))) SillTrim=Part;
+        if (Part->ActorHasTag(TEXT("Oak_floor")) || Part->ActorHasTag(TEXT("Entry_porch")) ||
+            Part->ActorHasTag(TEXT("Estate_soil")) || Part->ActorHasTag(TEXT("Courtyard_setts")) ||
+            Part->ActorHasTag(TEXT("Tiled_floor")) || Part->ActorHasTag(TEXT("Landing")))
+        {
+            TInlineComponentArray<UStaticMeshComponent*> Meshes(Part);
+            for (auto* Mesh : Meshes) if (Mesh->IsQueryCollisionEnabled()) Supports.Add(Mesh);
+        }
     }
     if (!Lens || !Father || !Cup || !Front || !SillTrim || !Sun || !Sky) return false;
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
@@ -129,6 +139,35 @@ void APineveilController::SyncStage()
 bool APineveilController::ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const
 {
     return ProjectWorldLocationToScreen(FVector(Where.X,Where.Y,Z),Pixel);
+}
+
+// Verify the destination against this level's actual transformed floor.
+// Roof, cutaway walls and the two actors cannot steal the trace. Zoom uses
+// the unconstrained camera ray, so a cursor over a roof stays anchored.
+bool APineveilController::Supported(Manor::Point Target) const
+{
+    const FVector Center(Target.X,Target.Y,Manor::Height(Target));
+    const FVector Vertical(0,0,24);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilFloor),true);
+    for (UStaticMeshComponent* Surface : Supports)
+    {
+        FHitResult Hit;
+        if (!IsValid(Surface)) continue;
+        const auto* Owner=Surface->GetOwner();
+        // Soil lies under the house. It must not bridge missing boards.
+        const bool Interior=Owner->ActorHasTag(TEXT("Oak_floor")) || Owner->ActorHasTag(TEXT("Tiled_floor"));
+        if (Manor::Outside(Target)==Interior) continue;
+        if (!Surface->LineTraceComponent(Hit,Center+Vertical,Center-Vertical,Query)) continue;
+        if (Hit.ImpactNormal.Z<.65f) continue;
+        // Do not generate navigation on demand or silently snap through a wall.
+        const auto* Nav=UNavigationSystemV1::GetCurrent(GetWorld());
+        const auto* Data=Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+        if (!Data) return true;
+        FNavLocation Location;
+        return Nav->ProjectPointToNavigation(Hit.ImpactPoint,Location,FVector(2,2,24),Data) &&
+            FVector::DistSquared2D(Location.Location,Hit.ImpactPoint)<=4.;
+    }
+    return false;
 }
 
 bool APineveilController::FloorAt(FVector2D Screen,Manor::Point& P) const
