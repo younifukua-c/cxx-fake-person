@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `tools/house_archive.py` 复用测绘图的结构层生成 H01，`tests/house-record.py` 复核历史图与方案版本。`ManorInspector.cpp` 只在开发构建按需读取场景，和玩家读图相互独立。
+
 - 灯具依托 `DefaultGame.ini` 的 `Pineveil.DuskFixtures`、`daily_fixtures.py` 与 `ManorDecor::FinishRoom`。`native_telemetry.py` 仅在开发检查时记录实例、骨点和光源，不随发行包运行。
 
 - 首宅新方案 `homestead_n01.json` 定墙体、开口与固装。`tools/home_proposal.py` 复用 `house_sheet.py` 出图，`home_checks.py` 复核走线，`home_comparison.py` 仅出审核对照。保留原宅测绘链。

@@ -264,6 +264,9 @@ void APineveilHUD::DrawHUD()
             }
         }
         DrawMeters(*this,*PC,W,Scale,Dark,Gold);
+#if !UE_BUILD_SHIPPING
+        PC->InspectScene(*this,W,Scale);
+#endif
     }
     if (PC->Feedback>0) Label(PC->Message,W*.5f,H*.82f,.85f,Pale);
 }

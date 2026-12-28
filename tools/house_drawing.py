@@ -26,7 +26,25 @@ def panel(i):
     u=np.array([p-x,q-y])/length
     return pivot(np.array([x,y]),u),length,length/2+d
 
+def loose_items(ln,tag):
+    sx,sy=e['dresser']['plan'][:2]
+    a,u,v=axis('Store_shelves')
+    fold=pivot(np.array([sx,sy]),u)
+    ln([fold(-10.5,-7.425),fold(10.5,-7.425),fold(10.5,7.425),fold(-10.5,7.425)],teal,.3,white,closed=True)
+    ln([(sx,sy),(sx+12,sy+40),(sx+37,sy+40)],teal,.23)
+    tag((sx+49,sy+40),'图纸',2.87,teal)
+    x,y,u,v=e['rack']['sites'][:4]
+    rack=pivot(np.array([x,y]),np.array([u,v]))
+    left,near,right,far,_=e['rack']['bounds']
+    ln([rack(left,near),rack(right,near),rack(right,far),rack(left,far)],teal,.32,white,closed=True)
+    ln([rack(left,0),rack(right,0)],teal,.22)
+    ln([rack(right,0),(363,1469),(388,1469)],teal,.23)
+    tag((411,1469),'清洁架',2.87,teal)
+    tag((224,559),'1400 × 2000',2.9,teal)
+    tag((970,430),'800 × 2000',2.9,teal)
+
 def floorplan(D):
+    history=D.edition=="H01"
     D.frame(1,'首层平面及门窗定位图','GROUND FLOOR    /    ASSET SURVEY     +     INTERNAL PARTITIONS','1 : 50')
     floor=perimeter()
     def pt(p):
@@ -52,12 +70,21 @@ def floorplan(D):
         'sofa':[32,50,70],'desk':[38,79,91],'fireside':[30,48,64],'Store_shelves':[18,72,117],
         'Hearth_room':[64,100],'Office':[30,95],'Wall_by_the_stairs':[30,90],
         'crate':[5,37,66],'Entry_porch':[-15,-8,-3,45],'Cutaway_sill':[10],'Lodge':[3,76,122]}
+    if history:
+        # Never slice a composite bedroom, loose object or kitchen assortment into
+        # the installation record. Only wall profiles and built-ins belong here.
+        details={n:details[n] for n in ('Water_closet','Washstand','Entry_porch','Cutaway_sill')}
+        # Only the two large triangles of the installed shelf, never the packed items above it.
+        deck=flat('Store_shelves',72)
+        deck=deck[np.ptp(deck[:,:,:2]@axis("Store_shelves")[1],axis=1)>150]
+        assert len(deck)==2
+        for edge in outline(deck):ln(edge,teal,.34)
     for n,levels in details.items():
         for k,z in enumerate(levels):
             for pair in trace(n,z):
                 if np.linalg.norm(pair[0]-pair[1])>.35:
                     ln(pair,('#607b7b','#728f8e','#8a9b98','#637779')[k],.15 if k==0 else .125)
-    for f in ['Main_bedroom','Second_bedroom']:
+    for f in ([] if history else ['Main_bedroom','Second_bedroom']):
         for p in outline(flat(f,49)):
             ln(p,teal,.32)
     for n in ['Main_bedroom','North_kitchen','East_wall','Second_bedroom','Bedroom_side','Hearth_room',
@@ -85,7 +112,8 @@ def floorplan(D):
         tag((a+b)/2+gap,'C0'+str(i+1),2.79,blue)
     f,l,t=panel(1)
     ln([f(16,8),f(120,8),f(120,44),f(16,44)],teal,.3,white,closed=True)
-    for x in range(4):D.dot(*pt(f(36.5+21*x,27)),1.76,None,teal)
+    if not history:
+        for x in range(4):D.dot(*pt(f(36.5+21*x,27)),1.76,None,teal)
     arc=pivot(HINGE,AXIS)
     segment(arc(0,0),arc(0,-116),4,.35,teal)
     ln([arc(116*math.cos(a),-116*math.sin(a)) for a in np.linspace(0,math.pi/2,40)],teal,.25,None,[1,.7])
@@ -104,21 +132,7 @@ def floorplan(D):
     tag((1146,1236),'M00',3,teal)
     ln([(818,452),(785,421),(754,421)],teal,.22)
     tag((741,418),'餐具柜',2.68,teal)
-    sx,sy=e['dresser']['plan'][:2]
-    a,u,v=axis('Store_shelves')
-    fold=pivot(np.array([sx,sy]),u)
-    ln([fold(-10.5,-7.425),fold(10.5,-7.425),fold(10.5,7.425),fold(-10.5,7.425)],teal,.3,white,closed=True)
-    ln([(sx,sy),(sx+12,sy+40),(sx+37,sy+40)],teal,.23)
-    tag((sx+49,sy+40),'图纸',2.87,teal)
-    x,y,u,v=e['rack']['sites'][:4]
-    rack=pivot(np.array([x,y]),np.array([u,v]))
-    left,near,right,far,_=e['rack']['bounds']
-    ln([rack(left,near),rack(right,near),rack(right,far),rack(left,far)],teal,.32,white,closed=True)
-    ln([rack(left,0),rack(right,0)],teal,.22)
-    ln([rack(right,0),(363,1469),(388,1469)],teal,.23)
-    tag((411,1469),'清洁架',2.87,teal)
-    tag((224,559),'1400 × 2000',2.9,teal)
-    tag((970,430),'800 × 2000',2.9,teal)
+    if not history:loose_items(ln,tag)
     for _,x,y,_,_ in spans():
         a,b=pt((x,y))
         D.line(a-1.35,b,a+1.35,b,blue,.22)
@@ -140,7 +154,7 @@ def floorplan(D):
     D.line(39,62,39,79,ink,.36);D.line(39,62,56,62,ink,.36)
     for p in [(39,79),(56,62)]:D.dot(*p,.9)
     D.txt(39,84,'+Y',3,ink,'center',True);D.txt(60,63,'+X',3,ink,bold=True)
-    D.txt(39,90,'UE 坐标',2.65,muted,'center')
+    D.txt(39,90,'图面坐标' if history else 'UE 坐标',2.65,muted,'center')
     D.txt(46,78,f'A   ({round(floor[0,0]*10)}, {round(floor[0,1]*10)})',2.7,muted)
     D.title(156,329,119,'测绘范围   /   01')
     D.txt(156,341,'A–N 为木地板基层轮廓。折边按模型原角度绘制。',3.02)
@@ -151,9 +165,11 @@ def floorplan(D):
     D.line(16,368,281,368,light)
     for x,col,a in [(17,ink,'新隔断'),(50,muted,'原墙 / 矮墙'),(97,teal,'门扇及柜架'),(151,blue,'尺寸 / 洞口'),(200,red,'地板折点')]:
         D.line(x,373,x+9,373,col,1.25);D.txt(x+11,374,a,2.96,col,bold=True)
-    D.txt(16,381,'按 A3 原尺寸打印。平面尺寸单位为毫米，标高单位为米。室内家具为多高度切线投影，主层无完整天花。详见 A–02。',2.94,muted)
+    note='建造存图仅记录固定构造及初装设施，不随入住后的陈设改变。' if history else '室内家具为多高度切线投影，主层无完整天花。详见 A–02。'
+    D.txt(16,381,'按 A3 原尺寸打印。平面尺寸单位为毫米，标高单位为米。'+note,2.94,muted)
 
 def schedule(D):
+    history=D.edition=="H01"
     D.frame(2,'空间尺寸及门窗详图','ROOM SPANS    /    OPENINGS     +     LEVELS','详见各图')
     def table(x,y,cols,heads,rows,h=8.1,fs=2.94):
         w=sum(cols)
@@ -247,8 +263,8 @@ def schedule(D):
         ['层高 / 净高','待测','缺少完整楼面与天花对应面，不能根据墙顶推定']
     ],7.7,2.89)
     D.txt(113,364,'图例    深色为墙与剖切实体，蓝色为测量和定位，青色为活动构件。',2.99,muted)
-    D.txt(113,371,'底图    UE Dusk 网格与控制器装配参数。隔断高为模型值，非住宅标准净高。',2.99,muted)
-    D.txt(113,378,'用途    首宅场景复核。未验证独立客户端，不作为实际建筑施工依据。',2.99,muted)
+    D.txt(113,371,'底图    首宅初装存图。隔断上沿不代表房间净高。' if history else '底图    UE Dusk 网格与控制器装配参数。隔断高为模型值，非住宅标准净高。',2.99,muted)
+    D.txt(113,378,'用途    宅内维护索引。变动处按现场复尺。' if history else '用途    首宅场景复核。未验证独立客户端，不作为实际建筑施工依据。',2.99,muted)
 
 if __name__=='__main__':
     verify()

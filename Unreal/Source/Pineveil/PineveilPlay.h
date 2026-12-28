@@ -49,6 +49,9 @@ public:
     bool ReadingPlan() const { return Page!=nullptr && Game.CanReadPlan(); }
     bool AtPaper(FVector2D& Pixel,float Scale) const;
     void PaintPlan(AHUD& Hud,float W,float H,float Scale) const;
+#if !UE_BUILD_SHIPPING
+    void InspectScene(AHUD& Hud,float W,float Scale) const;
+#endif
 private:
     UPROPERTY(Transient)
     TObjectPtr<ACameraActor> Lens;

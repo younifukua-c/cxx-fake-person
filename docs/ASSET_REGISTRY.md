@@ -1,5 +1,7 @@
 # 视觉素材与资产登记
 
+- PV-01 H01 使用定版 Survey-4e8e6d5fbdb9409c9d27f568ffcc0c56 和 Contract-fd4575112ce7499d85c146bdcb549385 的 Dusk 结构层。PDF 摘要 12db6d02e767e98b56df315ca39dc9b640304072fabfa2397c5c8f601e6a9865，阅读页仍为 Unreal/Plans 下两张 220 dpi 的原生 UFS 文件。N01 只作独立设计稿。
+
 - Dusk 的原始 25 盏 Practical 与 Walk 追加的餐桌、窗边两盏由 `build_estate.py`、`preview_map.py` 提供。`daily_fixtures.py` 按配置组装，仅改变吊灯挂点、发光半径和指定灯具投影，保留原光度、色调与材质来源，无新外部资产。
 
 ## 首宅 N01 新建方案

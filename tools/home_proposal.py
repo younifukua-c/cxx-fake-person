@@ -193,8 +193,10 @@ def schedule(d,data):
         d.txt(268,b,v,3.2,muted)
         d.line(216,b+2,404,b+2,light,.12)
 
-def build(data):
-    buf=OUT/'PV-01-N01.pdf'
+def build(data,output=OUT):
+    if data["phase"]!="proposal" or data["units"]!="mm":
+        raise ValueError("expected a proposal in millimetres")
+    buf=output/(data["house"]+"-"+data["edition"]+".pdf")
     d=Sheet(buf,data['edition'])
     d.c.setTitle('雾松庄园 · 首宅新建方案 '+data['edition'])
     frame(d,data,1,'首层平面与功能分区','后院朝上    /    北侧家务入口    ·    西侧父母套间    ·    东侧卧室与公卫','1 : 80    /    A3')
