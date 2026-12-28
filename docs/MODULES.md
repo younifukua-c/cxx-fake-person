@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 首宅空间复核用 `tools/native-pc.ps1` 的 `Contract` 入口。`native_passage_check.py` 记录实际移动通路、地板支撑和公共位置看向公卫及卧室的几何遮挡，入口单独报告无遮挡数量。见[分区缺陷](requests/庄园房屋动线.md)。
+
 - 公卫由 `ManorStage.cpp` 绑定坐便器与洗手台，`ManorWash.inl` 管独占、转身走位、洗手和中断，`ManorCheckpoint.cpp` 管 v4 兼容。规则复测见 `ManorWashChecks.h`，关卡复测见 `SceneContract.cpp` 与 `native_scene_contract.py`。
 
 - [首宅动线与收纳](requests/庄园房屋动线.md)由 `ManorFloor` 管开口和现有路线，`ManorPassages.cpp` 绑定场景地板、碰撞和厨房台面，`ManorDecor` 装配，`native_passage_check.py` 对照真实 Dusk 几何。

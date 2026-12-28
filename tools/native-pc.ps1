@@ -107,7 +107,15 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
     Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 420
     $scene = Get-Content "$run/scene.json" -Raw | ConvertFrom-Json
     if (!$scene.ok) { throw $scene.error }
-    if ($Action -eq 'Contract' -and !$scene.contract.returned) { throw 'Contract check incomplete' }
+    if ($Action -eq 'Contract') {
+        if (!$scene.contract.returned) { throw 'Contract check incomplete' }
+        $privacy = $scene.contract.survey.privacy
+        if (!$privacy.views.Count) { throw 'Missing room sightlines' }
+        Write-Output "Room probes without collision: $($privacy.clear)/$($privacy.views.Count). Visual privacy still requires a rendered check."
+        if ($privacy.clear) {
+            Write-Warning 'Unscreened sightlines detected. See contract.survey.privacy.views in scene.json.'
+        }
+    }
     $scene | Format-List actors,controller,mesh,render
     return
 }

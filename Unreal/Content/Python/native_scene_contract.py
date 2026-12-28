@@ -53,10 +53,13 @@ def check(output, tagged, world, actors):
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
     anchors = {}
+    observers = {}
     for i, key in enumerate(("hall", "cup", "meal", "sofa", "inside", "outside", "well", "gate")):
         if not contract.SceneAnchor(i, state):
             raise RuntimeError("Missing native anchor " + key)
         point = ue.Vector(*state[:3])
+        if key in ("cup", "meal"):
+            observers[key] = state[:2]
         if key == "sofa":
             sofa = state[:2]
         delta = ue.Vector(0, 0, 24)
@@ -81,6 +84,9 @@ def check(output, tagged, world, actors):
     import json
     (output / "support.json").write_text(json.dumps(survey))
     bath = approach(contract, tagged, world, masks, state)
+    observers["aisle"] = bath["aisle"]
+    observers["counter"] = survey["counterStand"]
+    survey["privacy"] = passage.privacy(world, actors, tagged, observers, bath["stand"])
     if not contract.SceneOldSlot():
         raise RuntimeError("Failed to load prior Dusk recording from the west aisle")
     survey["oldSlotVersion"]=3

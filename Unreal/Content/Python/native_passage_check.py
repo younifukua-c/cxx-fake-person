@@ -83,7 +83,33 @@ def bind(contract, state, tagged, world, actors, masks):
             world, at+dz, at-dz, trace, True, masks[key], debug, False)]
         if not support(at.x, at.y):
             raise RuntimeError(f"Missing threshold at {t} cm")
-    return sweep, errors, dict(door=supports, kitchen=[x, y, z], radius=radius, height=height)
+    return sweep, errors, dict(door=supports, kitchen=[x, y, z], counterStand=[stand_x, stand_y],
+                               radius=radius, height=height)
+
+
+def privacy(world, actors, tagged, observers, toilet):
+    """Measure structural sightlines only. Neither a window nor a collision hit proves visual privacy."""
+    targets = {"wc": toilet}
+    for name in ("Main_bedroom", "Second_bedroom"):
+        center, _ = tagged[name].get_actor_bounds(False)
+        targets[name] = [center.x, center.y]
+    # Keep the same query as player movement. Identify possible screens separately
+    # so a high chair, a tap or an unrelated mesh cannot certify a room divider.
+    screens = ("Lodge", "Pantry_wall", "Washroom", "Bedroom_side", "Scullery", "Landing",
+               "Main_bedroom", "Second_bedroom", "Office")
+    masks = {name: [a for a in actors if a != tagged[name]] for name in screens if name in tagged}
+    views = []
+    for source, origin in observers.items():
+        for target, destination in targets.items():
+            for eye, height in ((115, 115), (160, 115), (160, 160)):
+                def blocked(ignore):
+                    return bool(ue.SystemLibrary.line_trace_single(
+                        world, ue.Vector(*origin, eye), ue.Vector(*destination, height),
+                        ue.TraceTypeQuery.TRACE_TYPE_QUERY1, True, ignore, ue.DrawDebugTrace.NONE, False))
+                hit = blocked([])
+                layers = [key for key, ignore in masks.items() if blocked(ignore)] if hit else []
+                views.append(dict(source=source, target=target, heights=[eye, height], hit=hit, layers=layers))
+    return dict(observers=observers, targets=targets, views=views, clear=sum(not v["hit"] for v in views))
 
 
 def round_trip(drive, state):
