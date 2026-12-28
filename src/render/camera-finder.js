@@ -1,4 +1,4 @@
-import {estateLayers,releaseEstate} from './estate-present.js'
+import {estateLayers,releaseEstate,monitorComposed,takeComposedFrame} from './estate-present.js'
 import {cameraBuffer} from './camera-buffer.js'
 
 // The default WebGL back buffer expires after presentation. Retain exactly
@@ -15,6 +15,7 @@ export function cameraFinder(stage,Frame=globalThis.VideoFrame){
     else delete stage.dataset.finder
     if(!open||recording)release()
     const capture=stage.dataset.capture
+    monitorComposed(stage,open&&buffer&&(!capture||capture==='camera'))
     if(capture&&capture!=='camera')return
     if(recording||open&&!fast)stage.dataset.capture='camera'
     else if(capture)delete stage.dataset.capture
@@ -38,8 +39,10 @@ export function cameraFinder(stage,Frame=globalThis.VideoFrame){
     return true
   }
   function hold(){
-    const entry=estateLayers(stage)
-    if(!entry)return release()
+    const entry=estateLayers(stage)??takeComposedFrame(stage)
+    // The stage has the final colour of every pixel, including the lamp,
+    // carried items and footprints. Use it directly for unbounded overlays.
+    if(!entry||entry.composed&&(!entry.empty&&!entry.crop||!buffer))return release()
     if(held?.scene!==entry.scene)release()
     if(buffer)try{
       held??=cameraBuffer(entry.scene)
@@ -48,8 +51,12 @@ export function cameraFinder(stage,Frame=globalThis.VideoFrame){
         return
       }
     }catch{/* Use the browser's native frame when a framebuffer cannot be allocated. */}
-    buffer=false
     release()
+    if(entry.composed){
+      monitorComposed(stage,false)
+      return
+    }
+    buffer=false
     if(fast)try{
       held=new Frame(entry.scene,{timestamp:0})
       if(held.displayWidth===stage.width&&held.displayHeight===stage.height){
@@ -67,20 +74,30 @@ export function cameraFinder(stage,Frame=globalThis.VideoFrame){
     if(!held)return lcd.drawImage(stage,0,0,width,height)
     if(held.preview){
       try{held.preview(lcd)}catch{
+        if(layers.composed){
+          release()
+          monitorComposed(stage,false)
+          return lcd.drawImage(stage,0,0,width,height)
+        }
         buffer=false
         hold()
         return paint(lcd)
       }
     }else lcd.drawImage(held,0,0,width,height)
-    if(layers.crop){
-      const [l,t,r,b]=layers.crop,x=width/stage.width,y=height/stage.height
-      lcd.drawImage(stage,l,t,r-l,b-t,x*l,y*t,x*(r-l),y*(b-t))
-    }else if(!layers.empty)lcd.drawImage(stage,0,0,width,height)
-    if(layers.veil){
-      const x=width/stage.width,y=height/stage.height
+    const x=width/stage.width,y=height/stage.height
+    const veil=()=>{
       const [left,top,w,h]=layers.rect
       lcd.drawImage(layers.veil,x*left,y*top,x*w,y*h)
     }
+    // Crops of the composed stage already have sight and fill light. Replace that
+    // rectangle after the mask. Direct views still use transparent ink.
+    if(layers.composed&&layers.veil)veil()
+    layers.beam?.(lcd)
+    if(layers.crop){
+      const [l,t,r,b]=layers.crop
+      lcd.drawImage(stage,l,t,r-l,b-t,x*l,y*t,x*(r-l),y*(b-t))
+    }else if(!layers.empty)lcd.drawImage(stage,0,0,width,height)
+    if(!layers.composed&&layers.veil)veil()
   }
   function expose(){
     const entry=estateLayers(stage)

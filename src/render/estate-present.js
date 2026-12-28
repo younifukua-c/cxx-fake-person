@@ -3,10 +3,23 @@
 // one surface (photo, recording, inset or export) pays for a full copy.
 const active=new WeakMap()
 export const estateLayers=stage=>active.get(stage)
+// The recording itself always uses the complete stage. While its screen
+// is open, remember which pixels also exist on this frame's WebGL surface.
+// Nothing here attaches another surface to the page or defers a canvas draw.
+const composed=new WeakMap()
+export function monitorComposed(stage,on){
+  if(on)composed.set(stage,null)
+  else composed.delete(stage)
+}
+export function takeComposedFrame(stage){
+  const frame=composed.get(stage)
+  if(frame)composed.set(stage,null)
+  return frame
+}
 // Clock and steam are drawn by the world, before the carried-object pass.
 // Keep their union in stage pixels, even if that last pass draws nothing.
 export function inkBounds(c,x,y,w,h){
-  const entry=active.get(c.canvas)
+  const entry=active.get(c.canvas)??composed.get(c.canvas)
   if(!entry)return
   const {a,b,c:k,d,e,f}=c.getTransform()
   const u=a*x+k*y+e,v=b*x+d*y+f
@@ -17,7 +30,7 @@ export function inkBounds(c,x,y,w,h){
   if(left<right&&top<end)entry.ink=[Math.min(l,left),Math.min(t,top),Math.max(r,right),Math.max(bottom,end)]
 }
 export function finishOverlay(stage){
-  const entry=active.get(stage)
+  const entry=active.get(stage)??composed.get(stage)
   if(!entry)return
   entry.empty=!entry.ink
   entry.crop=entry.ink
@@ -31,12 +44,26 @@ function detach(stage){
 }
 export function releaseEstate(stage){
   detach(stage)
+  takeComposedFrame(stage)
 }
 
-export function presentEstate(c,scene,main,flat=false){
+// A shutter and a recording still read the fully composed stage. The LCD
+// can reproduce this frame's floor lamp from the same frozen beam parameters.
+export function retainBeam(stage,paint){
+  const frame=composed.get(stage)
+  if(frame)frame.beam=paint
+}
+
+export function presentEstate(c,scene,main,flat=false,lamp=false){
   const stage=c.canvas
-  const direct=main&&!flat&&stage.isConnected&&stage.id==='stage'&&stage.width===7680&&stage.height===4320&&
-    !stage.dataset.capture&&c.getContextAttributes?.().alpha
+  const native=main&&!flat&&stage.isConnected&&stage.id==='stage'&&stage.width===7680&&stage.height===4320&&
+    c.getContextAttributes?.().alpha
+  const direct=native&&!lamp&&!stage.dataset.capture
+  if(main&&composed.has(stage)){
+    const capture=stage.dataset.capture
+    const reuse=native&&(capture==='camera'||lamp&&!capture)
+    composed.set(stage,reuse?{scene,composed:true}:null)
+  }
   c.save()
   c.resetTransform()
   if(direct){
@@ -65,7 +92,15 @@ export function presentEstate(c,scene,main,flat=false){
 // screen-sized copy of it on every frame. No game surface is rescaled.
 export function presentSight(c,mask,width,height){
   const stage=c.canvas,entry=active.get(stage)
-  if(!entry)return false
+  if(!entry){
+    const frame=composed.get(stage)
+    if(frame){
+      const {a,d,e,f}=c.getTransform()
+      frame.veil=mask
+      frame.rect=[e,f,a*width,d*height]
+    }
+    return false
+  }
   if(entry.veil!==mask){
     entry.veil?.remove()
     entry.veil=mask

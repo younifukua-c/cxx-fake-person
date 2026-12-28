@@ -429,7 +429,7 @@ export function estateView(main,actors){
         cullOutside?.restore()
         for(const [o,m] of masked)o.material=m
       }
-      presentEstate(c,renderer.domElement,c===main,eyes||frame.survey||props.cameraLit)
+      presentEstate(c,renderer.domElement,c===main,eyes||frame.survey,props.cameraLit)
     },visible)
     if(eyes||frame.angle)return
     if(props.clock!=null)drawClock(c,props.clock)

@@ -16,6 +16,13 @@ function trace(){
   }
   let current,callback,query,ext,renderer
   const clock=()=>performance.now(),frames=[],pending=[]
+  const inputs=window.frameInputs=[]
+  for(const type of ['click','keydown','wheel'])document.addEventListener(type,event=>{
+    if(!renderer||!event.isTrusted||event.repeat)return
+    const name=event.code||event.target.closest?.('[data-cam]')?.dataset.cam||event.type
+    const at=clock()
+    inputs.push({name,at,queue:Math.round(at-event.timeStamp)})
+  },true)
   const request=window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame=fn=>request(function(t){
     const started=clock()
@@ -24,6 +31,9 @@ function trace(){
     finally{if(current?.callback===started){
       current.total=clock()-started
       current.direct=renderer.domElement.isConnected&&!renderer.domElement.hidden
+      for(const sample of inputs){
+        if(sample.at<=started&&sample.next==null)sample.next=Math.round(clock()-sample.at)
+      }
     }}
   })
   if(window.VideoFrame)window.VideoFrame=new Proxy(window.VideoFrame,{
@@ -184,7 +194,9 @@ export async function measure(browser,port,out){
     const {processInfo}=await diag.send('SystemInfo.getProcessInfo')
     return new Map(processInfo.map(p=>[p.id,p]))
   }
-  const interval=async(label,work,ms=12000)=>{
+  // Reserve enough of the actual in-game pack for a lit exposure.
+  // Only shorten idle holds. Never change the clock, charge or frame size.
+  const interval=async(label,work,ms=6500)=>{
     const prior=await cpu()
     const mark=await page.evaluate(()=>performance.now())
     const start=clock()
@@ -201,6 +213,8 @@ export async function measure(browser,port,out){
     }
     console.log('CPU',label,JSON.stringify(used))
     console.log('INPUT',label,work?elapsed:0,'span',clock()-start)
+    const events=await page.evaluate(mark=>window.frameInputs.filter(e=>e.at>=mark),mark)
+    for(const {name,queue,next} of events)console.log('RESPONSE',label,name,queue,next??'pending')
     describe(label,rows)
   }
   async function inventory(label){
@@ -263,6 +277,7 @@ export async function measure(browser,port,out){
     assert.ok(frames.length&&frames.every(([,lit])=>lit>500))
     if(ext==='webm')assert.ok(new Set(frames.map(([,lit,sum])=>sum)).size>1)
     assert.deepEqual(media.size,[width,height])
+    return media.meta
   }
   try{
     await page.addInitScript(trace)
@@ -275,15 +290,25 @@ export async function measure(browser,port,out){
     await page.evaluate(async path=>window.observe((await import(path)).Scene),'/three/three.module.js')
     const click=clock()
     await title.click()
-    await page.waitForSelector('body[data-view=room][data-zone] #opening[hidden]',{state:'attached',timeout:420000})
+    await page.waitForSelector('body[data-view=room][data-zone] #opening[hidden]',{state:'attached',timeout:900000})
     await frames(3)
     const stage=await page.locator('#stage').evaluate(c=>[c.width,c.height])
     console.log('OPEN',click-at,clock()-click,stage,await page.evaluate(()=>window.device))
     assert.deepEqual(stage,[width,height])
+    // Slow transfer of the optional floor master must not silently turn
+    // a cold-cache comparison into a lower-material-cost benchmark.
+    const waitAt=clock()
+    const resident=await page.waitForFunction(()=>window.inventory().large.filter(
+      ([w,h,name])=>name==='Oak floor'&&w===8192&&h===8192).length>=3,null,
+      {polling:2000,timeout:180000}).then(()=>true,error=>{
+        if(error.name!=='TimeoutError')throw error
+        return false
+      })
+    console.log('FLOOR 8192 x 3',resident,'wait',clock()-waitAt)
     await interval('room')
     await inventory('room')
     await interval('open',async()=>{await button('open');await frames(6)})
-    await interval('finder',null,15000)
+    await interval('finder',null,9800)
     await screenshot('lcd')
     await interval('walk',async()=>{
       await page.keyboard.down('ArrowRight')
@@ -306,7 +331,7 @@ export async function measure(browser,port,out){
     await frames(4)
     const exposure=clock()
     await button('photo')
-    await encoded('jpg')
+    assert.equal((await encoded('jpg')).light,false)
     console.log('JPEG through decode',clock()-exposure)
     await interval('film',async()=>{
       const status=()=>page.locator('#fieldCamera').evaluate(el=>el.className)
@@ -321,7 +346,41 @@ export async function measure(browser,port,out){
     })
     await encoded('webm')
     await page.mouse.wheel(0,210)
-    await interval('lamp',async()=>{await button('light');await frames(5);await button('light')})
+    await interval('lamp',async()=>{await button('light');await frames(3)},3600)
+    await interval('steady-lamp')
+    // Compare against this exact composed frame, after the timed samples.
+    // Rendering the small view with a separate filter can shift edge pixels.
+    const preview=await page.evaluate(()=>{
+      const camera=document.querySelector('#fieldCamera')
+      const screen=camera.querySelector('.camScreen canvas')
+      const power=camera.querySelector('.camReadout i').textContent
+      if(!camera.classList.contains('lit')||camera.classList.contains('flat'))throw Error('Lamp inactive at '+power)
+      const stage=document.querySelector('#stage')
+      const w=screen.width,h=screen.height
+      const off=document.createElement('canvas')
+      off.width=w;off.height=h
+      const ctx=off.getContext('2d')
+      ctx.drawImage(stage,0,0,w,h)
+      const a=ctx.getImageData(0,0,w,h).data,b=screen.getContext('2d').getImageData(0,0,w,h).data
+      let diff=0,light=0,visible=0
+      for(let i=0;i<a.length;i+=4){
+        diff+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])
+        light+=a[i+1]
+        visible+=b[i+1]
+      }
+      return {w,h,power,mean:diff/(3*w*h),stage:light/(w*h),lcd:visible/(w*h)}
+    })
+    console.log('LIGHT PREVIEW',preview)
+    assert.ok(preview.lcd>1&&preview.stage>1&&preview.mean<14,'lit LCD must match the live stage')
+    await button('photo')
+    assert.equal((await encoded('jpg')).light,true)
+    // A flat pack shuts off the lamp and disables its switch. Never ask
+    // the browser to click an inactive switch while waiting for a recharge.
+    const lamp=page.locator('#fieldCamera [data-cam=light]')
+    if(await lamp.getAttribute('aria-pressed')==='true')await page.keyboard.press('h')
+    else assert.ok(await page.locator('#fieldCamera.flat').count(),'only a depleted pack can cut the lamp')
+    assert.equal(await lamp.getAttribute('aria-pressed'),'false')
+    console.log('LIGHT OFF',await page.locator('#fieldCamera .camReadout i').textContent())
     await interval('close',async()=>{await button('close');await frames(3)})
     await button('open')
     await frames(5)

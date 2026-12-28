@@ -3,6 +3,7 @@ import {centimeters} from '../core/home-scale.js'
 import {onEstate} from '../core/property-space.js'
 import {W,H} from './lens.js'
 import {torchShadow} from './torch-shadow.js'
+import {retainBeam} from './estate-present.js'
 
 // The on-camera diffuser covers the unzoomed lens. Digital cropping does
 // not narrow the beam. Keep the same shadow slot through every toggle.
@@ -28,14 +29,19 @@ export function cameraLight(scene,plaster){
 // The handheld lamp follows the keeper's aim on the floor. It adds reflected
 // light to the already visible pixels, never changes the sight test.
 export function floorLight(stage,frame,person){
-  const c=stage.getContext('2d')
   const {scale,x,y}=frame.hall||frame
   const [u,v]=onEstate(person.zone,person.x,person.y)
+  const yaw=person.gaze??person.heading
+  const paint=c=>drawBeam(c,x+scale*u,y+scale*(v-92),scale,yaw)
+  paint(stage.getContext('2d'))
+  retainBeam(stage,paint)
+}
+function drawBeam(c,x,y,scale,yaw){
   c.save()
-  c.setTransform(stage.width/W,0,0,stage.height/H,0,0)
-  c.translate(x+scale*u,y+scale*(v-92))
+  c.setTransform(c.canvas.width/W,0,0,c.canvas.height/H,0,0)
+  c.translate(x,y)
   c.scale(scale,scale/1.65)
-  c.rotate(person.gaze??person.heading)
+  c.rotate(yaw)
   c.globalCompositeOperation='screen'
   const beam=c.createRadialGradient(265,0,15,328,0,350)
   beam.addColorStop(0,'#fff2cb5a')

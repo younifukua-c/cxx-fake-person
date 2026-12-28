@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cameraBuffer} from '../src/render/camera-buffer.js'
+import {cameraFinder} from '../src/render/camera-finder.js'
+import {finishOverlay,inkBounds,presentEstate,presentSight,releaseEstate,retainBeam} from '../src/render/estate-present.js'
 
 // A tiny asymmetric colour target makes orientation errors unambiguous.
 function fixture(){
@@ -72,4 +74,89 @@ test('decline a busy or incompatible renderer, release incomplete allocations an
   assert.throws(()=>cameraBuffer(scene),/incomplete/)
   assert.equal(live.size,0)
   assert.equal(gl.write,null)
+})
+
+function movie(){
+  const {gl,ctx:lcd,scene,live,resolves}=fixture()
+  scene.width=gl.drawingBufferWidth=7680
+  scene.height=gl.drawingBufferHeight=4320
+  const stream=[],screen=[],veil={}
+  const stage={id:'stage',width:7680,height:4320,isConnected:true,dataset:{},getContext:()=>ctx}
+  const ctx={canvas:stage,getContextAttributes:()=>({alpha:true}),save(){},restore(){},resetTransform(){},
+    getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),drawImage(...args){stream.push(args)}}
+  lcd.drawImage=(...args)=>screen.push(args)
+  const camera=cameraFinder(stage,null)
+  camera.sync(true,true)
+  function draw(mode){
+    presentEstate(ctx,scene,true,mode==='survey',mode==='lamp')
+    if(mode==='clock'||mode==='lamp')inkBounds(ctx,96,64,16,16)
+    if(mode!=='unbounded')finishOverlay(stage)
+    if(!presentSight(ctx,veil,7680,4320))ctx.drawImage(veil,0,0,7680,4320)
+    if(mode==='lamp')retainBeam(stage,c=>{assert.equal(c,lcd);screen.push(['screen beam'])})
+    assert.deepEqual(stream.splice(0),[[scene,0,0],[veil,0,0,7680,4320]])
+    camera.hold()
+    assert.ok(camera.expose())
+    assert.equal(stream.length,0,'photo reuses the composed recording frame')
+  }
+  return {camera,draw,gl,lcd,live,resolves,screen,stage,veil}
+}
+test('the recording always gets the full scene, only the open LCD reads the small buffer and final ink crop',()=>{
+  const {camera,draw,lcd,live,resolves,screen,stage,veil}=movie()
+  draw()
+  draw('clock') // skip an LCD refresh, not a recorder frame
+  camera.paint(lcd)
+  assert.equal(lcd.last.length,8)
+  assert.deepEqual(resolves.map(args=>args.slice(0,8)),[
+    [0,0,7680,4320,0,0,7680,4320],[0,0,7680,4320,0,0,7680,4320],[0,0,7680,4320,0,1,2,0]])
+  const x=2/7680,y=1/4320
+  assert.deepEqual(screen.splice(0),[[veil,0,0,2,1],[stage,64,32,64,64,x*64,y*32,x*64,y*64]])
+  draw()
+  camera.paint(lcd)
+  assert.deepEqual(screen.splice(0),[[veil,0,0,2,1]])
+  for(const mode of ['survey','unbounded']){
+    draw(mode)
+    camera.paint(lcd)
+    assert.deepEqual(screen.splice(0),[[stage,0,0,2,1]])
+    assert.equal(live.size,0)
+  }
+  draw()
+  camera.sync(false,true)
+  const n=resolves.length
+  draw()
+  assert.equal(live.size,0)
+  assert.equal(resolves.length,n)
+  assert.equal(stage.dataset.capture,'camera')
+})
+test('full stage gets the lamp, preview adds the beam once before restoring already lit clock pixels',()=>{
+  const {camera,draw,lcd,screen,stage,veil}=movie()
+  for(const recording of [false,true]){
+    camera.sync(true,recording)
+    draw('lamp')
+    camera.paint(lcd)
+    const x=2/7680,y=1/4320
+    assert.deepEqual(screen.splice(0),[[veil,0,0,2,1],['screen beam'],[stage,64,32,64,64,x*64,y*32,x*64,y*64]])
+  }
+  draw()
+  camera.paint(lcd)
+  assert.deepEqual(screen.splice(0),[[veil,0,0,2,1]])
+})
+test('switching away and losing the preview buffer never obscures a recording or resurrects older ink',()=>{
+  const {camera,draw,gl,lcd,live,screen,stage}=movie()
+  draw()
+  releaseEstate(stage)
+  camera.hold()
+  camera.paint(lcd)
+  assert.deepEqual(screen.splice(0),[[stage,0,0,2,1]])
+  assert.equal(live.size,0)
+  draw('clock')
+  gl.readPixels=()=>{throw Error('preview unavailable')}
+  camera.paint(lcd)
+  assert.deepEqual(screen.splice(0),[[stage,0,0,2,1]])
+  assert.equal(live.size,0)
+  assert.equal(gl.read,null)
+  draw()
+  assert.equal(live.size,0)
+  assert.equal(stage.dataset.capture,'camera')
+  camera.sync(false,false)
+  assert.ok(!stage.dataset.capture)
 })

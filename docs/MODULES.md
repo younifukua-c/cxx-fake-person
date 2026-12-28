@@ -1,5 +1,9 @@
 # 雾松庄园模块索引
 
+## 补光取景与全局录像
+
+- `src/render/estate-present.js` 记录同一帧可重用的颜色与遮挡，`camera-light.js` 固定当帧光束，`camera-finder.js` 单独绘制小屏。全画幅录像和照片仍使用原生合成结果。实测见 `tests/native-finder.mjs` 和[限制与证据](requests/补光取景与全局录像.md)。
+
 ## 观察时走动
 
 - `src/core/watch-route.js` 处理视线、让行、跟随和跨门。站位复用 `inspection-meeting.js` 的 approachPoint。观察本身不发出跟随命令。
