@@ -1,5 +1,6 @@
 #include "ManorSession.h"
 #include "ManorFrame.h"
+#include "ManorMeterBar.h"
 using namespace Manor;
 
 #define VERIFY(Condition) do { if (!(Condition)) return __LINE__; } while(false)
@@ -18,8 +19,64 @@ static bool Travel(Session& S,Point To)
     return S.Go(To) && Arrive(S) && Distance(S.Player.Feet,To)<.1f;
 }
 
+#include "ManorWashChecks.h"
+
+// Captured from the earlier uncooked Dusk runs at pickup. A truncation
+// of today's output alone cannot catch an accidental field reordering.
+static int EarlierSaves()
+{
+    // Contract-1f177a1aca054ab083cfa659795da578/contract.bin
+    constexpr float V1[]={
+        1,650.804993f,691.883972f,-0.184802130f,-0.982775748f,621.861511f,
+        809.111511f,1056.16785f,0.00330083375f,-0.999994576f,176.522141f,0,
+        0,0,0,1,655.200012f,656.409973f,
+        1,547,0.0500005633f,0
+    };
+    // Contract-e307bb4cb81f477eb8777b35f1c25b3c/contract.bin
+    constexpr float V2[]={
+        2,650.804993f,691.883972f,-0.184802130f,-0.982775748f,621.861511f,
+        771.738281f,1038.51367f,0.207170427f,-0.978304863f,177.333435f,0,
+        0,0,0,1,655.200012f,656.409973f,
+        1,547,0.0500001051f,0,79.7943726f,77.7747879f,
+        11.9153996f,16.5076008f,18.9241047f,79.7943726f,77.7747879f,11.9016333f,
+        16.5076008f,18.9241047f,9,12,0,1,
+        0,0,0,0,0,0,
+        0
+    };
+    static_assert(sizeof(V1)==sizeof(float)*Session::LegacyFields);
+    static_assert(sizeof(V2)==sizeof(float)*Session::FamilyFields);
+    Session S;
+    S.Bath={Washroom::Approach(1151.75f,647.68f),true};
+    for (int Version=1; Version<=2; ++Version)
+    {
+        const auto Old=Version==1?V1:V2;
+        const int Count=Version==1?Session::LegacyFields:Session::FamilyFields;
+        VERIFY(S.Restore(Old,Count) && S.Location==Place::Hand && S.Bath.Available);
+        VERIFY(S.Home.Resident.LiquidLoad==0 && S.Home.Player.FoodLoad==0 && !S.Bath.Occupied());
+        float New[Session::Fields];
+        S.Store(New);
+        for (int I=1; I<Count; ++I) VERIFY(New[I]==Old[I]);
+        VERIFY(S.Put(Table) && Arrive(S) && S.Location==Place::Tabletop);
+    }
+    return 0;
+}
+
 int main()
 {
+    const float Screens[][2]={{480,270},{1280,720},{1600,900},{1920,1080},{2560,1080},{7680,4320}};
+    for (const auto& Screen : Screens)
+    {
+        const float Scale=Max(.5f,Min(Screen[0]/1600,Screen[1]/900));
+        const MeterBar Bar(Screen[0],Scale);
+        VERIFY(Bar.Left>=338*Scale || Bar.Top>62*Scale);
+        VERIFY(Bar.Left+Bar.Count*Bar.Cell<=Screen[0]);
+        VERIFY(Bar.Hit(Bar.Left-1,Bar.Top)==-1 && Bar.Hit(Bar.Left,Bar.Top+Bar.Height)==-1);
+        for (int I=0; I<Bar.Count; ++I)
+            VERIFY(Bar.Hit(Bar.Left+(I+.5f)*Bar.Cell,Bar.Top+Bar.Height*.5f)==I);
+    }
+    if (const int Failed=EarlierSaves()) return Failed;
+    if (const int Failed=DigestionChecks()) return 1000+Failed;
+    if (const int Failed=WashroomChecks()) return 1000+Failed;
     Session S;
     Tick(S,300);
     VERIFY(S.Minute==540 && !S.Watch() && !S.UseDoor() && !S.Take());
@@ -81,14 +138,17 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==2 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==3 && Data[21]==0 && Reload.Restore(Data));
+        Data[0]=2;
+        VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::FamilyFields));
+        VERIFY(Reload.Home.Portions==Clock.Home.Portions && !Reload.Bath.Occupied());
         Data[0]=1;
         VERIFY(!Reload.Restore(Data));
         VERIFY(Reload.Restore(Data,Session::LegacyFields) && Reload.Home.Portions==9);
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=3;
+        Data[0]=4;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

@@ -70,7 +70,7 @@ test('原生运行目标禁带原型运行时，计时用未截短帧间隔，�
 test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验证保留独立入口',async()=>{
   const source=async file=>text('Source/Pineveil/'+file)
   const family=await Promise.all(['ManorSession.h','ManorSession.cpp','ManorFamily.h','ManorFamily.cpp',
-    'ManorCheckpoint.cpp','ManorFloor.h','ManorFloor.cpp','ManorFrame.h'].map(source))
+    'ManorCheckpoint.cpp','ManorFloor.h','ManorFloor.cpp','ManorFrame.h','ManorRoutine.inl','ManorWash.inl'].map(source))
   for(const code of family)assert.doesNotMatch(code,/CoreMinimal|GameFramework|UWorld|Engine\/|GameplayStatics|InputCore|PineveilPlay/)
   const check=await source('ManorRunCheck.cpp')
   const late=check.match(/Path=TEXT\("(\/Game\/[^".]+)\./)?.[1]
@@ -84,6 +84,42 @@ test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验�
   const pc=await source('PineveilPlay.cpp')
   assert.ok(pc.includes('FApp::HasFocus()') && pc.includes('ApplicationWillDeactivateDelegate'))
   assert.ok(pc.includes('Supported(Destination)') && pc.includes('Supported(Target)'))
+})
+
+test('Dusk 卫生间由真实场景支撑与扫掠结果启用，动作与规则共用同一条通路',async()=>{
+  const source=async file=>text('Source/Pineveil/'+file)
+  const [stage,input,hud,verify,session]=await Promise.all([
+    source('ManorStage.cpp'),source('PineveilPlay.cpp'),source('PineveilHUD.cpp'),
+    source('ManorRunCheck.cpp'),source('ManorSession.cpp')])
+  assert.ok(stage.includes('ActorHasTag(TEXT("Water_closet"))'))
+  for(const call of ['Fixture->GetActorBounds','Washroom::Approach','SweepTestByChannel','Supported(DiningAisle'])
+    assert.ok(stage.indexOf(call)>=0 && stage.indexOf(call)<stage.indexOf('Game.Bath.Available=true'))
+  assert.ok(input.includes('Game.UseToilet()') && hud.includes('PC->ToiletAt('))
+  assert.ok(verify.includes('!Game.Bath.Available'))
+  assert.ok(session.includes('#include "ManorWash.inl"') && session.includes('#include "ManorRoutine.inl"'))
+})
+
+test('角色状态条仅绑定已模拟的六项体感，沿用源图标和两种语言的增减说明',async()=>{
+  const [data,hud,input]=await Promise.all(['ManorMeterData.inl','PineveilHUD.cpp','PineveilPlay.cpp']
+    .map(file=>text('Source/Pineveil/'+file)))
+  const fields=[...data.matchAll(/&Manor::Needs::(\w+),/g)].map(m=>m[1].toLowerCase())
+  assert.deepEqual(fields,['full','water','fatigue','sleepiness','bladder','bowel'])
+  for(const locale of ['zh-CN','en-US']){
+    const messages=JSON.parse(await text('../src/stories/body-meters-'+locale+'.json'))
+    for(const name of fields)for(const suffix of ['','.more','.less'])
+      assert.ok(data.includes('TEXT("'+messages['bodyMeter.'+name+suffix]+'")'))
+  }
+  const shapes=[...data.matchAll(/uint8 (\w+)Icon\[\]=\{([^}]+)\}/g)]
+  assert.deepEqual(shapes.map(m=>m[1].toLowerCase()),fields)
+  for(const [,name,bytes] of shapes){
+    const path=bytes.split(',').filter(x=>x.trim()).map(Number)
+    assert.ok(path.length%2===0 && path.length>=6,name)
+    assert.deepEqual(path.slice(-2),[255,255])
+    for(let i=0;i<path.length;i+=2)
+      assert.ok((path[i]<=240&&path[i+1]<=240)||(path[i]===255&&path[i+1]===255),name)
+  }
+  assert.ok(hud.includes('PC.Game.Home.Player') && hud.includes('if (Hover<0) return;'))
+  assert.ok(input.includes('Left && !OverStats') && input.includes('Wheel && Cursor && !OverStats'))
 })
 
 test('实走采样从同一支撑脚回环，步距严格递增且根运动连续',async()=>{

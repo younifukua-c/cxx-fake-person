@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "NavigationSystem.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -49,9 +50,11 @@ void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
 bool APineveilController::BindStage()
 {
     UWorld* World=GetWorld();
+    AActor* Fixture=nullptr;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
+        if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
         if (Part->ActorHasTag(TEXT("Manor"))) Lens=Cast<ACameraActor>(Part);
@@ -86,12 +89,37 @@ bool APineveilController::BindStage()
     Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);
     if (!DoorLeaf) return false;
+    BindToilet(Fixture);
+    if (!Game.Bath.Available)
+        UE_LOG(LogTemp,Warning,TEXT("PINEVEIL Water_closet or supported approach unavailable"));
     Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
     Lens->GetCameraComponent()->SetProjectionMode(ECameraProjectionMode::Orthographic);
     Lens->GetCameraComponent()->SetConstraintAspectRatio(false);
     bAutoManageActiveCameraTarget=false;
     SetViewTarget(Lens);
     return true;
+}
+
+void APineveilController::BindToilet(AActor* Fixture)
+{
+    if (!Fixture) return;
+    using Manor::DiningAisle;
+    using Manor::Washroom;
+    FVector Extent;
+    Fixture->GetActorBounds(false,ToiletCenter,Extent);
+    // Dusk's WC faces south. Re-evaluate both the shape and the route on
+    // each map load. Never grant free walking through the wall behind it.
+    const auto Stand=Washroom::Approach(float(ToiletCenter.X),float(ToiletCenter.Y+Extent.Y));
+    if (Manor::Outside(Stand) || Extent.IsNearlyZero()) return;
+    const FVector From(DiningAisle.X,DiningAisle.Y,Washroom::CenterHeight);
+    const FVector To(Stand.X,Stand.Y,Washroom::CenterHeight);
+    const auto Shape=FCollisionShape::MakeCapsule(Washroom::Radius,Washroom::HalfHeight);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilToilet),true);
+    if (GetWorld()->SweepTestByChannel(From,To,FQuat::Identity,ECC_Visibility,Shape,Query)) return;
+    for (int I=0; I<=Washroom::Intervals; ++I)
+        if (!Supported(DiningAisle+(Stand-DiningAisle)*(float(I)/Washroom::Intervals))) return;
+    Game.Bath.Stand=Stand;
+    Game.Bath.Available=true;
 }
 
 FVector APineveilController::HandlePosition() const

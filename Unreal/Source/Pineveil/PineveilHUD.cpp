@@ -1,8 +1,77 @@
 #include "PineveilPlay.h"
+#include "ManorMeterBar.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/Culture.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
+
+namespace
+{
+struct Caption
+{
+    const TCHAR *Name, *More, *Less;
+};
+struct Reading
+{
+    double Manor::Needs::*Value;
+    const uint8* Shape;
+    int Size;
+    Caption Chinese,English;
+};
+#include "ManorMeterData.inl"
+static_assert(UE_ARRAY_COUNT(Meters)==Manor::MeterBar::Count);
+
+void DrawMeters(AHUD& Hud,APineveilController& PC,float W,float Scale,FLinearColor Dark,FLinearColor Gold)
+{
+    const auto& Body=PC.Game.Home.Player;
+    const Manor::MeterBar Bar(W,Scale);
+    float X=0,Y=0;
+    const int Hover=PC.GetMousePosition(X,Y) ? Bar.Hit(X,Y) : -1;
+    Hud.DrawRect(Dark,Bar.Left,Bar.Top,Bar.Cell*Bar.Count,Bar.Height);
+    for (int I=0; I<Bar.Count; ++I)
+    {
+        const auto& Meter=Meters[I];
+        const float Center=Bar.Left+(I+.5f)*Bar.Cell;
+        const auto Ink=Hover==I ? FLinearColor::White : Gold;
+        float Ax=0,Ay=0;
+        bool Begin=true;
+        for (int J=0; J<Meter.Size; J+=2)
+        {
+            if (Meter.Shape[J]==255) { Begin=true; continue; }
+            const float Bx=Center+(Meter.Shape[J]*.1f-12)*Scale;
+            const float By=Bar.Top+(Meter.Shape[J+1]*.1f+4)*Scale;
+            if (!Begin) Hud.DrawLine(Ax,Ay,Bx,By,Ink,1.6f*Scale);
+            Ax=Bx; Ay=By; Begin=false;
+        }
+        const float Level=FMath::Clamp(float(Body.*(Meter.Value))*.01f,0.f,1.f);
+        Hud.DrawRect(FLinearColor(.18f,.15f,.11f),Center-16*Scale,Bar.Top+33*Scale,32*Scale,3*Scale);
+        Hud.DrawRect(Ink,Center-16*Scale,Bar.Top+33*Scale,32*Scale*Level,3*Scale);
+    }
+    if (Hover<0) return;
+    const auto& Item=Meters[Hover];
+    const bool English=FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName()==TEXT("en");
+    const auto& Text=English ? Item.English : Item.Chinese;
+    const FString Rows[]={Text.Name,FString(TEXT("+   "))+Text.More,FString(TEXT("−   "))+Text.Less};
+    auto* Font=GEngine->GetLargeFont();
+    float Width=1,Height=1;
+    for (const FString& Row:Rows)
+    {
+        float Tw=0,Th=0;
+        Hud.GetTextSize(Row,Tw,Th,Font);
+        Width=FMath::Max(Width,Tw);
+        Height=FMath::Max(Height,Th);
+    }
+    const float Size=FMath::Min(.72f*Scale,(W-60*Scale)/Width);
+    const float Box=Width*Size+28*Scale,Line=Height*Size+5*Scale;
+    const float Left=FMath::Clamp(Bar.Left+Bar.Cell*(Hover+.5f)-Box*.5f,10*Scale,W-Box-10*Scale);
+    const float Top=Bar.Top+Bar.Height+5*Scale;
+    Hud.DrawRect(Dark,Left,Top,Box,3*Line+16*Scale);
+    for (int I=0; I<3; ++I)
+        Hud.DrawText(Rows[I],I==0?Gold:FLinearColor::White,Left+14*Scale,Top+9*Scale+I*Line,Font,Size);
+}
+}
 
 void APineveilHUD::DrawHUD()
 {
@@ -89,6 +158,17 @@ void APineveilHUD::DrawHUD()
             if (Family.Helping)
                 DrawRect(Gold,Cx-18*Scale,Cy+16*Scale,36*Scale*Family.Care/Family.HelpMinutes,2*Scale);
         }
+        if (PC->ToiletAt(At,Scale))
+        {
+            const auto L=At.X-20*Scale,T=At.Y-56*Scale;
+            DrawRect(Dark,L,T,40*Scale,40*Scale);
+            DrawRect(Gold,L+7*Scale,T+7*Scale,7*Scale,13*Scale);
+            DrawRect(Gold,L+8*Scale,T+21*Scale,23*Scale,4*Scale);
+            DrawRect(Gold,L+12*Scale,T+24*Scale,14*Scale,5*Scale);
+            DrawRect(Gold,L+13*Scale,T+28*Scale,8*Scale,5*Scale);
+            const auto Lid=FVector2D(17,0).GetRotated(-40-38*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f));
+            DrawLine(L+14*Scale,T+20*Scale,L+(14+Lid.X)*Scale,T+(20+Lid.Y)*Scale,Gold,2*Scale);
+        }
         if (PC->ProjectWorldLocationToScreen(PC->HandlePosition(),At))
         {
             float Mx=0,My=0;
@@ -104,6 +184,7 @@ void APineveilHUD::DrawHUD()
                 DrawRect(Gold,L+3*Scale,T+3*Scale,(21-16*Open)*Scale,28*Scale);
             }
         }
+        DrawMeters(*this,*PC,W,Scale,Dark,Gold);
     }
     if (PC->Feedback>0) Label(PC->Message,W*.5f,H*.82f,.85f,Pale);
 }

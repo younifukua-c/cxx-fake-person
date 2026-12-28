@@ -1,4 +1,7 @@
 #include "ManorFamily.h"
+#if !defined(__clang__)
+#include <cmath>
+#endif
 
 namespace Manor
 {
@@ -7,6 +10,21 @@ namespace
 double Points(double N) { return N<0 ? 0 : (N>100 ? 100 : N); }
 bool Counter(float N,int Limit) { return N>=0 && N<=Limit && N==int(N); }
 constexpr double MealMinutes=18, DrinkMinutes=2;
+constexpr double PortionGain=18, DrinkGain=24;
+
+// Same continuous absorption as body-needs.js. Small substeps must not
+// round away a sip. Use the system math library in both rule probes.
+double Absorb(double& Pending,double Time)
+{
+    if (Pending<=0) return 0;
+#if defined(__clang__)
+    const double Amount=-Pending*__builtin_expm1(-Time);
+#else
+    const double Amount=-Pending*std::expm1(-Time);
+#endif
+    Pending-=Amount;
+    return Amount;
+}
 }
 
 void Needs::Tick(double Minutes,bool Working,bool Resting,bool Asleep)
@@ -16,12 +34,13 @@ void Needs::Tick(double Minutes,bool Working,bool Resting,bool Asleep)
     Full=Points(Full-Minutes*(42./1440+(Working?.012:0)));
     Water=Points(Water-Minutes*(46./1440+(Working?.026:0)));
     Sleepiness=Points(Sleepiness+Minutes*(Asleep?-.205:.072));
-    Bladder=Points(Bladder+Minutes*(.075+.072*Water/100)*(Asleep?.48:1));
+    Bladder=Points(Bladder+Absorb(LiquidLoad,Minutes/44)+Minutes*(.075+.072*Water/100)*(Asleep?.48:1));
+    Bowel=Points(Bowel+Absorb(FoodLoad,Minutes/178)+Minutes*(.022+.015*Full/100));
     const double Recovery=Water<25 || Full<25 ? .5 : 1;
     Fatigue=Points(Fatigue+Minutes*(Working?.113:Asleep?-.19*Recovery:Resting?-.13*Recovery:-.012*Recovery));
 }
 
-void Family::Plan(int Day,double Minute)
+void Family::Plan(int Day,double Minute,bool ToiletFree)
 {
     if (ServedDay!=Day)
     {
@@ -31,10 +50,11 @@ void Family::Plan(int Day,double Minute)
     }
     // Finish service at the table before changing activities. No catch-up meals
     // after their window, and no topping up the pantry at midnight.
-    if (Task==Occupation::Eat || Task==Occupation::Drink) return;
+    if (Task==Occupation::Eat || Task==Occupation::Drink || Task==Occupation::Toilet) return;
     const int Due=Minute>=390 && Minute<520 ? 1 :
         Minute>=720 && Minute<855 ? 2 : Minute>=1080 && Minute<1215 ? 4 : 0;
-    if (Minute>=1320 || Minute<360) Task=Occupation::Sleep;
+    if (ToiletFree && Resident.NeedsToilet()) Task=Occupation::Toilet;
+    else if (Minute>=1320 || Minute<360) Task=Occupation::Sleep;
     else if (Drinks>0 && Resident.Water<64) Task=Occupation::Drink;
     else if (Due && !(Meals&Due) && Portions>0) { Task=Occupation::Eat; Course=Due; }
     else if (Resident.Fatigue>=62 || (Task==Occupation::Rest && Resident.Fatigue>34)
@@ -45,7 +65,7 @@ void Family::Plan(int Day,double Minute)
 
 bool Family::CanHelp() const
 {
-    return !Helping && Resident.Fatigue>=5 && Task!=Occupation::Sleep;
+    return !Helping && Resident.Fatigue>=5 && Task!=Occupation::Sleep && Task!=Occupation::Toilet;
 }
 
 bool Family::BeginCare(bool Nearby)
@@ -81,13 +101,14 @@ void Family::Advance(double Minutes,bool Arrived,bool Working,bool Nearby,bool P
     {
         --Portions;
         Meals|=Course;
-        Resident.Full=Points(Resident.Full+18);
+        Resident.Full=Points(Resident.Full+PortionGain);
+        Resident.FoodLoad=Points(Resident.FoodLoad+PortionGain*.44);
     }
     if (!Food && Drinks>0)
     {
         --Drinks;
-        Resident.Water=Points(Resident.Water+24);
-        Resident.Bladder=Points(Resident.Bladder+12);
+        Resident.Water=Points(Resident.Water+DrinkGain);
+        Resident.LiquidLoad=Points(Resident.LiquidLoad+DrinkGain*.52);
     }
     Course=0;
     Done=0;
@@ -107,6 +128,18 @@ bool Needs::Read(const float* In)
     return true;
 }
 
+void Needs::StoreDigestion(float* Out) const
+{
+    Out[0]=float(Bowel); Out[1]=float(LiquidLoad); Out[2]=float(FoodLoad);
+}
+
+bool Needs::ReadDigestion(const float* In)
+{
+    for (int I=0; I<DigestionFields; ++I) if (!(In[I]>=0 && In[I]<=100)) return false;
+    Bowel=In[0]; LiquidLoad=In[1]; FoodLoad=In[2];
+    return true;
+}
+
 void Family::Store(float* Out) const
 {
     Resident.Store(Out);
@@ -122,7 +155,7 @@ bool Family::Read(const float* In,int Day)
     if (!Resident.Read(In) || !Player.Read(In+Needs::Fields)) return false;
     const auto* A=In+2*Needs::Fields;
     if (!Counter(A[0],9) || !Counter(A[1],12) || !Counter(A[2],7) || A[3]!=Day ||
-        !Counter(A[4],1440) || !Counter(A[5],4) || !Counter(A[6],int(Occupation::Sleep)) ||
+        !Counter(A[4],1440) || !Counter(A[5],4) || !Counter(A[6],int(Occupation::Toilet)) ||
         !(A[7]>=0 && A[7]<=MealMinutes) || !(A[8]>=0 && A[8]<=1440) ||
         !(A[9]>=0 && A[9]<=HelpMinutes) || !Counter(A[10],1)) return false;
     Portions=int(A[0]); Drinks=int(A[1]); Meals=int(A[2]); ServedDay=Day;

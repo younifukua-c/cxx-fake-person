@@ -1,4 +1,5 @@
 #include "PineveilPlay.h"
+#include "ManorMeterBar.h"
 #include "Engine/World.h"
 #include "GameTime.h"
 #include "InputCoreTypes.h"
@@ -66,7 +67,8 @@ bool APineveilController::ReadSlot()
     uint32 Crc;
     if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
     const int32 Size=Bytes.Num()-int32(sizeof(Crc));
-    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
+    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
+        Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
     FMemory::Memcpy(Fields,Bytes.GetData(),Size);
     FMemory::Memcpy(&Crc,Bytes.GetData()+Size,sizeof(Crc));
     if (Crc!=FCrc::MemCrc32(Fields,Size) || !Game.Restore(Fields,Size/int32(sizeof(float)))) return false;
@@ -90,6 +92,14 @@ bool APineveilController::CareAt(FVector2D& Pixel,float Scale) const
     if (!Game.Home.Helping && (!GetMousePosition(X,Y) || (Pixel-FVector2D(X,Y)).Size()>78*Scale)) return false;
     Pixel.X+=51*Scale;
     return true;
+}
+
+bool APineveilController::ToiletAt(FVector2D& Pixel,float Scale) const
+{
+    if (!Game.ToiletFree() || Game.Location==Manor::Place::Hand || Manor::Outside(Game.Player.Feet)) return false;
+    float X=0,Y=0;
+    return GetMousePosition(X,Y) && ProjectWorldLocationToScreen(ToiletCenter,Pixel) &&
+        (FVector2D(X,Y)-Pixel).Size()<=FMath::Max(18.f,26*Scale*Zoom/1.54f);
 }
 
 void APineveilController::Click(FVector2D Pixel,float Size)
@@ -116,6 +126,11 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         return;
     }
     const bool Held=Game.Location==Manor::Place::Hand;
+    if (ToiletAt(At,Size))
+    {
+        Game.UseToilet();
+        return;
+    }
     if (!Manor::Outside(Game.Player.Feet) && Hit(Manor::Table,Manor::TableHeight,19))
     {
         if (Held) Game.Put(Manor::Table);
@@ -207,19 +222,20 @@ void APineveilController::PlayerTick(float Dt)
             else Game.Take();
         }
         const FVector2D Stick=(Pixel-FVector2D(115*Size,H-115*Size))/Size;
-        if (Left)
+        const bool OverStats=Cursor && Manor::MeterBar(float(W),Size).Hit(X,Y)>=0;
+        if (Left && !OverStats)
         {
             OnStick=Stick.Size()<=80;
             if (!OnStick) Click(Pixel,Size);
         }
         if (!Held(EKeys::LeftMouseButton)) OnStick=false;
-        if (Cursor && Press(EKeys::RightMouseButton))
+        if (Cursor && !OverStats && Press(EKeys::RightMouseButton))
         {
             Manor::Point Target;
             if (FloorAt(Pixel,Target) && Supported(Target)) Game.Put(Target);
         }
         const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
-        if (Wheel && Cursor)
+        if (Wheel && Cursor && !OverStats)
         {
             const float NewZoom=FMath::Clamp(Zoom*(Wheel>0?1.16f:1/1.16f),.62f,12.f);
             Manor::Point Anchor;

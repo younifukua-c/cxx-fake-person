@@ -61,6 +61,12 @@ void APineveilController::CheckRun(float Dt)
         auto* V=IConsoleManager::Get().FindConsoleVariable(Name);
         return V && V->GetInt()==Value;
     };
+    if (!Game.Bath.Available)
+    {
+        UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL Water_closet not usable in this build"));
+        FPlatformMisc::RequestExitWithStatus(false,4);
+        return;
+    }
     if (StageTime>70 || View->Viewport->GetSizeXY()!=FIntPoint(7680,4320) ||
         !Matches(TEXT("r.ScreenPercentage"),100) ||
         !Matches(TEXT("r.SecondaryScreenPercentage.GameViewport"),100) ||

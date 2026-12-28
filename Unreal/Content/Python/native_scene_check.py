@@ -50,7 +50,8 @@ try:
     # Query real component shapes in the transient world. A collision flag
     # alone does not prove that the imported floor can support a character.
     result["floorHits"] = {}
-    for tag in ("Oak_floor", "dining", "Entry_porch", "Well", "sofa", "Washroom", "Main_bedroom"):
+    for tag in ("Oak_floor", "dining", "Entry_porch", "Well", "sofa", "Washroom", "Main_bedroom",
+                "Water_closet", "Washstand", "Tiled_floor", "dining_east"):
         actor = tagged[tag]
         center, extent = actor.get_actor_bounds(False)
         result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]

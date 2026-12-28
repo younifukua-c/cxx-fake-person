@@ -14,23 +14,29 @@ void Session::Store(float (&Data)[Fields]) const
         Version,Player.Feet.X,Player.Feet.Y,Player.Facing.X,Player.Facing.Y,Player.Travel,
         Father.Feet.X,Father.Feet.Y,Father.Facing.X,Father.Facing.Y,Father.Travel,
         float(Stop),Rest,Door?1.f:0.f,Opening,float(Location),Cup.X,Cup.Y,
-        float(Day),float(int(Minute)),Fraction,0
+        float(Day),float(int(Minute)),Fraction,Bath.ByPlayer?1.f:0.f
     };
     static_assert(sizeof(Snapshot)==LegacyFields*sizeof(float));
     for (int I=0; I<LegacyFields; ++I) Data[I]=Snapshot[I];
     Home.Store(Data+LegacyFields);
+    Data[FamilyFields]=float(Bath.Phase);
+    Data[FamilyFields+1]=float(Bath.Elapsed);
+    Home.Resident.StoreDigestion(Data+FamilyFields+2);
+    Home.Player.StoreDigestion(Data+FamilyFields+2+Needs::DigestionFields);
 }
 
 bool Session::Restore(const float* Data,int Count)
 {
-    if (!Data || (Count!=LegacyFields && Count!=Fields)) return false;
+    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    if (Data[0]!=(Count==LegacyFields?1:Version) || Data[21]!=0) return false;
+    if (Data[0]!=(Count==LegacyFields?1:Count==FamilyFields?2:Version)) return false;
+    if (Data[21]!=0 && (Count!=Fields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
         Data[15]!=int(Data[15]) || Data[15]<0 || Data[15]>2 || Data[18]<1 || Data[18]!=int(Data[18]) ||
         Data[19]<0 || Data[19]>=1440 || Data[19]!=int(Data[19]) || Data[20]<0 || Data[20]>=1) return false;
     Session Loaded;
+    Loaded.Bath=Bath;
     Loaded.Start();
     Loaded.Player={{Data[1],Data[2]},{Data[3],Data[4]},Data[5]};
     Loaded.Father={{Data[6],Data[7]},{Data[8],Data[9]},Data[10]};
@@ -44,10 +50,28 @@ bool Session::Restore(const float* Data,int Count)
     Loaded.Minute=double(Data[19])+Data[20];
     if (Count==LegacyFields) Loaded.Home.ServedDay=Loaded.Day;
     else if (!Loaded.Home.Read(Data+LegacyFields,Loaded.Day)) return false;
-    const Walker Both[]={Loaded.Player,Loaded.Father};
-    for (const Walker& Who : Both)
-        if (!Walkable(Who.Feet,Loaded.Passable()) || Who.Travel<0 ||
-            Who.Facing.Length()<.99f || Who.Facing.Length()>1.01f) return false;
+    auto& Room=Loaded.Bath;
+    const bool ResidentTrip=Loaded.Home.Task==Occupation::Toilet;
+    if (ResidentTrip && (Count!=Fields || !Room.Available || Loaded.Home.Helping)) return false;
+    if (Count==Fields)
+    {
+        if (!Loaded.Home.Resident.ReadDigestion(Data+FamilyFields+2) ||
+            !Loaded.Home.Player.ReadDigestion(Data+FamilyFields+2+Needs::DigestionFields)) return false;
+        const float Phase=Data[FamilyFields];
+        if (Phase!=int(Phase) || Phase<0 || Phase>int(VisitPhase::Leave)) return false;
+        Room.Phase=VisitPhase(int(Phase));
+        Room.ByPlayer=Data[21]!=0;
+        Room.Elapsed=Data[FamilyFields+1];
+        if (!Room.Occupied() && (Room.ByPlayer || Room.Elapsed!=0)) return false;
+        if (Room.Occupied() && (Room.ByPlayer==ResidentTrip || Loaded.Home.Helping ||
+            (Room.ByPlayer && Loaded.Location==Place::Hand))) return false;
+    }
+    auto Valid=[&](const Walker& Who,bool UsingRoom)
+    {
+        if (Who.Travel<0 || Who.Facing.Length()<.99f || Who.Facing.Length()>1.01f) return false;
+        return UsingRoom ? Room.Valid(Who.Feet) : Walkable(Who.Feet,Loaded.Passable());
+    };
+    if (!Valid(Loaded.Player,Room.ByPlayer) || !Valid(Loaded.Father,Room.Occupied() && !Room.ByPlayer)) return false;
     const bool AtTable=Distance(Loaded.Cup,Table)<=.01f;
     if (Loaded.Location==Place::Tabletop && !AtTable) return false;
     if (Loaded.Location==Place::Ground && AtTable) return false;

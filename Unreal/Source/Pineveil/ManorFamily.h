@@ -2,15 +2,23 @@
 
 namespace Manor
 {
-enum class Occupation : int { Errand, Eat, Drink, Rest, Sleep };
+enum class Occupation : int { Errand, Eat, Drink, Rest, Sleep, Toilet };
 
 struct Needs
 {
     double Full=80, Water=78, Fatigue=12, Sleepiness=16, Bladder=18;
+    // body-needs.js toiletThreshold at the default tolerance of 50.
+    static constexpr double UsualThreshold=67;
+    double Bowel=16, LiquidLoad=0, FoodLoad=0;
+    bool NeedsToilet() const { return Bladder>=UsualThreshold || Bowel>=UsualThreshold; }
+    bool LongVisit() const { return Bowel>=UsualThreshold*.62; }
     void Tick(double Minutes,bool Working,bool Resting,bool Asleep);
     static constexpr int Fields=5;
     void Store(float* Out) const;
     bool Read(const float* In);
+    static constexpr int DigestionFields=3;
+    void StoreDigestion(float* Out) const;
+    bool ReadDigestion(const float* In);
 };
 
 // One shared larder, independent people. Only completed actions spend stock.
@@ -23,7 +31,7 @@ struct Family
     Occupation Task=Occupation::Errand;
     double Done=0, Care=0, Work=0;
     bool Helping=false;
-    void Plan(int Day,double Minute);
+    void Plan(int Day,double Minute,bool ToiletFree);
     void Advance(double Minutes,bool Arrived,bool Working,bool Nearby,bool PlayerMoving);
     bool BeginCare(bool Nearby);
     bool CanHelp() const;

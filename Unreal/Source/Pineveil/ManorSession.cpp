@@ -1,29 +1,28 @@
 #include "ManorSession.h"
+// Keep a single rule translation unit for UE and the existing pose sampler.
+#include "ManorRoutine.inl"
+#include "ManorWash.inl"
 
 namespace Manor
 {
 namespace
 {
-struct Visit { Point At; float Pause; Point Look; bool Work=false; };
-// Stops use the actual Dusk table aisle, window, well and entrance.
-constexpr Visit Rounds[]={
-    {{825,787},8,{-1,0}}, {{1026,1216},5,{0,-1}}, {Well,14,{-1,-1},true},
-    {Gate,11,{1,0},true}, {{1380,1612},5,{0,1}}, {{753,1214},12,{0,-1}}
-};
-constexpr int Count=sizeof(Rounds)/sizeof(Rounds[0]);
-static_assert(Count==Session::VisitCount);
-constexpr float Speed=135, ResidentPace=105, Reach=72, KeepBack=97;
+constexpr float Speed=135, Reach=72, KeepBack=97;
 bool NearDoor(Point P) { return Distance(P,Sill)<38; }
-void Move(Walker& Body, Point By)
-{
-    const float Travel=By.Length();
-    if (Travel<.00001f) return;
-    Body.Feet=Body.Feet+By;
-    Body.Facing=By.Unit();
-    Body.Travel+=Travel;
-    Body.Moving=true;
 }
 
+void Walker::Move(Point By)
+{
+    const float Step=By.Length();
+    if (Step<.00001f) return;
+    Feet=Feet+By;
+    Facing=By*(1.f/Step);
+    Travel+=Step;
+    Moving=true;
+}
+
+namespace
+{
 // When a resident turns back down the same aisle, the follower yields the
 // centre line. Never steer a player who is simply looking at the resident.
 bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step)
@@ -50,7 +49,7 @@ bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step)
         // Do not oscillate at a wall. Back up if the opposite side cannot fit.
         if (Direction.X==-Preferred.X && Direction.Y==-Preferred.Y &&
             !Clear(Follower.Feet,Lead.Feet+Direction*44,Open)) continue;
-        Move(Follower,Direction*Step);
+        Follower.Move(Direction*Step);
         return true;
     }
     return false;
@@ -99,17 +98,25 @@ bool Route::Advance(Walker& Body, bool Open, float Budget)
     const Point Delta=Bend-Body.Feet;
     const Point By=Delta.Length()<=Budget ? Delta : Delta.Unit()*Budget;
     if (!Clear(Body.Feet,Body.Feet+By,Open)) { Intent=Action::None; return false; }
-    Move(Body,By);
+    Body.Move(By);
     if (Distance(Body.Feet,Bend)>.02f) return false;
     if (Distance(Body.Feet,Goal)<.02f) { Intent=Action::None; return true; }
     if (!NextBend(Body.Feet,Goal,Open,Bend)) Intent=Action::None;
     return false;
 }
 
-void Session::Start() { *this=Session{}; Playing=true; }
+void Session::Start()
+{
+    const auto Binding=Bath;
+    *this=Session{};
+    Bath.Stand=Binding.Stand;
+    Bath.Available=Binding.Available;
+    Playing=true;
+}
 
 bool Session::Visible() const
 {
+    if (Bath.Occupied() && !Bath.ByPlayer && Distance(Father.Feet,Bath.Stand)<36) return false;
     if (Outside(Player.Feet)==Outside(Father.Feet)) return true;
     return Passable() && Distance(Player.Feet,Sill)<175 && Distance(Father.Feet,Sill)<175;
 }
@@ -127,7 +134,7 @@ bool Session::Follow()
 {
     if (!Playing || !Visible()) return false;
     Watching=true;
-    LastSeen=Father.Feet;
+    LastSeen=Bath.Occupied() && !Bath.ByPlayer ? DiningAisle : Father.Feet;
     Path.Intent=Action::Follow;
     Repath=0;
     return true;
@@ -135,19 +142,26 @@ bool Session::Follow()
 
 bool Session::Go(Point Destination)
 {
+    if (Playing && Bath.ByPlayer)
+    {
+        if (!Path.Set(DiningAisle,Destination,Passable(),Action::Walk)) return false;
+        Bath.Phase=VisitPhase::Leave;
+        Bath.Elapsed=0;
+        return true;
+    }
     return Playing && Path.Set(Player.Feet,Destination,Passable(),Action::Walk);
 }
 
 bool Session::UseDoor()
 {
-    if (!Playing) return false;
+    if (!Playing || Bath.ByPlayer) return false;
     const Point To=Outside(Player.Feet) ? HandleOutside : HandleInside;
     return Path.Set(Player.Feet,To,Passable(),Door ? Action::Close : Action::Open);
 }
 
 bool Session::Take()
 {
-    if (!Playing || Location==Place::Hand) return false;
+    if (!Playing || Bath.ByPlayer || Location==Place::Hand) return false;
     const Point Stand=Location==Place::Tabletop ? TableStand : Cup;
     if (Distance(Player.Feet,Stand)<34 && Clear(Player.Feet,Stand,Passable()))
     {
@@ -169,6 +183,11 @@ bool Session::Put(Point Destination)
 
 void Session::Resolve(Action Intent)
 {
+    if (Intent==Action::Toilet && ToiletFree() && Location!=Place::Hand)
+    {
+        Bath.ByPlayer=true;
+        Bath.Phase=VisitPhase::Enter;
+    }
     if (Intent==Action::Open) Door=true;
     if (Intent==Action::Close && !NearDoor(Player.Feet) && !NearDoor(Father.Feet)) Door=false;
     if (Intent==Action::Take && Location!=Place::Hand && Distance(Player.Feet,Cup)<Reach)
@@ -182,7 +201,8 @@ void Session::Resolve(Action Intent)
 
 bool Session::Together() const
 {
-    return Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable());
+    return !Bath.Occupied() && Home.Task!=Occupation::Toilet &&
+        Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable());
 }
 
 bool Session::Care()
@@ -192,64 +212,11 @@ bool Session::Care()
     return true;
 }
 
-bool Session::Approach(Point Target,float Dt)
-{
-    if (Distance(Father.Feet,Target)<.02f) return true;
-    const bool Crossing=Outside(Target)!=Outside(Father.Feet);
-    if (Crossing && !Passable())
-    {
-        const Point At=Outside(Father.Feet) ? HandleOutside : HandleInside;
-        if (Distance(Father.Feet,At)<2) { Door=true; return false; }
-        if (Errand.Intent==Action::None || Distance(Errand.Goal,At)>.1f)
-            Errand.Set(Father.Feet,At,false,Action::Walk);
-        Errand.Advance(Father,false,ResidentPace*Dt);
-        return false;
-    }
-    if (Errand.Intent==Action::None || Distance(Errand.Goal,Target)>.1f)
-    {
-        if (!Errand.Set(Father.Feet,Target,Passable(),Action::Walk)) return false;
-    }
-    return Errand.Advance(Father,Passable(),ResidentPace*Dt);
-}
-
-void Session::Live(float Dt,bool PlayerMoved)
-{
-    if (Home.ServedDay!=Day) { Stop=0; Rest=0; Errand={}; }
-    Home.Plan(Day,Minute);
-    bool Working=false,Arrived=false;
-    if (Home.Task!=Occupation::Errand)
-    {
-        // Keep the next errand. Never finish old work from another room.
-        const bool Dining=Home.Task==Occupation::Eat || Home.Task==Occupation::Drink;
-        Arrived=Approach(Dining?MealSeat:SofaSide,Dt);
-        if (Arrived) Father.Facing={0,-1};
-    }
-    else if (Rest>0)
-    {
-        const Visit& Job=Rounds[(Stop+Count-1)%Count];
-        const bool Waking=Stop==0 && Home.Trips==0;
-        if (Waking || Approach(Job.At,Dt))
-        {
-            Rest=Max(0,Rest-Dt);
-            Working=!Waking && Job.Work;
-            if (!Waking) Father.Facing=Job.Look.Unit();
-        }
-    }
-    else if (Approach(Rounds[Stop].At,Dt))
-    {
-        const Visit& Job=Rounds[Stop];
-        Father.Facing=Job.Look.Unit();
-        Rest=Job.Pause;
-        Stop=(Stop+1)%Count;
-        if (Stop==0) ++Home.Trips;
-    }
-    Home.Advance(Dt*MinutesPerSecond,Arrived,Working,Together() && Location!=Place::Hand,PlayerMoved);
-}
-
 void Session::RefreshFollow()
 {
     // At a blind corner follow only as far as the last visible position.
-    if (Visible()) LastSeen=Father.Feet;
+    if (Bath.Occupied() && !Bath.ByPlayer) LastSeen=DiningAisle;
+    else if (Visible()) LastSeen=Father.Feet;
     const Point Target=LastSeen;
     if (Distance(Player.Feet,Target)<KeepBack && Outside(Player.Feet)==Outside(Target)
         && Clear(Player.Feet,Target,Passable())) return;
@@ -263,13 +230,24 @@ void Session::RefreshFollow()
 void Session::Walk(float Dt, Point Input)
 {
     const float Budget=Speed*Dt;
+    if (Bath.ByPlayer)
+    {
+        if (Input.Length()>.01f)
+        {
+            Path={};
+            Bath.Phase=VisitPhase::Leave;
+            Bath.Elapsed=0;
+        }
+        Bath.Advance(Player,Home.Player,Budget,Dt*MinutesPerSecond);
+        return;
+    }
     if (Input.Length()>.01f)
     {
         Path={};
         const Point By=Input.Unit()*Budget;
-        if (Clear(Player.Feet,Player.Feet+By,Passable())) Move(Player,By);
-        else if (Clear(Player.Feet,Player.Feet+Point{By.X,0},Passable())) Move(Player,{By.X,0});
-        else if (Clear(Player.Feet,Player.Feet+Point{0,By.Y},Passable())) Move(Player,{0,By.Y});
+        if (Clear(Player.Feet,Player.Feet+By,Passable())) Player.Move(By);
+        else if (Clear(Player.Feet,Player.Feet+Point{By.X,0},Passable())) Player.Move({By.X,0});
+        else if (Clear(Player.Feet,Player.Feet+Point{0,By.Y},Passable())) Player.Move({0,By.Y});
         return;
     }
     const Action Intent=Path.Intent;
@@ -317,7 +295,7 @@ void Session::Step(float Seconds, Point Input)
         }
         if (!Door && Opening>0 && (NearDoor(Player.Feet) || NearDoor(Father.Feet))) Door=true;
         Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
-        Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None);
+        Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None || Bath.ByPlayer);
         Walk(Dt,Input);
     }
 }

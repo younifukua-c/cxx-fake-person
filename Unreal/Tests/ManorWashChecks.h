@@ -1,0 +1,166 @@
+#pragma once
+
+// The Dusk trial day starts with a single available fixture. Use stock
+// rules, no shortcut that moves a walker from the aisle to the station.
+static int DigestionChecks()
+{
+    Family H;
+    H.Task=Occupation::Drink;
+    H.Advance(1,true,false,false,false);
+    VERIFY(H.Drinks==12 && H.Resident.LiquidLoad==0);
+    H.Advance(1,true,false,false,false);
+    VERIFY(H.Drinks==11 && H.Resident.Bladder<19 && H.Resident.LiquidLoad>12);
+    H.Course=2;
+    H.Task=Occupation::Eat;
+    H.Advance(18,true,false,false,false);
+    VERIFY(H.Portions==8 && H.Resident.FoodLoad>7.91 && H.Resident.FoodLoad<7.93);
+
+    // Reference: body-needs.js digest(24 water,18 food), nightNeeds,
+    // 1/60 game minute after each daily food and water debit.
+    Needs N;
+    N.LiquidLoad=12.48;
+    N.FoodLoad=7.92;
+    const auto Near=[](double A,double B){ return A-B<.000001 && B-A<.000001; };
+    for (int I=0; I<44*60; ++I) N.Tick(1./60,false,false,false);
+    VERIFY(Near(N.Bladder,31.63763214) && Near(N.Bowel,19.22631071));
+    VERIFY(Near(N.LiquidLoad,4.59113543) && Near(N.FoodLoad,6.18545269));
+    for (int I=0; I<134*60; ++I) N.Tick(1./60,false,true,true);
+    VERIFY(Near(N.Bladder,44.28233567) && Near(N.Bowel,26.98907959));
+    VERIFY(Near(N.LiquidLoad,.21842181) && Near(N.FoodLoad,2.91360517));
+
+    Session Day,Copy;
+    Day.Bath={Washroom::Approach(1151.75f,647.68f),true};
+    Day.Start();
+    Copy.Bath=Day.Bath;
+    Day.Home.Player=N;
+    Day.Home.Resident.Bowel=70;
+    Day.Home.Resident.FoodLoad=6;
+    Day.Home.Resident.LiquidLoad=9;
+    Day.Step(14);
+    VERIFY(Day.Bath.Phase==VisitPhase::Extended && Day.Bath.Elapsed>8);
+    VERIFY(Day.Home.Resident.Bowel>70 && Day.Home.Resident.Bladder>18);
+    float Data[Session::Fields];
+    Day.Store(Data);
+    VERIFY(Copy.Restore(Data) && Copy.Bath.Elapsed>8);
+    VERIFY(Near(Day.Home.Player.FoodLoad,Copy.Home.Player.FoodLoad));
+    VERIFY(Near(Day.Home.Resident.LiquidLoad,Copy.Home.Resident.LiquidLoad));
+    Data[Session::Fields-1]=-1;
+    VERIFY(!Copy.Restore(Data) && Copy.Bath.Phase==VisitPhase::Extended);
+    Copy.Step(4);
+    VERIFY(Copy.Home.Resident.Bladder<1 && Copy.Home.Resident.Bowel<1);
+    VERIFY(Copy.Home.Resident.LiquidLoad>0 && Copy.Home.Resident.FoodLoad>0);
+    VERIFY(Copy.Home.Player.Bladder>40 && Copy.Home.Player.Bowel>26);
+    return 0;
+}
+
+static int WashroomChecks()
+{
+    Session S,Copy;
+    float Data[Session::Fields];
+    const auto Stand=Washroom::Approach(1151.75f,647.68f);
+    S.Start();
+    S.Home.Resident.Bladder=80;
+    S.Step(15);
+    VERIFY(!S.UseToilet() && S.Home.Resident.Bladder>=80 && S.Home.Task!=Occupation::Toilet);
+    S.Bath={Stand,true};
+    S.Start();
+    Copy.Bath=S.Bath;
+    VERIFY(S.Take() && Arrive(S) && !S.UseToilet() && S.Location==Place::Hand);
+    S.Start();
+    VERIFY(S.UseToilet() && !S.UseToilet());
+    S.Step(.1f,{1,0});
+    VERIFY(S.ToiletFree() && S.Path.Intent==Action::None);
+    VERIFY(S.UseToilet());
+    S.Home.Resident.Bladder=82;
+    for (int I=0; I<120 && S.Bath.Elapsed<1; ++I)
+    {
+        S.Step(.1f);
+        VERIFY(S.Home.Task!=Occupation::Toilet);
+        S.Store(Data);
+        VERIFY(Copy.Restore(Data));
+    }
+    VERIFY(S.Bath.ByPlayer && S.Bath.Elapsed>=1 && Distance(S.Player.Feet,Stand)<.01f);
+    VERIFY(S.Home.Player.Bladder>18 && !S.Care() && !S.Take());
+    S.Step(.1f,{1,0});
+    VERIFY(S.Bath.Phase==VisitPhase::Leave && S.Home.Player.Bladder>18);
+    S.Step(3);
+    VERIFY(!S.Bath.ByPlayer && S.Home.Task==Occupation::Toilet && S.Home.Player.Bladder>18);
+    Copy.Playing=false;
+    Copy.Step(15);
+    VERIFY(Copy.Bath.Elapsed==Data[Session::FamilyFields+1]);
+    Copy.Playing=true;
+    Copy.Step(5);
+    VERIFY(Copy.Home.Player.Bladder<1 && Copy.Bath.Phase==VisitPhase::Leave);
+    Copy.Step(4);
+    VERIFY(Copy.Home.Resident.Bladder>82 && Copy.Home.Task==Occupation::Toilet);
+    S.Start();
+    VERIFY(S.UseToilet());
+    S.Step(7);
+    VERIFY(S.Bath.Elapsed>0 && S.Go(Hall));
+    VERIFY(Arrive(S) && Distance(S.Player.Feet,Hall)<.1f && S.Home.Player.Bladder>18);
+    // Interrupt work at the well, leave it pending until the same person is back.
+    S.Start();
+    for (int I=0; I<1000 && S.Home.Work<=1; ++I) S.Step(.1f);
+    VERIFY(S.Home.Work>1 && Distance(S.Father.Feet,Well)<.1f);
+    S.Home.Resident.Bladder=70;
+    const double Worked=S.Home.Work;
+    const float Pending=S.Rest;
+    int Visits=0;
+    bool Resumed=false;
+    for (int I=0; I<650 && S.Home.Work<Worked+.001; ++I)
+    {
+        const double Before=S.Home.Resident.Bladder;
+        const auto P=S.Father.Feet;
+        S.Step(.1f);
+        VERIFY(Distance(S.Father.Feet,P)<10.6f);
+        if (S.Home.Resident.Bladder<Before)
+        {
+            ++Visits;
+            VERIFY(Distance(P,Stand)<.01f);
+        }
+        if (S.Home.Task==Occupation::Toilet) VERIFY(S.Rest==Pending && !S.UseToilet());
+        if (!S.Bath.Occupied()) continue;
+        S.Store(Data);
+        VERIFY(Copy.Restore(Data) && Copy.Bath.Phase==S.Bath.Phase && !Copy.Bath.ByPlayer);
+        if (S.Bath.Elapsed>2 && !Resumed)
+        {
+            VERIFY(!S.Visible() && !S.Care() && !S.Follow() && Visits==0);
+            Session Missing;
+            VERIFY(!Missing.Restore(Data));
+            S=Copy;
+            Resumed=true;
+            Data[6]+=10;
+            VERIFY(!Copy.Restore(Data));
+            S.Store(Data);
+            Data[21]=1;
+            VERIFY(!Copy.Restore(Data));
+        }
+    }
+    VERIFY(Visits==1 && Resumed);
+    VERIFY(S.Home.Work>Worked+.001 && Distance(S.Father.Feet,Well)<.1f);
+    VERIFY(S.Home.Drinks==12 && S.Home.Portions==9);
+    S.Start();
+    S.Minute=1438;
+    S.Home.Resident.Bladder=80;
+    S.Step(24);
+    VERIFY(S.Day==2 && S.Home.Resident.Bladder<3 && S.Home.Task==Occupation::Sleep);
+    VERIFY(Distance(S.Father.Feet,SofaSide)<.1f);
+    S.Start();
+    S.Home.Resident.Bladder=78;
+    Session Control=S;
+    VERIFY(S.Follow());
+    bool Private=false,Rejoined=false;
+    for (int I=0; I<400; ++I)
+    {
+        S.Step(.1f);
+        Control.Step(.1f);
+        VERIFY(Distance(S.Father.Feet,Control.Father.Feet)<.001f);
+        VERIFY(Walkable(S.Player.Feet,S.Passable()) && S.Watching);
+        VERIFY(Distance(S.Player.Feet,S.Father.Feet)>34);
+        if (S.Bath.InUse()) Private|=!S.Visible();
+        if (Private && S.Visible() && !S.Bath.Occupied() && Distance(S.Father.Feet,S.Player.Feet)<110)
+            Rejoined=true;
+    }
+    VERIFY(Private && Rejoined && S.Watch() && !S.Watching);
+    return 0;
+}

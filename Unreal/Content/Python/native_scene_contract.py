@@ -4,12 +4,35 @@ import math
 import unreal as ue
 
 
+def approach(contract, tagged, world, masks, state):
+    bind = contract.SceneToilet
+    bind.argtypes = (ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float))
+    bind.restype = ctypes.c_int
+    center, extent = tagged["Water_closet"].get_actor_bounds(False)
+    intervals = bind(center.x, center.y + extent.y, state)
+    x, y, tx, ty, radius, half, z = state[:7]
+    trace = ue.TraceTypeQuery.TRACE_TYPE_QUERY1
+    if ue.SystemLibrary.capsule_trace_single(world, ue.Vector(x, y, z), ue.Vector(tx, ty, z),
+            radius, half, trace, True, [], ue.DrawDebugTrace.NONE, False):
+        raise RuntimeError("Blocked aisle to WC")
+    support = []
+    for i in range(intervals+1):
+        px, py = x + (tx-x)*i/intervals, y + (ty-y)*i/intervals
+        hit = [name for name in ("Oak_floor", "Tiled_floor") if ue.SystemLibrary.line_trace_single(
+               world, ue.Vector(px, py, 24), ue.Vector(px, py, -24), trace, True,
+               masks[name], ue.DrawDebugTrace.NONE, False)]
+        if not hit:
+            raise RuntimeError(f"Missing interior support {px}, {py}")
+        support.append(hit)
+    return dict(aisle=[x, y], stand=[tx, ty], capsule=[radius, half, z], floorHits=support)
+
+
 def check(output, tagged, world, actors):
     contract = ctypes.CDLL(str(output / "Contract.dll"))
     step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*34)()
+    state = (ctypes.c_float*46)()
     slot = (ctypes.c_float*contract.SceneFields())()
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
@@ -18,6 +41,8 @@ def check(output, tagged, world, actors):
         if not contract.SceneAnchor(i, state):
             raise RuntimeError("Missing native anchor " + key)
         point = ue.Vector(*state[:3])
+        if key == "sofa":
+            sofa = state[:2]
         delta = ue.Vector(0, 0, 24)
         anchors[key] = [name for name in surfaces if ue.SystemLibrary.line_trace_single(
             world, point + delta, point - delta, ue.TraceTypeQuery.TRACE_TYPE_QUERY1,
@@ -36,6 +61,8 @@ def check(output, tagged, world, actors):
             mesh.show_material_section(i, i, not 8 <= i < 12, 0)
         actor.set_actor_hidden_in_game(False)
 
+    bath = approach(contract, tagged, world, masks, state)
+
     def drive(op=0):
         if not step(op, state, slot):
             raise RuntimeError(f"Rule rejected {op}, {state[:]}")
@@ -51,6 +78,7 @@ def check(output, tagged, world, actors):
                 raise RuntimeError("Actor not movable")
         tagged["FarmhouseFront"].set_actor_hidden_in_game(not state[23])
         tagged["Cutaway_sill"].set_actor_hidden_in_game(bool(state[23]))
+        dad.set_actor_hidden_in_game(not state[38])
 
     drive(1)
     drive(2)
@@ -105,17 +133,58 @@ def check(output, tagged, world, actors):
     if state[32] or state[33] > 3:
         raise RuntimeError("Care failed to resume")
     drive(1)
-    meals = []
-    work = 0
-    for _ in range(1200):
-        remaining = state[29]
+    drive(12)
+    for _ in range(110):
+        drive()
+        if state[36] > 1:
+            break
+    if not state[37] or state[36] <= 1 or math.dist(state[:2], bath["stand"]) > .02 or state[35] < 18:
+        raise RuntimeError("Player did not reach fixture")
+    drive(6)
+    drive(8)
+    if state[36] or state[35] < 18:
+        raise RuntimeError("Interruption counted as completed")
+    drive(7)
+    for _ in range(6):
         drive(9)
+    if state[35] >= 1 or math.dist(state[:2], bath["stand"]) < 1:
+        raise RuntimeError("Failed to finish and leave")
+    bath.update(playerResume=True, residentUses=[])
+    drive(1)
+    meals = []
+    drinks = []
+    work = 0
+    nap = sleep = False
+    for _ in range(1200):
+        remaining, water = state[29:31]
+        before, bowel = state[34], state[42]
+        food_load, liquid_load, duration = state[43:46]
+        at = state[10:12]
+        drive(9)
+        if state[36] and (state[38] or state[37] or math.dist(state[10:12], bath["stand"]) > .02):
+            raise RuntimeError("Resident did not have exclusive access at fixture")
+        if state[34] < before:
+            if math.dist(at, bath["stand"]) > .02 or not state[39]:
+                raise RuntimeError("Bladder changed before arrival")
+            if (duration == 14) != (state[42] < bowel):
+                raise RuntimeError("Wrong duration or premature relief")
+            bath["residentUses"].append([int(state[26]), round(state[27], 2), int(duration)])
+        if math.dist(state[10:12], sofa) < .1:
+            sleep |= bool(state[40])
+            nap |= bool(state[41])
         if state[29] != remaining:
+            if state[43] <= food_load or state[29] != remaining-1:
+                raise RuntimeError("Meal failed to enter digestion")
             meals.append([int(state[26]), round(state[27], 2), int(state[28]), int(state[29])])
+        if state[30] != water:
+            if state[44] <= liquid_load or state[30] != water-1:
+                raise RuntimeError("Drink failed to enter digestion")
+            drinks.append([int(state[26]), round(state[27], 2), int(state[30])])
         work = max(work, state[31])
-    if (state[26] != 2 or abs(state[27]-540) > .01 or work <= 0 or state[30] >= 12 or
+    if (not nap or not sleep or not bath["residentUses"] or state[26] != 2 or
+            abs(state[27]-540) > .01 or work <= 0 or state[30] >= 12 or
             [m[2:] for m in meals] != [[2, 8], [6, 7], [1, 6]]):
         raise RuntimeError(f"Household day diverged {meals}, {state[26:]}")
-    report["household"] = dict(steps=1200, meals=meals, workMinutes=work, drinksLeft=state[30],
-                               nextMinute=state[27], careResume=True)
+    report["household"] = dict(steps=1200, meals=meals, workMinutes=work, drinks=drinks, drinksLeft=state[30],
+                               nextMinute=state[27], careResume=True, nap=nap, sleep=sleep, washroom=bath)
     return report

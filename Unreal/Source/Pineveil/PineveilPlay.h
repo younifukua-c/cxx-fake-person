@@ -37,6 +37,7 @@ public:
     float Feedback=0;
     bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
     bool CareAt(FVector2D& Pixel,float Scale) const;
+    bool ToiletAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
 private:
     UPROPERTY(Transient)
@@ -60,6 +61,8 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> Supports;
     bool Supported(Manor::Point Target) const;
+    void BindToilet(AActor* Fixture);
+    FVector ToiletCenter=FVector::ZeroVector;
     FVector2D Focus=FVector2D(798.63,955);
     FVector2D Offset=FVector2D::ZeroVector;
     float Zoom=1.54f, Orbit=0, DesiredOrbit=0, Obscured=0;

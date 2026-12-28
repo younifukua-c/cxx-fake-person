@@ -6,6 +6,7 @@ public class Pineveil : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.Add("NavigationSystem");
+        PrivateDependencyModuleNames.Add("PhysicsCore");
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "EngineSettings", "InputCore", "ApplicationCore"
         });

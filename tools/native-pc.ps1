@@ -92,7 +92,7 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
             & "$Llvm/clang++.exe" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -fno-math-errno -O2 -I $src -c $source -o "$run/$name.obj"
             if ($LASTEXITCODE) { throw "$name compile failed" }
         }
-        @('LIBRARY ucrtbase.dll','EXPORTS','memcpy','memset') | Set-Content -Encoding ascii "$run/ucrt.def"
+        @('LIBRARY ucrtbase.dll','EXPORTS','memcpy','memset','expm1') | Set-Content -Encoding ascii "$run/ucrt.def"
         & "$Llvm/llvm-dlltool.exe" -m i386:x86-64 -d "$run/ucrt.def" -l "$run/ucrt.lib"
         if ($LASTEXITCODE) { throw 'Missing test CRT' }
         & "$Llvm/lld-link.exe" /dll /noentry "/out:$run/Contract.dll" @objects "$run/ucrt.lib"
@@ -124,6 +124,9 @@ if ($Action -eq 'Rules') {
     & "$Llvm/llvm-link.exe" @modules -o "$run/Rules.bc"
     if ($LASTEXITCODE) { throw 'Rules link failed' }
     & "$Llvm/lli.exe" "$run/Rules.bc"
+    if ($LASTEXITCODE -gt 1000 -and $LASTEXITCODE -lt 2000) {
+        throw "ManorWashChecks.h check failed at line $($LASTEXITCODE-1000)"
+    }
     if ($LASTEXITCODE) { throw "ManorRules.cpp check failed, line or process code $LASTEXITCODE" }
     Write-Output 'PASS C++ movement, door, observation, routines, cup, calendar, save state (no renderer)'
     return

@@ -27,6 +27,20 @@ void CopyWalker(const Manor::Walker& Body,bool Held,float* Out)
 
 extern "C" __declspec(dllexport) int SceneFields() { return Manor::Session::Fields; }
 
+extern "C" __declspec(dllexport) int SceneToilet(float X,float Front,float* Out)
+{
+    using namespace Manor;
+    World.Bath={Washroom::Approach(X,Front),true};
+    Out[0]=DiningAisle.X;
+    Out[1]=DiningAisle.Y;
+    Out[2]=World.Bath.Stand.X;
+    Out[3]=World.Bath.Stand.Y;
+    Out[4]=Washroom::Radius;
+    Out[5]=Washroom::HalfHeight;
+    Out[6]=Washroom::CenterHeight;
+    return Washroom::Intervals;
+}
+
 extern "C" __declspec(dllexport) int SceneAnchor(int Index,float* Out)
 {
     using namespace Manor;
@@ -54,6 +68,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 9: World.Step(.8f); break;
     case 10: World.Step(.22f,{-1,0}); break;
     case 11: if (!World.Care()) return 0; break;
+    case 12: if (!World.UseToilet()) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }
@@ -73,5 +88,17 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[31]=float(World.Home.Work);
     Out[32]=World.Home.Helping;
     Out[33]=float(World.Home.Resident.Fatigue);
+    Out[34]=float(World.Home.Resident.Bladder);
+    Out[35]=float(World.Home.Player.Bladder);
+    Out[36]=float(World.Bath.Elapsed);
+    Out[37]=World.Bath.ByPlayer;
+    Out[38]=World.Visible();
+    Out[39]=World.Bath.Occupied();
+    Out[40]=World.Home.Task==Manor::Occupation::Sleep;
+    Out[41]=World.Home.Task==Manor::Occupation::Rest;
+    Out[42]=float(World.Home.Resident.Bowel);
+    Out[43]=float(World.Home.Resident.FoodLoad);
+    Out[44]=float(World.Home.Resident.LiquidLoad);
+    Out[45]=float(World.Bath.Duration());
     return 1;
 }

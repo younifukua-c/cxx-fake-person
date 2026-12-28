@@ -7,6 +7,7 @@
 | 场景组维护 `/Game/Pineveil/Daily/Dusk`，视觉数值由 `Unreal/Content/Python/daily_standard.json` 指定 | 地图和依赖由 Cook 收集。22 个动态材质入口位于 Masters8K，见 `ManorDecor.cpp`。核对包内对象路径、纹理实际驻留与接触阴影。文件存在仅证明输入齐备。 |
 | 人物组维护 People、骨架、服装与握点，主组读取其稳定标识 | Dusk 的 Table、Table_Anim、Hand_R、EnamelCup 为临时试验。现有两个角色共用父亲外形。换入独立人物后按同种子、同动作逐帧查身高、脚底、手杯接触、观察前后身份、重启复查。 |
 | 主组维护门、操作及测试装配 | 临时门用引擎 Cube、Sphere。正式门须用场景铰链、把手、阻挡和摆幅；替换后核实无动态加载及构建引用再去掉旧项。 |
+| 主组维护原生体感条，沿用仓库已有界面图形和文案 | 从 `src/ui/body-meters.js`、`src/icons.js` 和 `src/stories/body-meters-{zh-CN,en-US}.json` 生成 `Unreal/Source/Pineveil/ManorMeterData.inl`。在 Windows 用 `pwsh -NoProfile -File tools/native-meters.ps1` 重建，追加 `-Check` 只校验。使用系统 WPF 将 24 单位曲线路径以绝对容差 0.1 展平。游戏仅编译点列和文案。未引入外部图包或新增许可，沿用原项目权属，商业发包前仍须复核。 |
 
 素材授权、来源和加工记录随资源保留。已授权给原型不自动等于允许随商业包再分发。Cook 前检查许可证与依赖，开发原件、网页运行时和测试目录不作为产品内容发布。
 
