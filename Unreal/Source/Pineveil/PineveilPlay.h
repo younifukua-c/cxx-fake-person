@@ -9,6 +9,8 @@
 #include "ManorFrame.h"
 #include "PineveilPlay.generated.h"
 
+class UAnimSequence;
+class ACharacter;
 class ACameraActor;
 class ASkeletalMeshActor;
 class UDirectionalLightComponent;
@@ -35,6 +37,7 @@ public:
     Manor::Fittings Installed;
     bool Ready=false;
     bool CanResume=false;
+    bool InSurvey() const { return SurveyPawn!=nullptr; }
     FString Message;
     float Feedback=0;
     bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
@@ -94,7 +97,7 @@ private:
     FVector2D PaperPan=FVector2D::ZeroVector, LastPixel=FVector2D::ZeroVector;
     bool BindPlan(AActor* Store);
     void ShowPlan();
-    static UTexture2D* LoadDrawing(int32 Number);
+    UTexture2D* LoadDrawing(int32 Number) const;
     void OpenPage(int32 Number);
     bool ReadPaper(FVector2D Mouse,bool Cursor,float W,float H,float Scale);
     bool BuildDresser(AActor* Store,AActor* Dining);
@@ -118,6 +121,21 @@ private:
     TArray<double> FrameTimes;
     FKey PendingRelease;
     bool BindStage();
+    UPROPERTY(Transient)
+    TObjectPtr<ACharacter> SurveyPawn;
+    TMap<FName,TWeakObjectPtr<AActor>> Fixtures;
+    TMap<FName,FTransform> AtRest;
+    FName PrintId;
+    TArray<TWeakObjectPtr<AActor>> Cutaway;
+    bool BindSurvey();
+    void SurveyInput(float Dt);
+    void SurveyCheckpoint(bool Read);
+    void PrepareSurveyBody(UAnimSequence* Clip);
+    void SurveyPose(double Z);
+    void SurveyView();
+    TOptional<FVector> WalkTo;
+    void SurveyInteract(bool Mouse);
+    bool AdjustFixture(FName Id,bool Active,bool Restore);
     void SyncStage();
     bool FloorAt(FVector2D Screen, Manor::Point& Point) const;
     void Aim(float Dt);

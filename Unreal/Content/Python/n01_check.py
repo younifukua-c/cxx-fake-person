@@ -43,8 +43,28 @@ def check():
     def same(a,b):
         return item(a).static_mesh==item(b).static_mesh and item(a).get_material(0)==item(b).get_material(0)
     items = {r[0]:record(by_id[r[0]]) for r in fit["items"]}
+    for _,x,y,u,v in fit["keepClear"]:
+        for key in ("rack","broom","mop"):
+            a,b,_ = items[key]["centre"]
+            w,h,_ = items[key]["extent"]
+            expect(x<=(a-w)*10 and (a+w)*10<=u and y<=(b-h)*10 and (b+h)*10<=v,key+" rack envelope")
     expect(item("floor").get_material(0).get_name()=="M_Floor_200","master floor")
     expect(same("guest","player") and same("dining_east","pcChair") and same("bowl0","bowl7"),"instance mismatch")
+    contact = {}
+    def supports(key,x,y,z):
+        others = [a for a in by_id.values() if a!=by_id[key]]
+        hit = ue.SystemLibrary.line_trace_single(world,vec((x,y,z+4)),vec((x,y,z-4)),
+            ue.TraceTypeQuery.TRACE_TYPE_QUERY1,True,others,ue.DrawDebugTrace.NONE,False)
+        contact[f"{key}@{x},{y},{z}"] = bool(hit)
+        expect(hit,["contact",key,x,y,z])
+    for k,_,role,x,y,*rest in fit["items"]:
+        if role=="Bed":
+            supports(k,x,y,490)
+        elif role=="Seat" and k!="sofa":
+            supports(k,x,y,460)
+        elif role=="Dish":
+            supports("pantry",x,y,rest[1])
+    expect("fixture6.packet" in by_id,"missing print")
     for r in fit["joinery"]:
         expect(any(key.startswith(r[0]+".") for key in by_id),"missing "+r[0])
     lamp = {}
@@ -66,6 +86,11 @@ def check():
             door = by_id[ident]
             expect(blocked(p,q),ident+" closed")
             pivot = t if sign>0 else t+w
+            end = ("X" if axis=="x" else "Y")+("Min" if sign>0 else "Max")
+            expect(door.actor_has_tag("Pivot."+end),ident+" axis")
+            expect(door.actor_has_tag("Swing.Positive")==((axis=="x")== (sign*side>0)),ident+" swing")
+            pull = by_id[ident+"pull1"]
+            expect(pull.get_attach_parent_actor()==door,ident+" pull")
             pos = line(axis,n,pivot,w*side/2)
             rot = ue.Rotator(yaw=(90 if axis=="x" else -90)*sign*side)
             door.set_actor_location_and_rotation(vec((*pos,plan["heights"]["door"]/2)),rot,False,True)
@@ -78,10 +103,15 @@ def check():
     chair.set_actor_location(chair.get_actor_location()+ue.Vector(0,45,0),False,True)
     expect(record(chair)!=items["dining_near"],"pull failed")
     expect(record(by_id["pcChair"])==items["pcChair"] and record(by_id["dining_east"])==items["dining_east"],"linked instances")
+    chair.set_actor_location_and_rotation(vec((12000,8200,0)),ue.Rotator(yaw=73),False,True)
+    expect(blocked((12000,8900),(12000,7450)),"chair did not block")
+    expect(record(by_id["pcChair"])==items["pcChair"],"rotation affected another seat")
     chair.set_actor_transform(start,False,True)
+    expect(not blocked((12000,8900),(12000,7450)),"chair still blocks after return")
     expect(record(chair)==items["dining_near"],"return failed")
     result = dict(actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
-                  routes=len(fit["trips"]),errors=errors,items=items,lights=lamp)
+                  routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact)
+    expect(len(contact)==19,"missing support checks")
     if errors:
         result.update(ok=False,error=str(errors))
     return result

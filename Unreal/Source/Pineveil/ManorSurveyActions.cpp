@@ -1,0 +1,194 @@
+#include "PineveilPlay.h"
+#include "Camera/CameraActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/Character.h"
+#include "Engine/World.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+
+namespace
+{
+// Sample the collision of the actual backrest. Imported mesh pivots differ
+// even for chairs facing the same direction.
+FVector DrawDirection(AActor* Seat)
+{
+    FVector C,H;
+    Seat->GetActorBounds(true,C,H);
+    if (FMath::Max(H.X,H.Y)>46 || H.Z<30) return FVector::ZeroVector;
+    auto* Shape=Seat->FindComponentByClass<UStaticMeshComponent>();
+    if (!Shape) return FVector::ZeroVector;
+    FCollisionQueryParams Query;
+    Query.bTraceComplex=true;
+    FVector Average=FVector::ZeroVector;
+    for (int I=0; I<48; ++I)
+    {
+        const FVector D=FRotator(0,7.5*I,0).Vector();
+        const FVector P=C+FVector(0,0,.74*H.Z);
+        FHitResult Hit;
+        if (Shape->LineTraceComponent(Hit,P,P+D*55,Query)) Average+=D;
+    }
+    return Average.GetSafeNormal();
+}
+
+FTransform Swing(AActor* Leaf,const FTransform& Closed,double Alpha)
+{
+    const FVector Size=Closed.GetScale3D()*50;
+    const bool AlongX=Leaf->ActorHasTag(TEXT("Pivot.XMin")) || Leaf->ActorHasTag(TEXT("Pivot.XMax"));
+    const bool Low=Leaf->ActorHasTag(TEXT("Pivot.XMin")) || Leaf->ActorHasTag(TEXT("Pivot.YMin"));
+    const double Sign=Leaf->ActorHasTag(TEXT("Swing.Positive"))?1.:-1.;
+    const FVector Centre=Closed.GetLocation();
+    const FVector Radius=Closed.TransformVectorNoScale(AlongX ? FVector(Size.X+.4,0,0) :
+        FVector(0,Size.Y+.4,0))*(Low?1.:-1.);
+    const FQuat Turn(FVector::UpVector,Sign*Alpha*HALF_PI);
+    return FTransform(Turn*Closed.GetRotation(),Centre-Radius+Turn.RotateVector(Radius),Closed.GetScale3D());
+}
+}
+
+bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
+{
+    auto* A=Fixtures.FindChecked(Id).Get();
+    if (!A) return false;
+    const auto& Home=AtRest.FindChecked(Id);
+    const bool Hinged=A->ActorHasTag(TEXT("Role.Leaf"));
+    FTransform Goal=Home;
+    if (Hinged) Goal=Swing(A,Home,Active?1:0);
+    else if (Active)
+    {
+        const FVector Direction=DrawDirection(A);
+        if (Direction.IsNearlyZero()) return false;
+        Goal.AddToTranslation(Direction*45);
+    }
+    if (!Restore)
+    {
+        FCollisionQueryParams Query;
+        Query.AddIgnoredActor(A);
+        if (Hinged)
+        {
+            // Every fixed jamb is an intended contact. Check moving occupants
+            // throughout the sweep before moving the leaf or its children.
+            const auto Box=FCollisionShape::MakeBox(Home.GetScale3D()*50);
+            for (int I=0; I<=30; ++I)
+            {
+                const auto T=Swing(A,Home,I/30.);
+                if (GetWorld()->OverlapAnyTestByObjectType(T.GetLocation(),T.GetRotation(),
+                    FCollisionObjectQueryParams(ECC_Pawn),Box,Query)) return false;
+            }
+        }
+        else
+        {
+            FVector C,H;
+            A->GetActorBounds(true,C,H);
+            const FVector End=C+Goal.GetLocation()-A->GetActorLocation();
+            if (GetWorld()->SweepTestByChannel(C,End,FQuat::Identity,ECC_Pawn,
+                FCollisionShape::MakeCapsule(19,H.Z-2),Query)) return false;
+        }
+    }
+    return A->SetActorTransform(Goal,false,nullptr,ETeleportType::TeleportPhysics);
+}
+
+void APineveilController::SurveyInteract(bool Mouse)
+{
+    WalkTo.Reset();
+    FHitResult Target;
+    if (Mouse)
+    {
+        float X=0,Y=0;
+        FCollisionQueryParams Pick;
+        Pick.bTraceComplex=true;
+        Pick.AddIgnoredActor(SurveyPawn);
+        for (const auto& Weak : Cutaway)
+            if (Weak.IsValid()) Pick.AddIgnoredActor(Weak.Get());
+        if (!GetMousePosition(X,Y) ||
+            !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
+            !Target.GetActor()) return;
+        auto* Hit=Target.GetActor();
+        if (Hit->ActorHasTag(TEXT("Role.Floor")) || Hit->ActorHasTag(TEXT("Role.Deck")) ||
+            Hit->ActorHasTag(TEXT("Role.Soil")) || Hit->ActorHasTag(TEXT("Role.Stair")))
+        {
+            WalkTo=Target.ImpactPoint;
+            return;
+        }
+    }
+    FName Selected=NAME_None;
+    double Best=TNumericLimits<double>::Max();
+    const FVector Here=SurveyPawn->GetActorLocation();
+    for (const auto& Pair : Fixtures)
+    {
+        AActor* A=Pair.Value.Get();
+        if (!A || (Mouse && A!=Target.GetActor())) continue;
+        const bool Print=Paper->GetOwner()==A;
+        const bool Leaf=A->ActorHasTag(TEXT("Role.Leaf"));
+        FVector Where=Print ? AtRest.FindChecked(Pair.Key).GetLocation() : A->GetActorLocation();
+        if (Leaf)
+        {
+            TArray<AActor*> Children;
+            A->GetAttachedActors(Children);
+            double Nearest=TNumericLimits<double>::Max();
+            for (auto* Child : Children)
+            {
+                if (!Child->ActorHasTag(TEXT("Role.Pull"))) continue;
+                const double D=FVector::Dist(Here,Child->GetActorLocation());
+                if (D<Nearest) { Where=Child->GetActorLocation(); Nearest=D; }
+            }
+            if (Nearest==TNumericLimits<double>::Max()) continue;
+        }
+        else if (!Print)
+        {
+            if (Game.Holding() || FVector::Dist2D(Here,Where)>Game.PlayerFit.Arm+Game.PlayerFit.Hand ||
+                DrawDirection(A).IsNearlyZero()) continue;
+            Where.Z+=75;
+        }
+        // Height above the shoulder counts toward extension. A low contact
+        // still requires its own authored bending pose before visual sign-off.
+        const double Reach=FMath::Sqrt(FVector::DistSquared2D(Here,Where)+
+            FMath::Square(FMath::Max(0.,Where.Z-(Here.Z-88+Game.PlayerFit.ShoulderZ))));
+        if (Reach>=Best || Game.PlayerFit.Test(Print?Manor::PaperEdge:Manor::WoodenShaft,
+            float(Reach),Game.Day,Game.Home.Player.Fatigue)!=Manor::Access::Ready) continue;
+        FCollisionQueryParams Sight;
+        Sight.AddIgnoredActor(SurveyPawn);
+        Sight.AddIgnoredActor(A);
+        if (GetWorld()->LineTraceTestByChannel(Here,Where,ECC_Visibility,Sight)) continue;
+        Best=Reach;
+        Selected=Pair.Key;
+    }
+    if (Selected.IsNone()) return;
+    auto* A=Fixtures.FindChecked(Selected).Get();
+    const auto& Home=AtRest.FindChecked(Selected);
+    if (Paper->GetOwner()==A)
+    {
+        const bool Held=Game.CanReadPlan();
+        Game.Dishes.Items[Manor::Storage::Plan].Place=Held?Manor::BowlPlace::Shelf:Manor::BowlPlace::Held;
+        if (Held) A->SetActorTransform(Home);
+        else ShowPlan();
+    }
+    else AdjustFixture(Selected,A->GetActorTransform().Equals(Home,.01),false);
+}
+
+void APineveilController::SurveyView()
+{
+    for (const auto& Weak : Cutaway)
+        if (Weak.IsValid()) Weak->SetActorHiddenInGame(false);
+    Cutaway.Reset();
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(SurveyPawn);
+    const FVector Player=SurveyPawn->GetActorLocation();
+    const FVector View=Lens->GetActorLocation()-FVector(Focus.X,Focus.Y,0);
+    for (int Slice=-1; Slice<=1; ++Slice)
+    {
+        const FVector Target=Player+FVector(0,0,Slice*62);
+        for (int I=0; I<20; ++I)
+        {
+            FHitResult Hit;
+            if (!GetWorld()->LineTraceSingleByChannel(Hit,Target,Target+View,ECC_Visibility,Query)) break;
+            AActor* Piece=Hit.GetActor();
+            if (!Piece) break;
+            Query.AddIgnoredActor(Piece);
+            if (Piece->ActorHasTag(TEXT("Role.Wall")) || Piece->ActorHasTag(TEXT("Role.Canopy")) ||
+                Piece->ActorHasTag(TEXT("Role.Sash")) || Piece->ActorHasTag(TEXT("Role.Post")))
+            {
+                Piece->SetActorHiddenInGame(true);
+                Cutaway.Add(Piece);
+            }
+        }
+    }
+}

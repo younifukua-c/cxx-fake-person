@@ -68,7 +68,7 @@ void APineveilController::ShowPlan()
     const auto P=Game.Dishes.At(Storage::Plan,Game.Map.Parts());
     auto* Packet=Paper->GetOwner();
     const bool Held=Game.Dishes.Items[Storage::Plan].Place==BowlPlace::Held;
-    Packet->SetActorHiddenInGame(!Held && (Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P)));
+    if (!InSurvey()) Packet->SetActorHiddenInGame(!Held && (Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P)));
     if (Held)
     {
         const auto Hand=Son->GetSkeletalMeshComponent()->GetSocketLocation(TEXT("Hand_R"));
@@ -90,12 +90,14 @@ bool APineveilController::AtPaper(FVector2D& Pixel,float Scale) const
     return (Pixel-FVector2D(X,Y)).Size()<=Scale*FMath::Max(15.f,14*Zoom/1.54f);
 }
 
-UTexture2D* APineveilController::LoadDrawing(int32 Number)
+UTexture2D* APineveilController::LoadDrawing(int32 Number) const
 {
-    const FString Name=FString::Printf(TEXT("Pineveil-01-%d.png"),Number);
+    const FString Name=InSurvey()?FString::Printf(TEXT("PV-01-N01-%d.png"),Number)
+        :FString::Printf(TEXT("Pineveil-01-%d.png"),Number);
     const FString File=FPaths::Combine(FPaths::ProjectDir(),TEXT("Plans"),Name);
     auto* Loaded=FImageUtils::ImportFileAsTexture2D(File);
-    if (Loaded && Loaded->GetSizeX()==2573 && Loaded->GetSizeY()==3638) return Loaded;
+    if (Loaded && Loaded->GetSizeX()==(InSurvey()?3638:2573) &&
+        Loaded->GetSizeY()==(InSurvey()?2573:3638)) return Loaded;
     UE_LOG(LogTemp,Error,TEXT("PINEVEIL missing or invalid sheet %s"),*Name);
     return nullptr;
 }

@@ -18,13 +18,13 @@
 
 namespace
 {
-void PoseActor(ASkeletalMeshActor* Actor, const Manor::Walker& Who, bool Carry)
+void PoseActor(ASkeletalMeshActor* Actor, const Manor::Walker& Who, bool Carry, TOptional<double> FloorZ={})
 {
     const auto Sample=Manor::Pose(Who,Carry);
     auto* Mesh=Actor->GetSkeletalMeshComponent();
     const double Heading=FMath::RadiansToDegrees(FMath::Atan2(Who.Facing.Y,Who.Facing.X));
     const FRotator Turn(0,Heading-Sample.Yaw,0);
-    const FVector Feet(Who.Feet.X,Who.Feet.Y,Manor::Height(Who.Feet));
+    const FVector Feet(Who.Feet.X,Who.Feet.Y,FloorZ.IsSet()?FloorZ.GetValue():Manor::Height(Who.Feet));
     Actor->SetActorLocationAndRotation(Feet-Turn.RotateVector({Sample.X,Sample.Y,0}),Turn);
     const float Seconds=Sample.Frame/30.f;
     if (FMath::Abs(Mesh->GetPosition()-Seconds)<.00001f) return;
@@ -46,6 +46,16 @@ void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
         Mesh->ShowMaterialSection(I,I,CupOnly==(I>=8 && I<12),0);
     Body->SetActorHiddenInGame(false);
 }
+}
+
+void APineveilController::PrepareSurveyBody(UAnimSequence* Clip)
+{
+    PrepareBody(Son,Clip,false);
+}
+
+void APineveilController::SurveyPose(double Z)
+{
+    PoseActor(Son,Game.Player,false,TOptional<double>(Z));
 }
 
 bool APineveilController::BindStage()

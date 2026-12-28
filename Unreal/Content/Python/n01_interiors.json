@@ -21,9 +21,9 @@
     ["pantry","Crockery_Dresser","Storage",12640,1140,90],
     ["plate","Crockery_Plate","Dish",12630,940,90,394],
     ["sticks","Crockery_Chopsticks","Dish",12630,1340,90,394],
-    ["rack","Cleaning_Stand","Storage",6930,2490,180],
-    ["broom","Cleaning_Broom","Tool",7143,2550,180,60],
-    ["mop","Cleaning_Mop","Tool",6717,2550,180,60],
+    ["rack","Cleaning_Stand","Storage",6100,2450,180],
+    ["broom","Cleaning_Broom","Tool",6313,2510,180,60],
+    ["mop","Cleaning_Mop","Tool",5887,2510,180,60],
     ["bowl0","Crockery_Bowl","Dish",12630,825,90,720],
     ["bowl1","Crockery_Bowl","Dish",12630,1035,90,720],
     ["bowl2","Crockery_Bowl","Dish",12630,1245,90,720],
@@ -50,5 +50,8 @@
     [[13700,7400],[13700,8730],[15650,8730]],
     [[6300,6500],[6300,8100],[3490,8100],[3490,9310],[2260,9310]],
     [[6700,6500],[6700,3650]]
+  ],
+  "keepClear":[
+    ["dryingBay",5710,2330,6490,2640]
   ]
 }

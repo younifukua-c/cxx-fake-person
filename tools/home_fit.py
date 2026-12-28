@@ -61,6 +61,7 @@ def inspect(data,items,bedding):
     # Reserve extra width for the bed frame. The source bedroom mesh also
     # contains a wall, so only its real mattress is being reused for this test.
     checks=[(k,np.array(rect)) for k,role,*rect in SCENE['joinery'] if role!='board']
+    checks.extend((key,np.array(box)) for key,*box in SCENE["keepClear"])
     for key,(rect,_) in items.items():
         extended=rect.copy()
         if key.startswith('dining_'):
@@ -96,6 +97,8 @@ def study(data,items,bedding,checks,output=OUT):
         if role=='board':continue
         rect(r,white,blue)
         if k in ('worktop','archive'):label((r[0]+r[2])/2,(r[1]+r[3])/2+60,'电脑桌' if k=='worktop' else '相册柜',blue,2.38)
+    for key,*_ in SCENE["keepClear"]:
+        rect(checks[key],light,muted)
     for name,(r,lines) in items.items():
         if name.startswith('dining_'):
             shift=-DRAW if r[1]<LAYOUT['dining'][1] else DRAW

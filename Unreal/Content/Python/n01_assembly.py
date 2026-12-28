@@ -109,7 +109,7 @@ def frame(key,axis,n,first,last):
     def piece(tag,t,depth,z,w,d,h,finish,role="Wall",solid=True,parent=None):
         size = (w,d,h) if axis=="x" else (d,w,h)
         return block(tag,role,(*line(axis,n,t,depth),z),size,finish,solid,parent=parent)
-    holes = sorted(row for row in plan["doors"]+plan["windows"] if row[1]==key)
+    holes = [row for row in plan['doors']+plan['windows'] if row[1]==key]
     for i,(label,_,a,width,*details) in enumerate(sorted(holes,key=lambda r:r[2])+[("",key,last,0)]):
         if a>first:
             mid = (a+first)/2
@@ -137,6 +137,12 @@ def frame(key,axis,n,first,last):
                 piece(label+"bar"+str(j),centre,0,z,width,78,42,12,"Sash")
         elif details[0]:
             leaf = piece(label,centre,0,h/2,width-8,44,h-10,302,"Leaf")
+            sign,side,_ = details
+            # Centre-to-hinge unit direction and signed opening turn. Neither
+            # the door nor its action needs the room's absolute position.
+            end = ("X" if axis=="x" else "Y")+("Min" if sign>0 else "Max")
+            swing = "Positive" if (axis=="x")== (sign*side>0) else "Negative"
+            leaf.set_editor_property("tags",[*leaf.tags,"Pivot."+end,"Swing."+swing])
             for side in (-1,1):
                 for j,z in enumerate((465,1440)):
                     piece(f"{label}panel{side}_{j}",centre,side*26,z,width-205,8,

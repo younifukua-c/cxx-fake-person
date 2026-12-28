@@ -94,9 +94,16 @@ def build():
         top = plan["heights"]["porch"]
         block(name,"Deck",((x+u)/2,(y+v)/2,(ground+top)/2),(u-x,v-y,top-ground),11)
         for i in range(2):
+            left,right = plan["steps"][name]
             h = (top-ground)*(2-i)/3
-            block(name+str(i),"Stair",((x+u)/2,(v if sign>0 else y)+sign*(165+i*330),ground+h/2),
-                  (min(u-x,2750),330,h),134)
+            block(name+str(i),"Stair",((left+right)/2,(v if sign>0 else y)+sign*(150+i*300),ground+h/2),
+                  (right-left,300,h),134)
+    # The porch post axes are also the dimension references on S-01.
+    x,y,u,v = plan["porch"]
+    for i,a in enumerate(plan["posts"]):
+        block("porchPost"+str(i),"Post",(a,v-165,1350),(170,170,2760),302)
+    block("porchBeam","Joinery",((x+u)/2,v-165,2720),(u-x,210,245),302)
+    block("porchRoof","Canopy",((x+u)/2,(v+y)/2,2900),(u-x+340,v-y+190,128),14)
     for row in plan["walls"]:
         frame(*row)
     furnish()

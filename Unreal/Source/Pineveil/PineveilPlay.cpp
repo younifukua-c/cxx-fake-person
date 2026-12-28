@@ -28,6 +28,12 @@ void APineveilController::BeginPlay()
     Mode.SetHideCursorDuringCapture(false);
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     SetInputMode(Mode);
+    if (GetWorld()->GetMapName().EndsWith(TEXT("N01")))
+    {
+        Ready=BindSurvey();
+        if (!Ready) UE_LOG(LogTemp,Error,TEXT("Missing N01 entry, pawn, or actor binding"));
+        return;
+    }
     Ready=BindStage();
     CanResume=UGameplayStatics::DoesSaveGameExist(Slot(),0);
     if (!Ready)
@@ -241,6 +247,11 @@ void APineveilController::PlayerTick(float Dt)
         InterruptClock();
         return;
     }
+    if (InSurvey())
+    {
+        if (Clock.Accept(Foreground,false,Dt)) SurveyInput(Dt);
+        return;
+    }
     int32 W=0,H=0;
     GetViewportSize(W,H);
     const float Size=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
@@ -262,6 +273,11 @@ void APineveilController::PlayerTick(float Dt)
     if (!Game.Playing)
     {
         const bool Menu=Left && FMath::Abs(X-W*.5f)<155*Size;
+        if (!Suspended && Press(EKeys::F6))
+        {
+            UGameplayStatics::OpenLevel(this,TEXT("/Game/Pineveil/Daily/N01"));
+            return;
+        }
         if (Press(EKeys::Enter) || (Menu && FMath::Abs(Y-H*.5f)<26*Size))
         {
             if (Suspended) Game.Playing=true;

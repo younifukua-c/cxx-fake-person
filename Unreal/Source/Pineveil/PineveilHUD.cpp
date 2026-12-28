@@ -78,6 +78,12 @@ void APineveilHUD::DrawHUD()
     Super::DrawHUD();
     auto* PC=Cast<APineveilController>(GetOwningPlayerController());
     if (!PC || !Canvas || !GEngine) return;
+    if (PC->InSurvey())
+    {
+        const float UI=FMath::Max(.5f,FMath::Min(Canvas->SizeX/1600.f,Canvas->SizeY/900.f));
+        PC->PaintPlan(*this,Canvas->SizeX,Canvas->SizeY,UI);
+        return;
+    }
     const auto& State=PC->Game;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));

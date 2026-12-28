@@ -35,7 +35,7 @@ function Assert-Win64Sdk {
 # collect transitive dependencies, including the map's referenced skeletons.
 function Write-CookRoots {
     $standard = Get-Content "$root/Unreal/Content/Python/daily_standard.json" -Raw | ConvertFrom-Json
-    $source = Get-Content "$root/Unreal/Source/Pineveil/ManorDecor.cpp","$root/Unreal/Source/Pineveil/ManorStage.cpp","$root/Unreal/Source/Pineveil/ManorCrockery.cpp","$root/Unreal/Source/Pineveil/ManorCleaning.cpp","$root/Unreal/Source/Pineveil/ManorRunCheck.cpp" -Raw
+    $source = Get-Content "$root/Unreal/Source/Pineveil/ManorDecor.cpp","$root/Unreal/Source/Pineveil/ManorStage.cpp","$root/Unreal/Source/Pineveil/ManorSurvey.cpp","$root/Unreal/Source/Pineveil/ManorCrockery.cpp","$root/Unreal/Source/Pineveil/ManorCleaning.cpp","$root/Unreal/Source/Pineveil/ManorRunCheck.cpp" -Raw
     $code = $source -join "`n"
     $list = @(
         foreach ($finish in $standard.finishes.PSObject.Properties) {
@@ -53,7 +53,11 @@ function Write-CookRoots {
     }
     if ($list.Count -lt 25) { throw 'Unexpected dynamic asset count' }
     $list | Set-Content -LiteralPath "$run/packages.txt" -Encoding ascii
-    Write-Output "Validated $($list.Count) explicit packages with map $($standard.approved.map)"
+    foreach ($level in @($standard.approved.map, '/Game/Pineveil/Daily/N01')) {
+        $path = $level.Replace('/Game/',"$root/Unreal/Content/")+'.umap'
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing Cook map $level" }
+    }
+    Write-Output "Validated $($list.Count) explicit packages, Dusk and N01 maps"
 }
 if ($Action -eq 'Roots') { Write-CookRoots; return }
 if ($Action -eq 'Sdk') { Assert-Win64Sdk; return }
@@ -265,6 +269,6 @@ if ($Action -eq 'Build') {
 if ($Action -eq 'Package') {
     Write-CookRoots
     if ([int](& node -p 'Math.floor(require("os").freemem()/1048576)') -lt 11500) { throw 'Insufficient memory for cooking Dusk' }
-    & "$Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -nop4 -unattended -utf8output -NoCompileEditor -map=/Game/Pineveil/Daily/Dusk "-archivedirectory=$run/Archive" "-stagingdirectory=$run/Stage" "-cookoutputdir=$run/Cook" "-additionalcookeroptions=-PackageListFile=$run/packages.txt -unattended -NullRHI -NoZenAutoLaunch -ddc=(Local) -UserDir=$run/User/ -ShaderWorkingDir=$run/Shaders/"
+    & "$Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -nop4 -unattended -utf8output -NoCompileEditor -map=/Game/Pineveil/Daily/Dusk+/Game/Pineveil/Daily/N01 "-archivedirectory=$run/Archive" "-stagingdirectory=$run/Stage" "-cookoutputdir=$run/Cook" "-additionalcookeroptions=-PackageListFile=$run/packages.txt -unattended -NullRHI -NoZenAutoLaunch -ddc=(Local) -UserDir=$run/User/ -ShaderWorkingDir=$run/Shaders/"
     if ($LASTEXITCODE) { throw 'Win64 packaging failed' }
 }

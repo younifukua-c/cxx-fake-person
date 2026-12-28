@@ -54,6 +54,10 @@ def install(name,kind,x,y,u,v):
             cut("side"+str(j),22+j*(w-44),d/2,high/2,44,d,high,11)
         for i in range(3 if kind=="archive" else 6):
             cut(i,w/2,d/2,43+i*(high-70)/(2 if kind=="archive" else 5),w-88,d,44,301)
+        if kind=="shelves" and across:
+            # Shelf 3. This location belongs to the case, not the map origin.
+            z = 43+2*(high-70)/5+22
+            cut("packet",w*.59,d-165,z+2,210,149,4,246)
         if kind=="wardrobe":
             for i in (0,1):
                 cut("front"+str(i),w/4+i*w/2,depth(d-15),high/2,w/2-8,32,high-6,11)
@@ -81,8 +85,10 @@ def furnish():
     for row in fit["items"]:
         item(*row)
     for i,row in enumerate(plan["fixed"]):
-        if row[0]=='shelves' and row[1]>12000 and row[2]<2000:
-            continue  # integrated dresser
+        kind,x,y,u,v = row
+        if kind=="shelves" and any(role=="Storage" and x<a<u and y<b<v
+                                   for _,_,role,a,b,*rest in fit["items"]):
+            continue  # Existing cabinet already fills this recess.
         install("fixture"+str(i),*row)
     for row in fit["joinery"]:
         install(*row)

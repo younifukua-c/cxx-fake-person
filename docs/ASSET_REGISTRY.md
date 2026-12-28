@@ -1,5 +1,7 @@
 # 视觉素材与资产登记
 
+- N01 R2 采用关卡内的枢轴与旋向标识，首宅图纸运行时依赖仅为 `output/pdf/PV-01-N01-{1,2}.png`。UnrealBuildTool 将两页以 UFS 方式映射到 Plans。纸包位于储藏架，UE 材质、纸页和代理身形沿用主线资产。地图及 28 个摆件实例、15 个灯位详见[已登记实况](../output/pdf/PV-01-N01-scene.json)，当前记录不含人物姿势。
+
 ## PV-01 N01 R2
 
 `Unreal/Content/Pineveil/Daily/N01.umap` 为独立地图，沿用项目自有 Estate 和 Daily，引用原网格、原材质槽、Masters8K 与原 Sky。N01_Main_bedroom、N01_Second_bedroom 由 n01_parts.py 对已登记的 Main_bedroom、Second_bedroom 按 fit_bedrooms 的源指纹和连通分件派生，去除共网格的原墙与床旁杂件，保留床品和 UV，同一单人床实例化两次。门窗墙体和细木工按 mm 参数用 UE 基础形状组装。未引入外购或新许可。来源、重建及实测边界见[首宅动线](requests/庄园房屋动线.md)。

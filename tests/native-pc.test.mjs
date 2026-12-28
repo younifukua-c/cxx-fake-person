@@ -195,3 +195,75 @@ test('首宅餐具与两间卧室的独立资产和 Cook 根一致',async()=>{
   }
   assert.deepEqual([...expected],[])
 })
+test('N01 西翼加宽，主角北卧有独立的桌椅、档案和推理板，固定图不含陈设',async()=>{
+  const plan=JSON.parse(await text('Content/Python/homestead_n01.json'))
+  const decor=JSON.parse(await text('Content/Python/n01_interiors.json'))
+  assert.deepEqual([plan.house,plan.edition,plan.revision],['PV-01','N01',2])
+  assert.deepEqual([decor.house,decor.edition],[plan.house,plan.edition])
+  const zone=name=>plan.zones.find(r=>r[1]===name).slice(2,6)
+  const area=([x,y,u,v])=>(u-x)*(v-y)
+  const room=zone('主角卧室')
+  assert.equal(area(room),19453200)
+  assert.ok(area(zone('主卧'))>area(room))
+  assert.ok(area(zone('书房'))>=4260*3940)
+  const inside=([x,y,u,v])=>room[0]<=x && room[1]<=y && u<=room[2] && v<=room[3]
+  for(const name of ['worktop','archive','wardrobe','deductions']){
+    const r=decor.joinery.find(a=>a[0]===name)
+    assert.ok(r && inside(r.slice(2)),name)
+    assert.ok(!JSON.stringify(plan).includes('"'+name+'"'))
+  }
+  const ids=decor.items.map(r=>r[0])
+  assert.equal(new Set(ids).size,ids.length)
+  const placed=id=>decor.items.find(r=>r[0]===id)
+  for(const id of ['pcChair','player']){
+    const [,mesh,,x,y]=placed(id)
+    assert.ok(inside([x,y,x,y]))
+    assert.equal(mesh,placed(id==='pcChair'?'dining_east':'guest')[1])
+  }
+  assert.equal(decor.trips.length,7)
+  assert.equal(plan.doors.filter(d=>d[4]).length,12)
+  assert.equal(plan.windows.length,14)
+})
+
+test('N01 和 Dusk 是独立关卡，读图只打包固定结构双页',async()=>{
+  const pack=await text('Config/DefaultGame.ini')
+  for(const id of ['N01','Dusk']){
+    await packageHeader('Content/Pineveil/Daily/'+id+'.umap')
+    assert.ok(pack.includes('MapsToCook=(FilePath="/Game/Pineveil/Daily/'+id+'")'))
+  }
+  for(const bed of ['Main','Second'])
+    await packageHeader('Content/Pineveil/Daily/Furniture/N01_'+bed+'_bedroom.uasset')
+  const build=await text('Source/Pineveil/Pineveil.Build.cs')
+  assert.ok(build.includes('$(ProjectDir)/Plans/PV-01-N01-') && !/N01-(fit|review|compare)/.test(build))
+  for(const page of [1,2]){
+    const bytes=await readFile(new URL('../output/pdf/PV-01-N01-'+page+'.png',base))
+    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[3638,2573])
+    assert.equal(bytes.toString('ascii',bytes.length-8,bytes.length-4),'IEND')
+  }
+})
+test('落盘地图的回读记录与 N01 房屋版本、家具局部轴和实际碰撞支撑一致',async()=>{
+  const {createHash}=await import('node:crypto')
+  const plan=JSON.parse(await text('Content/Python/homestead_n01.json'))
+  const fit=JSON.parse(await text('Content/Python/n01_interiors.json'))
+  const log=JSON.parse(await text('../output/pdf/PV-01-N01-scene.json'))
+  const map=await readFile(new URL('Content/Pineveil/Daily/N01.umap',base))
+  assert.equal(createHash('sha256').update(map).digest('hex'),log.mapSha256)
+  assert.equal(log.revision,plan.revision)
+  assert.deepEqual([log.ok,log.rendered,log.errors],[true,false,[]])
+  assert.deepEqual([log.openings,log.windows,log.routes],[plan.doors.length,plan.windows.length,fit.trips.length])
+  assert.equal(Object.keys(log.items).length,fit.items.length)
+  for(const [id,mesh,role,x,y,turn,z=0] of fit.items){
+    const observed=log.items[id]
+    const [axis,u,v,h]=fit.axesCm[mesh]??[0,0,0,0]
+    const t=turn*Math.PI/180
+    const pivot=[x/10-u*Math.cos(t)+v*Math.sin(t),y/10-v*Math.cos(t)-u*Math.sin(t),z/10-h]
+    assert.ok(observed.mesh.endsWith('.'+mesh),id)
+    assert.ok(observed.origin.every((n,i)=>Math.abs(n-pivot[i])<.01),id)
+    assert.ok(Math.abs(Math.cos((observed.yaw-turn+axis)*Math.PI/180)-1)<1e-6,id)
+    if(role==='Dish')assert.equal(log.contacts['pantry@'+[x,y,z].join(',')],true)
+    if(role==='Bed')assert.equal(log.contacts[id+'@'+[x,y,490].join(',')],true)
+  }
+  assert.equal(Object.keys(log.lights).length,plan.zones.length)
+  assert.equal(Object.keys(log.contacts).length,19)
+  assert.ok(Object.values(log.contacts).every(Boolean))
+})

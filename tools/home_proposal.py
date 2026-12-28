@@ -50,12 +50,14 @@ def plan(d,data,origin=(41,78),ratio=80,review=False,*,labels=True):
         for j in range(y+120,v,120):line((x,j),(u,j),'#c3b69d',.105)
         text(x+1280,(y+v)/2+80,label,3,ink,'#f1ebdf')
     x,y,u,v=data['porch']
-    for a in [x+160,10500,13600,u-160]:box(a-85,v-250,a+85,v-80,ink)
-    for i in range(4):
-        line((10900,v+i*300),(13100,v+i*300),muted)
-    for x in [10900,13100]:line((x,v),(x,v+900),muted)
-    for x in [5940,7420]:line((x,-1400),(x,-2300),muted)
-    for y in [-1700,-2000,-2300]:line((5940,y),(7420,y),muted)
+    for a in data['posts']:box(a-85,v-250,a+85,v-80,ink)
+    for key,direction in [('porch',1),('stoop',-1)]:
+        a,b=data['steps'][key]
+        y=data[key][3 if direction==1 else 1]
+        for i in range(3):
+            edge=y+i*300*direction
+            line((a,edge),(b,edge),muted)
+        for x in [a,b]:line((x,y),(x,edge),muted)
     for t,x,y,u,v in data['fixed']:
         box(x,y,u,v,white,muted)
         if t in ('tub','shower','basin','sink'):
