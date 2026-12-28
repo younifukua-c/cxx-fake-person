@@ -55,13 +55,18 @@ export const residents=(s,world)=>members(s).map(id=>world.people[id].person).fi
 
 export function dayPlan(s,world){
   const people=residents(s,world),wake={}
+  // The cook shares the afternoon with a real drink trip, personal care
+  // and cleaning. Skill shortens prep, never the simmer or those trips.
+  const skill=Math.max(0,...people.filter(p=>p!==world.player.person).map(p=>p.nature?.skills?.cooking??0))
   for(const p of people){
     const start=353-Math.round(23*earlyRoutine(p))
     wake[p.id]=start+Math.floor(roll(s,p.id,'rise')*49)
   }
   const meals=mealNames.map((name,i)=>{
     const dish=Math.floor(roll(s,'recipe',i)*2)
-    const minutes=Math.min(120,[40,67,58][i]+dish*21+Math.floor(roll(s,'cook',i)*34))
+    const recipe=Math.min(120,[40,67,58][i]+dish*21+Math.floor(roll(s,'cook',i)*34))
+    const simmer=40
+    const minutes=i===0?recipe:simmer+Math.round((recipe-simmer)/(1+skill))
     return {name,...recipes[i][dish],minutes,start:[368,655,995][i]+Math.floor(roll(s,'start',i)*16),ate:[]}
   })
   return {day:s.day,wake,meals,washed:[],queue:[],outing:420+Math.floor(roll(s,'return')*46),

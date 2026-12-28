@@ -61,6 +61,22 @@ Calendar Date(int Day)
     return {1+(Day-1)/365,Month+1,Index+1};
 }
 
+SunArc SunAt(int Day,double Minute)
+{
+    // Same four day-length and elevation anchors as estate-calendar and
+    // sunlight. Use a fractional day across midnight so the sky never jumps.
+    struct Season { int Offset; float Hours, Peak; };
+    constexpr Season Year[]={{0,11,.83f},{106,9,.56f},{196,12,.94f},{287,15,1.13f},{365,11,.83f}};
+    const double D=(Day-1)%365+Minute/1440.;
+    int I=0;
+    while (I<3 && D>=Year[I+1].Offset) ++I;
+    const auto A=Year[I],B=Year[I+1];
+    const float T=float((D-A.Offset)/(B.Offset-A.Offset));
+    const float Mix=T*T*(3-2*T);
+    const float Span=60*(A.Hours+Mix*(B.Hours-A.Hours));
+    return {float(Minute-720)/(Span*.5f),A.Peak+Mix*(B.Peak-A.Peak)};
+}
+
 bool Route::Set(Point From, Point To, bool Open, Action Reason)
 {
     Point First;
@@ -229,14 +245,27 @@ void Session::Walk(float Dt, Point Input)
 void Session::Step(float Seconds, Point Input)
 {
     if (!Playing || !(Seconds>0)) return;
+    // Bound each movement sweep, not the elapsed time. Consume the final
+    // fraction now so a fast display never waits or jumps an extra tick.
+    const double Due=double(Seconds)*StepsPerSecond;
+    if (Due>2147483646.) return; // invalid input, would overflow the loop index
+    const int Whole=int(Due);
+    const int Steps=Whole+(Due>Whole ? 1 : 0);
+    const double Start=Minute;
+    int Midnights=0;
     Player.Moving=Father.Moving=false;
-    // Do not let a debug stop or a background window run an unattended day.
-    for (float Left=Min(Seconds,.5f); Left>0;)
+    for (int I=0; I<Steps; ++I)
     {
-        const float Dt=Min(Left,1.f/90);
-        Left-=Dt;
-        Minute+=Dt*1.5;
-        if (Minute>=1440) { Minute-=1440; ++Day; }
+        const double End=I<Whole ? I+1 : Due;
+        const float Dt=float((End-I)/StepsPerSecond);
+        Minute=Start+End*(MinutesPerSecond/StepsPerSecond)-Midnights*1440.;
+        if (Minute>=1440.-1.e-8)
+        {
+            ++Day;
+            ++Midnights;
+            Minute-=1440;
+            if (Minute<0) Minute=0;
+        }
         if (!Door && Opening>0 && (NearDoor(Player.Feet) || NearDoor(Father.Feet))) Door=true;
         Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
         Live(Dt);

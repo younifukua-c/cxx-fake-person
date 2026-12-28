@@ -1,6 +1,8 @@
 #include "PineveilPlay.h"
 #include "Engine/World.h"
+#include "GameTime.h"
 #include "InputCoreTypes.h"
+#include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 #include "Misc/CommandLine.h"
@@ -154,6 +156,9 @@ void APineveilController::PlayerTick(float Dt)
         if (Press(EKeys::Q)) DesiredOrbit-=45;
         if (Press(EKeys::R)) DesiredOrbit+=45;
         if (Press(EKeys::Home)) ResetLens();
+        // Full game viewport including HUD. Never use the active desktop.
+        if (Press(EKeys::F10) && !FScreenshotRequest::IsScreenshotRequested())
+            FScreenshotRequest::RequestScreenshot(true,true);
         if (Press(EKeys::F5)) Report(WriteSlot()?TEXT("已保存"):TEXT("保存失败"));
         if (Press(EKeys::F9)) Report(ReadSlot()?TEXT("已读取"):TEXT("存档不可用"));
         if (Press(EKeys::E)) Game.UseDoor();
@@ -192,7 +197,10 @@ void APineveilController::PlayerTick(float Dt)
         if (OnStick && Stick.Size()>10) Axes=Stick.GetSafeNormal();
         if (!Axes.IsNearlyZero()) Offset=FVector2D::ZeroVector;
         const FVector2D Direction=Axes.GetRotated(Orbit);
-        Game.Step(Dt,{float(Direction.X),float(Direction.Y)});
+        // The world clamps physics delta to 400 ms by default. Use the
+        // undilated frame duration before that clamp, never wall clock time.
+        if (!UGameplayStatics::IsGamePaused(this))
+            Game.Step(GetWorld()->GetTime().GetDeltaRealTimeSeconds(),{float(Direction.X),float(Direction.Y)});
     }
     SyncStage();
     Aim(Dt);

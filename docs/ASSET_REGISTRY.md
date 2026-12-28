@@ -1,5 +1,15 @@
 # 视觉素材与资产登记
 
+## 原生 PC 资源归属与打包
+
+| 来源与所有者 | 使用方式与验收 |
+| --- | --- |
+| 场景组维护 `/Game/Pineveil/Daily/Dusk`，视觉数值由 `Unreal/Content/Python/daily_standard.json` 指定 | 地图和依赖由 Cook 收集。22 个动态材质入口位于 Masters8K，见 `ManorDecor.cpp`。核对包内对象路径、纹理实际驻留与接触阴影。文件存在仅证明输入齐备。 |
+| 人物组维护 People、骨架、服装与握点，主组读取其稳定标识 | Dusk 的 Table、Table_Anim、Hand_R、EnamelCup 为临时试验。现有两个角色共用父亲外形。换入独立人物后按同种子、同动作逐帧查身高、脚底、手杯接触、观察前后身份、重启复查。 |
+| 主组维护门、操作及测试装配 | 临时门用引擎 Cube、Sphere。正式门须用场景铰链、把手、阻挡和摆幅；替换后核实无动态加载及构建引用再去掉旧项。 |
+
+素材授权、来源和加工记录随资源保留。已授权给原型不自动等于允许随商业包再分发。Cook 前检查许可证与依赖，开发原件、网页运行时和测试目录不作为产品内容发布。
+
 ## 谷仓草卷
 
 西侧储料使用项目现有的 [Poly Haven Riet 01](https://polyhaven.com/a/riet_01) 芦苇断面扫描，来源见 [thatch 条目](estate-scan-index.json)。原生颜色、法线和粗糙度位于 `public/art/estate/detail/thatch-*.webp`，每张 8192 × 8192。复用扫描只提供纤维表面，不是草卷整物扫描。卷芯、端面层次、压实底边和松散茎梢由 `src/render/hay-roll.js` 生成。靠近才生成散梢，离开后停止绘制。货架小捆、手持和食槽共用 `feed-portions.js`，取放时保持握持宽度。

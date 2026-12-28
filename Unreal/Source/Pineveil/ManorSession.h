@@ -24,6 +24,11 @@ struct Calendar
     int Year, Month, Day;
 };
 Calendar Date(int Day);
+struct SunArc
+{
+    float FromNoon, PeakRadians;
+};
+SunArc SunAt(int Day,double Minute);
 
 class Session
 {
@@ -36,6 +41,8 @@ public:
     float Opening=0, Rest=3;
     int Stop=0, Day=1;
     double Minute=540;
+    static constexpr int StepsPerSecond=90;
+    static constexpr double MinutesPerSecond=1.5;
     bool Passable() const { return Opening >= .94f; }
     bool Visible() const;
     bool Watch();
@@ -47,6 +54,7 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
+    static constexpr int Version=1;
     static constexpr int Fields=22;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;

@@ -28,15 +28,24 @@ test('原生 PC 默认地图、Cook 地图和受检 Dusk 资产一致',async()=>
   const clip=stage.match(/"(\/Game\/Pineveil\/Preview\/[^"]+)\.Table_Anim"/)?.[1]
   assert.ok(clip)
   await packageHeader(clip.replace('/Game/','Content/')+'.uasset')
-  assert.ok(game.includes(clip.slice(0,clip.lastIndexOf('/'))))
+  assert.doesNotMatch(game,/DirectoriesToAlwaysCook/)
+  assert.equal(descriptor.Plugins.find(p=>p.Name==='AndroidFileServer')?.Enabled,false)
+  assert.doesNotMatch(engine,/AndroidFileServer/)
+  const pack=await text('../tools/native-pc.ps1')
+  assert.match(pack,/-PackageListFile=\$run\/packages\.txt/)
+  assert.match(pack,/ManorStage\.cpp/)
+  assert.match(pack,/ManorDecor\.cpp/)
+  assert.match(pack,/-PineveilRestart/)
+  assert.match(pack,/Pineveil_QA_01\.sav/)
 })
 
 test('原生材质表、打包目录和采样倍率沿用日常原图规范',async()=>{
   const room=await text('Source/Pineveil/ManorDecor.cpp')
   const module=await text('Source/Pineveil/Pineveil.cpp')
-  const game=await text('Config/DefaultGame.ini')
+  const pack=await text('../tools/native-pc.ps1')
   const masters='/Game/Pineveil/Daily/Masters8K'
-  assert.ok(game.includes(masters))
+  assert.ok(pack.includes(masters+'/M_$key'))
+  assert.ok(pack.includes('$standard.finishes'))
   for(const [key,entry] of Object.entries(standard.finishes)){
     const name=entry.surface+'_'+key
     assert.ok(room.includes('"'+name+'"'),name)
@@ -44,6 +53,18 @@ test('原生材质表、打包目录和采样倍率沿用日常原图规范',asy
   }
   const vars=Object.fromEntries([...module.matchAll(/\{TEXT\("(r\.[^"]+)"\),(\d+)\}/g)].map(([,key,value])=>[key,+value]))
   assert.deepEqual(vars,{...standard.native,...standard.quality})
+})
+
+test('原生运行目标禁带原型运行时，计时用未截短帧间隔，截图限定游戏视口',async()=>{
+  const files=await Promise.all(['Pineveil.Build.cs','PineveilPlay.cpp','ManorStage.cpp','ManorRunCheck.cpp']
+    .map(file=>text('Source/Pineveil/'+file)))
+  const [,controller,stage,check]=files
+  assert.doesNotMatch(files.join('\n'),/electron|node_modules|three\.js|https?:\/\/|WebBrowser|PythonScriptPlugin/i)
+  assert.match(controller,/Game\.Step\(GetWorld\(\)->GetTime\(\).GetDeltaRealTimeSeconds\(\)/)
+  assert.ok(stage.includes('SunAt(Game.Day,Game.Minute)'))
+  assert.ok(controller.includes('FScreenshotRequest::RequestScreenshot(true,true)'))
+  assert.ok(check.includes('PINEVEIL restored-state='))
+  assert.ok(check.includes('PINEVEIL saved-state='))
 })
 
 test('实走采样从同一支撑脚回环，步距严格递增且根运动连续',async()=>{

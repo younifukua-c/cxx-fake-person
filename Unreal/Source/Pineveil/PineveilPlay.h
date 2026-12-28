@@ -10,6 +10,8 @@
 
 class ACameraActor;
 class ASkeletalMeshActor;
+class UDirectionalLightComponent;
+class USkyLightComponent;
 
 UCLASS()
 class APineveilMode : public AGameModeBase
@@ -48,6 +50,10 @@ private:
     TObjectPtr<AActor> SillTrim;
     UPROPERTY(Transient)
     TObjectPtr<AActor> DoorLeaf;
+    UPROPERTY(Transient)
+    TObjectPtr<UDirectionalLightComponent> Sun;
+    UPROPERTY(Transient)
+    TObjectPtr<USkyLightComponent> Sky;
     FVector2D Focus=FVector2D(798.63,955);
     FVector2D Offset=FVector2D::ZeroVector;
     float Zoom=1.54f, Orbit=0, DesiredOrbit=0, Obscured=0;

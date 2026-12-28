@@ -7,6 +7,7 @@
     { "Name": "Pineveil", "Type": "Runtime", "LoadingPhase": "Default", "TargetAllowList": ["Game"] }
   ],
   "Plugins": [
+    { "Name": "AndroidFileServer", "Enabled": false },
     { "Name": "MetaHumanCharacter", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "RigLogic", "Enabled": true },
     { "Name": "HairStrands", "Enabled": true },

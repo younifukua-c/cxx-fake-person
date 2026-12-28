@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Sdk','Rules','Map','Contract','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package=''
@@ -31,6 +31,31 @@ function Assert-Win64Sdk {
         throw "UnrealBuildTool cannot build Win64. Check $run/Logs/sdk.log"
     }
 }
+# UE 5.9 CookCommandlet reads one long package name per line. Let UE
+# collect transitive dependencies, including the map's referenced skeletons.
+function Write-CookRoots {
+    $standard = Get-Content "$root/Unreal/Content/Python/daily_standard.json" -Raw | ConvertFrom-Json
+    $source = Get-Content "$root/Unreal/Source/Pineveil/ManorDecor.cpp","$root/Unreal/Source/Pineveil/ManorStage.cpp" -Raw
+    $code = $source -join "`n"
+    $list = @(
+        foreach ($finish in $standard.finishes.PSObject.Properties) {
+            $key = $finish.Value.surface + '_' + $finish.Name
+            if (!$code.Contains('"' + $key + '"')) { throw "Missing native binding $key" }
+            "/Game/Pineveil/Daily/Masters8K/M_$key"
+        }
+        foreach ($match in [regex]::Matches($code, '"(/(?:Game|Engine)/[a-zA-Z0-9_/]+)\.[a-zA-Z0-9_]+"')) {
+            $match.Groups[1].Value
+        }
+    ) | Sort-Object -Unique
+    foreach ($name in $list) {
+        $file = $name.Replace('/Game/',"$root/Unreal/Content/").Replace('/Engine/',"$Engine/Content/") + '.uasset'
+        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Cook root $name" }
+    }
+    if ($list.Count -lt 25) { throw 'Unexpected dynamic asset count' }
+    $list | Set-Content -LiteralPath "$run/packages.txt" -Encoding ascii
+    Write-Output "Validated $($list.Count) explicit packages with map $($standard.approved.map)"
+}
+if ($Action -eq 'Roots') { Write-CookRoots; return }
 if ($Action -eq 'Sdk') { Assert-Win64Sdk; return }
 
 $isolated = @('-NoP4','-NoSplash','-NoSound','-NoLiveCoding','-NoAutoSave','-NoZenAutoLaunch',
@@ -101,6 +126,28 @@ if ($Action -eq 'Rules') {
     return
 }
 
+# Check both loose files and the index of every staged pak / IoStore container.
+# A sealed or unreadable index cannot establish that the package is clean.
+function Assert-NativePayload($folder) {
+    $forbidden = '(?i)(?:^|[\\/",])(?:node_modules|Electron|webserver|electron\.exe|node\.exe|chrome(?:_elf\.dll|\.exe)|libcef\.dll|app\.asar|three(?:\.module)?(?:\.min)?\.js|play-local\.mjs|index\.html|native_scene_\w+\.py)(?:[\\/",]|$)'
+    $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File)
+    $bad = $files | Where-Object { $_.FullName -match $forbidden } | Select-Object -First 1
+    if ($bad) { throw "Unexpected web or test payload: $($bad.Name)" }
+    $containers = @($files | Where-Object { $_.Extension -in '.pak','.utoc' })
+    if (!$containers.Count) { throw 'No packaged content to verify' }
+    $index = 0
+    foreach ($archive in $containers) {
+        $list = "$run/Logs/content-$index.csv"
+        & "$Engine/Binaries/Win64/UnrealPak.exe" $archive.FullName -List "-CSV=$list" -unattended -NoP4 "-abslog=$run/Logs/archive-$index.log" | Out-Null
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $list) -or !(Get-Item -LiteralPath $list).Length) {
+            throw "Cannot inspect $($archive.Name)"
+        }
+        if (Select-String -LiteralPath $list -Pattern $forbidden,'<FileNamesNotLoaded' -Quiet) {
+            throw "Blocked or unlisted content in $($archive.Name)"
+        }
+        $index++
+    }
+}
 if ($Action -eq 'Verify') {
     if (!$Package) { throw 'Specify -Package with the archived Win64 folder' }
     $folder = (Resolve-Path -LiteralPath $Package).Path
@@ -109,13 +156,26 @@ if ($Action -eq 'Verify') {
     }
     $exe = Join-Path $folder 'Pineveil/Binaries/Win64/Pineveil.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing Development executable' }
+    Assert-NativePayload $folder
     $options = @('-PineveilCheck','-RenderOffscreen','-windowed','-ForceRes','-ResX=7680','-ResY=4320','-NoTextureStreaming',
         "-ScreenshotSaveDirectory=$run/Frames",'-SaveToUserDir')
     Invoke-GameCheck $exe $options 11500 900
     $success = Select-String -LiteralPath "$run/Logs/game.log" -Pattern 'PINEVEIL PASS frames='
     if (!$success) { throw 'Native interaction check failed' }
     $success.Line
-    foreach ($shot in @('title','cup','porch','return')) {
+    $cold = "$run/Logs/first.log"
+    Copy-Item -LiteralPath "$run/Logs/game.log" -Destination $cold
+    $slot = @(Get-ChildItem -LiteralPath "$run/User" -Recurse -File -Filter Pineveil_QA_01.sav)
+    if ($slot.Count -ne 1) { throw 'Save did not land in the isolated profile' }
+    Invoke-GameCheck $exe ($options + '-PineveilRestart') 11500 900
+    $saved = Select-String -LiteralPath $cold -Pattern 'PINEVEIL saved-state=([a-fA-F0-9]{8})'
+    $restored = Select-String -LiteralPath "$run/Logs/game.log" -Pattern 'PINEVEIL restored-state=([a-fA-F0-9]{8})'
+    if (!$saved -or !$restored -or $saved.Matches[0].Groups[1].Value -ne $restored.Matches[0].Groups[1].Value -or
+        !(Select-String -LiteralPath "$run/Logs/game.log" -Pattern 'PINEVEIL RESTART PASS')) {
+        throw 'State did not survive the process restart'
+    }
+    Select-String -LiteralPath $cold,"$run/Logs/game.log" -Pattern 'PINEVEIL title-ready-ms='
+    foreach ($shot in @('title','cup','porch','return','relaunch','restored')) {
         $image = Get-ChildItem -LiteralPath $run -Recurse -Filter "$shot.png" | Select-Object -First 1
         if (!$image) { throw "Missing $shot.png" }
         $header = Get-Content -LiteralPath $image.FullName -AsByteStream -TotalCount 24
@@ -130,7 +190,8 @@ if ($Action -eq 'Build') {
     return
 }
 if ($Action -eq 'Package') {
+    Write-CookRoots
     if ([int](& node -p 'Math.floor(require("os").freemem()/1048576)') -lt 11500) { throw 'Insufficient memory for cooking Dusk' }
-    & "$Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -nop4 -unattended -utf8output -NoCompileEditor -map=/Game/Pineveil/Daily/Dusk "-archivedirectory=$run/Archive" "-stagingdirectory=$run/Stage" "-cookoutputdir=$run/Cook" "-additionalcookeroptions=-unattended -NullRHI -NoZenAutoLaunch -ddc=(Local) -UserDir=$run/User/ -ShaderWorkingDir=$run/Shaders/"
+    & "$Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -nop4 -unattended -utf8output -NoCompileEditor -map=/Game/Pineveil/Daily/Dusk "-archivedirectory=$run/Archive" "-stagingdirectory=$run/Stage" "-cookoutputdir=$run/Cook" "-additionalcookeroptions=-PackageListFile=$run/packages.txt -unattended -NullRHI -NoZenAutoLaunch -ddc=(Local) -UserDir=$run/User/ -ShaderWorkingDir=$run/Shaders/"
     if ($LASTEXITCODE) { throw 'Win64 packaging failed' }
 }

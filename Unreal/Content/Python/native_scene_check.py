@@ -13,6 +13,13 @@ try:
     actors = ue.GameplayStatics.get_all_actors_of_class(world, ue.Actor)
     tagged = {str(t): a for a in actors for t in a.tags if str(t) != "Pineveil"}
     result.update(actors=len(actors), controller=pc.get_class().get_name(), tags=sorted(tagged))
+    result["navigation"] = [a.get_class().get_name() for a in actors
+                            if "NavMesh" in a.get_class().get_name() or "Navigation" in a.get_class().get_name()]
+    result["collision"] = {}
+    for tag in ("Oak_floor", "FarmhouseFront", "Entry_porch", "dining", "sofa"):
+        component = tagged[tag].get_component_by_class(ue.StaticMeshComponent)
+        if component is not None:
+            result["collision"][tag] = str(component.get_collision_enabled())
     for name in ("Manor", "dining_near", "Father_Table", "Table_Cup", "FarmhouseFront",
                  "Cutaway_sill", "Entry_porch", "dining", "desk", "Cloudbreak", "AutumnSky"):
         if name not in tagged:
@@ -34,6 +41,12 @@ try:
     if (output / "Contract.dll").is_file():
         from native_scene_contract import check
         result["contract"] = check(output, tagged)
+    registry = ue.AssetRegistryHelpers.get_asset_registry()
+    deps = ue.AssetRegistryDependencyOptions()
+    deps.set_editor_property("include_hard_package_references", True)
+    deps.set_editor_property("include_soft_package_references", False)
+    roots = registry.get_dependencies("/Game/Pineveil/Daily/Dusk", deps) or []
+    result["directPackages"] = sorted(str(p) for p in roots)
     result["ok"] = True
 except Exception:
     result["error"] = traceback.format_exc()

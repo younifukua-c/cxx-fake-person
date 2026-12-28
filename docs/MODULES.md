@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- [迁移覆盖与打包路径](requests/原生PC主线.md)按原型用例查验收缺口。时钟和太阳弧从 `ManorSession` 查，`ManorStage` 只呈现。运行 `node tools/native-queue.mjs Roots` 核对按需打包输入，Verify 检查独立包两次启动，`ManorRunCheck` 只接离屏开发检查。
+
 - [Win64 目标和验收边界](requests/原生PC主线.md)见 `Unreal/Source/Pineveil.Target.cs`。游戏模块内 `PineveilPlay` 接收输入和存读，`PineveilHUD` 绘制标题和操作层，`ManorStage` 管机位和人物，`ManorDecor` 管门、材质和灯光。
 - `ManorSession` 管日程、持物和跟随，`ManorFloor` 校验脚下空间，`ManorStride` 采样步态，`ManorCheckpoint` 保存已发生的状态。`tools/native-pc.ps1` 区分规则、无画面地图联测和打包实机。
 

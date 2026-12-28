@@ -23,6 +23,17 @@ int main()
     Tick(S,300);
     VERIFY(S.Minute==540 && !S.Watch() && !S.UseDoor() && !S.Take());
     S.Start();
+    for (int I=0; I<50; ++I) S.Step(.8f);
+    VERIFY(S.Minute>599.999 && S.Minute<600.001);
+    const float TravelAtTen=S.Father.Travel;
+    S.Playing=false;
+    S.Step(600);
+    VERIFY(S.Father.Travel==TravelAtTen && S.Minute<600.001);
+    S.Start();
+    Tick(S,2400);
+    VERIFY(S.Minute>599.999 && S.Minute<600.001);
+    VERIFY(TravelAtTen-S.Father.Travel<3 && S.Father.Travel-TravelAtTen<3);
+    S.Start();
     VERIFY(!S.Go(Gate) && !S.Go(Table));
     VERIFY(S.Watch());
     Tick(S,30,{1,0});
@@ -42,6 +53,26 @@ int main()
     VERIFY(S.Passable() && Travel(S,Gate));
     VERIFY(S.Put(Well) && Arrive(S) && S.Location==Place::Ground && Distance(S.Cup,Well)<.01f);
     float Data[Session::Fields];
+    {
+        Session Clock,Reload;
+        Clock.Start();
+        Clock.Step(.007f);
+        Clock.Store(Data);
+        VERIFY(Data[0]==1 && Data[21]==0 && Reload.Restore(Data));
+        Clock.Step(.006f);
+        Reload.Step(.006f);
+        VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
+        Data[0]=3;
+        VERIFY(!Reload.Restore(Data));
+        Clock.Start();
+        Clock.Step(960);
+        VERIFY(Clock.Day==2 && Clock.Minute==540 && Clock.Father.Travel>10000);
+        const auto Winter=SunAt(107,720), Summer=SunAt(288,720);
+        VERIFY(Winter.FromNoon==0 && Winter.PeakRadians<Summer.PeakRadians);
+        VERIFY(SunAt(107,405).FromNoon<-1 && SunAt(288,405).FromNoon>-1);
+        VERIFY(SunAt(1,540).FromNoon==SunAt(3651,540).FromNoon);
+        VERIFY(Date(3651).Year==11 && Date(3651).Month==10);
+    }
     S.Store(Data);
     Session L;
     VERIFY(L.Restore(Data) && L.Location==Place::Ground && Distance(L.Player.Feet,S.Player.Feet)<.01f);

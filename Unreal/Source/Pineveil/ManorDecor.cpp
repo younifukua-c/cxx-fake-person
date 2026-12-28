@@ -2,7 +2,6 @@
 #include "CoreMinimal.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
-#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -64,7 +63,6 @@ void FinishRoom(UWorld* World)
                 Light->SetIntensity(0);
             if (A->ActorHasTag(TEXT("Cloudbreak")))
             {
-                Light->SetIntensity(1.25f);
                 Light->SetCastShadows(true);
                 Light->SetLightSourceAngle(4);
                 Light->SetIndirectLightingIntensity(1);
@@ -81,8 +79,6 @@ void FinishRoom(UWorld* World)
             }
             Lamp->SetCastShadows(true);
         }
-        if (auto* Sky=A->FindComponentByClass<USkyLightComponent>())
-            if (A->ActorHasTag(TEXT("AutumnSky"))) Sky->SetIntensity(.36f);
     }
 }
 

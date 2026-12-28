@@ -6,6 +6,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -47,13 +49,15 @@ bool APineveilController::BindStage()
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
+        if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
+        if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
         if (Part->ActorHasTag(TEXT("Manor"))) Lens=Cast<ACameraActor>(Part);
         if (Part->ActorHasTag(TEXT("Father_Table"))) Father=Cast<ASkeletalMeshActor>(Part);
         if (Part->ActorHasTag(TEXT("Table_Cup"))) Cup=Cast<ASkeletalMeshActor>(Part);
         if (Part->ActorHasTag(TEXT("FarmhouseFront"))) Front=Part;
         if (Part->ActorHasTag(TEXT("Cutaway_sill"))) SillTrim=Part;
     }
-    if (!Lens || !Father || !Cup || !Front || !SillTrim) return false;
+    if (!Lens || !Father || !Cup || !Front || !SillTrim || !Sun || !Sky) return false;
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
         TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
     auto* Source=Father->GetSkeletalMeshComponent();
@@ -68,6 +72,8 @@ bool APineveilController::BindStage()
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
     ManorDecor::FinishRoom(World);
+    Sun->SetMobility(EComponentMobility::Movable);
+    Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);
     if (!DoorLeaf) return false;
     Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
@@ -85,6 +91,16 @@ FVector APineveilController::HandlePosition() const
 
 void APineveilController::SyncStage()
 {
+    // The Dusk key is calibrated at 09:00 on day one. Keep the original
+    // bearing at that instant and move both light sources with simulation time.
+    const auto Arc=Manor::SunAt(Game.Day,Game.Minute);
+    const float Phase=FMath::Clamp(Arc.FromNoon,-1.15f,1.15f);
+    const float Elevation=FMath::Cos(Phase*HALF_PI)*Arc.PeakRadians;
+    const float Direct=FMath::SmoothStep(0.f,.32f,Elevation);
+    const float Ambient=FMath::SmoothStep(-.105f,.15f,Elevation);
+    Sun->SetWorldRotation(FRotator(-FMath::RadiansToDegrees(Elevation),49.+90.*(Phase+6./11.),0));
+    Sun->SetIntensity(1.25f*Direct);
+    Sky->SetIntensity(.06f+.30f*Ambient);
     PoseActor(Father,Game.Father,false);
     PoseActor(Son,Game.Player,Game.Location==Manor::Place::Hand);
     const bool Inside=!Manor::Outside(Game.Player.Feet);

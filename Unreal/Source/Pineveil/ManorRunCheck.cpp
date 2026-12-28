@@ -7,6 +7,7 @@
 #include "Misc/Paths.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/Crc.h"
 #include "UnrealClient.h"
 
 // Only in a separately launched, offscreen development process. Input enters
@@ -56,18 +57,58 @@ void APineveilController::CheckRun(float Dt)
     };
     auto Shot=[](const FString& Name)
     {
-        FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ScreenShotDir(),Name+TEXT(".png")),true,false);
+        FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ScreenShotDir(),Name+TEXT(".png")),
+            true,false,false,FIntRect(),true);
     };
+    auto StateId=[&]()
+    {
+        float Fields[Manor::Session::Fields];
+        Game.Store(Fields);
+        return FCrc::MemCrc32(Fields,sizeof(Fields));
+    };
+    const bool Restart=FParse::Param(FCommandLine::Get(),TEXT("PineveilRestart"));
+    if (!TestStage && !Game.Playing && StageTime>.5)
+    {
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL title-ready-ms=%.2f resume=%d"),
+            (Now-GStartTime)*1000,CanResume?1:0);
+        if (CanResume!=Restart)
+        {
+            UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL unexpected slot state"));
+            FPlatformMisc::RequestExitWithStatus(false,3);
+            return;
+        }
+        Shot(Restart ? TEXT("relaunch") : TEXT("title"));
+        Tap(Restart ? EKeys::F9 : EKeys::Enter);
+        return;
+    }
+    if (Restart)
+    {
+        if (TestStage==1 && Game.Playing && Game.Location==Manor::Place::Hand)
+        {
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL restored-state=%08x"),StateId());
+            Shot(TEXT("restored"));
+            Tap(EKeys::G);
+        }
+        else if (TestStage==2 && Game.Playing && Game.Location==Manor::Place::Tabletop && StageTime>1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL RESTART PASS"));
+            ++TestStage;
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     switch (TestStage)
     {
-    case 0:
-        if (!Game.Playing && StageTime>.5) { Shot(TEXT("title")); Tap(EKeys::Enter); }
-        break;
     case 1:
         if (Game.Playing && StageTime>.5) Tap(EKeys::G);
         break;
     case 2:
-        if (Game.Location==Manor::Place::Hand) { Shot(TEXT("cup")); Tap(EKeys::F5); }
+        if (Game.Location==Manor::Place::Hand)
+        {
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL saved-state=%08x"),StateId());
+            Shot(TEXT("cup"));
+            Tap(EKeys::F5);
+        }
         break;
     case 3:
         if (CanResume) Tap(EKeys::G);
