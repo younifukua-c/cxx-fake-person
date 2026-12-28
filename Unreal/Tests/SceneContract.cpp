@@ -136,8 +136,17 @@ extern "C" __declspec(dllexport) int SceneFurnitureSlot(float X,float Y,Sweep Ch
     float Slot[Session::Fields];
     Old.Store(Slot);
     if (Old.Restore(Slot)) return 0; // Current slots must reject an impossible location.
-    Slot[0]=Distance({X,Y},Crockery::Base())<70?6:5;
-    if (!Old.Restore(Slot,Session::RoomFields)) return 0;
+    const bool Chest=Y>1400;
+    Slot[0]=Chest?7:Distance({X,Y},Crockery::Base())<70?6:5;
+    if (Chest)
+    {
+        Slot[Session::RoomFields]=float(BowlPlace::Floor);
+        Slot[Session::RoomFields+1]=X+15;
+        Slot[Session::RoomFields+2]=Y;
+    }
+    if (!Old.Restore(Slot,Chest?Session::CrockeryFields:Session::RoomFields)) return 0;
+    if (Chest && (Old.Dishes.Items[0].Place!=BowlPlace::Floor ||
+        !Clear(Old.Dishes.At(0),Old.Dishes.At(0),false,Old.Map))) return 0;
     const auto B=Old.Player.Feet;
     Out[0]=B.X; Out[1]=B.Y;
     Old.Store(Slot);
@@ -152,6 +161,15 @@ extern "C" __declspec(dllexport) void SceneDresser(int I,float* Out)
     Out[4]=A.X; Out[5]=A.Y; Out[6]=Surface(I);
     Out[7]=B.X; Out[8]=B.Y;
     Out[9]=TableSpot.X; Out[10]=TableSpot.Y; Out[11]=Manor::TableHeight;
+}
+
+extern "C" __declspec(dllexport) void ScenePlan(float* Out)
+{
+    using namespace Manor::Storage;
+    const auto P=Shelf(Plan), S=Stand(Plan);
+    Out[0]=P.X; Out[1]=P.Y; Out[2]=PlanZ;
+    Out[3]=S.X; Out[4]=S.Y;
+    Out[5]=CrateShift.X; Out[6]=CrateShift.Y;
 }
 
 extern "C" __declspec(dllexport) int SceneWall(float X,float Y,float U,float V,int Mask)
@@ -206,6 +224,9 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 19: if (!World.Dish(24,Manor::BowlPlace::Table)) return 0; break;
     case 20: if (!World.Dish(24,Manor::BowlPlace::Shelf)) return 0; break;
     case 21: if (!World.Dish(24,Manor::BowlPlace::Floor,Manor::Hall)) return 0; break;
+    case 22: if (!World.Dish(Manor::Storage::Plan,Manor::BowlPlace::Held)) return 0; break;
+    case 23: if (!World.Dish(Manor::Storage::Plan,Manor::BowlPlace::Floor,Manor::Hall)) return 0; break;
+    case 24: if (!World.Dish(Manor::Storage::Plan,Manor::BowlPlace::Shelf)) return 0; break;
     case 30: case 31: case 32: case 33:
     case 34: case 35: case 36: case 37:
     {
@@ -253,5 +274,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[49]=float(World.Dishes.Items[24].Place);
     Out[50]=float(World.Dishes.Held());
     Out[51]=Manor::Distance(World.Player.Feet,World.Dishes.At(24));
+    Out[52]=float(World.Dishes.Items[Manor::Storage::Plan].Place);
+    Out[53]=float(World.CanReadPlan());
     return 1;
 }

@@ -34,9 +34,9 @@ void Session::Store(float (&Data)[Fields]) const
 
 bool Session::Restore(const float* Data,int Count)
 {
-    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=RoomFields && Count!=Fields)) return false;
+    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=RoomFields && Count!=CrockeryFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Count==RoomFields?6:Version;
+    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Count==RoomFields?6:Count==CrockeryFields?7:Version;
     if (Data[0]!=Expected && !(Count==RoomFields && Data[0]==5)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
@@ -103,7 +103,9 @@ bool Session::Restore(const float* Data,int Count)
     // Only migrate an older position actually covered by changed furniture.
     // Search on the same side of the partition. Never replay entry, a meal
     // or a hand action, and leave the current session untouched on failure.
-    if (Data[0]<7 && Loaded.Map.FurnitureAt)
+    const float* RackData=Count>=CrockeryFields ? Data+RoomFields : nullptr;
+    float OldRack[Crockery::Count*3];
+    if (Data[0]<8 && Loaded.Map.FurnitureAt)
     {
         const auto& Scene=Loaded.Map;
         auto Fit=[&](Point& At,Point Other,bool Body)
@@ -122,6 +124,20 @@ bool Session::Restore(const float* Data,int Count)
         if (!Room.ByPlayer) Fit(Loaded.Player.Feet,Loaded.Father.Feet,true);
         if (!ResidentTrip) Fit(Loaded.Father.Feet,Loaded.Player.Feet,true);
         if (Loaded.Location==Place::Ground) Fit(Loaded.Cup,{},false);
+        if (Count==CrockeryFields)
+        {
+            // Preserve the old records. A blocked floor item moves only
+            // when the re-positioned furniture actually covers its centre.
+            for (int I=0; I<Crockery::Count*3; I+=3)
+            {
+                Point P{RackData[I+1],RackData[I+2]};
+                if (RackData[I]==float(BowlPlace::Floor)) Fit(P,{},false);
+                OldRack[I]=RackData[I];
+                OldRack[I+1]=P.X;
+                OldRack[I+2]=P.Y;
+            }
+            RackData=OldRack;
+        }
     }
     auto Valid=[&](const Walker& Who,bool UsingRoom)
     {
@@ -135,9 +151,9 @@ bool Session::Restore(const float* Data,int Count)
     if (Loaded.Location==Place::Kitchen && (!HasDrainBoard || !Kitchen || Count<DigestFields)) return false;
     if (Loaded.Location==Place::Ground && (AtTable || Kitchen)) return false;
     if (!AtTable && !Kitchen && !Clear(Loaded.Cup,Loaded.Cup,false,Loaded.Map)) return false;
-    if (Count==Fields)
+    if (Count>=CrockeryFields)
     {
-        if (!Loaded.Dishes.Read(Data+RoomFields,Loaded.Map)) return false;
+        if (!Loaded.Dishes.Read(RackData,Loaded.Map,(Count-RoomFields)/3)) return false;
         if (Loaded.Dishes.Held()>=0 && (Room.ByPlayer || Loaded.Location==Place::Hand)) return false;
         if (Loaded.Location==Place::Ground && !Loaded.Dishes.Empty(BowlPlace::Floor,Loaded.Cup)) return false;
     }

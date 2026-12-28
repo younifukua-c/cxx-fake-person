@@ -38,7 +38,7 @@ def install(world, actors, tagged, chair):
 
 
 def previous_slots(contract, world, actors, tagged, old, before, sweep, survey):
-    moved = [tagged[k] for k in ("Main_bedroom", "Second_bedroom", "dining_east", "dining_near", "Landing")]
+    moved = [tagged[k] for k in ("Main_bedroom", "Second_bedroom", "dining_east", "dining_near", "Landing", "crate")]
     ignored = [a for a in actors if a not in moved]
     scalar = ctypes.c_float
     @type(sweep)
@@ -67,6 +67,14 @@ def dresser(contract, world, actors, tagged, sweep):
         if not mesh or mesh.get_num_triangles(0) != faces:
             raise RuntimeError("Incomplete crockery mesh "+name)
         meshes[key] = mesh
+    trimmed = ue.load_asset("/Game/Pineveil/Daily/Furniture/Fitted_Store_partition")
+    if not trimmed or trimmed.get_num_triangles(0)!=264:
+        raise RuntimeError("Utility divider not fitted")
+    part = tagged["Store_partition"].static_mesh_component
+    part.set_mobility(ue.ComponentMobility.MOVABLE)
+    part.set_static_mesh(trimmed)
+    if part.static_mesh!=trimmed:
+        raise RuntimeError("Utility divider not installed")
     # Reuse the retired rail actor only in this transient -game world.
     # The controller creates a separate actor at the same transform.
     point = (ctypes.c_float*12)()
@@ -93,6 +101,16 @@ def dresser(contract, world, actors, tagged, sweep):
                     ignored, ue.DrawDebugTrace.NONE, False):
                 raise RuntimeError(f"No support at {a+dx},{b+dy},{z}")
     contact(tagged["dining"], *point[9:12])
+    spot = (ctypes.c_float*7)()
+    contract.ScenePlan.restype = None
+    contract.ScenePlan(spot)
+    chest=tagged["crate"]
+    chest.static_mesh_component.set_mobility(ue.ComponentMobility.MOVABLE)
+    chest.add_actor_world_offset(ue.Vector(spot[5],spot[6],0),False,True)
+    sweep.invalidate()
+    contact(tagged["Store_shelves"], *spot[:3])
+    if not contract.SceneClear(*spot[3:5], *spot[3:5], 0):
+        raise RuntimeError(f"Blocked plan shelf {spot[:]}")
     for i in range(8):
         contract.SceneDresser(i, point)
         contact(cabinet, *point[4:7])
@@ -101,7 +119,7 @@ def dresser(contract, world, actors, tagged, sweep):
             raise RuntimeError(f"Blocked shelf {i} at {sx},{sy}")
     if contract.SceneClear(x,y,x,y,0):
         raise RuntimeError("Cabinet is not solid")
-    return dict(base=[x,y], shelfSupports=40, tableSupports=5, stands=4)
+    return dict(base=[x,y], shelfSupports=40, tableSupports=5, stands=4, crate=spot[5:], plan=spot[:5])
 
 
 def walk_dishes(drive, state):
@@ -128,6 +146,42 @@ def walk_dishes(drive, state):
         if state[49]!=site or state[50]!=(24 if site==1 else -1) or state[:2]!=path[-1]["feet"]:
             raise RuntimeError(f"Dish reload {site} failed")
     return path
+
+
+def check_aisle(contract, world, tagged, actors, survey):
+    result=[]
+    edges=[(816,1177),(515,1394),(448,1437),(397,1435),(300.01,1351.076)]
+    for a,b in zip(edges,edges[1:]):
+        blocked=[]
+        if not contract.SceneClear(*a,*b,0):
+            for name,part in tagged.items():
+                if name in ("Cloudbreak", "AutumnSky"): continue
+                if ue.SystemLibrary.capsule_trace_single(world,ue.Vector(*a,survey["height"]),
+                        ue.Vector(*b,survey["height"]),survey["radius"],82,
+                        ue.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[x for x in actors if x!=part],ue.DrawDebugTrace.NONE,False):
+                    blocked.append(name)
+        result.append(dict(a=a,b=b,blocked=blocked,clear=contract.SceneClear(*a,*b,0)))
+    return result
+
+
+def walk_plan(drive, state):
+    drive(1)
+    moves = []
+    for op, target in ((22, 1), (23, 3), (22, 1), (24, 0)):
+        drive(op)
+        for tick in range(200):
+            drive()
+            if state[52] == target:
+                break
+        if state[52]!=target or bool(state[53])!=(target==1) or state[50]!=(31 if target==1 else -1):
+            raise RuntimeError(f"Drawing action {op} at {state[:2]} failed {state[49:]}")
+        before = state[:2] + state[49:]
+        drive(6)
+        drive(7)
+        if state[:2] + state[49:] != before:
+            raise RuntimeError(f"Drawing reload {op} failed")
+        moves.append(dict(site=target, feet=state[:2], steps=tick+1, readable=bool(state[53])))
+    return moves
 
 
 def reach_stacks(drive, state):

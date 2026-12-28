@@ -2,6 +2,9 @@
 from house_geometry import (OUT, ROOT, walls, perimeter, load, axis, window, profile,
                             facades, verify, spans, trace, flat, outline)
 from house_sheet import Sheet, ink, muted, red, blue, white, teal, light, paper
+from house_geometry import e, m
+import hashlib
+import json
 import math
 import numpy as np
 
@@ -48,7 +51,7 @@ def floorplan(D):
         'Water_closet':[15,34,53],'Washstand':[32,71,80],'tea':[20,42,49],
         'sofa':[32,50,70],'desk':[38,79,91],'fireside':[30,48,64],'Store_shelves':[18,72,117],
         'Hearth_room':[64,100],'Office':[30,95],'Wall_by_the_stairs':[30,90],
-        'Entry_porch':[-15,-8,-3,45],'Cutaway_sill':[10],'Lodge':[3,76,122]}
+        'crate':[5,37,66],'Entry_porch':[-15,-8,-3,45],'Cutaway_sill':[10],'Lodge':[3,76,122]}
     for n,levels in details.items():
         for k,z in enumerate(levels):
             for pair in trace(n,z):
@@ -95,12 +98,18 @@ def floorplan(D):
     room(1104,773,'05   公卫')
     room(243,1122,'06   起居室')
     room(932,955,'07   书房区')
-    room(230,1443,'08   储藏区')
+    room(260,1433,'08   储藏区')
     room(791,1193,'09   门厅')
     room(1192,1398,'10   门廊')
     tag((1146,1236),'M00',3,teal)
     ln([(818,452),(785,421),(754,421)],teal,.22)
     tag((741,418),'餐具柜',2.68,teal)
+    sx,sy=e['dresser']['plan'][:2]
+    a,u,v=axis('Store_shelves')
+    fold=pivot(np.array([sx,sy]),u)
+    ln([fold(-10.5,-7.425),fold(10.5,-7.425),fold(10.5,7.425),fold(-10.5,7.425)],teal,.3,white,closed=True)
+    ln([(sx,sy),(sx+12,sy+40),(sx+37,sy+40)],teal,.23)
+    tag((sx+49,sy+40),'图纸',2.87,teal)
     tag((224,559),'1400 × 2000',2.9,teal)
     tag((970,430),'800 × 2000',2.9,teal)
     for _,x,y,_,_ in spans():
@@ -237,7 +246,10 @@ def schedule(D):
 if __name__=='__main__':
     verify()
     OUT.mkdir(exist_ok=True,parents=True)
-    D=Sheet(OUT/'Pineveil-01.pdf')
+    source=dict(meshes={k:[v['sha256'],v['basis']] for k,v in m.items()},
+                partitions=walls, storage=e['dresser'], chair=e['chair'])
+    revision=hashlib.sha256(json.dumps(source,sort_keys=True).encode()).hexdigest()[:7]
+    D=Sheet(OUT/'Pineveil-01.pdf',revision)
     floorplan(D)
     D.c.showPage()
     schedule(D)

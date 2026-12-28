@@ -7,6 +7,24 @@ const base=new URL('../Unreal/',import.meta.url)
 const text=path=>readFile(new URL(path,base),'utf8')
 const standard=JSON.parse(await text('Content/Python/daily_standard.json'))
 
+test('首宅储藏区使用原生矮隔断和两张完整的 A3 阅读页',async()=>{
+  const furniture='Fitted_Store_partition'
+  await packageHeader('Content/Pineveil/Daily/Furniture/'+furniture+'.uasset')
+  const build=await text('Source/Pineveil/Pineveil.Build.cs')
+  const play=await text('Source/Pineveil/ManorPlan.cpp')
+  assert.ok(build.includes('$(ProjectDir)/Plans/Pineveil-01-') && build.includes('StagedFileType.UFS'))
+  assert.ok(play.includes('FImageUtils::ImportFileAsTexture2D') && play.includes('Game.CanReadPlan()'))
+  const pages=[]
+  for(const page of [1,2]){
+    const png=await readFile(new URL('Plans/Pineveil-01-'+page+'.png',base))
+    assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a')
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[2573,3638])
+    assert.equal(png.toString('ascii',png.length-8,png.length-4),'IEND')
+    pages.push(png)
+  }
+  assert.equal(pages[0].equals(pages[1]),false)
+})
+
 async function packageHeader(path){
   const file=await open(new URL(path,base))
   try{
@@ -158,7 +176,7 @@ test('实走采样从同一支撑脚回环，步距严格递增且根运动连�
 test('首宅餐具与两间卧室的独立资产和 Cook 根一致',async()=>{
   const pack=await text('../tools/native-pc.ps1')
   const expected=new Set(['Crockery_Utility','Crockery_Dresser','Crockery_Bowl',
-    'Fitted_Main_bedroom','Fitted_Second_bedroom'])
+    'Fitted_Main_bedroom','Fitted_Second_bedroom','Fitted_Store_partition'])
   const roots=pack.split('function Write-CookRoots')[1].split('$code =')[0]
   for(const source of ['ManorStage.cpp','ManorCrockery.cpp']){
     assert.ok(roots.includes('/'+source),source)

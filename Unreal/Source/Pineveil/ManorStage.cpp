@@ -58,6 +58,7 @@ bool APineveilController::BindStage()
     AActor* Rail=nullptr;
     AActor* Kitchen=nullptr;
     int32 Bedrooms=0;
+    bool ServiceBay=false, Chest=false;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
@@ -74,6 +75,25 @@ bool APineveilController::BindStage()
             Mesh->SetStaticMesh(Fitted);
             if (Mesh->GetStaticMesh()!=Fitted || !Mesh->IsQueryCollisionEnabled()) return false;
             Bedrooms|=Main?1:2;
+        }
+        if (Part->ActorHasTag(TEXT("crate")))
+        {
+            auto* Mesh=Part->FindComponentByClass<UStaticMeshComponent>();
+            if (Chest || !Mesh || !Mesh->IsQueryCollisionEnabled()) return false;
+            Mesh->SetMobility(EComponentMobility::Movable);
+            const auto Shift=Manor::Storage::CrateShift;
+            Part->AddActorWorldOffset(FVector(Shift.X,Shift.Y,0));
+            Chest=true;
+        }
+        if (Part->ActorHasTag(TEXT("Store_partition")))
+        {
+            auto* Mesh=Part->FindComponentByClass<UStaticMeshComponent>();
+            auto* Trimmed=LoadObject<UStaticMesh>(nullptr,
+                TEXT("/Game/Pineveil/Daily/Furniture/Fitted_Store_partition.Fitted_Store_partition"));
+            if (!Mesh || !Trimmed) return false;
+            Mesh->SetMobility(EComponentMobility::Movable);
+            Mesh->SetStaticMesh(Trimmed);
+            ServiceBay=Mesh->GetStaticMesh()==Trimmed && Mesh->IsQueryCollisionEnabled();
         }
         if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
@@ -111,7 +131,7 @@ bool APineveilController::BindStage()
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
     ManorDecor::FinishRoom(World);
-    if (!BuildDresser(Store,Dining)) return false;
+    if (!ServiceBay || !Chest || !BuildDresser(Store,Dining)) return false;
     Sun->SetMobility(EComponentMobility::Movable);
     Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);

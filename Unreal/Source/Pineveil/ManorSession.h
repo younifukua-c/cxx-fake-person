@@ -72,6 +72,7 @@ public:
     Place Location=Place::Tabletop;
     DishRack Dishes;
     bool Holding() const { return Location==Place::Hand || Dishes.Held()>=0; }
+    bool CanReadPlan() const { return Playing && Dishes.Held()==Storage::Plan; }
     bool Dish(int I,BowlPlace Destination,Point At={});
     bool Playing=false, Watching=false, Door=false;
     float Opening=0, Rest=3;
@@ -98,12 +99,13 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=7;
+    static constexpr int Version=8;
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
     static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;
     static constexpr int HygieneFields=DigestFields+2;
     static constexpr int RoomFields=HygieneFields+5;
+    static constexpr int CrockeryFields=RoomFields+Crockery::Count*3;
     static constexpr int Fields=RoomFields+DishRack::Fields;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;

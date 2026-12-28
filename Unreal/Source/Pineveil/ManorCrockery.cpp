@@ -55,6 +55,7 @@ bool APineveilController::BuildDresser(AActor* Store,AActor* Dining)
     Old->SetMobility(EComponentMobility::Movable);
     Old->SetStaticMesh(Utility);
     if (Old->GetStaticMesh()!=Utility || Root->GetStaticMesh()!=Wood || !Root->IsQueryCollisionEnabled()) return false;
+    if (!SupportsDish(Old,Storage::Shelf(Storage::Plan),Storage::PlanZ) || !BindPlan(Store)) return false;
     for (int I=0; I<Crockery::Count; ++I)
     {
         auto* BowlMesh=NewObject<UStaticMeshComponent>(Cabinet);
@@ -72,6 +73,7 @@ void APineveilController::ShowDishes()
 {
     using namespace Manor;
     const auto& Rack=Game.Dishes;
+    ShowPlan();
     for (int I=0; I<Bowls.Num(); ++I)
     {
         auto* Mesh=Bowls[I].Get();
@@ -109,7 +111,9 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
         Pick=I;
         if (To) *To=Site;
     };
-    if (Held>=0)
+    if (Held==Storage::Plan)
+        Offer(Held,Storage::Shelf(Held),Storage::PlanZ,18,BowlPlace::Shelf);
+    else if (Held>=0)
     {
         // Any shelf face returns the specific bowl to its own stack.
         for (int I=0; I<Crockery::Stacks; ++I)
@@ -117,7 +121,11 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
         if (Rack.Empty(BowlPlace::Table,Crockery::TableSpot))
             Offer(Held,Crockery::TableSpot,TableHeight+3,24,BowlPlace::Table);
     }
-    else for (int I=0; I<Crockery::Count; ++I)
-        if (Rack.Top(I)) Offer(I,Rack.At(I),Rack.BaseHeight(I)+4,14,BowlPlace::Held);
+    else
+    {
+        for (int I=0; I<Crockery::Count; ++I)
+            if (Rack.Top(I)) Offer(I,Rack.At(I),Rack.BaseHeight(I)+4,14,BowlPlace::Held);
+        Offer(Storage::Plan,Rack.At(Storage::Plan),Rack.BaseHeight(Storage::Plan)+.3f,15,BowlPlace::Held);
+    }
     return Pick;
 }

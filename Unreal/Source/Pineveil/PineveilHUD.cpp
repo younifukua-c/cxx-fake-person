@@ -89,6 +89,11 @@ void APineveilHUD::DrawHUD()
         GetTextSize(Text,Width,Height,Font,Scale*Factor);
         DrawText(Text,Ink,X-Width*.5f,Y-Height*.5f,Font,Scale*Factor);
     };
+    if (PC->ReadingPlan())
+    {
+        PC->PaintPlan(*this,W,H,Scale);
+        return;
+    }
     if (!PC->Ready)
     {
         DrawRect(Dark,0,0,W,H);
@@ -193,7 +198,21 @@ void APineveilHUD::DrawHUD()
             DrawRect(Gold,L+26*Scale,Y+2*Scale,6*Scale,8*Scale);
             DrawRect(Dark,L+26*Scale,Y+4*Scale,4*Scale,4*Scale);
         }
-        if (PC->DishAt(At,Scale)>=0)
+        const bool Reading=PC->AtPaper(At,Scale);
+        const int Item=Reading ? Manor::Storage::Plan : PC->DishAt(At,Scale);
+        if (Item==Manor::Storage::Plan)
+        {
+            const auto P=At-FVector2D(22,62)*Scale;
+            const float Cycle=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
+            const float Lift=Reading ? 0 : (State.CanReadPlan()?Cycle:1-Cycle)*9;
+            const float Spread=Reading ? 9*Cycle : 0;
+            DrawRect(Dark,P.X,P.Y,44*Scale,44*Scale);
+            DrawRect(Gold,P.X+(12-Spread)*Scale,P.Y+(7+Lift)*Scale,(20+Spread*2)*Scale,22*Scale);
+            DrawRect(Dark,P.X+21*Scale,P.Y+(7+Lift)*Scale,2*Scale,22*Scale);
+            for (int I=0; I<3; ++I)
+                DrawRect(Dark,P.X+(14-Spread)*Scale,P.Y+(12+Lift+4*I)*Scale,(5+Spread)*Scale,Scale);
+        }
+        else if (Item>=0)
         {
             const float L=At.X-20*Scale,T=At.Y-60*Scale;
             const float Phase=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);

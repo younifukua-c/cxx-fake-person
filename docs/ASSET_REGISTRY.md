@@ -1,5 +1,11 @@
 # 视觉素材与资产登记
 
+## 储藏隔断及工程图 B 版
+
+Dusk 原有 `Store_partition` 源 SHA-256 为 `1a8228eaccc2b5e5fc269f239bf290a9cfba7e6720e8217cbfb5dd352dd55787`。沿用项目原有授权和材质。独立衍生件 `/Game/Pineveil/Daily/Furniture/Fitted_Store_partition` 实际输出 SHA-256 为 `c703061faca3d6081f5ff6232f378993330ef1db48fdc87749acda87f7a335e2`。目标缺失时执行 `node tools/native-queue.mjs ServiceAisle`，以 `fit_service_aisle.py` 复用现有 Geometry Script 家具导出，保留 13 片、移动原端柱并截短横件 66.123 厘米，回读 264 三角面、相同材质槽。运行时装配于原变换，木箱只改位置，原始关卡不变。
+
+[首宅工程图](requests/庄园房屋动线.md)更新至 B 版，新增木箱、矮隔断与图纸定位。包内只登记两张 PNG 阅读页，实物折页借用引擎立方体与材质临时表达。独立包内文件与解码仍待实测。
+
 ## 首宅工程图 PV·01
 
 首宅 A 版两页由项目 Dusk 资产测绘生成，来源、未测项和再生成命令见[首宅图纸](requests/庄园房屋动线.md)。`output/pdf/Pineveil-01.pdf` 是 A3 矢量母版，`Unreal/Plans/Pineveil-01-{1,2}.png` 为同源 220 dpi 阅读页。使用系统等线字形子集，不附带字体文件。UE 临时导出的坐标、三角面、日志仅作制图校验，不随包分发。

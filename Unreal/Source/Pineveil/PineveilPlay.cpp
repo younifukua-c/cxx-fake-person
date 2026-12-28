@@ -68,6 +68,7 @@ bool APineveilController::ReadSlot()
     if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
     const int32 Size=Bytes.Num()-int32(sizeof(Crc));
     if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
+        Size!=Manor::Session::CrockeryFields*int32(sizeof(float)) &&
         Size!=Manor::Session::RoomFields*int32(sizeof(float)) &&
         Size!=Manor::Session::HygieneFields*int32(sizeof(float)) &&
         Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
@@ -214,6 +215,7 @@ void APineveilController::Click(FVector2D Pixel,float Size)
 
 void APineveilController::InterruptClock()
 {
+    DragPaper=false;
     Clock.Suspend();
     OnStick=false;
 }
@@ -242,6 +244,14 @@ void APineveilController::PlayerTick(float Dt)
     auto Held=[this](const FKey& K){ return IsInputKeyDown(K); };
     const bool Left=Cursor && Press(EKeys::LeftMouseButton);
     Feedback=FMath::Max(0.f,Feedback-Dt);
+    if (ReadPaper(Pixel,Cursor,W,H,Size))
+    {
+        if (Clock.Accept(Foreground,false,GetWorld()->GetTime().GetDeltaRealTimeSeconds()))
+            Game.Step(GetWorld()->GetTime().GetDeltaRealTimeSeconds());
+        SyncStage();
+        Aim(Dt);
+        return;
+    }
     if (!Game.Playing)
     {
         const bool Menu=Left && FMath::Abs(X-W*.5f)<155*Size;

@@ -11,15 +11,17 @@ void DishRack::Write(float* Data) const
     }
 }
 
-bool DishRack::Read(const float* Data,const Survey& Scene)
+bool DishRack::Read(const float* Data,const Survey& Scene,int Records)
 {
+    if (Records!=Crockery::Count && Records!=Storage::Count) return false;
     bool Hand=false;
-    for (auto& B : Items)
+    for (int I=0; I<Records; ++I)
     {
+        auto& B=Items[I];
         const float Kind=*Data++;
         const Point At{Data[0],Data[1]};
         Data+=2;
-        if (Kind<0 || Kind!=int(Kind) || Kind>float(BowlPlace::Floor)) return false;
+        if (Kind<0 || Kind>float(BowlPlace::Floor) || Kind!=int(Kind)) return false;
         const auto Site=BowlPlace(int(Kind));
         if (Site==BowlPlace::Held && Hand) return false;
         if (Site==BowlPlace::Held) Hand=true;
@@ -30,7 +32,7 @@ bool DishRack::Read(const float* Data,const Survey& Scene)
         else
         {
             if (!Empty(Site,At)) return false;
-            if (Site==BowlPlace::Table && Distance(At,Crockery::TableSpot)>.01f) return false;
+            if (Site==BowlPlace::Table && (I==Storage::Plan || Distance(At,Crockery::TableSpot)>.01f)) return false;
             if (Site==BowlPlace::Floor && !Clear(At,At,false,Scene)) return false;
         }
         B={Site,At};
@@ -41,13 +43,14 @@ bool DishRack::Read(const float* Data,const Survey& Scene)
 bool Session::Dish(int I,BowlPlace Destination,Point At)
 {
     if (Destination<BowlPlace::Shelf || Destination>BowlPlace::Floor) return false;
-    if (!Playing || Bath.ByPlayer || I<0 || I>=Crockery::Count || Location==Place::Hand) return false;
+    if (!Playing || Bath.ByPlayer || I<0 || I>=Storage::Count || Location==Place::Hand) return false;
     const auto From=Dishes.Items[I].Place;
     const bool Take=Destination==BowlPlace::Held;
     if (Take ? (Holding() || !Dishes.Top(I)) : From!=BowlPlace::Held) return false;
     const auto Site=Take?From:Destination;
+    if (I==Storage::Plan && Site==BowlPlace::Table) return false;
     if (Take) At=Dishes.At(I);
-    else if (Site==BowlPlace::Shelf) At=Crockery::Shelf(I);
+    else if (Site==BowlPlace::Shelf) At=Storage::Shelf(I);
     else if (Site==BowlPlace::Table) At=Crockery::TableSpot;
     if (!Take && Site!=BowlPlace::Shelf && !Dishes.Empty(Site,At)) return false;
     if (Site==BowlPlace::Floor)
@@ -79,7 +82,7 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
     }
     else
     {
-        const Point Stand=Site==BowlPlace::Shelf ? Crockery::Stand(I) : TableStand;
+        const Point Stand=Site==BowlPlace::Shelf ? Storage::Stand(I) : TableStand;
         if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
         if (!Path.Set(Player.Feet,Stand,Passable(),Action::Dish,Map)) return false;
     }

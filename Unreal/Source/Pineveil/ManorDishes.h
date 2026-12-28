@@ -16,8 +16,26 @@ inline Point Stand(int I) { return Back().At(68+((I%Columns)-1.5f)*21,71); }
 inline float Surface(int I) { return (I%Stacks)<Columns ? 72.f : 104.6f; }
 }
 
+// Archive order is append-only. The plan occupies a free bay of the actual
+// utility shelf, outside the bowl stacks. Measurements are in UE centimetres.
+namespace Storage
+{
+inline constexpr int Plan=Crockery::Count, Count=Plan+1;
+inline constexpr Point Along{.93501513f,-.35460782f};
+inline Point Bay(float Depth)
+{
+    const Point Origin{35.11485f,1374.53431f}, Face{-Along.Y,Along.X};
+    return Origin+Along*256+Face*Depth;
+}
+inline Point Shelf(int I) { return I==Plan ? Bay(29) : Crockery::Shelf(I); }
+inline Point Stand(int I) { return I==Plan ? Bay(72) : Crockery::Stand(I); }
+inline constexpr float PlanZ=72;
+// Park the single Dusk storage chest along the closed end of the bay.
+inline constexpr Point CrateShift{-120,95};
+}
+
 enum class BowlPlace { Shelf, Held, Table, Floor };
-struct Bowl
+struct ShelfItem
 {
     BowlPlace Place=BowlPlace::Shelf;
     Point Feet{};
@@ -25,10 +43,10 @@ struct Bowl
 
 struct DishRack
 {
-    Bowl Items[Crockery::Count];
+    ShelfItem Items[Storage::Count];
     int Held() const
     {
-        for (int I=0; I<Crockery::Count; ++I)
+        for (int I=0; I<Storage::Count; ++I)
             if (Items[I].Place==BowlPlace::Held) return I;
         return -1;
     }
@@ -47,20 +65,21 @@ struct DishRack
     }
     Point At(int I) const
     {
-        return Items[I].Place==BowlPlace::Shelf ? Crockery::Shelf(I) : Items[I].Feet;
+        return Items[I].Place==BowlPlace::Shelf ? Storage::Shelf(I) : Items[I].Feet;
     }
     float BaseHeight(int I) const
     {
         const auto& B=Items[I];
         if (B.Place==BowlPlace::Table) return TableHeight;
         if (B.Place==BowlPlace::Floor) return Height(B.Feet);
+        if (I==Storage::Plan) return Storage::PlanZ;
         int Level=0;
         for (int J=I%Crockery::Stacks; J<I; J+=Crockery::Stacks)
             if (Items[J].Place==BowlPlace::Shelf) ++Level;
         return Crockery::Surface(I)+Level*3.2f;
     }
-    static constexpr int Fields=Crockery::Count*3;
+    static constexpr int Fields=Storage::Count*3;
     void Write(float* Data) const;
-    bool Read(const float* Data,const Survey& Scene);
+    bool Read(const float* Data,const Survey& Scene,int Records);
 };
 }

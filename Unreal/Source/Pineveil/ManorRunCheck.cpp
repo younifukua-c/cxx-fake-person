@@ -146,6 +146,14 @@ void APineveilController::CheckRun(float Dt)
                 FPlatformMisc::RequestExitWithStatus(false,4);
                 return;
             }
+            // Verify packaged UFS access independently of the player's held cup.
+            if (!LoadDrawing(1) || !LoadDrawing(2))
+            {
+                UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL missing house drawing"));
+                FPlatformMisc::RequestExitWithStatus(false,5);
+                return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL sheets=2 decoded"));
             UE_LOG(LogTemp,Display,TEXT("PINEVEIL saved-state=%08x"),StateId());
             Shot(TEXT("cup"));
             Tap(EKeys::F5);

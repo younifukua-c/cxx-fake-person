@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','Survey','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','ServiceAisle','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package=''
@@ -69,11 +69,14 @@ function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     $available = 0
     do {
         $busy = Get-Process -Name UnrealEditor,UnrealEditor-Cmd -ErrorAction SilentlyContinue
-        $free = [int](& node -p 'Math.floor(require("os").freemem()/1048576)')
-        if (!$busy -and $free -ge $minMB) { $available++ } else { $available=0 }
+        # Windows can have spare RAM but no headroom left for any new committed pages.
+        $memory = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfOS_Memory -Property AvailableMBytes,CommittedBytes,CommitLimit
+        $free = [int64]$memory.AvailableMBytes
+        $headroom = [math]::Floor(([double]$memory.CommitLimit - $memory.CommittedBytes) / 1MB)
+        if (!$busy -and $free -ge $minMB -and $headroom -ge $minMB) { $available++ } else { $available=0 }
         if ($available -lt 2) { Start-Sleep -Seconds 5 }
     } while ($available -lt 2 -and $clock.Elapsed.TotalSeconds -lt 210)
-    if ($available -lt 2) { throw "UE busy or insufficient free memory ($free MiB, need $minMB MiB)" }
+    if ($available -lt 2) { throw "UE busy or insufficient free memory (RAM $free MiB, commit $headroom MiB, need $minMB MiB each)" }
     $params = ($gameArgs + $isolated | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $game = Start-Process -FilePath $exe -ArgumentList $params -WindowStyle Hidden -PassThru
     if (!$game.WaitForExit($limit * 1000)) {
@@ -82,10 +85,11 @@ function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     }
     if ($game.ExitCode -ne 0) { throw "UE exit $($game.ExitCode), see $run/Logs/game.log" }
 }
-if ($Action -in @('Furniture','Crockery','Survey')) {
+if ($Action -in @('Furniture','Crockery','ServiceAisle','Survey')) {
     $script = switch ($Action) {
         'Furniture' { 'fit_bedrooms.py' }
         'Crockery' { 'fit_crockery.py' }
+        'ServiceAisle' { 'fit_service_aisle.py' }
         'Survey' { 'survey_house.py' }
     }
     $env:PINEVEIL_CHECK_DIR = $run
@@ -169,6 +173,7 @@ function Assert-NativePayload($folder) {
     $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File)
     $bad = $files | Where-Object { $_.FullName -match $forbidden } | Select-Object -First 1
     if ($bad) { throw "Unexpected web or test payload: $($bad.Name)" }
+    $plans = @('Pineveil-01-1.png','Pineveil-01-2.png')
     $containers = @($files | Where-Object { $_.Extension -in '.pak','.utoc' })
     if (!$containers.Count) { throw 'No packaged content to verify' }
     $index = 0
@@ -181,8 +186,13 @@ function Assert-NativePayload($folder) {
         if (Select-String -LiteralPath $list -Pattern $forbidden,'<FileNamesNotLoaded' -Quiet) {
             throw "Blocked or unlisted content in $($archive.Name)"
         }
+        $plans = @($plans | Where-Object {
+            $pattern = '[/\\]Plans[/\\]' + [regex]::Escape($_) + '(?=[",\s]|$)'
+            !(Select-String -LiteralPath $list -Pattern $pattern -Quiet)
+        })
         $index++
     }
+    if ($plans.Count) { throw "Missing staged house drawings: $plans" }
 }
 if ($Action -eq 'Verify') {
     if (!$Package) { throw 'Specify -Package with the archived Win64 folder' }
@@ -203,6 +213,9 @@ if ($Action -eq 'Verify') {
     Copy-Item -LiteralPath "$run/Logs/game.log" -Destination $cold
     if (!(Select-String -LiteralPath $cold -Pattern 'PINEVEIL late-rig=/Game/.+ slots=[1-9]')) {
         throw 'No evidence of delayed rig and material load'
+    }
+    if (!(Select-String -LiteralPath $cold -SimpleMatch 'PINEVEIL sheets=2 decoded' -Quiet)) {
+        throw 'The staged client did not decode both plan pages'
     }
     $slot = @(Get-ChildItem -LiteralPath "$run/User" -Recurse -File -Filter Pineveil_QA_01.sav)
     if ($slot.Count -ne 1) { throw 'Save did not land in the isolated profile' }

@@ -44,10 +44,16 @@ def survey():
         North_kitchen Farmhouse_kitchen Store_partition Store_shelves Washroom Office
         Water_closet Washstand Entry_porch FarmhouseFront Cutaway_sill Wall_by_the_stairs
         Main_bedroom Second_bedroom dining dining_near dining_west dining_east dining_far
-        Hearth_room sofa tea desk fireside Butcher_block Architecture""".split()
+        Hearth_room sofa tea desk fireside Butcher_block Architecture crate""".split()
+    bounds={}
+    for key,actor in tagged.items():
+        center,extent=actor.get_actor_bounds(False)
+        if center.x-extent.x < 560 and center.y+extent.y > 1220 and center.y-extent.y<1560:
+            bounds[key]=[[p.x, p.y, p.z] for p in (center,extent)]
+    (OUTPUT/"storage.json").write_text(json.dumps(bounds),encoding="utf-8")
     assets = {}
     for key in selected:
-        fitted = {"Store_shelves":"Crockery_Utility", "Main_bedroom":"Fitted_Main_bedroom",
+        fitted = {"Store_partition":"Fitted_Store_partition", "Store_shelves":"Crockery_Utility", "Main_bedroom":"Fitted_Main_bedroom",
                   "Second_bedroom":"Fitted_Second_bedroom"}.get(key)
         assets[key] = read(tagged[key], fitted)
     (OUTPUT/"survey.json").write_text(json.dumps(assets, separators=(",", ":")),encoding="utf-8")

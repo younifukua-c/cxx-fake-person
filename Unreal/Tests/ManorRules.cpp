@@ -22,6 +22,32 @@ static bool Travel(Session& S,Point To)
 
 #include "ManorWashChecks.h"
 
+static int PlanChecks()
+{
+    Session S;
+    S.Start();
+    S.Map.Trace=[](const void*,Point,Point){ return true; };
+    S.Map.Divided=true;
+    constexpr int Plan=Storage::Plan;
+    float Data[Session::Fields];
+    S.Store(Data);
+    VERIFY(!S.CanReadPlan() && S.Dish(Plan,BowlPlace::Held));
+    Tick(S,4);
+    Tick(S,1,{1,0});
+    VERIFY(!S.CanReadPlan() && S.Dishes.Items[Plan].Place==BowlPlace::Shelf);
+    VERIFY(S.Dish(Plan,BowlPlace::Held) && Arrive(S) && S.CanReadPlan());
+    VERIFY(!S.Dish(24,BowlPlace::Held) && !S.Take() && !S.Dish(Plan,BowlPlace::Table));
+    S.Store(Data);
+    VERIFY(S.Restore(Data) && S.CanReadPlan());
+    Data[Session::RoomFields+3*24]=float(BowlPlace::Held);
+    VERIFY(!S.Restore(Data) && S.CanReadPlan());
+    Data[0]=7;
+    VERIFY(S.Restore(Data,Session::CrockeryFields) && S.Dishes.Held()==24);
+    VERIFY(!S.CanReadPlan() && S.Dishes.Items[Plan].Place==BowlPlace::Shelf);
+    VERIFY(!S.Restore(Data) && S.Dishes.Held()==24);
+    return 0;
+}
+
 static int CrockeryChecks()
 {
     Session S;
@@ -33,7 +59,7 @@ static int CrockeryChecks()
         else VERIFY(!S.Dish(I,BowlPlace::Held));
     }
     VERIFY(Tops==Crockery::Stacks && !S.Dish(-1,BowlPlace::Held));
-    VERIFY(!S.Dish(31,BowlPlace::Held) && !S.Dish(24,BowlPlace::Table));
+    VERIFY(!S.Dish(Storage::Count,BowlPlace::Held) && !S.Dish(24,BowlPlace::Table));
     float Data[Session::Fields];
     S.Store(Data);
     const int A=Session::RoomFields+24*3;
@@ -133,6 +159,7 @@ int main()
         for (int I=0; I<Bar.Count; ++I)
             VERIFY(Bar.Hit(Bar.Left+(I+.5f)*Bar.Cell,Bar.Top+Bar.Height*.5f)==I);
     }
+    if (const int Failed=PlanChecks()) return 4000+Failed;
     if (const int Failed=CrockeryChecks()) return 3000+Failed;
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
@@ -241,7 +268,7 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==7 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==8 && Data[21]==0 && Reload.Restore(Data));
         for (int V=5; V<=6; ++V)
         {
             Data[0]=float(V);
@@ -260,7 +287,7 @@ int main()
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=8;
+        Data[0]=Session::Version+1;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

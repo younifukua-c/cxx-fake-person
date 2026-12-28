@@ -158,7 +158,12 @@ bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend, Survey Map)
     if ((!Map.Trace && !Walkable(To,DoorOpen)) || (!DoorOpen && Outside(From)!=Outside(To))) return false;
     if (Clear(From,To,DoorOpen,Map)) { Bend=To; return true; }
     constexpr int Public=sizeof(PublicLinks)/sizeof(PublicLinks[0]);
-    constexpr Point Aisle[]={{806,641},{845,592},{533,715},{550,762},{564,813},{888,732}};
+    constexpr Point Aisle[]={
+        {806,641},{845,592},{533,715},{550,762},{564,813},{888,732},
+        // Dusk service aisle curves around the end of Store_partition.
+        // Each segment must still pass a full sweep and floor support test.
+        {515,1394},{448,1437},{397,1435}
+    };
     constexpr int Extra=sizeof(Aisle)/sizeof(Aisle[0]);
     constexpr int Capacity=Public+Extra+Rooms::Count*3;
     const int Count=Map.Divided ? Capacity : Public;

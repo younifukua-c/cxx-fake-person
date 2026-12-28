@@ -14,6 +14,7 @@ class ASkeletalMeshActor;
 class UDirectionalLightComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
+class UTexture2D;
 
 UCLASS()
 class APineveilMode : public AGameModeBase
@@ -44,6 +45,9 @@ public:
     int DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* To=nullptr) const;
     bool KitchenAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
+    bool ReadingPlan() const { return Page!=nullptr && Game.CanReadPlan(); }
+    bool AtPaper(FVector2D& Pixel,float Scale) const;
+    void PaintPlan(AHUD& Hud,float W,float H,float Scale) const;
 private:
     UPROPERTY(Transient)
     TObjectPtr<ACameraActor> Lens;
@@ -69,6 +73,21 @@ private:
     TArray<TObjectPtr<AActor>> Screens;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> Bowls;
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> Paper;
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> Page;
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> OtherPage;
+    int32 SheetNumber=1;
+    double SheetZoom=1;
+    bool DragPaper=false;
+    FVector2D PaperPan=FVector2D::ZeroVector, LastPixel=FVector2D::ZeroVector;
+    bool BindPlan(AActor* Store);
+    void ShowPlan();
+    static UTexture2D* LoadDrawing(int32 Number);
+    void OpenPage(int32 Number);
+    bool ReadPaper(FVector2D Mouse,bool Cursor,float W,float H,float Scale);
     bool BuildDresser(AActor* Store,AActor* Dining);
     void ShowDishes();
     bool BuildScreens(AActor* LowRail);

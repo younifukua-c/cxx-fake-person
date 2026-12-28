@@ -15,6 +15,7 @@ def load(n):
     o=m[n]
     b=np.array(o['basis'])
     p=np.array(o['points'])@(b[1:]-b[0])+b[0]
+    if n=='crate':p[:,:2]+=e['dresser']['crate']
     if n=='dining_east':p[:,:2]+=np.array(e['chair']['delta'])+[7.,0]
     if n=='dining_near':p[:,:2]+=[-40,12]
     return p[np.array(o['faces'])]
@@ -85,12 +86,31 @@ def window(name):
 facades=['Main_bedroom','North_kitchen','East_wall','Hearth_room','Office','Wall_by_the_stairs']
 def verify():
     assert s['ok'] and not s['render']
-    assert len(walls)==11 and len(m)==33
+    assert len(walls)==11 and len(m)==34
+    assert m['Store_partition']['asset'].endswith('/Fitted_Store_partition')
+    assert [v['site'] for v in e['plan']]==[1,3,1,0]
     assert e['stacks']==[24,25,26,27,28,29,30,23]
+    assert len(e['bay'])==4 and all(step['clear'] for step in e['bay'])
+    # Check the full packet footprint in the measured frame of the utility bay.
+    a,u,v=axis('Store_shelves')
+    x,y,z,tx,ty=e['dresser']['plan']
+    assert np.linalg.norm(np.array([x,y])-a-256*u-29*v)<.05
+    assert abs(math.hypot(tx-x,ty-y)-43)<.05
+    tri=load('Store_shelves')
+    rect=np.stack(((tri[:,:,:2]-a)@u,(tri[:,:,:2]-a)@v,tri[:,:,2]),axis=-1)
+    contact=rect[(np.abs(rect[:,:,2]-z).max(axis=1)<.02)&(np.ptp(rect[:,:,0],axis=1)>150)]
+    assert len(contact)==2
+    for X in (245.5,266.5):
+        for Y in (21.575,36.425):
+            diff=contact[:,:,:2]-[X,Y]
+            side=diff[:,:,0]*np.roll(diff[:,:,1],-1,axis=1)-diff[:,:,1]*np.roll(diff[:,:,0],-1,axis=1)
+            assert any((r>=0).all() or (r<=0).all() for r in side)
+    assert not ((rect.max(axis=1)>[245.5,21.575,z+.01]) &
+                (rect.min(axis=1)<[266.5,36.425,z+.4])).all(axis=1).any()
     for key,record in m.items():
         path=ROOT/'Unreal/Content'/(record['asset'][6:]+'.uasset')
         assert hashlib.sha256(path.read_bytes()).hexdigest()==record['sha256'],key
-        if key in s['bounds'] and key not in ['dining_east','dining_near','Main_bedroom','Second_bedroom','Store_shelves']:
+        if key in s['bounds'] and key not in ['dining_east','dining_near','Main_bedroom','Second_bedroom','Store_shelves','Store_partition','crate']:
             p=load(key).reshape(-1,3)
             c,d=np.array(s['bounds'][key])
             assert np.linalg.norm((p.max(0)+p.min(0))*.5-c)<.2,key
