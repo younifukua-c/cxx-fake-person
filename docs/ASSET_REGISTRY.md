@@ -1,5 +1,7 @@
 # 视觉素材与资产登记
 
+- Dusk 的原始 25 盏 Practical 与 Walk 追加的餐桌、窗边两盏由 `build_estate.py`、`preview_map.py` 提供。`daily_fixtures.py` 按配置组装，仅改变吊灯挂点、发光半径和指定灯具投影，保留原光度、色调与材质来源，无新外部资产。
+
 ## 首宅 N01 新建方案
 
 原创项目图，依据 `Unreal/Content/Python/homestead_n01.json` 的毫米参数编制。平面和门窗图不引用第三方图形或后置家具。对照稿单独嵌入本项目原宅 C 版测绘页。输出 `output/pdf/PV-01-N01*.pdf` 和同名 220 dpi PNG 仅供方案复核，不更换已装配的 Dusk 游戏页。溯源与复核见[庄园房屋动线](requests/庄园房屋动线.md)。

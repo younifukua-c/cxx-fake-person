@@ -8,6 +8,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Engine/PointLight.h"
 
 namespace ManorDecor
 {
@@ -38,8 +40,32 @@ void Bind(UStaticMeshComponent* Mesh)
 }
 }
 
-void FinishRoom(UWorld* World)
+bool FinishRoom(UWorld* World, AActor* Dining)
 {
+    // Resolve the installed fitting once. Later furniture moves leave the ceiling intact.
+    const TCHAR* Section=TEXT("Pineveil.DuskFixtures");
+    FString Interior,LegacyPendant,LegacyReturn;
+    float Height=0, Radius=0;
+    auto* Table=Dining->FindComponentByClass<UStaticMeshComponent>();
+    if (!Table || !Table->GetStaticMesh() ||
+        !GConfig->GetFloat(Section,TEXT("PendantHeightCm"),Height,GGameIni) ||
+        !GConfig->GetFloat(Section,TEXT("PendantRadiusCm"),Radius,GGameIni) ||
+        !GConfig->GetString(Section,TEXT("Interior"),Interior,GGameIni) ||
+        !GConfig->GetString(Section,TEXT("LegacyPendant"),LegacyPendant,GGameIni) ||
+        !GConfig->GetString(Section,TEXT("LegacyReturn"),LegacyReturn,GGameIni)) return false;
+    FVector Local=Table->GetStaticMesh()->GetBounds().Origin;
+    Local.Z=Height;
+    const FName Socket(TEXT("DiningHook"));
+    const FVector Hook=Table->DoesSocketExist(Socket) ? Table->GetSocketLocation(Socket)
+        : Table->GetComponentTransform().TransformPosition(Local);
+    const FName Pendant(TEXT("Dining pendant")),Bounce(TEXT("Window return"));
+    TArray<FString> Keys;
+    Interior.ParseIntoArray(Keys,TEXT(","),true);
+    TSet<FName> Requested;
+    for (const FString& Key : Keys) Requested.Add(FName(*Key));
+    Requested.Add(Pendant);
+    Requested.Add(Bounce);
+    TMap<FName,APointLight*> Lamps;
     // Only override the room components used by the approved still, never shared assets.
     const FName Groups[]={TEXT("Estate_soil"),TEXT("Courtyard_setts"),TEXT("Entry_porch"),
         TEXT("Outhouse"),TEXT("Hayloft"),TEXT("Oak_floor"),TEXT("desk"),TEXT("tea"),
@@ -77,18 +103,43 @@ void FinishRoom(UWorld* World)
                 Light->SetIndirectLightingIntensity(1);
             }
         }
-        if (auto* Lamp=A->FindComponentByClass<UPointLightComponent>())
+        if (auto* Lamp=Cast<APointLight>(A))
         {
-            const auto At=A->GetActorLocation();
-            if (At.X>1710 || At.Y>1880) continue;
-            if (FMath::Abs(At.X-702)<.1 && FMath::Abs(At.Y-701)<.1)
+            FName Role=NAME_None;
+            for (const FName& Tag : Lamp->Tags)
+                if (Requested.Contains(Tag))
+                {
+                    if (!Role.IsNone()) return false;
+                    Role=Tag;
+                }
+            if (Lamp->Tags.IsEmpty() && World->GetMapName().EndsWith(TEXT("Dusk")))
             {
-                A->SetActorLocation(FVector(676.8,626.96,226));
-                Lamp->SetSourceRadius(12);
+                if (Lamp->GetName()==LegacyPendant) Role=Pendant;
+                if (Lamp->GetName()==LegacyReturn) Role=Bounce;
             }
-            Lamp->SetCastShadows(true);
+            if (Role.IsNone()) continue;
+            if (Lamps.Contains(Role)) return false;
+            Lamps.Add(Role,Lamp);
         }
     }
+    for (FName Key : Requested)
+    {
+        APointLight* Actor=Lamps.FindRef(Key);
+        if (!Actor)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Pineveil missing installed light %s"),*Key.ToString());
+            return false;
+        }
+        auto* Lamp=Actor->FindComponentByClass<UPointLightComponent>();
+        if (!Lamp) return false;
+        if (Key==Pendant)
+        {
+            if (!Actor->SetActorLocation(Hook)) return false;
+            Lamp->SetSourceRadius(Radius);
+        }
+        Lamp->SetCastShadows(true);
+    }
+    return true;
 }
 
 AActor* InstallDoor(UWorld* World)

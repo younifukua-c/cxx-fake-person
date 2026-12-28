@@ -130,7 +130,7 @@ bool APineveilController::BindStage()
     PrepareBody(Father,Clip,false);
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
-    ManorDecor::FinishRoom(World);
+    if (!Dining || !ManorDecor::FinishRoom(World,Dining)) return false;
     if (!ServiceBay || !Chest || !BuildDresser(Store,Dining) || !BindCleaning()) return false;
     Sun->SetMobility(EComponentMobility::Movable);
     Sky->SetMobility(EComponentMobility::Movable);

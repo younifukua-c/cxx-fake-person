@@ -8,6 +8,6 @@ class UMaterialInterface;
 namespace ManorDecor
 {
     UMaterialInterface* Master(const FString& Finish);
-    void FinishRoom(UWorld* World);
+    bool FinishRoom(UWorld* World, AActor* Dining);
     AActor* InstallDoor(UWorld* World);
 }

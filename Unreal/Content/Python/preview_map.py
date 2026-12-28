@@ -48,8 +48,9 @@ def install_take(actor, mesh, clip, spec):
 
 
 def practical(name, position, tint, intensity, radius, shadow):
-    source = sub.spawn_actor_from_class(ue.PointLight, ue.Vector(*position), ue.Rotator())
+    source = sub.spawn_actor_from_class(ue.PointLight, position, ue.Rotator())
     source.set_actor_label(name)
+    source.set_editor_property("tags", ["Pineveil", name])
     light = source.get_component_by_class(ue.PointLightComponent)
     light.set_mobility(ue.ComponentMobility.MOVABLE)
     light.set_light_color(ue.LinearColor(*tint))
@@ -81,8 +82,10 @@ for a in cameras:
 start = starts[0]
 father, = [a for a in actors if a.get_actor_label() == "Father_WalkAndDrink"]
 install_take(father, *take)
-practical("Dining pendant", (702, 701, 182), (1.0, .68, .4), 8.8, 256, True)
-practical("Window return", (851, 656, 164), (.52, .69, 1.0), 2.1, 195, False)
+from daily_fixtures import hook
+dining, = [a for a in meshes if "dining" in map(str, a.tags)]
+practical("Dining pendant", hook(dining), (1.0, .68, .4), 8.8, 256, True)
+practical("Window return", ue.Vector(851, 656, 164), (.52, .69, 1.0), 2.1, 195, False)
 eye = ue.Vector(640, 800, 305)
 focus = ue.Vector(782, 610, 85)
 start.set_actor_location_and_rotation(eye, ue.MathLibrary.find_look_at_rotation(eye, focus), False, True)

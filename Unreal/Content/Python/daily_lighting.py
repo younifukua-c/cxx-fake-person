@@ -14,24 +14,8 @@ def setup(actors, tagged):
     key.set_light_source_angle(lighting["keyAngleDegrees"])
     key.set_intensity(lighting["keyLux"])
     key.set_indirect_lighting_intensity(1)
-    # Preserve the world-space colour, falloff and intensity of the porch,
-    # fire and bedside lights. The old preview pendant was at head level.
-    # Lift it clear of the standing character and move it above the actual
-    # centre of the dining table, instead of following the camera or actor.
-    fixtures = 0
-    center = tagged["dining"].get_actor_location()
-    for actor in actors:
-        if not isinstance(actor, ue.PointLight):
-            continue
-        p = actor.get_actor_location()
-        if p.x > 1710 or p.y > 1880:
-            continue
-        light = actor.get_component_by_class(ue.PointLightComponent)
-        if abs(p.x-702) < .1 and abs(p.y-701) < .1:
-            actor.set_actor_location(ue.Vector(center.x, center.y, lighting["pendantHeightCm"]), False, True)
-            light.set_source_radius(lighting["pendantRadiusCm"])
-        light.set_cast_shadows(True)
-        fixtures += 1
+    from daily_fixtures import mount
+    fixtures = len(mount(actors, tagged["dining"]))
     sky = tagged.get("AutumnSky")
     source = None
     if sky:

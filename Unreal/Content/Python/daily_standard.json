@@ -21,8 +21,7 @@
   "lighting": {
     "keyLux": 1.25,
     "keyAngleDegrees": 4,
-    "pendantHeightCm": 226,
-    "pendantRadiusCm": 12,
+    "fixtureSection": "Pineveil.DuskFixtures",
     "sky": "dark_autumn_forest",
     "skyIntensity": 0.36
   },

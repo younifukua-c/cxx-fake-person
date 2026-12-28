@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 灯具依托 `DefaultGame.ini` 的 `Pineveil.DuskFixtures`、`daily_fixtures.py` 与 `ManorDecor::FinishRoom`。`native_telemetry.py` 仅在开发检查时记录实例、骨点和光源，不随发行包运行。
+
 - 首宅新方案 `homestead_n01.json` 定墙体、开口与固装。`tools/home_proposal.py` 复用 `house_sheet.py` 出图，`home_checks.py` 复核走线，`home_comparison.py` 仅出审核对照。保留原宅测绘链。
 
 - `cleaning-stock.mjs`、`fit_cleaning.py` 仅制作家务架和工具。`ManorCleaning.cpp` 装配与指向，`ManorCleaning.inl` 处理打扫、日程中断和归还。`ManorDishes` 统一持物与落点，`ManorCheckpoint.cpp` 兼容到 v10。`native_cleaning_check.py` 回查实际动线与 C 版图纸用的架体外包。

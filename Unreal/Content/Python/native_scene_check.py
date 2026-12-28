@@ -15,6 +15,9 @@ try:
     result.update(actors=len(actors), controller=pc.get_class().get_name(), tags=sorted(tagged))
     result["navigation"] = [a.get_class().get_name() for a in actors
                             if "NavMesh" in a.get_class().get_name() or "Navigation" in a.get_class().get_name()]
+    from native_telemetry import capture, verify_mount
+    result["authoring"] = capture(actors,tagged)
+    result["fixtures"] = verify_mount(actors, tagged, result["authoring"])
     result["collision"] = {}
     for tag in ("Oak_floor", "FarmhouseFront", "Entry_porch", "dining", "sofa"):
         component = tagged[tag].get_component_by_class(ue.StaticMeshComponent)
