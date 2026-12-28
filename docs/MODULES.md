@@ -1,5 +1,9 @@
 # 雾松庄园模块索引
 
+## 隔离副本逐步试玩
+
+- `tools/solo-play.mjs` 接受逐步键鼠输入并返回独立浏览器截图。只供已授权的同机隔离副本使用。见[操作和限制](requests/隔离试玩.md)及 `tests/solo-play.test.mjs`。
+
 ## 取景与地表湿迹
 
 - `src/render/camera-finder.js` 管理原生场景帧、透明绘画层和视野层，`camera-buffer.js` 留存原生色彩缓冲并给小屏取样。拍照或开始录像时合成，连续录像沿用完整舞台。`src/ui/field-camera.js` 负责快门、收起与挂起时释放。`tests/camera-finder.test.mjs` 和 `tests/camera-buffer.test.mjs` 验证生命周期、像素方向和兼容路径。
