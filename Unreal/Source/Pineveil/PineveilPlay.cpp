@@ -68,6 +68,7 @@ bool APineveilController::ReadSlot()
     if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
     const int32 Size=Bytes.Num()-int32(sizeof(Crc));
     if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
+        Size!=Manor::Session::HygieneFields*int32(sizeof(float)) &&
         Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
         Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
     FMemory::Memcpy(Fields,Bytes.GetData(),Size);
@@ -102,7 +103,8 @@ bool OverFixture(const APineveilController& PC,const FVector& Center,FVector2D& 
     const auto& Game=PC.Game;
     if (!Game.ToiletFree() || Game.Location==Manor::Place::Hand || Manor::Outside(Game.Player.Feet)) return false;
     float X=0,Y=0;
-    if (!PC.GetMousePosition(X,Y) || !PC.ProjectWorldLocationToScreen(Center,Pixel)) return false;
+    if (!Game.Sees({float(Center.X),float(Center.Y)}) ||
+        !PC.GetMousePosition(X,Y) || !PC.ProjectWorldLocationToScreen(Center,Pixel)) return false;
     const auto Delta=FVector2D(X,Y)-Pixel;
     return Delta.Size()<=FMath::Max(18.f,26*Scale*Zoom/1.54f) ||
         (FMath::Abs(Delta.X)<20*Scale && Delta.Y>=-56*Scale && Delta.Y<=0);
@@ -131,7 +133,7 @@ bool APineveilController::EntryAt(FVector2D& Pixel,float Scale) const
 bool APineveilController::KitchenAt(FVector2D& Pixel,float Scale) const
 {
     float X=0,Y=0;
-    if (!Game.HasDrainBoard || Manor::Outside(Game.Player.Feet) ||
+    if (!Game.HasDrainBoard || !Game.Sees(Manor::DrainBoard) || Manor::Outside(Game.Player.Feet) ||
         (Game.Location!=Manor::Place::Hand && Game.Location!=Manor::Place::Kitchen)) return false;
     if (!GetMousePosition(X,Y) || !ScreenAt(Manor::DrainBoard,Manor::DrainHeight,Pixel)) return false;
     const FVector2D Delta=(FVector2D(X,Y)-Pixel)/Scale;
@@ -151,6 +153,12 @@ void APineveilController::Click(FVector2D Pixel,float Size)
     {
         return ScreenAt(P,Z,At) && (At-Pixel).Size()<=Radius*Size;
     };
+    const int Panel=PanelAt(At,Size);
+    if (Panel>=0)
+    {
+        Game.Slide(Panel);
+        return;
+    }
     if (EntryAt(At,Size))
     {
         Game.UseDoor();
@@ -179,14 +187,14 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         Game.UseToilet();
         return;
     }
-    if (!Manor::Outside(Game.Player.Feet) && Hit(Manor::Table,Manor::TableHeight,19))
+    if (!Manor::Outside(Game.Player.Feet) && Game.Sees(Manor::Table) && Hit(Manor::Table,Manor::TableHeight,19))
     {
         if (Held) Game.Put(Manor::Table);
         else if (Game.Location==Manor::Place::Tabletop) Game.Take();
         return;
     }
     if (Game.Location==Manor::Place::Ground &&
-        Manor::Outside(Game.Cup)==Manor::Outside(Game.Player.Feet) &&
+        Game.Sees(Game.Cup) && Manor::Outside(Game.Cup)==Manor::Outside(Game.Player.Feet) &&
         Hit(Game.Cup,Manor::Height(Game.Cup)+5,19))
     {
         Game.Take();

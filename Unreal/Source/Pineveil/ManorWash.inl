@@ -8,8 +8,27 @@ bool Washroom::Private(Point P) const
     return Available && (Distance(P,Stand)<Buffer || (HasBasin && Distance(P,Basin)<Buffer));
 }
 
+void Washroom::BeginPlayer(Walker& Player,bool Wash,bool HasRooms,bool Long)
+{
+    ByPlayer=true;
+    OnSite=HasRooms && Rooms::InBath(Player.Feet);
+    if (!OnSite) Phase=Wash ? VisitPhase::ToBasin : VisitPhase::Enter;
+    else
+    {
+        Phase=Wash ? VisitPhase::Rinse : Long ? VisitPhase::Extended : VisitPhase::Using;
+        Player.Facing={0,-1};
+    }
+}
+
 void Washroom::Interrupt()
 {
+    if (OnSite)
+    {
+        ByPlayer=OnSite=false;
+        Phase=VisitPhase::Idle;
+        Elapsed=0;
+        return;
+    }
     Phase=AtSink() ? VisitPhase::FromBasin : VisitPhase::Leave;
     Elapsed=0;
 }
@@ -45,6 +64,7 @@ void Washroom::Advance(Walker& Body,Needs& Person,float Budget,double Minutes)
             Phase=!ByPlayer && HasBasin ? VisitPhase::Change : VisitPhase::Leave;
         }
         Elapsed=0;
+        if (OnSite) Interrupt();
         return;
     }
     const bool Entering=Phase==VisitPhase::Enter || Phase==VisitPhase::ToBasin || Phase==VisitPhase::Change;
@@ -73,13 +93,15 @@ bool Session::ToiletFree() const
 bool Session::WashHands()
 {
     if (!Playing || !Bath.HasBasin || !ToiletFree() || Location==Place::Hand || Outside(Player.Feet)) return false;
-    return Path.Set(Player.Feet,DiningAisle,Passable(),Action::Wash,Map);
+    const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
+    return Path.Set(Player.Feet,Inside?Bath.Basin:DiningAisle,Passable(),Action::Wash,Map);
 }
 
 bool Session::UseToilet()
 {
     if (!Playing || !ToiletFree() || Location==Place::Hand || Outside(Player.Feet)) return false;
-    return Path.Set(Player.Feet,DiningAisle,Passable(),Action::Toilet,Map);
+    const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
+    return Path.Set(Player.Feet,Inside?Bath.Stand:DiningAisle,Passable(),Action::Toilet,Map);
 }
 
 void Session::VisitToilet(float Dt)
@@ -93,6 +115,7 @@ void Session::VisitToilet(float Dt)
         }
         return;
     }
+    if (Map.Divided && !CrossingBath(Father)) return;
     Bath.Advance(Father,Home.Resident,ResidentPace*Dt,Dt*MinutesPerSecond);
     if (!Bath.Occupied()) Home.Task=Occupation::Errand;
 }

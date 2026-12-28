@@ -4,7 +4,7 @@
 
 namespace Manor
 {
-enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash };
+enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath };
 enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
 struct Walker
 {
@@ -30,10 +30,12 @@ struct Washroom
     double Elapsed=0;
     Point Basin{};
     bool HasBasin=false;
+    bool OnSite=false;
     bool AtSink() const { return Phase>=VisitPhase::ToBasin; }
     Point Fixture() const { return AtSink() ? Basin : Stand; }
     bool Private(Point P) const;
     void Interrupt();
+    void BeginPlayer(Walker& Player,bool Wash,bool HasRooms,bool Long);
     static Point Approach(float X,float Front) { return {X,Front+2*Radius}; }
     bool Occupied() const { return Phase!=VisitPhase::Idle; }
     bool Valid(Point Feet) const;
@@ -85,16 +87,20 @@ public:
     bool CanCare() const { return Playing && Location!=Place::Hand && Together() && Home.CanHelp(); }
     bool Go(Point Destination);
     bool UseDoor();
+    bool Slide(int Index);
+    bool Sees(Point Target) const;
+    unsigned Panels=0;
     bool Take();
     bool Put(Point Destination);
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=4;
+    static constexpr int Version=5;
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
     static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;
-    static constexpr int Fields=DigestFields+2;
+    static constexpr int HygieneFields=DigestFields+2;
+    static constexpr int Fields=HygieneFields+5;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;
     bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }
@@ -108,6 +114,8 @@ private:
     bool Approach(Point At,float Dt);
     void Live(float Dt,bool PlayerMoved);
     void VisitToilet(float Dt);
+    void MovePanels(float Dt);
+    bool CrossingBath(const Walker& Body) const;
     void Walk(float Dt, Point Input);
     void Resolve(Action Intent);
     void RefreshFollow();

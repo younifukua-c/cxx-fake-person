@@ -39,7 +39,10 @@ try:
         center, extent = tagged[tag].get_actor_bounds(False)
         result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]
     for tag in ("Bedroom_side", "Pantry_wall", "Scullery", "Second_bedroom", "North_kitchen",
-                "Farmhouse_kitchen", "Store_partition", "Store_shelves", "Landing", "Butcher_block"):
+                "Farmhouse_kitchen", "Store_partition", "Store_shelves", "Landing", "Butcher_block",
+                "dining_east", "dining_west", "dining_far", "Washroom", "Main_bedroom", "Wall_by_the_stairs"):
+        if tag not in tagged:
+            continue
         result["bounds"][tag] = [[p.x, p.y, p.z] for p in tagged[tag].get_actor_bounds(False)]
     if (output / "Contract.dll").is_file():
         from native_scene_contract import check
@@ -52,12 +55,14 @@ try:
     result["directPackages"] = sorted(str(p) for p in roots)
     # Query real component shapes in the transient world. A collision flag
     # alone does not prove that the imported floor can support a character.
+    result["placedBounds"] = {name: [[p.x, p.y, p.z] for p in tagged[name].get_actor_bounds(False)]
+                              for name in ("dining_near", "dining_east")}
     result["floorHits"] = {}
     for tag in ("Oak_floor", "dining", "Entry_porch", "Well", "sofa", "Washroom", "Main_bedroom",
                 "Water_closet", "Washstand", "Tiled_floor", "dining_east"):
         actor = tagged[tag]
         center, extent = actor.get_actor_bounds(False)
-        result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]
+        result["bounds"].setdefault(tag, [[p.x, p.y, p.z] for p in (center, extent)])
         ignore = [a for a in actors if a != actor]
         ray = ue.Vector(0, 0, extent.z + 50)
         hit = ue.SystemLibrary.line_trace_single(world, center + ray, center - ray,

@@ -109,12 +109,15 @@ if ($Action -eq 'Map' -or $Action -eq 'Contract') {
     if (!$scene.ok) { throw $scene.error }
     if ($Action -eq 'Contract') {
         if (!$scene.contract.returned) { throw 'Contract check incomplete' }
-        $privacy = $scene.contract.survey.privacy
-        if (!$privacy.views.Count) { throw 'Missing room sightlines' }
-        Write-Output "Room probes without collision: $($privacy.clear)/$($privacy.views.Count). Visual privacy still requires a rendered check."
-        if ($privacy.clear) {
-            Write-Warning 'Unscreened sightlines detected. See contract.survey.privacy.views in scene.json.'
+        $baseline = $scene.contract.survey.privacy
+        $rooms = $scene.contract.survey.dividers
+        if ($baseline.views.Count -ne 36 -or $rooms.views.Count -ne 36 -or $scene.contract.survey.walks.Count -ne 3) {
+            throw 'Missing original or divided-room checks'
         }
+        $visible = @($rooms.views | Where-Object { $_.opened.clear }).Count
+        $controls = @($rooms.controls.PSObject.Properties | Where-Object { $_.Value.clear }).Count
+        Write-Output "Open sightlines of 36: original $($baseline.clear), closed $($rooms.clear), open $visible. Public and doorway controls: $controls/5. No rendering."
+        if ($rooms.clear -or !$visible -or $controls -ne 5) { throw 'Review sightlines in scene.json' }
     }
     $scene | Format-List actors,controller,mesh,render
     return

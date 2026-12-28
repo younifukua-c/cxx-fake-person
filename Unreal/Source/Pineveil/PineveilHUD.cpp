@@ -193,16 +193,24 @@ void APineveilHUD::DrawHUD()
             DrawRect(Gold,L+26*Scale,Y+2*Scale,6*Scale,8*Scale);
             DrawRect(Dark,L+26*Scale,Y+4*Scale,4*Scale,4*Scale);
         }
-        if (PC->EntryAt(At,Scale))
+        const int Panel=PC->PanelAt(At,Scale);
+        if (Panel>=0 || PC->EntryAt(At,Scale))
         {
             const float L=At.X-15*Scale,T=At.Y-61*Scale;
             DrawRect(Dark,L-5*Scale,T-4*Scale,40*Scale,45*Scale);
             const float Swing=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
-            const float Open=State.Door?1-Swing:Swing;
+            const bool Opened=Panel>=0 ? State.Map.Gap[Panel]>.5f : State.Door;
+            const float Open=Opened?1-Swing:Swing;
             DrawLine(L,T,L,T+34*Scale,Gold,2*Scale);
             DrawLine(L,T,L+26*Scale,T,Gold,2*Scale);
             DrawLine(L+26*Scale,T,L+26*Scale,T+34*Scale,Gold,2*Scale);
-            DrawRect(Gold,L+3*Scale,T+3*Scale,(21-16*Open)*Scale,28*Scale);
+            if (Panel<0) DrawRect(Gold,L+3*Scale,T+3*Scale,(21-16*Open)*Scale,28*Scale);
+            else
+            {
+                const float Span=(9-7*Open)*Scale;
+                DrawRect(Gold,L+3*Scale,T+3*Scale,Span,28*Scale);
+                DrawRect(Gold,L+23*Scale-Span,T+3*Scale,Span,28*Scale);
+            }
         }
         DrawMeters(*this,*PC,W,Scale,Dark,Gold);
     }

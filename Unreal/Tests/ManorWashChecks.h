@@ -201,3 +201,40 @@ static int BasinChecks()
     VERIFY(!Copy.Home.Resident.HandsSoiled && !Copy.Bath.Occupied());
     return 0;
 }
+
+static int DividerChecks()
+{
+    Session Test,Copy;
+    Test.Map={nullptr,[](const void*,Point,Point){return true;}};
+    Test.Map.Divided=true;
+    float Slot[Session::Fields];
+    for (int I=0; I<Rooms::Count; ++I)
+    {
+        Test.Start();
+        const auto A=Rooms::Approach(I,-1),B=Rooms::Approach(I,1);
+        Test.Player.Feet=A;
+        Test.Father.Feet=B;
+        VERIFY(!Test.Visible() && !Test.Watch() && !Clear(A,B,false,Test.Map));
+        VERIFY(Test.Slide(I));
+        Test.Step(.2f);
+        VERIFY(Test.Map.Gap[I]>.4f && Test.Map.Gap[I]<.6f);
+        Test.Store(Slot);
+        Copy.Map=Test.Map;
+        VERIFY(Copy.Restore(Slot) && Copy.Map.Gap[I]==Test.Map.Gap[I] && Copy.Panels==Test.Panels);
+        Slot[Session::HygieneFields+I+1]=1.5f;
+        VERIFY(!Copy.Restore(Slot));
+        Test.Step(.3f);
+        VERIFY(Clear(A,B,false,Test.Map) && Clear(B,A,false,Test.Map));
+        Test.Father.Feet=B;
+        VERIFY(Test.Visible());
+        Test.Panels=0;
+        Test.Player.Feet=Rooms::Threshold(I);
+        Test.Step(.6f);
+        VERIFY(Test.Map.Gap[I]==1);
+        Test.Player.Feet=B;
+        Test.Step(.6f);
+        VERIFY(Test.Map.Gap[I]==0 && !Clear(A,B,false,Test.Map));
+    }
+    VERIFY(Test.Sees(Test.Player.Feet));
+    return 0;
+}

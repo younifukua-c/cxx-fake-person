@@ -50,6 +50,10 @@ struct Entry
     static constexpr Point Hinge{1044,1351};
     static constexpr float Width=116, Knob=104, HalfTrim=3, Radius=18;
     static constexpr float StepUp=19;
+    // The cut at the east jamb is oblique. Clip long support samples to
+    // the actual walking substep near it, not to a whole boot diameter.
+    static constexpr float JambStep=1;
+    static bool NearJamb(Point P) { return P.X>=1040 && P.X<=1190 && P.Y>=1170 && P.Y<=1370; }
     static constexpr float ApronDepth=44, ApronOffset=-12;
     static constexpr Point Along{.907959f,-.419058f};
     static float Depth(Point P);
@@ -65,12 +69,14 @@ struct Survey
     const void* Owner=nullptr;
     bool (*Trace)(const void*,Point,Point)=nullptr;
     bool Swinging=false;
+    bool Divided=false;
+    float Gap[3]{};
 };
 inline constexpr Point DrainBoard{715,431};
 inline constexpr Point KitchenStand{726,485};
 inline constexpr float DrainHeight=72.8f;
 inline constexpr float EastChairOffset=7;
-inline constexpr Point NearChairOffset{-63,30};
+inline constexpr Point NearChairOffset{-40,12};
 
 bool Outside(Point P);
 float Height(Point P);

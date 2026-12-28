@@ -1,5 +1,11 @@
 # 雾松庄园原生 PC 主线
 
+## 三处室内门与版本 5
+
+沿用 v1 至 v4 记录前缀。v5 追加推拉方向、三处连续开度、玩家是否在室内自行使用洁具。恢复后续接途中状态。旧格式没有门状态，新隔断默认关闭，恢复时仍校验角色落点，旧位置与新增实体重叠的兼容性尚未全验，测试仍需覆盖真实重启。记录与复跑见[房屋动线](庄园房屋动线.md)。
+
+不必用个人电脑。可由项目方提供已获准的独立 Windows x64 构建机与图形测试席位，备好同版 UE、下节的工具链、项目资产授权和测试专属目录。先让 `node tools/native-queue.mjs Sdk` 报告有效，再做 Build、Package 和 Verify。当前环境仅能执行 Rules 和无画面关卡检测，未获准另传项目或装组件。已有引擎约 37 GiB、内容约 1.7 GiB，[微软列出的 Build Tools 安装量](https://learn.microsoft.com/en-us/visualstudio/releases/2022/system-requirements)随所选组件变化。新机可先规划 120 至 150 GiB 空闲，含安装、着色器、缓存与暂存包的预留。工具齐全的验证与新装分开排期，安装预留 1 至 2 小时，首次编译烘焙另按数小时留余量。实际由带宽、机器、缓存和安装器估算决定，当前无构建实测耗时。
+
 ## 公卫存档与复跑范围
 
 `ManorCheckpoint` v4 在 v3 末尾追加家人和玩家各自的待洗标志，保留 v1 至 v3 读取。旧档不追补未发生的洗手。v3 留样取自 e6515ea 阶段的真实地图检测，父亲所在走道超出原离线矩形，复核时使用 Dusk 的场景查询，不放宽存档校验。分别运行 `node tools/native-queue.mjs Rules` 和 `node tools/native-queue.mjs Contract`，核对 [公卫记录](庄园房屋动线.md) 与 `scene.json` 中的 `contract`。

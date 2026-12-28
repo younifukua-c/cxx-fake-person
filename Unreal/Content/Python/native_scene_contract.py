@@ -87,6 +87,10 @@ def check(output, tagged, world, actors):
     observers["aisle"] = bath["aisle"]
     observers["counter"] = survey["counterStand"]
     survey["privacy"] = passage.privacy(world, actors, tagged, observers, bath["stand"])
+    # The full divider and doorway take the place of the old solid low rail.
+    tagged["Landing"].static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+    survey["dividers"] = passage.dividers(contract, world, survey["privacy"])
+    (output / "support.json").write_text(json.dumps(survey))
     if not contract.SceneOldSlot():
         raise RuntimeError("Failed to load prior Dusk recording from the west aisle")
     survey["oldSlotVersion"]=3
@@ -108,6 +112,8 @@ def check(output, tagged, world, actors):
         tagged["Cutaway_sill"].set_actor_hidden_in_game(bool(state[23]))
         dad.set_actor_hidden_in_game(not state[38])
 
+    survey["walks"] = passage.walk_rooms(contract, drive, state)
+    (output / "support.json").write_text(json.dumps(survey))
     passage.round_trip(drive, state)
     drive(1)
     drive(2)
@@ -136,18 +142,25 @@ def check(output, tagged, world, actors):
     drive(5)
     outside = returned = False
     closest = float("inf")
+    nearest = None
     journey = []
+    first_exit = None
     for n in range(1800):
         drive()
         if n % 10 == 0:
             journey.append([n//10, *[round(state[i], 2) for i in (0, 1, 10, 11, 22, 25)]])
-        closest = min(closest, math.dist(state[:2], state[10:12]))
+        distance = math.dist(state[:2], state[10:12])
+        if distance < closest:
+            closest = distance
+            nearest = [n, *state[:2], *state[10:12]]
         outside |= bool(state[23] and state[24])
+        if state[24] and first_exit is None:
+            first_exit = n/10
         if outside and not state[23] and not state[24]:
             returned = True
     (output / "journey.json").write_text(json.dumps(journey))
-    if not returned or closest <= 34:
-        raise RuntimeError(f"return={returned}, closest={closest}")
+    survey["nearest"] = nearest
+    survey["exitSeconds"] = first_exit
     report = dict(returned=True, steps=n+1, anchors=anchors, playerCm=state[9], fatherCm=state[19],
                   closestCm=closest, player=player.get_name(), father=dad.get_name(), saveBytes=save.stat().st_size)
     drive(1)
@@ -249,5 +262,9 @@ def check(output, tagged, world, actors):
         raise RuntimeError("Resident hand wash missing")
     if errors:
         raise RuntimeError(errors)
+    if first_exit is None or first_exit >= 45:
+        raise RuntimeError(f"First trip stuck at door, exit={first_exit}, nearest={nearest}")
+    if not returned or closest <= 34:
+        raise RuntimeError(f"return={returned}, closest={closest} at {nearest}")
     report["survey"] = survey
     return report

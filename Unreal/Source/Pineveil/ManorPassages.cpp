@@ -21,8 +21,12 @@ void APineveilController::BindPassages(AActor* Kitchen)
         if (!PC->Supported(B)) return false;
         const auto Delta=B-A;
         const float Length=Delta.Length();
-        for (float At=Entry::Radius; At<Length; At+=Entry::Radius)
-            if (!PC->Supported(A+Delta*(At/Length))) return false;
+        for (float At=Entry::NearJamb(A)?Entry::JambStep:Entry::Radius; At<Length; )
+        {
+            const auto P=A+Delta*(At/Length);
+            if (!PC->Supported(P)) return false;
+            At+=Entry::NearJamb(P)?Entry::JambStep:Entry::Radius;
+        }
         return true;
     };
 

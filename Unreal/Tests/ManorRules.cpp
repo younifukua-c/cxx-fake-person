@@ -1,4 +1,5 @@
 #include "ManorSession.h"
+#include "ManorRooms.h"
 #include "ManorFrame.h"
 #include "ManorMeterBar.h"
 using namespace Manor;
@@ -79,6 +80,7 @@ int main()
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;
     if (const int Failed=BasinChecks()) return 1000+Failed;
+    if (const int Failed=DividerChecks()) return 2000+Failed;
     {
         // This stub deliberately has no walls. The moving leaf and the
         // porch perimeter still cannot be bypassed by selecting a far point.
@@ -181,7 +183,9 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==4 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==5 && Data[21]==0 && Reload.Restore(Data));
+        Data[0]=4;
+        VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::HygieneFields));
         Data[0]=3;
         VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::DigestFields));
         Data[0]=2;
@@ -193,7 +197,7 @@ int main()
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=5;
+        Data[0]=6;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

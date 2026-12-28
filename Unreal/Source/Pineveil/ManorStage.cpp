@@ -52,6 +52,7 @@ bool APineveilController::BindStage()
     UWorld* World=GetWorld();
     AActor* Fixture=nullptr;
     AActor* Basin=nullptr;
+    AActor* Rail=nullptr;
     AActor* Kitchen=nullptr;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
@@ -59,6 +60,7 @@ bool APineveilController::BindStage()
         if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
         if (Part->ActorHasTag(TEXT("Washstand"))) Basin=Part;
+        if (Part->ActorHasTag(TEXT("Landing"))) Rail=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
         if (Part->ActorHasTag(TEXT("Manor"))) Lens=Cast<ACameraActor>(Part);
@@ -98,6 +100,7 @@ bool APineveilController::BindStage()
         if (Part->ComponentHasTag(TEXT("OakThreshold"))) Supports.Add(Part);
     BindPassages(Kitchen);
     BindToilet(Fixture,Basin);
+    if (!BuildScreens(Rail)) return false;
     if (!Game.Bath.Available)
         UE_LOG(LogTemp,Warning,TEXT("PINEVEIL Water_closet or supported approach unavailable"));
     Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
@@ -166,6 +169,7 @@ void APineveilController::SyncStage()
     const bool Inside=!Manor::Outside(Game.Player.Feet);
     Father->SetActorHiddenInGame(!Game.Visible());
     Front->SetActorHiddenInGame(Inside);
+    ShowScreens();
     SillTrim->SetActorHiddenInGame(!Inside);
     const auto Axis=Manor::Entry::Along;
     const double Closed=FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X));
@@ -176,7 +180,7 @@ void APineveilController::SyncStage()
     FVector Base(Game.Cup.X,Game.Cup.Y,Game.Location==Manor::Place::Tabletop ?
         Manor::TableHeight : Game.Location==Manor::Place::Kitchen ? Manor::DrainHeight : Manor::Height(Game.Cup));
     const bool Held=Game.Location==Manor::Place::Hand;
-    Cup->SetActorHiddenInGame(!Held && Manor::Outside(Game.Cup)!=Manor::Outside(Game.Player.Feet));
+    Cup->SetActorHiddenInGame(!Held && (Manor::Outside(Game.Cup)!=Manor::Outside(Game.Player.Feet) || !Game.Sees(Game.Cup)));
     double Yaw=122.4;
     if (Held)
     {

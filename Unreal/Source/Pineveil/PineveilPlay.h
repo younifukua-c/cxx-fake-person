@@ -40,6 +40,7 @@ public:
     bool ToiletAt(FVector2D& Pixel,float Scale) const;
     bool BasinAt(FVector2D& Pixel,float Scale) const;
     bool EntryAt(FVector2D& Pixel,float Scale) const;
+    int PanelAt(FVector2D& Pixel,float Scale) const;
     bool KitchenAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
 private:
@@ -63,6 +64,10 @@ private:
     TObjectPtr<USkyLightComponent> Sky;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> Supports;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<AActor>> Screens;
+    bool BuildScreens(AActor* LowRail);
+    void ShowScreens();
     bool Supported(Manor::Point Target) const;
     void BindPassages(AActor* Kitchen);
     void BindToilet(AActor* Fixture,AActor* Basin);

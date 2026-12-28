@@ -13,6 +13,8 @@ def bind(contract, state, tagged, world, actors, masks):
     errors = []
     kind = contract.SceneSupport
     kind.argtypes = (scalar, scalar)
+    interval = contract.SceneNear
+    interval.argtypes = (scalar, scalar)
 
     @lru_cache(maxsize=8192)
     def support(x, y):
@@ -32,11 +34,12 @@ def bind(contract, state, tagged, world, actors, masks):
                 world, a, b, radius, half, trace, True, [], debug, False):
             return False
         length = math.hypot(u-x,v-y)
-        at = radius
+        at = interval(x, y)
         while at < length:
-            if not support(x+(u-x)*at/length, y+(v-y)*at/length):
+            px, py = x+(u-x)*at/length, y+(v-y)*at/length
+            if not support(px, py):
                 return False
-            at += radius
+            at += interval(px, py)
         return True
 
     @signature
@@ -110,6 +113,95 @@ def privacy(world, actors, tagged, observers, toilet):
                 layers = [key for key, ignore in masks.items() if blocked(ignore)] if hit else []
                 views.append(dict(source=source, target=target, heights=[eye, height], hit=hit, layers=layers))
     return dict(observers=observers, targets=targets, views=views, clear=sum(not v["hit"] for v in views))
+
+
+def dividers(contract, world, before):
+    # These queries include the source map and C++ wall sections. They do
+    # not depend on whether the camera temporarily cuts a wall away.
+    wall = contract.SceneWall
+    wall.argtypes = (ctypes.c_float,)*4 + (ctypes.c_int,)
+    def measure(origin, dest, heights, mask):
+        start, end = heights
+        hit = bool(ue.SystemLibrary.line_trace_single(
+            world, ue.Vector(*origin, start), ue.Vector(*dest, end),
+            ue.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], ue.DrawDebugTrace.NONE, False))
+        divider = wall(*origin, *dest, mask)
+        return dict(existing=hit, divider=divider, clear=not hit and divider < 0)
+    rows = []
+    for row in before["views"]:
+        a = before["observers"][row["source"]]
+        b = before["targets"][row["target"]]
+        rows.append(dict(source=row["source"], target=row["target"], heights=row["heights"],
+                         originalClear=not row["hit"], closed=measure(a, b, row["heights"], 0),
+                         opened=measure(a, b, row["heights"], 7)))
+    control = {}
+    for key in ("meal", "counter"):
+        control[key] = measure(before["observers"]["aisle"], before["observers"][key], [160, 160], 0)
+    for i in range(3):
+        pos = (ctypes.c_float*5)()
+        contract.ScenePanel(i, 0, pos)
+        control[str(i)] = measure(pos[:2], pos[2:4], [160, 160], 1 << i)
+        if measure(pos[:2], pos[2:4], [160, 160], 0)["clear"]:
+            raise RuntimeError(f"Missing closed door {i}")
+    return dict(views=rows, controls=control, clear=sum(r["closed"]["clear"] for r in rows))
+
+
+def walk_rooms(contract, drive, state):
+    result = []
+    for i in range(3):
+        drive(1)
+        pos = (ctypes.c_float*5)()
+        def op(command):
+            return bool(contract.ScenePanel(i, command, pos))
+        def until(goal, label):
+            for _ in range(160):
+                drive()
+                op(0)
+                if goal():
+                    return
+            raise RuntimeError(f"Room {i} {label} stalled at {state[:2]} {pos[:]}")
+        if op(2):
+            raise RuntimeError(f"Room {i} reachable with closed door: {pos[:]}")
+        if not op(1):
+            x,y = pos[2:4]
+            free = contract.SceneClear
+            spots = [(dx,dy) for dx in range(-45,46,15) for dy in range(-45,46,15)
+                     if free(x+dx,y+dy,x+dx,y+dy,0)]
+            corridor = [(533,715),(550,762),(564,813),(631,823),(632,949),(735,1120)]
+            path = [(x,y)] + corridor
+            edges = [free(*a,*b,0) for a,b in zip(path, path[1:])]
+            raise RuntimeError(f"Room {i} blocked approach: {pos[:]} aisle={edges}, offsets={spots}")
+        until(lambda: pos[4] == 1, "open")
+        if not op(2):
+            raise RuntimeError(f"Room {i} cannot enter {pos[:]}")
+        until(lambda: math.dist(state[:2], pos[:2]) < .02, "enter")
+        if not op(1):
+            raise RuntimeError(f"Room {i} cannot close inside")
+        until(lambda: pos[4] == 0, "shut")
+        if i == 2:
+            drive(12)
+            until(lambda: bool(state[36]), "closed-room WC")
+            until(lambda: not state[39] and bool(state[46]), "stay inside")
+            drive(17)
+            until(lambda: bool(state[36]) and bool(state[48]), "closed-room basin")
+            drive(6)
+            drive(8)
+            if state[36] or not state[46]:
+                raise RuntimeError("On-site interruption consumed the rinse")
+            drive(7)
+            until(lambda: not state[39] and not state[46], "finish on-site rinse")
+            if state[0] < pos[2] or pos[4] != 0:
+                raise RuntimeError("On-site use opened the door or ejected the player")
+        drive(6)
+        drive(7)
+        if op(3) or not op(1):
+            raise RuntimeError(f"Room {i} closed passage or resume invalid")
+        until(lambda: pos[4] == 1, "reopen")
+        if not op(3):
+            raise RuntimeError(f"Room {i} cannot leave")
+        until(lambda: math.dist(state[:2], pos[2:4]) < .02, "leave")
+        result.append(dict(inside=pos[:2], outside=pos[2:4], cm=state[9]))
+    return result
 
 
 def round_trip(drive, state):

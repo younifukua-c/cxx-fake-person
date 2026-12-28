@@ -11,14 +11,14 @@
 
 namespace ManorDecor
 {
-namespace
-{
 UMaterialInterface* Master(const FString& Finish)
 {
     const FString Path=TEXT("/Game/Pineveil/Daily/Masters8K/M_")+Finish+TEXT(".M_")+Finish;
     return LoadObject<UMaterialInterface>(nullptr,*Path);
 }
 
+namespace
+{
 void Bind(UStaticMeshComponent* Mesh)
 {
     const FString Names[]={TEXT("Earth_0"),TEXT("Road_1"),TEXT("Wood_11"),TEXT("Wood_12"),

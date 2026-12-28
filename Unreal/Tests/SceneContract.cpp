@@ -2,6 +2,7 @@
 // the shipping rules and pose sampler, without a second implementation.
 #include "ManorSession.h"
 #include "ManorStride.h"
+#include "ManorRooms.h"
 
 // The freestanding check has no CRT startup or dynamic initialization.
 extern "C" { int _fltused=1; }
@@ -38,6 +39,7 @@ extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
     using namespace Manor;
     Check=Trace;
     World.Map={nullptr,ContactFree};
+    World.Map.Divided=true;
     World.HasDrainBoard=true;
     Out[0]=NearChairOffset.X; Out[1]=NearChairOffset.Y; Out[2]=EastChairOffset;
     Out[3]=DrainBoard.X; Out[4]=DrainBoard.Y; Out[5]=DrainHeight;
@@ -48,6 +50,11 @@ extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
 extern "C" __declspec(dllexport) int SceneClear(float X,float Y,float U,float V,int Open)
 {
     return Manor::Clear({X,Y},{U,V},Open!=0,World.Map);
+}
+
+extern "C" __declspec(dllexport) int SceneNear(float X,float Y)
+{
+    return Manor::Entry::NearJamb({X,Y}) ? int(Manor::Entry::JambStep) : int(Manor::Entry::Radius);
 }
 
 extern "C" __declspec(dllexport) int SceneSupport(float X,float Y)
@@ -112,6 +119,27 @@ extern "C" __declspec(dllexport) int SceneOldSlot()
     float New[Session::Fields];
     Copy.Store(New);
     for (int I=1; I<Session::DigestFields; ++I) if (V3[I]!=New[I]) return 0;
+    return 1;
+}
+
+extern "C" __declspec(dllexport) int SceneWall(float X,float Y,float U,float V,int Mask)
+{
+    auto Map=World.Map;
+    for (int I=0; I<Manor::Rooms::Count; ++I) Map.Gap[I]=float((Mask>>I)&1);
+    return Manor::Rooms::Obstacle(Map,{X,Y},{U,V});
+}
+
+extern "C" __declspec(dllexport) int ScenePanel(int I,int Op,float* Out)
+{
+    using namespace Manor;
+    if (I<0 || I>=Rooms::Count) return 0;
+    const int Side=I==Rooms::Main?1:-1;
+    const auto In=Rooms::Approach(I,Side), Approach=Rooms::Approach(I,-Side);
+    Out[0]=In.X; Out[1]=In.Y; Out[2]=Approach.X; Out[3]=Approach.Y;
+    Out[4]=World.Map.Gap[I];
+    if (Op==1) return World.Slide(I);
+    if (Op==2) return World.Go(In);
+    if (Op==3) return World.Go(Approach);
     return 1;
 }
 

@@ -25,13 +25,16 @@ void Session::Store(float (&Data)[Fields]) const
     Home.Player.StoreDigestion(Data+FamilyFields+2+Needs::DigestionFields);
     Data[DigestFields]=Home.Resident.HandsSoiled ? 1.f : 0.f;
     Data[DigestFields+1]=Home.Player.HandsSoiled ? 1.f : 0.f;
+    Data[HygieneFields]=float(Panels);
+    Data[Fields-1]=Bath.OnSite?1.f:0.f;
+    for (int I=0; I<3; ++I) Data[HygieneFields+1+I]=Map.Gap[I];
 }
 
 bool Session::Restore(const float* Data,int Count)
 {
-    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=Fields)) return false;
+    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    if (Data[0]!=(Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Version)) return false;
+    if (Data[0]!=(Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Version)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
@@ -60,7 +63,21 @@ bool Session::Restore(const float* Data,int Count)
     if (ResidentTrip && (Count<DigestFields || !Room.Available || Loaded.Home.Helping)) return false;
     if (Count==Fields)
     {
-        for (int I=DigestFields; I<Fields; ++I)
+        if (Data[Fields-1]!=0 && Data[Fields-1]!=1) return false;
+        Room.OnSite=Data[Fields-1]!=0;
+        const float Flags=Data[HygieneFields];
+        if (Flags!=int(Flags) || Flags<0 || Flags>7) return false;
+        Loaded.Panels=unsigned(Flags);
+        for (int I=0; I<3; ++I)
+        {
+            const float Gap=Data[HygieneFields+1+I];
+            if (Gap<0 || Gap>1) return false;
+            Loaded.Map.Gap[I]=Gap;
+        }
+    }
+    if (Count>=HygieneFields)
+    {
+        for (int I=DigestFields; I<HygieneFields; ++I)
             if (Data[I]!=0 && Data[I]!=1) return false;
         Loaded.Home.Resident.HandsSoiled=Data[DigestFields]!=0;
         Loaded.Home.Player.HandsSoiled=Data[DigestFields+1]!=0;
@@ -74,6 +91,7 @@ bool Session::Restore(const float* Data,int Count)
         if (Phase!=int(Phase) || Phase<0 || Phase>int(Last)) return false;
         Room.Phase=VisitPhase(int(Phase));
         Room.ByPlayer=Data[21]!=0;
+        if (Room.OnSite && (!Room.ByPlayer || !Room.InUse() || !Loaded.Map.Divided)) return false;
         Room.Elapsed=Data[FamilyFields+1];
         if (!Room.Occupied() && (Room.ByPlayer || Room.Elapsed!=0)) return false;
         if (Room.Occupied() && (Room.ByPlayer==ResidentTrip || Loaded.Home.Helping ||

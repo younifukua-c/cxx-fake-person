@@ -1,4 +1,6 @@
 #include "ManorSession.h"
+#include "ManorRooms.h"
+#include "ManorPanels.inl"
 // Keep a single rule translation unit for UE and the existing pose sampler.
 #include "ManorRoutine.inl"
 #include "ManorWash.inl"
@@ -112,6 +114,7 @@ void Session::Start()
     const bool Kitchen=HasDrainBoard;
     *this=Session{};
     Map={Scene.Owner,Scene.Trace};
+    Map.Divided=Scene.Divided;
     HasDrainBoard=Kitchen;
     Bath.Stand=Binding.Stand;
     Bath.Available=Binding.Available;
@@ -123,7 +126,7 @@ void Session::Start()
 bool Session::Visible() const
 {
     if (Bath.Occupied() && !Bath.ByPlayer && Bath.Private(Father.Feet)) return false;
-    if (Outside(Player.Feet)==Outside(Father.Feet)) return true;
+    if (Outside(Player.Feet)==Outside(Father.Feet)) return Sees(Father.Feet);
     return Passable() && Distance(Player.Feet,Sill)<175 && Distance(Father.Feet,Sill)<175;
 }
 
@@ -151,7 +154,7 @@ bool Session::Go(Point Destination)
     if (Home.Task==Occupation::Toilet && Bath.Private(Destination)) return false;
     if (Playing && Bath.ByPlayer)
     {
-        if (!Path.Set(DiningAisle,Destination,Passable(),Action::Walk,Map)) return false;
+        if (!Path.Set(Bath.OnSite?Player.Feet:DiningAisle,Destination,Passable(),Action::Walk,Map)) return false;
         Bath.Interrupt();
         return true;
     }
@@ -185,6 +188,7 @@ bool Session::Put(Point Destination)
     if (Kitchen && !HasDrainBoard) return false;
     const Point Stand=AtTable ? TableStand : Kitchen ? KitchenStand : Destination;
     if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
+    if (Map.Divided) for (int I=0; I<Rooms::Count; ++I) if (Rooms::InTrack(I,Stand)) return false;
     if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand))) return false;
     if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put,Map)) return false;
     Drop=AtTable ? Table : Destination;
@@ -193,10 +197,15 @@ bool Session::Put(Point Destination)
 
 void Session::Resolve(Action Intent)
 {
+    if (Intent>=Action::SlideMain && Intent<=Action::SlideBath)
+    {
+        const int I=int(Intent)-int(Action::SlideMain);
+        if (I!=Rooms::Bath || (!Bath.Occupied() && Home.Task!=Occupation::Toilet)) Panels^=1u<<I;
+        return;
+    }
     if ((Intent==Action::Toilet || Intent==Action::Wash) && ToiletFree() && Location!=Place::Hand)
     {
-        Bath.ByPlayer=true;
-        Bath.Phase=Intent==Action::Wash ? VisitPhase::ToBasin : VisitPhase::Enter;
+        Bath.BeginPlayer(Player,Intent==Action::Wash,Map.Divided,Home.Player.LongVisit());
     }
     if (Intent==Action::Open) Door=true;
     if (Intent==Action::Close && !Entry::Swept(Player.Feet) && !Entry::Swept(Father.Feet)) Door=false;
@@ -247,7 +256,9 @@ void Session::Walk(float Dt, Point Input)
         {
             Path={};
             Bath.Interrupt();
+            if (!Bath.ByPlayer) return;
         }
+        if (Map.Divided && !CrossingBath(Player)) return;
         Bath.Advance(Player,Home.Player,Budget,Dt*MinutesPerSecond);
         return;
     }
@@ -303,10 +314,12 @@ void Session::Step(float Seconds, Point Input)
         const bool Blocked=Entry::Swept(Player.Feet) || Entry::Swept(Father.Feet);
         if (!Blocked) Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
         Map.Swinging=Opening>0 && Opening<1;
+        if (Map.Divided) MovePanels(Dt);
         Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None || Bath.ByPlayer);
         const Walker Before=Player;
         Walk(Dt,Input);
-        if (Home.Task==Occupation::Toilet && !Bath.Private(Before.Feet) && Bath.Private(Player.Feet))
+        if (Home.Task==Occupation::Toilet && ((!Bath.Private(Before.Feet) && Bath.Private(Player.Feet)) ||
+            (Map.Divided && (Rooms::InTrack(Rooms::Bath,Player.Feet) || Rooms::InBath(Player.Feet)))))
         {
             Player=Before;
             Path={};

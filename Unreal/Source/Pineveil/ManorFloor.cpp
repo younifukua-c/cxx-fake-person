@@ -1,4 +1,5 @@
 #include "ManorFloor.h"
+#include "ManorRooms.h"
 
 namespace Manor
 {
@@ -39,7 +40,7 @@ constexpr Strip Yard[] = {
     {1320,1472,1665,1728}, {1385,1230,1526,1606},
     {1489,1340,1642,1532}, {1605,1490,1820,1556}
 };
-constexpr Point Links[] = {
+constexpr Point PublicLinks[] = {
     {667,778},DiningAisle,{809,1090},{813,1197},{1030,1219},HandleInside,Sill,
     HandleOutside,{1132,1400},{1164,1450},{1162,1611},{1420,1620},{1418,1518},
     {1505,1390},{1609,1518},{1632,1522},
@@ -119,6 +120,7 @@ bool Clear(Point From, Point To, bool DoorOpen, Survey Map)
     // The same solid leaf exists even when the walkable floor comes from
     // the offline fixture. Otherwise returning from the well cuts the panel.
     if (LeafBlocks(From,To,DoorOpen)) return false;
+    if (Rooms::Obstacle(Map,From,To,Entry::Radius)>=0) return false;
     if (Map.Trace)
     {
         const bool A=Outside(From), B=Outside(To);
@@ -155,11 +157,24 @@ bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend, Survey Map)
 {
     if ((!Map.Trace && !Walkable(To,DoorOpen)) || (!DoorOpen && Outside(From)!=Outside(To))) return false;
     if (Clear(From,To,DoorOpen,Map)) { Bend=To; return true; }
-    constexpr int Count = sizeof(Links)/sizeof(Links[0]);
+    constexpr int Public=sizeof(PublicLinks)/sizeof(PublicLinks[0]);
+    constexpr Point Aisle[]={{806,641},{845,592},{533,715},{550,762},{564,813},{888,732}};
+    constexpr int Extra=sizeof(Aisle)/sizeof(Aisle[0]);
+    constexpr int Capacity=Public+Extra+Rooms::Count*3;
+    const int Count=Map.Divided ? Capacity : Public;
+    Point Links[Capacity];
+    for (int I=0; I<Public; ++I) Links[I]=PublicLinks[I];
+    if (Map.Divided)
+    {
+        for (int I=0; I<Extra; ++I) Links[Public+I]=Aisle[I];
+        for (int I=0; I<Rooms::Count; ++I)
+            for (int Side=-1; Side<=1; ++Side)
+                Links[Public+Extra+3*I+Side+1]=Rooms::Approach(I,Side);
+    }
     constexpr float Infinity = 1.e8f;
-    float Cost[Count];
-    int Next[Count]{};
-    bool Done[Count]{};
+    float Cost[Capacity];
+    int Next[Capacity]{};
+    bool Done[Capacity]{};
     for (int I=0; I<Count; ++I)
         Cost[I] = Clear(Links[I],To,DoorOpen,Map) ? Distance(Links[I],To) : Infinity;
     float Best = Infinity;
