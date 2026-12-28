@@ -2,6 +2,7 @@
 import ctypes
 import math
 import unreal as ue
+import native_passage_check as passage
 
 
 def approach(contract, tagged, world, masks, state):
@@ -61,6 +62,9 @@ def check(output, tagged, world, actors):
             mesh.show_material_section(i, i, not 8 <= i < 12, 0)
         actor.set_actor_hidden_in_game(False)
 
+    sweep, errors, survey = passage.bind(contract, state, tagged, world, actors, masks)
+    import json
+    (output / "support.json").write_text(json.dumps(survey))
     bath = approach(contract, tagged, world, masks, state)
 
     def drive(op=0):
@@ -80,6 +84,7 @@ def check(output, tagged, world, actors):
         tagged["Cutaway_sill"].set_actor_hidden_in_game(bool(state[23]))
         dad.set_actor_hidden_in_game(not state[38])
 
+    passage.round_trip(drive, state)
     drive(1)
     drive(2)
     for _ in range(130):
@@ -107,12 +112,16 @@ def check(output, tagged, world, actors):
     drive(5)
     outside = returned = False
     closest = float("inf")
+    journey = []
     for n in range(1800):
         drive()
+        if n % 10 == 0:
+            journey.append([n//10, *[round(state[i], 2) for i in (0, 1, 10, 11, 22, 25)]])
         closest = min(closest, math.dist(state[:2], state[10:12]))
         outside |= bool(state[23] and state[24])
         if outside and not state[23] and not state[24]:
             returned = True
+    (output / "journey.json").write_text(json.dumps(journey))
     if not returned or closest <= 34:
         raise RuntimeError(f"return={returned}, closest={closest}")
     report = dict(returned=True, steps=n+1, anchors=anchors, playerCm=state[9], fatherCm=state[19],
@@ -187,4 +196,7 @@ def check(output, tagged, world, actors):
         raise RuntimeError(f"Household day diverged {meals}, {state[26:]}")
     report["household"] = dict(steps=1200, meals=meals, workMinutes=work, drinks=drinks, drinksLeft=state[30],
                                nextMinute=state[27], careResume=True, nap=nap, sleep=sleep, washroom=bath)
+    if errors:
+        raise RuntimeError(errors)
+    report["survey"] = survey
     return report

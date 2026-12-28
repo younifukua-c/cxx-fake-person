@@ -51,9 +51,11 @@ bool APineveilController::BindStage()
 {
     UWorld* World=GetWorld();
     AActor* Fixture=nullptr;
+    AActor* Kitchen=nullptr;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
+        if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
@@ -89,6 +91,10 @@ bool APineveilController::BindStage()
     Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);
     if (!DoorLeaf) return false;
+    TInlineComponentArray<UStaticMeshComponent*> EntryParts(DoorLeaf);
+    for (auto* Part : EntryParts)
+        if (Part->ComponentHasTag(TEXT("OakThreshold"))) Supports.Add(Part);
+    BindPassages(Kitchen);
     BindToilet(Fixture);
     if (!Game.Bath.Available)
         UE_LOG(LogTemp,Warning,TEXT("PINEVEIL Water_closet or supported approach unavailable"));
@@ -124,7 +130,7 @@ void APineveilController::BindToilet(AActor* Fixture)
 
 FVector APineveilController::HandlePosition() const
 {
-    return DoorLeaf->GetActorTransform().TransformPosition({104,Manor::Outside(Game.Player.Feet)?7.:-7.,94});
+    return DoorLeaf->GetActorTransform().TransformPosition({Manor::Entry::Knob,Manor::Outside(Game.Player.Feet)?7.:-7.,94});
 }
 
 void APineveilController::SyncStage()
@@ -145,12 +151,14 @@ void APineveilController::SyncStage()
     Father->SetActorHiddenInGame(!Game.Visible());
     Front->SetActorHiddenInGame(Inside);
     SillTrim->SetActorHiddenInGame(!Inside);
-    DoorLeaf->SetActorRotation(FRotator(0,-24.8-92*Game.Opening,0));
+    const auto Axis=Manor::Entry::Along;
+    const double Closed=FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X));
+    DoorLeaf->SetActorRotation(FRotator(0,Closed-90*Game.Opening,0));
     // A single enamel mesh persists throughout pickup, transport and release.
     // Use its base socket, not the import pivot two rooms away.
     auto* Part=Cup->GetSkeletalMeshComponent();
     FVector Base(Game.Cup.X,Game.Cup.Y,Game.Location==Manor::Place::Tabletop ?
-        Manor::TableHeight : Manor::Height(Game.Cup));
+        Manor::TableHeight : Game.Location==Manor::Place::Kitchen ? Manor::DrainHeight : Manor::Height(Game.Cup));
     const bool Held=Game.Location==Manor::Place::Hand;
     Cup->SetActorHiddenInGame(!Held && Manor::Outside(Game.Cup)!=Manor::Outside(Game.Player.Feet));
     double Yaw=122.4;
@@ -184,7 +192,11 @@ bool APineveilController::Supported(Manor::Point Target) const
         const auto* Owner=Surface->GetOwner();
         // Soil lies under the house. It must not bridge missing boards.
         const bool Interior=Owner->ActorHasTag(TEXT("Oak_floor")) || Owner->ActorHasTag(TEXT("Tiled_floor"));
-        if (Manor::Outside(Target)==Interior) continue;
+        if (Surface->ComponentHasTag(TEXT("OakThreshold")))
+        {
+            if (!Manor::Entry::Threshold(Target)) continue;
+        }
+        else if (Manor::Outside(Target)==Interior) continue;
         if (!Surface->LineTraceComponent(Hit,Center+Vertical,Center-Vertical,Query)) continue;
         if (Hit.ImpactNormal.Z<.65f) continue;
         // Do not generate navigation on demand or silently snap through a wall.

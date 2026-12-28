@@ -33,9 +33,11 @@ bool Session::Restore(const float* Data,int Count)
     if (Data[21]!=0 && (Count!=Fields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
-        Data[15]!=int(Data[15]) || Data[15]<0 || Data[15]>2 || Data[18]<1 || Data[18]!=int(Data[18]) ||
+        Data[15]!=int(Data[15]) || Data[15]<0 || Data[15]>float(Place::Kitchen) || Data[18]<1 || Data[18]!=int(Data[18]) ||
         Data[19]<0 || Data[19]>=1440 || Data[19]!=int(Data[19]) || Data[20]<0 || Data[20]>=1) return false;
     Session Loaded;
+    Loaded.Map=Map;
+    Loaded.HasDrainBoard=HasDrainBoard;
     Loaded.Bath=Bath;
     Loaded.Start();
     Loaded.Player={{Data[1],Data[2]},{Data[3],Data[4]},Data[5]};
@@ -44,6 +46,7 @@ bool Session::Restore(const float* Data,int Count)
     Loaded.Rest=Data[12];
     Loaded.Door=Data[13]!=0;
     Loaded.Opening=Data[14];
+    Loaded.Map.Swinging=Loaded.Opening>0 && Loaded.Opening<1;
     Loaded.Location=Place(unsigned(Data[15]));
     Loaded.Cup={Data[16],Data[17]};
     Loaded.Day=int(Data[18]);
@@ -69,13 +72,15 @@ bool Session::Restore(const float* Data,int Count)
     auto Valid=[&](const Walker& Who,bool UsingRoom)
     {
         if (Who.Travel<0 || Who.Facing.Length()<.99f || Who.Facing.Length()>1.01f) return false;
-        return UsingRoom ? Room.Valid(Who.Feet) : Walkable(Who.Feet,Loaded.Passable());
+        return UsingRoom ? Room.Valid(Who.Feet) : Clear(Who.Feet,Who.Feet,Loaded.Passable(),Loaded.Map);
     };
     if (!Valid(Loaded.Player,Room.ByPlayer) || !Valid(Loaded.Father,Room.Occupied() && !Room.ByPlayer)) return false;
     const bool AtTable=Distance(Loaded.Cup,Table)<=.01f;
     if (Loaded.Location==Place::Tabletop && !AtTable) return false;
-    if (Loaded.Location==Place::Ground && AtTable) return false;
-    if (!AtTable && !Walkable(Loaded.Cup,false)) return false;
+    const bool Kitchen=Distance(Loaded.Cup,DrainBoard)<.1f;
+    if (Loaded.Location==Place::Kitchen && (!HasDrainBoard || !Kitchen || Count!=Fields)) return false;
+    if (Loaded.Location==Place::Ground && (AtTable || Kitchen)) return false;
+    if (!AtTable && !Kitchen && !Clear(Loaded.Cup,Loaded.Cup,false,Loaded.Map)) return false;
     *this=Loaded;
     return true;
 }

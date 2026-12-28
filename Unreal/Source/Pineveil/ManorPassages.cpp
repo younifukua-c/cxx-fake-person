@@ -1,0 +1,46 @@
+#include "PineveilPlay.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+
+void APineveilController::BindPassages(AActor* Kitchen)
+{
+    using namespace Manor;
+    // Both residents and manual input use level collision even without
+    // baked Recast data. Character and door visuals are not nav geometry.
+    Game.Map.Owner=this;
+    Game.Map.Trace=[](const void* Owner, Point A, Point B)
+    {
+        const auto* PC=static_cast<const APineveilController*>(Owner);
+        const float Z=Washroom::HalfHeight+Entry::StepUp;
+        const auto Shape=FCollisionShape::MakeCapsule(Entry::Radius,Washroom::HalfHeight);
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilPassage),true);
+        if (PC->GetWorld()->SweepTestByChannel({A.X,A.Y,Z},{B.X,B.Y,Z},FQuat::Identity,
+            ECC_Visibility,Shape,Query)) return false;
+        if (!PC->Supported(B)) return false;
+        const auto Delta=B-A;
+        const float Length=Delta.Length();
+        for (float At=Entry::Radius; At<Length; At+=Entry::Radius)
+            if (!PC->Supported(A+Delta*(At/Length))) return false;
+        return true;
+    };
+
+    // The model has a basin and a flat bay on its right. Require actual
+    // counter surface across the cup base, never a hit on the sink bottom.
+    if (!Kitchen || !Supported(KitchenStand)) return;
+    auto* Top=Kitchen->FindComponentByClass<UStaticMeshComponent>();
+    if (!Top || !Top->IsQueryCollisionEnabled()) return;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilCounter),true);
+    const FVector DZ(0,0,.5);
+    for (const int X : {-9,0,9})
+    {
+        for (const int Y : {-9,0,9})
+        {
+            const FVector P(DrainBoard.X+X,DrainBoard.Y+Y,DrainHeight);
+            FHitResult Hit;
+            if (!Top->LineTraceComponent(Hit,P+DZ,P-DZ,Query) || Hit.ImpactNormal.Z<.95f) return;
+        }
+    }
+    Game.HasDrainBoard=true;
+}

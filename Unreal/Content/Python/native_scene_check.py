@@ -38,6 +38,9 @@ try:
                 "Cutaway_sill", "Well", "tea", "fireside", "Iron_gate", "Lodge", "Oak_floor"):
         center, extent = tagged[tag].get_actor_bounds(False)
         result["bounds"][tag] = [[p.x, p.y, p.z] for p in (center, extent)]
+    for tag in ("Bedroom_side", "Pantry_wall", "Scullery", "Second_bedroom", "North_kitchen",
+                "Farmhouse_kitchen", "Store_partition", "Store_shelves", "Landing", "Butcher_block"):
+        result["bounds"][tag] = [[p.x, p.y, p.z] for p in tagged[tag].get_actor_bounds(False)]
     if (output / "Contract.dll").is_file():
         from native_scene_contract import check
         result["contract"] = check(output, tagged, world, actors)

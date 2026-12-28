@@ -23,15 +23,15 @@ bool Session::Approach(Point Target,float Dt)
         const Point At=Outside(Father.Feet) ? HandleOutside : HandleInside;
         if (Distance(Father.Feet,At)<2) { Door=true; return false; }
         if (Errand.Intent==Action::None || Distance(Errand.Goal,At)>.1f)
-            Errand.Set(Father.Feet,At,false,Action::Walk);
-        Errand.Advance(Father,false,ResidentPace*Dt);
+            Errand.Set(Father.Feet,At,false,Action::Walk,Map);
+        Errand.Advance(Father,false,ResidentPace*Dt,Map);
         return false;
     }
     if (Errand.Intent==Action::None || Distance(Errand.Goal,Target)>.1f)
     {
-        if (!Errand.Set(Father.Feet,Target,Passable(),Action::Walk)) return false;
+        if (!Errand.Set(Father.Feet,Target,Passable(),Action::Walk,Map)) return false;
     }
-    return Errand.Advance(Father,Passable(),ResidentPace*Dt);
+    return Errand.Advance(Father,Passable(),ResidentPace*Dt,Map);
 }
 
 void Session::Live(float Dt,bool PlayerMoved)

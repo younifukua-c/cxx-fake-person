@@ -1,4 +1,5 @@
 #include "ManorDecor.h"
+#include "ManorFloor.h"
 #include "CoreMinimal.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -53,7 +54,13 @@ void FinishRoom(UWorld* World)
             if (A->ActorHasTag(TEXT("dining_near")))
             {
                 Mesh->SetMobility(EComponentMobility::Movable);
-                A->AddActorWorldOffset(FVector(-63,30,0));
+                const auto D=Manor::NearChairOffset;
+                A->AddActorWorldOffset(FVector(D.X,D.Y,0));
+            }
+            if (A->ActorHasTag(TEXT("dining_east")))
+            {
+                Mesh->SetMobility(EComponentMobility::Movable);
+                A->AddActorWorldOffset(FVector(Manor::EastChairOffset,0,0));
             }
             if (A->ActorHasTag(TEXT("FarmhouseFront"))) Mesh->SetCastHiddenShadow(true);
         }
@@ -94,7 +101,23 @@ AActor* InstallDoor(UWorld* World)
     auto* Hinge=NewObject<USceneComponent>(Door);
     Door->SetRootComponent(Hinge);
     Hinge->RegisterComponent();
-    Door->SetActorLocation(FVector(1044,1351,0));
+    using Manor::Entry;
+    Door->SetActorLocation(FVector(Entry::Hinge.X,Entry::Hinge.Y,0));
+    // The planks stop before the porch. This board stays in the frame when
+    // the moving leaf turns. Only its top may support a doorway click.
+    auto* Apron=NewObject<UStaticMeshComponent>(Door,TEXT("OakThreshold"));
+    Apron->SetupAttachment(Hinge);
+    Apron->SetAbsolute(true,true,true);
+    Apron->SetStaticMesh(Board);
+    Apron->SetMaterial(0,Oak);
+    Apron->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Apron->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    const auto Axis=Entry::Along;
+    const auto Center=Entry::Hinge+Axis*(Entry::Width/2)+Manor::Point{-Axis.Y,Axis.X}*Entry::ApronOffset;
+    Apron->SetWorldLocationAndRotation(FVector(Center.X,Center.Y,-2.5),FVector(Axis.X,Axis.Y,0).Rotation());
+    Apron->SetWorldScale3D(FVector(Entry::Width,Entry::ApronDepth,6)*.01);
+    Apron->ComponentTags.Add(TEXT("OakThreshold"));
+    Apron->RegisterComponent();
     auto Part=[&](UStaticMesh* Form, FVector At, FVector Size, UMaterialInterface* Finish)
     {
         auto* Mesh=NewObject<UStaticMeshComponent>(Door);
@@ -106,12 +129,13 @@ AActor* InstallDoor(UWorld* World)
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->RegisterComponent();
     };
-    Part(Board,{58,0,101},{116,4,202},Oak);
-    for (int I=0; I<3; ++I) Part(Board,{58,0,10.+I*91.},{116,6,12},Edge);
+    Part(Board,{Entry::Width/2,0,101},{Entry::Width,4,202},Oak);
+    for (int I=0; I<3; ++I)
+        Part(Board,{Entry::Width/2,0,10.+I*91.},{Entry::Width,2*Entry::HalfTrim,12},Edge);
     for (int I=0; I<2; ++I)
     {
         Part(Board,{7.+102.*I,0,101},{12,6,202},Edge);
-        Part(Knob,{104,14.*I-7.,94},{9,11,9},Edge);
+        Part(Knob,{Entry::Knob,14.*I-7.,94},{9,11,9},Edge);
     }
     return Door;
 }

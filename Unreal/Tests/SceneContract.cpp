@@ -27,6 +27,35 @@ void CopyWalker(const Manor::Walker& Body,bool Held,float* Out)
 
 extern "C" __declspec(dllexport) int SceneFields() { return Manor::Session::Fields; }
 
+namespace
+{
+using Sweep=int (*)(float,float,float,float);
+Sweep Check;
+bool ContactFree(const void*,Manor::Point A,Manor::Point B) { return Check(A.X,A.Y,B.X,B.Y)!=0; }
+}
+extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
+{
+    using namespace Manor;
+    Check=Trace;
+    World.Map={nullptr,ContactFree};
+    World.HasDrainBoard=true;
+    Out[0]=NearChairOffset.X; Out[1]=NearChairOffset.Y; Out[2]=EastChairOffset;
+    Out[3]=DrainBoard.X; Out[4]=DrainBoard.Y; Out[5]=DrainHeight;
+    Out[6]=Entry::Radius; Out[7]=Entry::StepUp;
+    Out[8]=KitchenStand.X; Out[9]=KitchenStand.Y;
+}
+
+extern "C" __declspec(dllexport) int SceneClear(float X,float Y,float U,float V,int Open)
+{
+    return Manor::Clear({X,Y},{U,V},Open!=0,World.Map);
+}
+
+extern "C" __declspec(dllexport) int SceneSupport(float X,float Y)
+{
+    const Manor::Point P{X,Y};
+    return Manor::Entry::Threshold(P) ? 2 : Manor::Outside(P) ? 1 : 0;
+}
+
 extern "C" __declspec(dllexport) int SceneToilet(float X,float Front,float* Out)
 {
     using namespace Manor;
@@ -69,6 +98,10 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 10: World.Step(.22f,{-1,0}); break;
     case 11: if (!World.Care()) return 0; break;
     case 12: if (!World.UseToilet()) return 0; break;
+    case 13: if (!World.Put(Manor::DrainBoard)) return 0; break;
+    case 14: if (!World.UseDoor()) return 0; break;
+    case 15: if (!World.Go(Manor::HandleOutside)) return 0; break;
+    case 16: if (!World.Go(Manor::Hall)) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }

@@ -25,7 +25,7 @@ namespace
 {
 // When a resident turns back down the same aisle, the follower yields the
 // centre line. Never steer a player who is simply looking at the resident.
-bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step)
+bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step,Survey Map)
 {
     const Point Away=Follower.Feet-Lead.Feet;
     const float Gap=Away.Length();
@@ -45,10 +45,10 @@ bool GiveWay(Walker& Follower,const Walker& Lead,bool Open,float Step)
     {
         if (Direction.Length()<.01f) continue;
         if (Gap<41 && Distance(Follower.Feet+Direction*Step,Lead.Feet)<Gap) continue;
-        if (!Clear(Follower.Feet,Follower.Feet+Direction*Step,Open)) continue;
+        if (!Clear(Follower.Feet,Follower.Feet+Direction*Step,Open,Map)) continue;
         // Do not oscillate at a wall. Back up if the opposite side cannot fit.
         if (Direction.X==-Preferred.X && Direction.Y==-Preferred.Y &&
-            !Clear(Follower.Feet,Lead.Feet+Direction*44,Open)) continue;
+            !Clear(Follower.Feet,Lead.Feet+Direction*44,Open,Map)) continue;
         Follower.Move(Direction*Step);
         return true;
     }
@@ -81,34 +81,38 @@ SunArc SunAt(int Day,double Minute)
     return {float(Minute-720)/(Span*.5f),A.Peak+Mix*(B.Peak-A.Peak)};
 }
 
-bool Route::Set(Point From, Point To, bool Open, Action Reason)
+bool Route::Set(Point From, Point To, bool Open, Action Reason, Survey Map)
 {
     Point First;
-    if (!NextBend(From,To,Open,First)) return false;
+    if (!NextBend(From,To,Open,First,Map)) return false;
     Intent=Reason;
     Goal=To;
     Bend=First;
     return true;
 }
 
-bool Route::Advance(Walker& Body, bool Open, float Budget)
+bool Route::Advance(Walker& Body, bool Open, float Budget, Survey Map)
 {
     if (Intent==Action::None) return false;
     if (!Open && Outside(Body.Feet)!=Outside(Goal)) { Intent=Action::None; return false; }
     const Point Delta=Bend-Body.Feet;
     const Point By=Delta.Length()<=Budget ? Delta : Delta.Unit()*Budget;
-    if (!Clear(Body.Feet,Body.Feet+By,Open)) { Intent=Action::None; return false; }
+    if (!Clear(Body.Feet,Body.Feet+By,Open,Map)) { Intent=Action::None; return false; }
     Body.Move(By);
     if (Distance(Body.Feet,Bend)>.02f) return false;
     if (Distance(Body.Feet,Goal)<.02f) { Intent=Action::None; return true; }
-    if (!NextBend(Body.Feet,Goal,Open,Bend)) Intent=Action::None;
+    if (!NextBend(Body.Feet,Goal,Open,Bend,Map)) Intent=Action::None;
     return false;
 }
 
 void Session::Start()
 {
     const auto Binding=Bath;
+    const auto Scene=Map;
+    const bool Kitchen=HasDrainBoard;
     *this=Session{};
+    Map={Scene.Owner,Scene.Trace};
+    HasDrainBoard=Kitchen;
     Bath.Stand=Binding.Stand;
     Bath.Available=Binding.Available;
     Playing=true;
@@ -144,39 +148,41 @@ bool Session::Go(Point Destination)
 {
     if (Playing && Bath.ByPlayer)
     {
-        if (!Path.Set(DiningAisle,Destination,Passable(),Action::Walk)) return false;
+        if (!Path.Set(DiningAisle,Destination,Passable(),Action::Walk,Map)) return false;
         Bath.Phase=VisitPhase::Leave;
         Bath.Elapsed=0;
         return true;
     }
-    return Playing && Path.Set(Player.Feet,Destination,Passable(),Action::Walk);
+    return Playing && Path.Set(Player.Feet,Destination,Passable(),Action::Walk,Map);
 }
 
 bool Session::UseDoor()
 {
     if (!Playing || Bath.ByPlayer) return false;
     const Point To=Outside(Player.Feet) ? HandleOutside : HandleInside;
-    return Path.Set(Player.Feet,To,Passable(),Door ? Action::Close : Action::Open);
+    return Path.Set(Player.Feet,To,Passable(),Door ? Action::Close : Action::Open,Map);
 }
 
 bool Session::Take()
 {
     if (!Playing || Bath.ByPlayer || Location==Place::Hand) return false;
-    const Point Stand=Location==Place::Tabletop ? TableStand : Cup;
-    if (Distance(Player.Feet,Stand)<34 && Clear(Player.Feet,Stand,Passable()))
+    const Point Stand=Location==Place::Tabletop ? TableStand : Location==Place::Kitchen ? KitchenStand : Cup;
+    if (Distance(Player.Feet,Stand)<.1f && Clear(Player.Feet,Stand,Passable(),Map))
     {
         Path={}; Resolve(Action::Take); return true;
     }
-    return Path.Set(Player.Feet,Stand,Passable(),Action::Take);
+    return Path.Set(Player.Feet,Stand,Passable(),Action::Take,Map);
 }
 
 bool Session::Put(Point Destination)
 {
     if (!Playing || Location!=Place::Hand) return false;
     const bool AtTable=Distance(Destination,Table)<25;
-    const Point Stand=AtTable ? TableStand : Destination;
-    if (!AtTable && (!Walkable(Stand,Passable()) || NearDoor(Stand))) return false;
-    if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put)) return false;
+    const bool Kitchen=Distance(Destination,DrainBoard)<.1f;
+    if (Kitchen && !HasDrainBoard) return false;
+    const Point Stand=AtTable ? TableStand : Kitchen ? KitchenStand : Destination;
+    if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand))) return false;
+    if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put,Map)) return false;
     Drop=AtTable ? Table : Destination;
     return true;
 }
@@ -189,12 +195,13 @@ void Session::Resolve(Action Intent)
         Bath.Phase=VisitPhase::Enter;
     }
     if (Intent==Action::Open) Door=true;
-    if (Intent==Action::Close && !NearDoor(Player.Feet) && !NearDoor(Father.Feet)) Door=false;
+    if (Intent==Action::Close && !Entry::Swept(Player.Feet) && !Entry::Swept(Father.Feet)) Door=false;
     if (Intent==Action::Take && Location!=Place::Hand && Distance(Player.Feet,Cup)<Reach)
         Location=Place::Hand;
     if (Intent==Action::Put && Location==Place::Hand && Distance(Player.Feet,Drop)<Reach)
     {
-        Location=Distance(Drop,Table)<1 ? Place::Tabletop : Place::Ground;
+        Location=Distance(Drop,Table)<1 ? Place::Tabletop :
+            Distance(Drop,DrainBoard)<.1f ? Place::Kitchen : Place::Ground;
         Cup=Drop;
     }
 }
@@ -202,7 +209,7 @@ void Session::Resolve(Action Intent)
 bool Session::Together() const
 {
     return !Bath.Occupied() && Home.Task!=Occupation::Toilet &&
-        Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable());
+        Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable(),Map);
 }
 
 bool Session::Care()
@@ -219,10 +226,10 @@ void Session::RefreshFollow()
     else if (Visible()) LastSeen=Father.Feet;
     const Point Target=LastSeen;
     if (Distance(Player.Feet,Target)<KeepBack && Outside(Player.Feet)==Outside(Target)
-        && Clear(Player.Feet,Target,Passable())) return;
+        && Clear(Player.Feet,Target,Passable(),Map)) return;
     if (Repath<=0 || Path.Intent!=Action::Follow)
     {
-        if (!Path.Set(Player.Feet,Target,Passable(),Action::Follow)) { Path={}; return; }
+        if (!Path.Set(Player.Feet,Target,Passable(),Action::Follow,Map)) { Path={}; return; }
         Repath=.2f;
     }
 }
@@ -245,26 +252,26 @@ void Session::Walk(float Dt, Point Input)
     {
         Path={};
         const Point By=Input.Unit()*Budget;
-        if (Clear(Player.Feet,Player.Feet+By,Passable())) Player.Move(By);
-        else if (Clear(Player.Feet,Player.Feet+Point{By.X,0},Passable())) Player.Move({By.X,0});
-        else if (Clear(Player.Feet,Player.Feet+Point{0,By.Y},Passable())) Player.Move({0,By.Y});
+        if (Clear(Player.Feet,Player.Feet+By,Passable(),Map)) Player.Move(By);
+        else if (Clear(Player.Feet,Player.Feet+Point{By.X,0},Passable(),Map)) Player.Move({By.X,0});
+        else if (Clear(Player.Feet,Player.Feet+Point{0,By.Y},Passable(),Map)) Player.Move({0,By.Y});
         return;
     }
     const Action Intent=Path.Intent;
     if (Intent==Action::Follow)
     {
         Repath-=Dt;
-        if (GiveWay(Player,Father,Passable(),Budget)) { Repath=0; return; }
+        if (GiveWay(Player,Father,Passable(),Budget,Map)) { Repath=0; return; }
         RefreshFollow();
         if (Distance(Player.Feet,LastSeen)<KeepBack && Outside(Player.Feet)==Outside(LastSeen)
-            && Clear(Player.Feet,LastSeen,Passable())) return;
+            && Clear(Player.Feet,LastSeen,Passable(),Map)) return;
     }
-    if (Intent==Action::Put && Distance(Player.Feet,Path.Goal)<31 &&
-        Clear(Player.Feet,Path.Goal,Passable()))
+    if (Intent==Action::Put && Distance(Player.Feet,Path.Goal)<.1f &&
+        Clear(Player.Feet,Path.Goal,Passable(),Map))
     {
         Path={}; Resolve(Intent); return;
     }
-    if (Path.Advance(Player,Passable(),Budget)) Resolve(Intent);
+    if (Path.Advance(Player,Passable(),Budget,Map)) Resolve(Intent);
 }
 
 void Session::Step(float Seconds, Point Input)
@@ -293,8 +300,9 @@ void Session::Step(float Seconds, Point Input)
             Minute-=1440;
             if (Minute<0) Minute=0;
         }
-        if (!Door && Opening>0 && (NearDoor(Player.Feet) || NearDoor(Father.Feet))) Door=true;
-        Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
+        const bool Blocked=Entry::Swept(Player.Feet) || Entry::Swept(Father.Feet);
+        if (!Blocked) Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
+        Map.Swinging=Opening>0 && Opening<1;
         Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None || Bath.ByPlayer);
         Walk(Dt,Input);
     }

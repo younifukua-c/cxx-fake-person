@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- [首宅动线与收纳](requests/庄园房屋动线.md)由 `ManorFloor` 管开口和现有路线，`ManorPassages.cpp` 绑定场景地板、碰撞和厨房台面，`ManorDecor` 装配，`native_passage_check.py` 对照真实 Dusk 几何。
+
 - `ManorFrame.h` 过滤中断帧，`ManorFamily` 管需求、消化、共享食水和照护，`ManorSession` 接收意图，`ManorRoutine.inl` 管日程到达和中断。`ManorStage` 从地图取得洁具与净空，`ManorWash.inl` 管单人使用与返回。`ManorCheckpoint` 读 V1 至 V3，写 V3。运行 `node tools/native-queue.mjs Rules` 和 `node tools/native-queue.mjs Contract`，两者均无画面。
 
 - 主角六项体感由 `PineveilHUD.cpp` 和 `ManorMeterBar.h` 共用布局。`tools/native-meters.ps1` 从项目图标与本地化词条生成 `ManorMeterData.inl`，用 `-Check` 对照。

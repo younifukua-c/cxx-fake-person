@@ -169,20 +169,28 @@ void APineveilHUD::DrawHUD()
             const auto Lid=FVector2D(17,0).GetRotated(-40-38*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f));
             DrawLine(L+14*Scale,T+20*Scale,L+(14+Lid.X)*Scale,T+(20+Lid.Y)*Scale,Gold,2*Scale);
         }
-        if (PC->ProjectWorldLocationToScreen(PC->HandlePosition(),At))
+        if (PC->KitchenAt(At,Scale))
         {
-            float Mx=0,My=0;
-            if (PC->GetMousePosition(Mx,My) && (At-FVector2D(Mx,My)).Size()<25*Scale)
-            {
-                const float L=At.X-15*Scale,T=At.Y-61*Scale;
-                DrawRect(Dark,L-5*Scale,T-4*Scale,40*Scale,45*Scale);
-                const float Swing=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
-                const float Open=State.Door?1-Swing:Swing;
-                DrawLine(L,T,L,T+34*Scale,Gold,2*Scale);
-                DrawLine(L,T,L+26*Scale,T,Gold,2*Scale);
-                DrawLine(L+26*Scale,T,L+26*Scale,T+34*Scale,Gold,2*Scale);
-                DrawRect(Gold,L+3*Scale,T+3*Scale,(21-16*Open)*Scale,28*Scale);
-            }
+            const float L=At.X-20*Scale,T=At.Y-60*Scale;
+            DrawRect(Dark,L,T,40*Scale,40*Scale);
+            const float Phase=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
+            const float Y=T+(8+9*(State.Location==Manor::Place::Hand?Phase:1-Phase))*Scale;
+            DrawLine(L+5*Scale,T+33*Scale,L+35*Scale,T+33*Scale,Gold,2*Scale);
+            DrawRect(Gold,L+10*Scale,Y,16*Scale,14*Scale);
+            DrawRect(Dark,L+12*Scale,Y,12*Scale,12*Scale);
+            DrawRect(Gold,L+26*Scale,Y+2*Scale,6*Scale,8*Scale);
+            DrawRect(Dark,L+26*Scale,Y+4*Scale,4*Scale,4*Scale);
+        }
+        if (PC->EntryAt(At,Scale))
+        {
+            const float L=At.X-15*Scale,T=At.Y-61*Scale;
+            DrawRect(Dark,L-5*Scale,T-4*Scale,40*Scale,45*Scale);
+            const float Swing=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
+            const float Open=State.Door?1-Swing:Swing;
+            DrawLine(L,T,L,T+34*Scale,Gold,2*Scale);
+            DrawLine(L,T,L+26*Scale,T,Gold,2*Scale);
+            DrawLine(L+26*Scale,T,L+26*Scale,T+34*Scale,Gold,2*Scale);
+            DrawRect(Gold,L+3*Scale,T+3*Scale,(21-16*Open)*Scale,28*Scale);
         }
         DrawMeters(*this,*PC,W,Scale,Dark,Gold);
     }

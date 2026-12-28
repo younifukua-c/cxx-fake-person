@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 基准住宅的场景部件
+
+资产归属为现有 `/Game/Pineveil/Daily/Dusk` 与其引用的 Estate 静态网格。复用 Oak_floor、Tiled_floor、Entry_porch、Farmhouse_kitchen、dining_near、dining_east、Office、Lodge 和原有木材 Wood_11、Wood_302。门槛临时复用发行清单已含的 Engine BasicShapes/Cube，随门框固定，无新增外部素材、许可或购买。门与桌面定位见 `ManorFloor.h`，装配见 `ManorDecor.cpp`。本轮只改变运行时摆放和查询，不改地图包、人物或贴图。使用条件和退出标准见[首宅实测](requests/庄园房屋动线.md)。
+
 ## 原生 PC 资源归属与打包
 
 | 来源与所有者 | 使用方式与验收 |

@@ -49,7 +49,7 @@ bool Session::ToiletFree() const
 bool Session::UseToilet()
 {
     if (!Playing || !ToiletFree() || Location==Place::Hand || Outside(Player.Feet)) return false;
-    return Path.Set(Player.Feet,DiningAisle,Passable(),Action::Toilet);
+    return Path.Set(Player.Feet,DiningAisle,Passable(),Action::Toilet,Map);
 }
 
 void Session::VisitToilet(float Dt)

@@ -42,9 +42,52 @@ constexpr Strip Yard[] = {
 constexpr Point Links[] = {
     {667,778},DiningAisle,{809,1090},{813,1197},{1030,1219},HandleInside,Sill,
     HandleOutside,{1132,1400},{1164,1450},{1162,1611},{1420,1620},{1418,1518},
-    {1505,1390},{1609,1518},{1632,1522}
+    {1505,1390},{1609,1518},{1632,1522},
+    // Bends in the public passage around the office and the dining chairs.
+    {650,783},{631,823},{632,949},{660,1005},{735,1120},
+    {825,521},{770,486},KitchenStand,{752,758},{1076,1281}
 };
 float DoorDepth(Point P) { return P.Y - Sill.Y + .46f*(P.X-Sill.X); }
+
+bool LeafBlocks(Point A,Point B,bool Open)
+{
+    auto Local=[&](Point P)
+    {
+        const float U=Entry::Across(P),V=Entry::Depth(P);
+        return Open ? Point{-V,U} : Point{U,V};
+    };
+    const auto From=Local(A), Delta=Local(B)-From;
+    constexpr float R=Entry::Radius+Entry::HalfTrim;
+    const Strip Leaf{-R,-R,Entry::Width+R,R};
+    const Strip Knobs{Entry::Knob-R,-31,Entry::Knob+R,31};
+    float Start=0,End=1;
+    if (Leaf.Clip(From,Delta,Start,End)) return true;
+    Start=0; End=1;
+    return Knobs.Clip(From,Delta,Start,End);
+}
+}
+
+float Entry::Depth(Point P)
+{
+    const Point D=P-Hinge;
+    return D.Y*Along.X-D.X*Along.Y;
+}
+
+float Entry::Across(Point P)
+{
+    const Point D=P-Hinge;
+    return D.X*Along.X+D.Y*Along.Y;
+}
+
+bool Entry::Threshold(Point P)
+{
+    const float U=Across(P), V=Depth(P);
+    return U>Radius && U<Width-Radius && V>=ApronOffset-ApronDepth/2 && V<=ApronOffset+ApronDepth/2;
+}
+
+bool Entry::Swept(Point P)
+{
+    return Across(P)>-31 && Depth(P)<31 && Distance(P,Hinge)<Width+Radius+HalfTrim+2;
 }
 
 bool Outside(Point P) { return P.X > 1300 || DoorDepth(P) >= 0; }
@@ -64,8 +107,23 @@ bool Walkable(Point P, bool DoorOpen)
     return false;
 }
 
-bool Clear(Point From, Point To, bool DoorOpen)
+bool Clear(Point From, Point To, bool DoorOpen, Survey Map)
 {
+    if (Map.Swinging && Entry::Swept(To) && !Entry::Swept(From)) return false;
+    if (Map.Trace)
+    {
+        if (LeafBlocks(From,To,DoorOpen)) return false;
+        const bool A=Outside(From), B=Outside(To);
+        if (A!=B)
+        {
+            if (!DoorOpen) return false;
+            const float Span=DoorDepth(To)-DoorDepth(From);
+            if (Span==0 || !Entry::Threshold(From+(To-From)*(-DoorDepth(From)/Span))) return false;
+        }
+        // Keep the surveyed yard perimeter until the landscape is navigable.
+        if ((A || B) && !Clear(From,To,DoorOpen)) return false;
+        return Map.Trace(Map.Owner,From,To);
+    }
     if (!Walkable(From,DoorOpen) || !Walkable(To,DoorOpen)) return false;
     if (!DoorOpen && Outside(From) != Outside(To)) return false;
     const Point Delta = To-From;
@@ -85,17 +143,17 @@ bool Clear(Point From, Point To, bool DoorOpen)
     return true;
 }
 
-bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend)
+bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend, Survey Map)
 {
-    if (!Walkable(To,DoorOpen) || (!DoorOpen && Outside(From)!=Outside(To))) return false;
-    if (Clear(From,To,DoorOpen)) { Bend=To; return true; }
+    if ((!Map.Trace && !Walkable(To,DoorOpen)) || (!DoorOpen && Outside(From)!=Outside(To))) return false;
+    if (Clear(From,To,DoorOpen,Map)) { Bend=To; return true; }
     constexpr int Count = sizeof(Links)/sizeof(Links[0]);
     constexpr float Infinity = 1.e8f;
     float Cost[Count];
     int Next[Count]{};
     bool Done[Count]{};
     for (int I=0; I<Count; ++I)
-        Cost[I] = Clear(Links[I],To,DoorOpen) ? Distance(Links[I],To) : Infinity;
+        Cost[I] = Clear(Links[I],To,DoorOpen,Map) ? Distance(Links[I],To) : Infinity;
     float Best = Infinity;
     int Start = -1;
     for (int Step=0; Step<Count; ++Step)
@@ -106,12 +164,12 @@ bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend)
         if (J<0 || Cost[J]>=Best) break;
         Done[J]=true;
         const float Total=Cost[J]+Distance(From,Links[J]);
-        if (Total<Best && Clear(From,Links[J],DoorOpen)) { Best=Total; Start=J; }
+        if (Total<Best && Clear(From,Links[J],DoorOpen,Map)) { Best=Total; Start=J; }
         for (int I=0; I<Count; ++I)
         {
             if (Done[I]) continue;
             const float Option=Cost[J]+Distance(Links[I],Links[J]);
-            if (Option<Cost[I] && Clear(Links[I],Links[J],DoorOpen))
+            if (Option<Cost[I] && Clear(Links[I],Links[J],DoorOpen,Map))
             {
                 Cost[I]=Option;
                 Next[I]=J+1;

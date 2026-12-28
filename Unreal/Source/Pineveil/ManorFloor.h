@@ -27,13 +27,13 @@ struct Point
 inline constexpr Point Table{655.2f,656.41f};
 inline constexpr Point TableStand{650.805f,691.884f};
 // Temporary Dusk approach points, south of the table and sofa bounds.
-inline constexpr Point MealSeat{694,711};
+inline constexpr Point MealSeat{694,757};
 inline constexpr Point DiningAisle{809,785};
 inline constexpr Point SofaSide{593,1189};
 // The operable west leaf is between the hinge and the fixed east leaf.
 // The old 1455/823 portal lies on the steps, well beyond the actual door.
 inline constexpr Point Sill{1097,1326};
-inline constexpr Point HandleInside{1076,1281};
+inline constexpr Point HandleInside{1056,1208};
 inline constexpr Point HandleOutside{1118,1371};
 inline constexpr Point Hall{816,1177};
 inline constexpr Point Well{1422,1248};
@@ -43,11 +43,40 @@ inline float Distance(Point A, Point B) { return (A-B).Length(); }
 inline float Min(float A, float B) { return A < B ? A : B; }
 inline float Max(float A, float B) { return A > B ? A : B; }
 
+// The same frame locates the hinge, knob, threshold, swept leaf and passage.
+// Dusk's west leaf swings into the hall. Keep the other leaf fixed.
+struct Entry
+{
+    static constexpr Point Hinge{1044,1351};
+    static constexpr float Width=116, Knob=104, HalfTrim=3, Radius=18;
+    static constexpr float StepUp=19;
+    static constexpr float ApronDepth=44, ApronOffset=-12;
+    static constexpr Point Along{.907959f,-.419058f};
+    static float Depth(Point P);
+    static float Across(Point P);
+    static bool Threshold(Point P);
+    static bool Swept(Point P);
+};
+
+// Borrowed scene queries live only for the owning session. An unbound
+// session retains the offline fixture for rule and prior-save tests.
+struct Survey
+{
+    const void* Owner=nullptr;
+    bool (*Trace)(const void*,Point,Point)=nullptr;
+    bool Swinging=false;
+};
+inline constexpr Point DrainBoard{715,431};
+inline constexpr Point KitchenStand{726,485};
+inline constexpr float DrainHeight=72.8f;
+inline constexpr float EastChairOffset=7;
+inline constexpr Point NearChairOffset{-63,30};
+
 bool Outside(Point P);
 float Height(Point P);
 bool Walkable(Point P, bool DoorOpen);
-bool Clear(Point From, Point To, bool DoorOpen);
+bool Clear(Point From, Point To, bool DoorOpen, Survey Map={});
 
 // Return the next visible bend. The same query drives clicks, following and residents.
-bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend);
+bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend, Survey Map={});
 }

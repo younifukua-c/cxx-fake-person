@@ -77,6 +77,37 @@ int main()
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;
+    {
+        // This stub deliberately has no walls. The moving leaf and the
+        // porch perimeter still cannot be bypassed by selecting a far point.
+        const Survey Empty{nullptr,[](const void*, Point, Point){ return true; }};
+        VERIFY(Entry::Swept({1076,1281}) && !Entry::Swept(HandleInside));
+        VERIFY(Entry::Threshold(Sill) && !Entry::Threshold(Entry::Hinge));
+        VERIFY(!Clear(HandleInside,HandleOutside,false,Empty));
+        VERIFY(Clear({1076,1281},HandleOutside,true,Empty));
+        VERIFY(!Clear({960,1285},{1080,1285},true,Empty));
+        VERIFY(!Clear(HandleOutside,Well,true,Empty));
+        Session Trip;
+        Trip.Map=Empty;
+        Trip.Start();
+        VERIFY(Trip.Take() && Arrive(Trip) && Trip.Location==Place::Hand);
+        VERIFY(!Trip.Put(DrainBoard));
+        Trip.HasDrainBoard=true;
+        VERIFY(Trip.Put(DrainBoard));
+        Tick(Trip,5,{0,1});
+        VERIFY(Trip.Location==Place::Hand && Trip.Path.Intent==Action::None);
+        VERIFY(Trip.Put(DrainBoard) && Arrive(Trip) && Trip.Location==Place::Kitchen);
+        VERIFY(Distance(Trip.Player.Feet,KitchenStand)<.02f);
+        float Slot[Session::Fields];
+        Trip.Store(Slot);
+        Session Resume;
+        Resume.Map=Empty;
+        VERIFY(!Resume.Restore(Slot));
+        Resume.HasDrainBoard=true;
+        VERIFY(Resume.Restore(Slot) && Resume.Take() && Resume.Location==Place::Hand);
+        Slot[16]+=5;
+        VERIFY(!Resume.Restore(Slot) && Resume.Location==Place::Hand);
+    }
     Session S;
     Tick(S,300);
     VERIFY(S.Minute==540 && !S.Watch() && !S.UseDoor() && !S.Take());

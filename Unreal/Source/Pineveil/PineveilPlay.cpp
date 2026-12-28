@@ -102,6 +102,26 @@ bool APineveilController::ToiletAt(FVector2D& Pixel,float Scale) const
         (FVector2D(X,Y)-Pixel).Size()<=FMath::Max(18.f,26*Scale*Zoom/1.54f);
 }
 
+bool APineveilController::EntryAt(FVector2D& Pixel,float Scale) const
+{
+    float X=0,Y=0;
+    if (!GetMousePosition(X,Y) || !ProjectWorldLocationToScreen(HandlePosition(),Pixel)) return false;
+    const FVector2D Delta=(FVector2D(X,Y)-Pixel)/Scale;
+    // Keep the action alive all the way from the knob to the animated button.
+    return Delta.Size()<25 || (FMath::Abs(Delta.X)<=20 && Delta.Y>=-65 && Delta.Y<=0);
+}
+
+bool APineveilController::KitchenAt(FVector2D& Pixel,float Scale) const
+{
+    float X=0,Y=0;
+    if (!Game.HasDrainBoard || Manor::Outside(Game.Player.Feet) ||
+        (Game.Location!=Manor::Place::Hand && Game.Location!=Manor::Place::Kitchen)) return false;
+    if (!GetMousePosition(X,Y) || !ScreenAt(Manor::DrainBoard,Manor::DrainHeight,Pixel)) return false;
+    const FVector2D Delta=(FVector2D(X,Y)-Pixel)/Scale;
+    return Delta.Size()<=FMath::Max(18.f,16*Zoom/1.54f) ||
+        (FMath::Abs(Delta.X)<=20 && Delta.Y>=-60 && Delta.Y<=0);
+}
+
 void APineveilController::Click(FVector2D Pixel,float Size)
 {
     FVector2D At;
@@ -114,7 +134,7 @@ void APineveilController::Click(FVector2D Pixel,float Size)
     {
         return ScreenAt(P,Z,At) && (At-Pixel).Size()<=Radius*Size;
     };
-    if (ProjectWorldLocationToScreen(HandlePosition(),At) && (At-Pixel).Size()<25*Size)
+    if (EntryAt(At,Size))
     {
         Game.UseDoor();
         return;
@@ -126,6 +146,12 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         return;
     }
     const bool Held=Game.Location==Manor::Place::Hand;
+    if (KitchenAt(At,Size))
+    {
+        if (Held) Game.Put(Manor::DrainBoard);
+        else Game.Take();
+        return;
+    }
     if (ToiletAt(At,Size))
     {
         Game.UseToilet();

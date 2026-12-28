@@ -5,7 +5,7 @@
 namespace Manor
 {
 enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet };
-enum class Place : unsigned { Tabletop, Hand, Ground };
+enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
 struct Walker
 {
     Point Feet;
@@ -37,8 +37,8 @@ struct Route
 {
     Action Intent = Action::None;
     Point Goal, Bend;
-    bool Set(Point From, Point To, bool Open, Action Reason);
-    bool Advance(Walker& Body, bool Open, float Budget);
+    bool Set(Point From, Point To, bool Open, Action Reason, Survey Map);
+    bool Advance(Walker& Body, bool Open, float Budget, Survey Map);
 };
 struct Calendar
 {
@@ -55,6 +55,8 @@ class Session
 {
 public:
     Walker Player{Hall,{0,-1}}, Father{{735,1212},{1,0}};
+    Survey Map;
+    bool HasDrainBoard=false;
     Family Home;
     Washroom Bath;
     Route Path, Errand;
@@ -66,7 +68,7 @@ public:
     double Minute=540;
     static constexpr int StepsPerSecond=90;
     static constexpr double MinutesPerSecond=1.5;
-    bool Passable() const { return Opening >= .94f; }
+    bool Passable() const { return Opening >= 1.f; }
     bool Visible() const;
     bool Watch();
     bool Follow();

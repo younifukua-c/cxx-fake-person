@@ -67,6 +67,12 @@ void APineveilController::CheckRun(float Dt)
         FPlatformMisc::RequestExitWithStatus(false,4);
         return;
     }
+    if (!Game.HasDrainBoard || !Game.Map.Trace || !Supported(Manor::Sill))
+    {
+        UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL kitchen, floor sweep or threshold unavailable"));
+        FPlatformMisc::RequestExitWithStatus(false,4);
+        return;
+    }
     if (StageTime>70 || View->Viewport->GetSizeXY()!=FIntPoint(7680,4320) ||
         !Matches(TEXT("r.ScreenPercentage"),100) ||
         !Matches(TEXT("r.SecondaryScreenPercentage.GameViewport"),100) ||
