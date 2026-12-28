@@ -40,14 +40,6 @@ constexpr Strip Yard[] = {
     {1320,1472,1665,1728}, {1385,1230,1526,1606},
     {1489,1340,1642,1532}, {1605,1490,1820,1556}
 };
-constexpr Point PublicLinks[] = {
-    {667,778},DiningAisle,{809,1090},{813,1197},{1030,1219},HandleInside,Sill,
-    HandleOutside,{1132,1400},{1164,1450},{1162,1611},{1420,1620},{1418,1518},
-    {1505,1390},{1609,1518},{1632,1522},
-    // Bends in the public passage around the office and the dining chairs.
-    {650,783},{631,823},{632,949},{660,1005},{735,1120},
-    {825,521},{770,486},KitchenStand,{752,758},{1076,1281}
-};
 float DoorDepth(Point P) { return P.Y - Sill.Y + .46f*(P.X-Sill.X); }
 
 bool LeafBlocks(Point A,Point B,bool Open)
@@ -157,6 +149,14 @@ bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend, Survey Map)
 {
     if ((!Map.Trace && !Walkable(To,DoorOpen)) || (!DoorOpen && Outside(From)!=Outside(To))) return false;
     if (Clear(From,To,DoorOpen,Map)) { Bend=To; return true; }
+    const Point PublicLinks[] = {
+        {667,778},Map.Parts().Junction(),{809,1090},{813,1197},{1030,1219},HandleInside,Sill,
+        HandleOutside,{1132,1400},{1164,1450},{1162,1611},{1420,1620},{1418,1518},
+        {1505,1390},{1609,1518},{1632,1522},
+        // Bends in the public passage around the office and the dining chairs.
+        {650,783},{631,823},{632,949},{660,1005},{735,1120},
+        {825,521},{770,486},Map.Parts().Rinse(),{752,758},{1076,1281}
+    };
     constexpr int Public=sizeof(PublicLinks)/sizeof(PublicLinks[0]);
     constexpr Point Aisle[]={
         {806,641},{845,592},{533,715},{550,762},{564,813},{888,732},

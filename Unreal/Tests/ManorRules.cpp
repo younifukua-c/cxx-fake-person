@@ -22,6 +22,7 @@ static bool Travel(Session& S,Point To)
 
 #include "ManorWashChecks.h"
 #include "ManorCleaningChecks.h"
+#include "ManorContactChecks.h"
 
 static int PlanChecks()
 {
@@ -199,6 +200,7 @@ int main()
         for (int I=0; I<Bar.Count; ++I)
             VERIFY(Bar.Hit(Bar.Left+(I+.5f)*Bar.Cell,Bar.Top+Bar.Height*.5f)==I);
     }
+    if (const int Failed=FittedChecks()) return 7000+Failed;
     if (const int Failed=PlanChecks()) return 4000+Failed;
     if (const int Failed=CrockeryChecks()) return 3000+Failed;
     if (const int Failed=SettingChecks()) return 5000+Failed;

@@ -11,7 +11,7 @@ namespace Manor
 {
 namespace
 {
-constexpr float Speed=135, Reach=72, KeepBack=97;
+constexpr float Speed=135, CareRange=72, KeepBack=97;
 bool NearDoor(Point P) { return Distance(P,Sill)<38; }
 }
 
@@ -112,6 +112,7 @@ bool Route::Advance(Walker& Body, bool Open, float Budget, Survey Map)
 void Session::Start()
 {
     const auto Binding=Bath;
+    const auto UserFit=PlayerFit, OtherFit=ResidentFit;
     const auto Scene=Map;
     const bool Kitchen=HasDrainBoard;
     const bool Cleaning=HasRack;
@@ -120,6 +121,12 @@ void Session::Start()
     Map={Scene.Owner,Scene.Trace};
     Map.Divided=Scene.Divided;
     Map.FurnitureAt=Scene.FurnitureAt;
+    Map.Mounted=Scene.Mounted;
+    Map.ArmClear=Scene.ArmClear;
+    PlayerFit=UserFit;
+    ResidentFit=OtherFit;
+    Cup=Map.Parts().Cup();
+    Bath.Junction=Map.Parts().Junction();
     HasDrainBoard=Kitchen;
     Bath.Stand=Binding.Stand;
     Bath.Available=Binding.Available;
@@ -148,7 +155,7 @@ bool Session::Follow()
 {
     if (!Playing || !Visible()) return false;
     Watching=true;
-    LastSeen=Bath.Occupied() && !Bath.ByPlayer ? DiningAisle : Father.Feet;
+    LastSeen=Bath.Occupied() && !Bath.ByPlayer ? Bath.Junction : Father.Feet;
     Path.Intent=Action::Follow;
     Repath=0;
     return true;
@@ -159,7 +166,7 @@ bool Session::Go(Point Destination)
     if (Home.Task==Occupation::Toilet && Bath.Private(Destination)) return false;
     if (Playing && Bath.ByPlayer)
     {
-        if (!Path.Set(Bath.OnSite?Player.Feet:DiningAisle,Destination,Passable(),Action::Walk,Map)) return false;
+        if (!Path.Set(Bath.OnSite?Player.Feet:Bath.Junction,Destination,Passable(),Action::Walk,Map)) return false;
         Bath.Interrupt();
         return true;
     }
@@ -176,7 +183,7 @@ bool Session::UseDoor()
 bool Session::Take()
 {
     if (!Playing || Bath.ByPlayer || Holding()) return false;
-    const Point Stand=Location==Place::Tabletop ? TableStand : Location==Place::Kitchen ? KitchenStand : Cup;
+    const Point Stand=Location==Place::Tabletop ? Map.Parts().Serve() : Location==Place::Kitchen ? Map.Parts().Rinse() : Cup;
     if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (Distance(Player.Feet,Stand)<.1f && Clear(Player.Feet,Stand,Passable(),Map))
     {
@@ -188,16 +195,17 @@ bool Session::Take()
 bool Session::Put(Point Destination)
 {
     if (!Playing || Location!=Place::Hand) return false;
-    const bool AtTable=Distance(Destination,Table)<25;
-    const bool Kitchen=Distance(Destination,DrainBoard)<.1f;
+    const bool AtTable=Distance(Destination,Map.Parts().Cup())<25;
+    const bool Kitchen=Distance(Destination,Map.Parts().BasinEdge())<.1f;
     if (Kitchen && !HasDrainBoard) return false;
-    const Point Stand=AtTable ? TableStand : Kitchen ? KitchenStand : Destination;
+    const Point Stand=AtTable ? Map.Parts().Serve() : Kitchen ? Map.Parts().Rinse() : Destination;
     if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (Map.Divided) for (int I=0; I<Rooms::Count; ++I) if (Rooms::InTrack(I,Stand)) return false;
     if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand) ||
         !Dishes.Empty(BowlPlace::Floor,Stand))) return false;
     if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put,Map)) return false;
-    Drop=AtTable ? Table : Destination;
+    CupDestination=AtTable ? Place::Tabletop : Kitchen ? Place::Kitchen : Place::Ground;
+    Drop=AtTable ? Map.Parts().Cup() : Destination;
     return true;
 }
 
@@ -216,12 +224,20 @@ void Session::Resolve(Action Intent)
     }
     if (Intent==Action::Open) Door=true;
     if (Intent==Action::Close && !Entry::Swept(Player.Feet) && !Entry::Swept(Father.Feet)) Door=false;
-    if (Intent==Action::Take && !Holding() && Distance(Player.Feet,Cup)<Reach)
-        Location=Place::Hand;
-    if (Intent==Action::Put && Location==Place::Hand && Distance(Player.Feet,Drop)<Reach)
+    if (Intent!=Action::Take && Intent!=Action::Put) return;
+    const Point Target=Intent==Action::Take ? Cup : Drop;
+    // A removed support cannot turn a pending placement into a floor drop.
+    const auto Support=Intent==Action::Take ? Location : CupDestination;
+    if (Support==Place::Tabletop && Distance(Target,Map.Parts().Cup())>.01f) return;
+    if (Support==Place::Kitchen && (!HasDrainBoard || Distance(Target,Map.Parts().BasinEdge())>.1f)) return;
+    const float Surface=Support==Place::Tabletop ? TableHeight :
+        Support==Place::Kitchen ? DrainHeight : Height(Target);
+    if (CheckContact(Map,PlayerFit,Day,Home.Player.Fatigue,Player.Feet,Target,Surface+5,EnamelHandle)
+        !=Access::Ready) return;
+    if (Intent==Action::Take && !Holding()) Location=Place::Hand;
+    if (Intent==Action::Put && Location==Place::Hand)
     {
-        Location=Distance(Drop,Table)<1 ? Place::Tabletop :
-            Distance(Drop,DrainBoard)<.1f ? Place::Kitchen : Place::Ground;
+        Location=CupDestination;
         Cup=Drop;
     }
 }
@@ -229,7 +245,7 @@ void Session::Resolve(Action Intent)
 bool Session::Together() const
 {
     return !Bath.Occupied() && Home.Task!=Occupation::Toilet &&
-        Distance(Player.Feet,Father.Feet)<=Reach && Clear(Player.Feet,Father.Feet,Passable(),Map);
+        Distance(Player.Feet,Father.Feet)<=CareRange && Clear(Player.Feet,Father.Feet,Passable(),Map);
 }
 
 bool Session::Care()
@@ -242,7 +258,7 @@ bool Session::Care()
 void Session::RefreshFollow()
 {
     // At a blind corner follow only as far as the last visible position.
-    if (Bath.Occupied() && !Bath.ByPlayer) LastSeen=DiningAisle;
+    if (Bath.Occupied() && !Bath.ByPlayer) LastSeen=Bath.Junction;
     else if (Visible()) LastSeen=Father.Feet;
     const Point Target=LastSeen;
     if (Distance(Player.Feet,Target)<KeepBack && Outside(Player.Feet)==Outside(Target)

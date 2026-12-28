@@ -24,6 +24,13 @@ void APineveilController::BindPassages(AActor* Kitchen)
             || A->ActorHasTag(TEXT("crate")) || A->ActorHasTag(TEXT("Crockery"))
             || A->ActorHasTag(TEXT("UtilityRack")));
     };
+    Game.Map.ArmClear=[](const void* Owner,Point A,Point B,float Z)
+    {
+        const auto* PC=static_cast<const APineveilController*>(Owner);
+        const auto Ray=FCollisionQueryParams(SCENE_QUERY_STAT(PineveilGrip),true);
+        return !PC->GetWorld()->SweepTestByChannel(FVector(A.X,A.Y,Z),FVector(B.X,B.Y,Z),
+            FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(1.5f),Ray);
+    };
     Game.Map.Trace=[](const void* Owner, Point A, Point B)
     {
         const auto* PC=static_cast<const APineveilController*>(Owner);
@@ -46,7 +53,7 @@ void APineveilController::BindPassages(AActor* Kitchen)
 
     // The model has a basin and a flat bay on its right. Require actual
     // counter surface across the cup base, never a hit on the sink bottom.
-    if (!Kitchen || !Supported(KitchenStand)) return;
+    if (!Kitchen || !Supported(Game.Map.Parts().Rinse())) return;
     auto* Top=Kitchen->FindComponentByClass<UStaticMeshComponent>();
     if (!Top || !Top->IsQueryCollisionEnabled()) return;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilCounter),true);
@@ -55,7 +62,8 @@ void APineveilController::BindPassages(AActor* Kitchen)
     {
         for (const int Y : {-9,0,9})
         {
-            const FVector P(DrainBoard.X+X,DrainBoard.Y+Y,DrainHeight);
+            const auto Sample=Game.Map.Parts().BasinEdge()+Game.Map.Parts().Counter.Vector({float(X),float(Y)});
+            const FVector P(Sample.X,Sample.Y,DrainHeight);
             FHitResult Hit;
             if (!Top->LineTraceComponent(Hit,P+DZ,P-DZ,Query) || Hit.ImpactNormal.Z<.95f) return;
         }

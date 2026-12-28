@@ -34,7 +34,7 @@ bool DishRack::Read(const float* Data,const Survey& Scene,int Records)
     {
         auto& B=Items[I];
         const float Kind=*Data++;
-        const Point At{Data[0],Data[1]};
+        Point At{Data[0],Data[1]};
         Data+=2;
         if (Kind<0 || Kind>float(BowlPlace::Resident) || Kind!=int(Kind)) return false;
         const auto Site=BowlPlace(int(Kind));
@@ -47,8 +47,14 @@ bool DishRack::Read(const float* Data,const Survey& Scene,int Records)
         }
         else
         {
+            if (Site==BowlPlace::Table)
+            {
+                if (I==Storage::Plan || Storage::Tool(I)) return false;
+                const Point Mounted=Storage::Dining(I,Scene.Parts());
+                if (Distance(At,Mounted)>.01f && Distance(At,Storage::Dining(I))>.01f) return false;
+                At=Mounted;
+            }
             if (!Empty(Site,At,I)) return false;
-            if (Site==BowlPlace::Table && (I==Storage::Plan || Storage::Tool(I) || Distance(At,Storage::Dining(I))>.01f)) return false;
             if (Storage::Tool(I) && !ToolSpace(I,At,Scene)) return false;
             if (Site==BowlPlace::Floor && !Clear(At,At,false,Scene)) return false;
         }
@@ -67,9 +73,9 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
     if (Take ? (Holding() || !Dishes.Top(I)) : From!=BowlPlace::Held) return false;
     const auto Site=Take?From:Destination;
     if ((I==Storage::Plan || Storage::Tool(I)) && Site==BowlPlace::Table) return false;
-    if (Take) At=Dishes.At(I);
-    else if (Site==BowlPlace::Shelf) At=Storage::Shelf(I);
-    else if (Site==BowlPlace::Table) At=Storage::Dining(I);
+    if (Take) At=Dishes.At(I,Map.Parts());
+    else if (Site==BowlPlace::Shelf) At=Storage::Shelf(I,Map.Parts());
+    else if (Site==BowlPlace::Table) At=Storage::Dining(I,Map.Parts());
     if (!Take && Site!=BowlPlace::Shelf && !Dishes.Empty(Site,At,I)) return false;
     if (Site==BowlPlace::Floor)
     {
@@ -102,8 +108,8 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
     }
     else
     {
-        const Point Stand=Site==BowlPlace::Shelf ? Storage::Stand(I) :
-            Storage::Setting(I) ? Storage::SettingStand : TableStand;
+        const Point Stand=Site==BowlPlace::Shelf ? Storage::Stand(I,Map.Parts()) :
+            Storage::Setting(I) ? Map.Parts().Dining.At(Storage::SettingStand-Original.Dining.Origin) : Map.Parts().Serve();
         if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
         if (!Path.Set(Player.Feet,Stand,Passable(),Action::Dish,Map)) return false;
     }
@@ -115,8 +121,15 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
 
 void Session::FinishDish()
 {
-    if (DishId<0 || Distance(Player.Feet,Drop)>72 || !Sees(Drop)) return;
+    if (DishId<0 || !Sees(Drop)) return;
     auto& Item=Dishes.Items[DishId];
+    const auto Site=DishTo==BowlPlace::Held ? Item.Place : DishTo;
+    if (Site==BowlPlace::Shelf && Distance(Drop,Storage::Shelf(DishId,Map.Parts()))>.01f) return;
+    if (Site==BowlPlace::Table && Distance(Drop,Storage::Dining(DishId,Map.Parts()))>.01f) return;
+    const float Base=Site==BowlPlace::Floor ? Height(Drop) : Site==BowlPlace::Table ? TableHeight :
+        Storage::Tool(DishId) ? 96 : Dishes.ShelfHeight(DishId);
+    if (CheckContact(Map,PlayerFit,Day,Home.Player.Fatigue,Player.Feet,Drop,Base+4,
+        Storage::Grip(DishId))!=Access::Ready) return;
     if (DishTo==BowlPlace::Held)
     {
         if (Holding() || Item.Place==BowlPlace::Resident || !Dishes.Top(DishId)) return;

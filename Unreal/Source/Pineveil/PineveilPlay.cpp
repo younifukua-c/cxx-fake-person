@@ -137,9 +137,9 @@ bool APineveilController::EntryAt(FVector2D& Pixel,float Scale) const
 bool APineveilController::KitchenAt(FVector2D& Pixel,float Scale) const
 {
     float X=0,Y=0;
-    if (Game.Dishes.Held()>=0 || !Game.HasDrainBoard || !Game.Sees(Manor::DrainBoard) || Manor::Outside(Game.Player.Feet) ||
+    if (Game.Dishes.Held()>=0 || !Game.HasDrainBoard || !Game.Sees(Game.Map.Parts().BasinEdge()) || Manor::Outside(Game.Player.Feet) ||
         (Game.Location!=Manor::Place::Hand && Game.Location!=Manor::Place::Kitchen)) return false;
-    if (!GetMousePosition(X,Y) || !ScreenAt(Manor::DrainBoard,Manor::DrainHeight,Pixel)) return false;
+    if (!GetMousePosition(X,Y) || !ScreenAt(Game.Map.Parts().BasinEdge(),Manor::DrainHeight,Pixel)) return false;
     const FVector2D Delta=(FVector2D(X,Y)-Pixel)/Scale;
     return Delta.Size()<=FMath::Max(18.f,16*Zoom/1.54f) ||
         (FMath::Abs(Delta.X)<=20 && Delta.Y>=-60 && Delta.Y<=0);
@@ -188,7 +188,7 @@ void APineveilController::Click(FVector2D Pixel,float Size)
     }
     if (KitchenAt(At,Size))
     {
-        if (Held) Game.Put(Manor::DrainBoard);
+        if (Held) Game.Put(Game.Map.Parts().BasinEdge());
         else Game.Take();
         return;
     }
@@ -202,9 +202,9 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         Game.UseToilet();
         return;
     }
-    if (!Manor::Outside(Game.Player.Feet) && Game.Sees(Manor::Table) && Hit(Manor::Table,Manor::TableHeight,19))
+    if (!Manor::Outside(Game.Player.Feet) && Game.Sees(Game.Map.Parts().Cup()) && Hit(Game.Map.Parts().Cup(),Manor::TableHeight,19))
     {
-        if (Held) Game.Put(Manor::Table);
+        if (Held) Game.Put(Game.Map.Parts().Cup());
         else if (Game.Location==Manor::Place::Tabletop) Game.Take();
         return;
     }
@@ -300,7 +300,7 @@ void APineveilController::PlayerTick(float Dt)
             if (const int I=Game.Dishes.Held(); I>=0)
                 Game.Dish(I,Manor::BowlPlace::Floor,Game.Player.Feet);
             else if (Game.Location==Manor::Place::Hand)
-                Game.Put(Manor::Distance(Game.Player.Feet,Manor::Table)<68 ? Manor::Table : Game.Player.Feet);
+                Game.Put(Manor::Distance(Game.Player.Feet,Game.Map.Parts().Cup())<68 ? Game.Map.Parts().Cup() : Game.Player.Feet);
             else Game.Take();
         }
         const FVector2D Stick=(Pixel-FVector2D(115*Size,H-115*Size))/Size;

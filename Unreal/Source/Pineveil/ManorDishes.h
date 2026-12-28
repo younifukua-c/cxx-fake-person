@@ -1,5 +1,6 @@
 #pragma once
 #include "ManorRooms.h"
+#include "ManorContact.h"
 
 namespace Manor
 {
@@ -27,12 +28,18 @@ inline constexpr float SideShelfZ=39.4f;
 inline constexpr Point SettingStand{750,666};
 inline constexpr Point TableAxis{.93597f,-.35208f};
 inline bool Setting(int I) { return I==Plate || I==Chopsticks; }
-inline float Radius(int I) { return Setting(I) ? 12.f : 9.f; }
-inline Point Dining(int I)
+inline GripSpec Grip(int I)
 {
-    if (!Setting(I)) return Crockery::TableSpot;
-    // Positive end of the dining table, clear of the fixed centrepiece.
-    return Point{676.8f,626.96f}+TableAxis*(I==Plate ? 32.f : 58.f)+Point{-TableAxis.Y,TableAxis.X}*10;
+    if (Tool(I)) return WoodenShaft;
+    if (I==Plan) return PaperEdge;
+    return I==Chopsticks ? WoodPair : ChinaRim;
+}
+inline float Radius(int I) { return Setting(I) ? 12.f : 9.f; }
+inline Point Dining(int I,const Fittings& Parts=Original)
+{
+    const auto Local=Setting(I) ? Point{4.8f,7.19793f}+TableAxis*(I==Plate ? 32.f : 58.f)+
+        Point{-TableAxis.Y,TableAxis.X}*10 : Crockery::TableSpot-Original.Dining.Origin;
+    return Parts.Dining.At(Local);
 }
 inline constexpr Point Along{.93501513f,-.35460782f};
 inline Point Bay(float Depth,float Offset=256)
@@ -40,7 +47,11 @@ inline Point Bay(float Depth,float Offset=256)
     const Point Origin{35.11485f,1374.53431f}, Face{-Along.Y,Along.X};
     return Origin+Along*Offset+Face*Depth;
 }
-inline Point Rack() { return Bay(225,201); }
+inline Frame2 RackFrame(const Fittings& Parts)
+{
+    return Parts.Store.Child(Bay(225,201),Along);
+}
+inline Point Rack() { return RackFrame(Original).Origin; }
 inline float Hook(int I) { return I==Broom ? 179.68f : 222.32f; }
 inline float Length(int I) { return I==Broom ? 142.45f : 135.71f; }
 inline Point End(int I) { return Tool(I)?Along*(Length(I)*.5f):Point{}; }
@@ -54,17 +65,17 @@ inline bool Overlap(int I,int J,Point D)
     return Point{Max(0,Max(X,-X)-Width),Y}.Length()<32;
 }
 inline constexpr float Suspended=6;
-inline Point Shelf(int I)
+inline Point Shelf(int I,const Fittings& Parts=Original)
 {
-    if (Tool(I)) return Bay(219,Hook(I));
+    if (Tool(I)) return RackFrame(Parts).At({Hook(I)-201,-6});
     if (Setting(I)) return Crockery::Back().At(I==Plate ? 48 : 88,27);
-    return I==Plan ? Bay(29) : Crockery::Shelf(I);
+    return I==Plan ? Parts.Store.At(Bay(29)) : Crockery::Shelf(I);
 }
-inline Point Stand(int I)
+inline Point Stand(int I,const Fittings& Parts=Original)
 {
-    if (Tool(I)) return Bay(176,Hook(I));
+    if (Tool(I)) return RackFrame(Parts).At({Hook(I)-201,-49});
     if (Setting(I)) return Crockery::Stand(I==Plate ? 1 : 2);
-    return I==Plan ? Bay(72) : Crockery::Stand(I);
+    return I==Plan ? Parts.Store.At(Bay(72)) : Crockery::Stand(I);
 }
 inline constexpr float PlanZ=72;
 // Park the single Dusk storage chest along the closed end of the bay.
@@ -109,15 +120,20 @@ struct DishRack
         }
         return true;
     }
-    Point At(int I) const
+    Point At(int I,const Fittings& Parts=Original) const
     {
-        return Items[I].Place==BowlPlace::Shelf ? Storage::Shelf(I) : Items[I].Feet;
+        if (Items[I].Place==BowlPlace::Table) return Storage::Dining(I,Parts);
+        return Items[I].Place==BowlPlace::Shelf ? Storage::Shelf(I,Parts) : Items[I].Feet;
     }
     float BaseHeight(int I) const
     {
         const auto& B=Items[I];
         if (B.Place==BowlPlace::Table) return TableHeight;
         if (B.Place==BowlPlace::Floor) return Height(B.Feet);
+        return ShelfHeight(I);
+    }
+    float ShelfHeight(int I) const
+    {
         if (I==Storage::Plan) return Storage::PlanZ;
         if (Storage::Tool(I)) return Storage::Suspended;
         if (Storage::Setting(I)) return Storage::SideShelfZ;

@@ -55,6 +55,8 @@ bool APineveilController::BindStage()
     AActor* Basin=nullptr;
     AActor* Store=nullptr;
     AActor* Dining=nullptr;
+    AActor* Seat=nullptr;
+    AActor* Lounge=nullptr;
     AActor* Rail=nullptr;
     AActor* Kitchen=nullptr;
     int32 Bedrooms=0;
@@ -100,6 +102,8 @@ bool APineveilController::BindStage()
         if (Part->ActorHasTag(TEXT("Washstand"))) Basin=Part;
         if (Part->ActorHasTag(TEXT("Store_shelves"))) Store=Part;
         if (Part->ActorHasTag(TEXT("dining"))) Dining=Part;
+        if (Part->ActorHasTag(TEXT("dining_east"))) Seat=Part;
+        if (Part->ActorHasTag(TEXT("sofa"))) Lounge=Part;
         if (Part->ActorHasTag(TEXT("Landing"))) Rail=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
@@ -131,6 +135,24 @@ bool APineveilController::BindStage()
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
     if (!Dining || !ManorDecor::FinishRoom(World,Dining)) return false;
+    // Resolve after the chairs have been drawn out, before checking support.
+    // These fitted parts currently use level, full-size meshes. Reject an
+    // incompatible import instead of pretending its original contacts fit.
+    auto BindPart=[](const AActor* Actor,Manor::Frame2& Out)
+    {
+        const auto* Part=Actor ? Actor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+        if (!Part || !Part->GetStaticMesh()) return false;
+        const auto& Pose=Part->GetComponentTransform();
+        const auto P=Pose.GetLocation(), U=Pose.GetUnitAxis(EAxis::X);
+        if (Pose.ContainsNaN() || !Pose.GetScale3D().Equals(FVector::OneVector,.001) ||
+            !Pose.GetUnitAxis(EAxis::Z).Equals(FVector::UpVector,.001) || FMath::Abs(P.Z)>.1) return false;
+        Out={{float(P.X),float(P.Y)},{float(U.X),float(U.Y)}};
+        return true;
+    };
+    if (!BindPart(Dining,Installed.Dining) || !BindPart(Seat,Installed.Chair) ||
+        !BindPart(Lounge,Installed.Lounge) || !BindPart(Kitchen,Installed.Counter) ||
+        !BindPart(Store,Installed.Store) || !BindPart(Fixture,Installed.Sanitary)) return false;
+    Game.Map.Mounted=&Installed;
     if (!ServiceBay || !Chest || !BuildDresser(Store,Dining) || !BindCleaning()) return false;
     Sun->SetMobility(EComponentMobility::Movable);
     Sky->SetMobility(EComponentMobility::Movable);
@@ -155,29 +177,40 @@ bool APineveilController::BindStage()
 void APineveilController::BindToilet(AActor* Fixture,AActor* Basin)
 {
     if (!Fixture) return;
-    using Manor::DiningAisle;
+    const auto Junction=Game.Map.Parts().Junction();
+    Game.Bath.Junction=Junction;
     using Manor::Washroom;
     FVector Extent;
     Fixture->GetActorBounds(false,ToiletCenter,Extent);
-    // Dusk's WC faces south. Re-evaluate both the shape and the route on
-    // each map load. Never grant free walking through the wall behind it.
-    const auto Stand=Washroom::Approach(float(ToiletCenter.X),float(ToiletCenter.Y+Extent.Y));
+    auto Access=[](AActor* Actor,Manor::Point& Result)
+    {
+        auto* Part=Actor->FindComponentByClass<UStaticMeshComponent>();
+        if (!Part || !Part->GetStaticMesh()) return false;
+        const auto Box=Part->GetStaticMesh()->GetBounds();
+        const auto Local=Washroom::Approach(float(Box.Origin.X),float(Box.Origin.Y+Box.BoxExtent.Y));
+        const auto P=Part->GetComponentTransform().TransformPosition({Local.X,Local.Y,0});
+        Result={float(P.X),float(P.Y)};
+        return true;
+    };
+    Manor::Point Stand;
+    if (!Access(Fixture,Stand)) return;
     if (Manor::Outside(Stand) || Extent.IsNearlyZero()) return;
-    const FVector From(DiningAisle.X,DiningAisle.Y,Washroom::CenterHeight);
+    const FVector From(Junction.X,Junction.Y,Washroom::CenterHeight);
     const FVector To(Stand.X,Stand.Y,Washroom::CenterHeight);
     const auto Shape=FCollisionShape::MakeCapsule(Washroom::Radius,Washroom::HalfHeight);
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(PineveilToilet),true);
     if (GetWorld()->SweepTestByChannel(From,To,FQuat::Identity,ECC_Visibility,Shape,Query)) return;
     for (int I=0; I<=Washroom::Intervals; ++I)
-        if (!Supported(DiningAisle+(Stand-DiningAisle)*(float(I)/Washroom::Intervals))) return;
+        if (!Supported(Junction+(Stand-Junction)*(float(I)/Washroom::Intervals))) return;
     Game.Bath.Stand=Stand;
     Game.Bath.Available=true;
     if (!Basin) return;
     Basin->GetActorBounds(false,BasinCenter,Extent);
-    const auto Sink=Washroom::Approach(float(BasinCenter.X),float(BasinCenter.Y+Extent.Y));
+    Manor::Point Sink;
+    if (!Access(Basin,Sink)) return;
     if (Extent.IsNearlyZero() || Manor::Outside(Sink)) return;
     const FVector End(Sink.X,Sink.Y,Washroom::CenterHeight);
-    for (const auto Origin : {DiningAisle,Stand})
+    for (const auto Origin : {Junction,Stand})
     {
         const FVector Begin(Origin.X,Origin.Y,Washroom::CenterHeight);
         if (GetWorld()->SweepTestByChannel(Begin,End,FQuat::Identity,ECC_Visibility,Shape,Query)) return;

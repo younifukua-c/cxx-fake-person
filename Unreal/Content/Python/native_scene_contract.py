@@ -93,6 +93,8 @@ def check(output, tagged, world, actors):
     old = [(694,757), (254,645), (1030,495), (805,462), (172,1508)]
     before = [contract.SceneClear(x,y,x,y,0) for x,y in old]
     survey["supports"] = install(world, actors, tagged, survey["chair"])
+    from native_telemetry import bind_fittings
+    survey["installed"] = bind_fittings(contract, tagged)
     # The full divider and doorway take the place of the old solid low rail.
     tagged["Landing"].static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
     from native_furniture_check import dresser, walk_dishes, reach_stacks, walk_plan

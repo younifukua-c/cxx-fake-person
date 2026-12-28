@@ -43,7 +43,7 @@ bool APineveilController::BuildDresser(AActor* Store,AActor* Dining)
         TEXT("/Game/Pineveil/Daily/Furniture/Crockery_Chopsticks.Crockery_Chopsticks"));
     if (!Old || !Wood || !Utility || !China || !Plate || !Pair) return false;
     if (!Dining || !SupportsDish(Dining->FindComponentByClass<UStaticMeshComponent>(),
-            Crockery::TableSpot,TableHeight)) return false;
+            Storage::Dining(0,Game.Map.Parts()),TableHeight)) return false;
     auto* Cabinet=GetWorld()->SpawnActor<AStaticMeshActor>();
     if (!Cabinet) return false;
     Cabinet->Tags.Add(TEXT("Crockery"));
@@ -59,13 +59,13 @@ bool APineveilController::BuildDresser(AActor* Store,AActor* Dining)
     Old->SetMobility(EComponentMobility::Movable);
     Old->SetStaticMesh(Utility);
     if (Old->GetStaticMesh()!=Utility || Root->GetStaticMesh()!=Wood || !Root->IsQueryCollisionEnabled()) return false;
-    if (!SupportsDish(Old,Storage::Shelf(Storage::Plan),Storage::PlanZ) || !BindPlan(Store)) return false;
+    if (!SupportsDish(Old,Storage::Shelf(Storage::Plan,Game.Map.Parts()),Storage::PlanZ) || !BindPlan(Store)) return false;
     Tableware.SetNum(Storage::Count);
     for (int I=0; I<Storage::Count; ++I)
     {
         if (I==Storage::Plan || Storage::Tool(I)) continue;
         if (Storage::Setting(I) && (!SupportsDish(Root,Storage::Shelf(I),Storage::SideShelfZ) ||
-            !SupportsDish(Dining->FindComponentByClass<UStaticMeshComponent>(),Storage::Dining(I),TableHeight))) return false;
+            !SupportsDish(Dining->FindComponentByClass<UStaticMeshComponent>(),Storage::Dining(I,Game.Map.Parts()),TableHeight))) return false;
         auto* Item=NewObject<UStaticMeshComponent>(Cabinet);
         Item->SetupAttachment(Root);
         Item->SetMobility(EComponentMobility::Movable);
@@ -86,13 +86,13 @@ void APineveilController::ShowDishes()
     {
         if (I==Storage::Plan || Storage::Tool(I)) continue;
         auto* Mesh=Tableware[I].Get();
-        const Point P=Rack.At(I);
+        const Point P=Rack.At(I,Game.Map.Parts());
         const bool Held=Rack.Items[I].Place==BowlPlace::Held;
         if (Storage::Setting(I))
         {
             const auto F=Game.Player.Facing;
             const Point Axis=Held ? Point{F.Y,-F.X} :
-                Rack.Items[I].Place==BowlPlace::Shelf ? Crockery::Back().Axis() : Storage::TableAxis;
+                Rack.Items[I].Place==BowlPlace::Shelf ? Crockery::Back().Axis() : Game.Map.Parts().Dining.Vector(Storage::TableAxis);
             Mesh->SetWorldRotation(FVector(Axis.X,Axis.Y,0).Rotation());
         }
         Mesh->SetHiddenInGame(!Held && (Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P)));
@@ -129,16 +129,16 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
         if (To) *To=Site;
     };
     if (Held==Storage::Plan)
-        Offer(Held,Storage::Shelf(Held),Storage::PlanZ,18,BowlPlace::Shelf);
+        Offer(Held,Storage::Shelf(Held,Game.Map.Parts()),Storage::PlanZ,18,BowlPlace::Shelf);
     else if (Storage::Tool(Held))
-        Offer(Held,Storage::Shelf(Held),100,28,BowlPlace::Shelf);
+        Offer(Held,Storage::Shelf(Held,Game.Map.Parts()),100,28,BowlPlace::Shelf);
     else if (Held>=0)
     {
         if (Storage::Setting(Held))
-            Offer(Held,Storage::Shelf(Held),Storage::SideShelfZ+1,18,BowlPlace::Shelf);
+            Offer(Held,Storage::Shelf(Held,Game.Map.Parts()),Storage::SideShelfZ+1,18,BowlPlace::Shelf);
         else for (int I=0; I<Crockery::Stacks; ++I)
             Offer(Held,Crockery::Shelf(I),Crockery::Surface(I)+8,20,BowlPlace::Shelf);
-        const auto Target=Storage::Dining(Held);
+        const auto Target=Storage::Dining(Held,Game.Map.Parts());
         if (Rack.Empty(BowlPlace::Table,Target,Held))
             Offer(Held,Target,TableHeight+3,24,BowlPlace::Table);
     }
@@ -152,13 +152,13 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
                 const bool Flat=Rack.Items[I].Place==BowlPlace::Floor;
                 for (int N=-3; N<=3; ++N)
                 {
-                    const Point P=Flat ? Rack.At(I)+Storage::End(I)*(N/3.f) : Rack.At(I);
+                    const Point P=Flat ? Rack.At(I,Game.Map.Parts())+Storage::End(I)*(N/3.f) : Rack.At(I,Game.Map.Parts());
                     Offer(I,P,Rack.BaseHeight(I)+(Flat?3:70+20*N),15,BowlPlace::Held);
                 }
                 continue;
             }
             const float Center=I==Storage::Plate ? 1.5f : (I==Storage::Plan || I==Storage::Chopsticks) ? .3f : 4.f;
-            Offer(I,Rack.At(I),Rack.BaseHeight(I)+Center,I==Storage::Plan?15:14,BowlPlace::Held);
+            Offer(I,Rack.At(I,Game.Map.Parts()),Rack.BaseHeight(I)+Center,I==Storage::Plan?15:14,BowlPlace::Held);
         }
     }
     return Pick;

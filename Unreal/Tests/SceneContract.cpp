@@ -10,6 +10,7 @@ extern "C" { int _fltused=1; }
 namespace
 {
 Manor::Session World;
+Manor::Fittings Mounted;
 void CopyWalker(const Manor::Walker& Body,bool Held,float* Out)
 {
     const auto Sample=Manor::Pose(Body,Held);
@@ -32,6 +33,9 @@ namespace
 {
 using Sweep=int (*)(float,float,float,float);
 Sweep Check;
+using GripSweep=int (*)(float,float,float,float,float);
+GripSweep CheckGrip;
+bool ArmClear(const void*,Manor::Point A,Manor::Point B,float Z) { return CheckGrip(A.X,A.Y,B.X,B.Y,Z)!=0; }
 bool ContactFree(const void*,Manor::Point A,Manor::Point B) { return Check(A.X,A.Y,B.X,B.Y)!=0; }
 }
 extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
@@ -47,6 +51,26 @@ extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
     Out[8]=KitchenStand.X; Out[9]=KitchenStand.Y;
     Out[10]=SeatDraw.X; Out[11]=SeatDraw.Y;
     Out[12]=SeatPan.X; Out[13]=SeatPan.Y;
+}
+
+extern "C" __declspec(dllexport) void SceneHand(GripSweep Trace)
+{
+    CheckGrip=Trace;
+    World.Map.ArmClear=ArmClear;
+}
+
+extern "C" __declspec(dllexport) int SceneMount(const float* Data)
+{
+    Manor::Frame2* Frames[]={&Mounted.Dining,&Mounted.Chair,&Mounted.Lounge,
+        &Mounted.Counter,&Mounted.Store,&Mounted.Sanitary};
+    for (auto* Frame : Frames)
+    {
+        *Frame={{Data[0],Data[1]},{Data[2],Data[3]}};
+        if (!(Frame->X.Length()>.9999f && Frame->X.Length()<1.0001f)) return 0;
+        Data+=4;
+    }
+    World.Map.Mounted=&Mounted;
+    return 1;
 }
 
 extern "C" __declspec(dllexport) int SceneClear(float X,float Y,float U,float V,int Open)
@@ -82,7 +106,8 @@ extern "C" __declspec(dllexport) int SceneToilet(float X,float Front,float* Out)
 extern "C" __declspec(dllexport) int SceneAnchor(int Index,float* Out)
 {
     using namespace Manor;
-    constexpr Point Sites[]={Hall,TableStand,MealSeat,SofaSide,HandleInside,HandleOutside,Well,Gate};
+    const auto& Layout=World.Map.Parts();
+    const Point Sites[]={Hall,Layout.Serve(),Layout.Sit().Stop,Layout.Rest().Stop,HandleInside,HandleOutside,Well,Gate};
     if (Index<0 || Index>=int(sizeof(Sites)/sizeof(Sites[0]))) return 0;
     const Point P=Sites[Index];
     Out[0]=P.X;
@@ -160,22 +185,24 @@ extern "C" __declspec(dllexport) void SceneDresser(int I,float* Out)
     Out[0]=P.X; Out[1]=P.Y; Out[2]=V.X; Out[3]=V.Y;
     Out[4]=A.X; Out[5]=A.Y; Out[6]=Surface(I);
     Out[7]=B.X; Out[8]=B.Y;
-    Out[9]=TableSpot.X; Out[10]=TableSpot.Y; Out[11]=Manor::TableHeight;
+    const auto Spot=Manor::Storage::Dining(I,World.Map.Parts());
+    Out[9]=Spot.X; Out[10]=Spot.Y; Out[11]=Manor::TableHeight;
 }
 
 extern "C" __declspec(dllexport) void SceneSetting(int Index,float* Out)
 {
     using namespace Manor::Storage;
     const int I=Index==0?Plate:Chopsticks;
-    const auto S=Shelf(I), D=Dining(I), V=Manor::Crockery::Back().Axis();
+    const auto S=Shelf(I), D=Dining(I,World.Map.Parts()), V=Manor::Crockery::Back().Axis();
     Out[0]=S.X; Out[1]=S.Y; Out[2]=SideShelfZ; Out[3]=V.X; Out[4]=V.Y;
-    Out[5]=D.X; Out[6]=D.Y; Out[7]=Manor::TableHeight; Out[8]=TableAxis.X; Out[9]=TableAxis.Y;
+    Out[5]=D.X; Out[6]=D.Y; Out[7]=Manor::TableHeight; const auto U=World.Map.Parts().Dining.Vector(TableAxis);
+    Out[8]=U.X; Out[9]=U.Y;
 }
 
 extern "C" __declspec(dllexport) void ScenePlan(float* Out)
 {
     using namespace Manor::Storage;
-    const auto P=Shelf(Plan), S=Stand(Plan);
+    const auto P=Shelf(Plan,World.Map.Parts()), S=Stand(Plan,World.Map.Parts());
     Out[0]=P.X; Out[1]=P.Y; Out[2]=PlanZ;
     Out[3]=S.X; Out[4]=S.Y;
     Out[5]=CrateShift.X; Out[6]=CrateShift.Y;
@@ -185,8 +212,10 @@ extern "C" __declspec(dllexport) void SceneCleaning(float* Out)
 {
     using namespace Manor;
     World.HasRack=true;
-    const Point Sites[]={Storage::Rack(),Storage::Along,Storage::Stand(Storage::Broom),
-                         Storage::Stand(Storage::Mop),Session::MatStand,Session::Mat};
+    const auto& Layout=World.Map.Parts();
+    const auto Rack=Storage::RackFrame(Layout);
+    const Point Sites[]={Rack.Origin,Rack.X,Storage::Stand(Storage::Broom,Layout),
+                         Storage::Stand(Storage::Mop,Layout),Session::MatStand,Session::Mat};
     for (const auto P : Sites) { *Out++=P.X; *Out++=P.Y; }
 }
 
@@ -223,7 +252,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     {
     case 1: World.Start(); break;
     case 2: if (!World.Take()) return 0; break;
-    case 3: if (!World.Put(Manor::Table)) return 0; break;
+    case 3: if (!World.Put(World.Map.Parts().Cup())) return 0; break;
     case 4: if (!World.Watch()) return 0; break;
     case 5: if (!World.Follow()) return 0; break;
     case 6: World.Store(*reinterpret_cast<float (*)[Manor::Session::Fields]>(Slot)); break;
@@ -233,7 +262,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 10: World.Step(.22f,{-1,0}); break;
     case 11: if (!World.Care()) return 0; break;
     case 12: if (!World.UseToilet()) return 0; break;
-    case 13: if (!World.Put(Manor::DrainBoard)) return 0; break;
+    case 13: if (!World.Put(World.Map.Parts().BasinEdge())) return 0; break;
     case 14: if (!World.UseDoor()) return 0; break;
     case 15: if (!World.Go(Manor::HandleOutside)) return 0; break;
     case 16: if (!World.Go(Manor::Hall)) return 0; break;

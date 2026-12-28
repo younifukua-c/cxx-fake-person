@@ -31,6 +31,7 @@ struct Washroom
     Point Basin{};
     bool HasBasin=false;
     bool OnSite=false;
+    Point Junction=DiningAisle;
     bool AtSink() const { return Phase>=VisitPhase::ToBasin; }
     Point Fixture() const { return AtSink() ? Basin : Stand; }
     bool Private(Point P) const;
@@ -66,6 +67,7 @@ public:
     Survey Map;
     bool HasDrainBoard=false;
     Family Home;
+    ArmFit PlayerFit=TrialPlayer, ResidentFit=AdultFit;
     Washroom Bath;
     Route Path, Errand;
     Point Cup=Table;
@@ -130,6 +132,7 @@ private:
     Point LastSeen=Father.Feet;
     float Repath=0;
     Point Drop;
+    Place CupDestination=Place::Ground;
     int DishId=-1;
     BowlPlace DishTo=BowlPlace::Shelf;
     void FinishDish();

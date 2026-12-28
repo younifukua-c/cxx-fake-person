@@ -65,7 +65,7 @@ void APineveilController::ShowPlan()
 {
     using namespace Manor;
     if (!Paper || !Son) return;
-    const auto P=Game.Dishes.At(Storage::Plan);
+    const auto P=Game.Dishes.At(Storage::Plan,Game.Map.Parts());
     auto* Packet=Paper->GetOwner();
     const bool Held=Game.Dishes.Items[Storage::Plan].Place==BowlPlace::Held;
     Packet->SetActorHiddenInGame(!Held && (Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P)));
@@ -76,7 +76,8 @@ void APineveilController::ShowPlan()
         Packet->SetActorLocationAndRotation(Hand+Dir*7-FVector(0,0,1.4),Dir.Rotation()+FRotator(-16,0,8));
         return;
     }
-    const auto Along=Storage::Along;
+    const auto Along=Game.Dishes.Items[Storage::Plan].Place==BowlPlace::Shelf ?
+        Game.Map.Parts().Store.Vector(Storage::Along) : Storage::Along;
     Packet->SetActorLocationAndRotation({P.X,P.Y,Game.Dishes.BaseHeight(Storage::Plan)+PaperThickness*.5},
         FVector(Along.X,Along.Y,0).Rotation());
 }

@@ -39,7 +39,7 @@ bool Washroom::Valid(Point Feet) const
     if (AtSink() && (!HasBasin || (ByPlayer && Phase==VisitPhase::Change))) return false;
     if (InUse()) return Distance(Feet,Fixture())<.02f;
     if (!Occupied() || Elapsed!=0) return false;
-    const Point Origin=Phase==VisitPhase::Change ? Stand : DiningAisle;
+    const Point Origin=Phase==VisitPhase::Change ? Stand : Junction;
     const Point Axis=Fixture()-Origin, Offset=Feet-Origin;
     const Point Unit=Axis.Unit();
     const float Along=Min(Axis.Length(),Max(0,Offset.X*Unit.X+Offset.Y*Unit.Y));
@@ -68,7 +68,7 @@ void Washroom::Advance(Walker& Body,Needs& Person,float Budget,double Minutes)
         return;
     }
     const bool Entering=Phase==VisitPhase::Enter || Phase==VisitPhase::ToBasin || Phase==VisitPhase::Change;
-    const Point Goal=Entering ? Fixture() : DiningAisle;
+    const Point Goal=Entering ? Fixture() : Junction;
     const Point Remaining=Goal-Body.Feet;
     Body.Move(Remaining.Length()<=Budget ? Remaining : Remaining.Unit()*Budget);
     if (Distance(Body.Feet,Goal)>.01f) return;
@@ -94,21 +94,21 @@ bool Session::WashHands()
 {
     if (!Playing || !Bath.HasBasin || !ToiletFree() || Holding() || Outside(Player.Feet)) return false;
     const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
-    return Path.Set(Player.Feet,Inside?Bath.Basin:DiningAisle,Passable(),Action::Wash,Map);
+    return Path.Set(Player.Feet,Inside?Bath.Basin:Bath.Junction,Passable(),Action::Wash,Map);
 }
 
 bool Session::UseToilet()
 {
     if (!Playing || !ToiletFree() || Holding() || Outside(Player.Feet)) return false;
     const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
-    return Path.Set(Player.Feet,Inside?Bath.Stand:DiningAisle,Passable(),Action::Toilet,Map);
+    return Path.Set(Player.Feet,Inside?Bath.Stand:Bath.Junction,Passable(),Action::Toilet,Map);
 }
 
 void Session::VisitToilet(float Dt)
 {
     if (!Bath.Occupied())
     {
-        if (Approach(DiningAisle,Dt))
+        if (Approach(Bath.Junction,Dt))
         {
             Errand={};
             Bath.Phase=VisitPhase::Enter;

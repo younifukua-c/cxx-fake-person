@@ -32,6 +32,7 @@ public:
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
     Manor::Session Game;
+    Manor::Fittings Installed;
     bool Ready=false;
     bool CanResume=false;
     FString Message;

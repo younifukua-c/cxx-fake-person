@@ -39,7 +39,7 @@ bool Session::TendEntry(float Dt)
         const int I=Needed();
         if (Dishes.Items[I].Place!=BowlPlace::Shelf || (Path.Intent==Action::Dish && DishId==I))
             return false;
-        const Point Stand=Storage::Stand(I);
+        const Point Stand=Storage::Stand(I,Map.Parts());
         if (Distance(Player.Feet,Stand)<38 || Distance(Player.Feet,MatStand)<38) return false;
         const double Next=Minute<Family::Lunch ? Family::Lunch : Minute<Family::Nap ? Family::Nap :
             Minute<Family::Supper ? Family::Supper : FinishBy;
@@ -53,7 +53,10 @@ bool Session::TendEntry(float Dt)
         }
         if (Approach(Stand,Dt))
         {
-            Father.Facing=(Storage::Shelf(I)-Stand).Unit();
+            const Point Grip=Storage::Shelf(I,Map.Parts());
+            if (CheckContact(Map,ResidentFit,Day,Home.Resident.Fatigue,Father.Feet,Grip,100,
+                Storage::Grip(I))!=Access::Ready) return false;
+            Father.Facing=(Grip-Stand).Unit();
             Dishes.Items[I]={BowlPlace::Resident,{}};
             Sweeping=0;
         }
@@ -63,10 +66,13 @@ bool Session::TendEntry(float Dt)
     if (Returning)
     {
         Sweeping=0;
-        const Point Stand=Storage::Stand(Loan);
+        const Point Stand=Storage::Stand(Loan,Map.Parts());
         if (Approach(Stand,Dt))
         {
-            Father.Facing=(Storage::Shelf(Loan)-Stand).Unit();
+            const Point Grip=Storage::Shelf(Loan,Map.Parts());
+            if (CheckContact(Map,ResidentFit,Day,Home.Resident.Fatigue,Father.Feet,Grip,100,
+                Storage::Grip(Loan))!=Access::Ready) return false;
+            Father.Facing=(Grip-Stand).Unit();
             Dishes.Items[Loan]={};
             Returning=false;
         }

@@ -50,6 +50,8 @@ bool Session::Restore(const float* Data,int Count)
         Data[19]<0 || Data[19]>=1440 || Data[19]!=int(Data[19]) || Data[20]<0 || Data[20]>=1) return false;
     Session Loaded;
     Loaded.Map=Map;
+    Loaded.PlayerFit=PlayerFit;
+    Loaded.ResidentFit=ResidentFit;
     Loaded.HasDrainBoard=HasDrainBoard;
     Loaded.HasRack=HasRack;
     Loaded.Bath=Bath;
@@ -151,9 +153,15 @@ bool Session::Restore(const float* Data,int Count)
         return UsingRoom ? Room.Valid(Who.Feet) : Clear(Who.Feet,Who.Feet,Loaded.Passable(),Loaded.Map);
     };
     if (!Valid(Loaded.Player,Room.ByPlayer) || !Valid(Loaded.Father,Room.Occupied() && !Room.ByPlayer)) return false;
-    const bool AtTable=Distance(Loaded.Cup,Table)<=.01f;
+    // v10 recorded coordinates. Translate only a confirmed old support,
+    // never a loose drop, into the currently installed component frame.
+    if (Loaded.Location==Place::Tabletop && Distance(Loaded.Cup,Table)<=.01f)
+        Loaded.Cup=Map.Parts().Cup();
+    if (Loaded.Location==Place::Kitchen && Distance(Loaded.Cup,DrainBoard)<.1f)
+        Loaded.Cup=Map.Parts().BasinEdge();
+    const bool AtTable=Distance(Loaded.Cup,Map.Parts().Cup())<=.01f;
     if (Loaded.Location==Place::Tabletop && !AtTable) return false;
-    const bool Kitchen=Distance(Loaded.Cup,DrainBoard)<.1f;
+    const bool Kitchen=Distance(Loaded.Cup,Map.Parts().BasinEdge())<.1f;
     if (Loaded.Location==Place::Kitchen && (!HasDrainBoard || !Kitchen || Count<DigestFields)) return false;
     if (Loaded.Location==Place::Ground && (AtTable || Kitchen)) return false;
     if (!AtTable && !Kitchen && !Clear(Loaded.Cup,Loaded.Cup,false,Loaded.Map)) return false;

@@ -53,6 +53,6 @@ bool Session::CrossingBath(const Walker& Body) const
         const float X=Rooms::Threshold(Rooms::Bath).X;
         return Leaving ? Body.Feet.X>X+36 : Body.Feet.X<X-36;
     }
-    return Rooms::Obstacle(Map,Body.Feet,Leaving ? DiningAisle : Bath.Fixture(),Washroom::Radius)<0;
+    return Rooms::Obstacle(Map,Body.Feet,Leaving ? Bath.Junction : Bath.Fixture(),Washroom::Radius)<0;
 }
 }

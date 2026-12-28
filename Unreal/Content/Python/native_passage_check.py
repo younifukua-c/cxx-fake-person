@@ -55,6 +55,25 @@ def bind(contract, state, tagged, world, actors, masks):
     contract.SceneSurvey.argtypes = (signature, ctypes.POINTER(scalar))
     contract.SceneSurvey.restype = None
     contract.SceneSurvey(sweep, state)
+    arm = ctypes.CFUNCTYPE(ctypes.c_int, scalar, scalar, scalar, scalar, scalar)
+
+    @arm
+    def hand(x, y, u, v, z):
+        try:
+            hit = ue.SystemLibrary.sphere_trace_single(world, ue.Vector(x,y,z), ue.Vector(u,v,z),
+                1.5, trace, True, [], debug, False)
+            if hit:
+                ue.log_warning(f"Contact obstruction from {(x,y)} to {(u,v)} at {z}")
+            return int(not hit)
+        except Exception as exc:
+            if not errors:
+                errors.append(str(exc))
+            return 0
+
+    sweep.hand = hand  # keep both callbacks alive throughout the session
+    contract.SceneHand.argtypes = (arm,)
+    contract.SceneHand.restype = None
+    contract.SceneHand(hand)
     dx, dy, east, x, y, z, radius, step, stand_x, stand_y = state[:10]
     draw = dict(delta=state[10:12], pan=state[12:14])
     half = 82
@@ -62,7 +81,7 @@ def bind(contract, state, tagged, world, actors, masks):
     for name, delta in (("dining_near", ue.Vector(dx, dy, 0)), ("dining_east", ue.Vector(east, 0, 0))):
         chair = tagged[name]
         chair.static_mesh_component.set_mobility(ue.ComponentMobility.MOVABLE)
-        chair.add_actor_world_offset(delta, False, True)
+        chair.add_actor_local_offset(delta, False, True)
 
     ignore = [a for a in actors if a != tagged["Farmhouse_kitchen"]]
     for i in (-9, 0, 9):

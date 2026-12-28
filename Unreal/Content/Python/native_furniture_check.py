@@ -12,7 +12,7 @@ def install(world, actors, tagged, chair):
             ue.DrawDebugTrace.NONE, False))
 
     east = tagged["dining_east"]
-    east.add_actor_world_offset(ue.Vector(*chair["delta"], 0), False, True)
+    east.add_actor_local_offset(ue.Vector(*chair["delta"], 0), False, True)
     if abs(math.hypot(*chair["delta"])-28) > .01 or not surface("dining_east", *chair["pan"], 46):
         raise RuntimeError(f"Seat moved off its pan: {chair}")
     result = {}

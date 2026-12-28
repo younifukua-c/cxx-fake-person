@@ -110,7 +110,8 @@ test('Dusk 卫生间由真实场景支撑与扫掠结果启用，动作与规则
     source('ManorStage.cpp'),source('PineveilPlay.cpp'),source('PineveilHUD.cpp'),
     source('ManorRunCheck.cpp'),source('ManorSession.cpp')])
   assert.ok(stage.includes('ActorHasTag(TEXT("Water_closet"))'))
-  for(const call of ['Fixture->GetActorBounds','Washroom::Approach','SweepTestByChannel','Supported(DiningAisle'])
+  assert.ok(stage.includes('BindPart(Fixture,Installed.Sanitary)'))
+  for(const call of ['const auto Junction=Game.Map.Parts().Junction()', 'Fixture->GetActorBounds','Washroom::Approach','SweepTestByChannel','Supported(Junction+(Stand-Junction)'])
     assert.ok(stage.indexOf(call)>=0 && stage.indexOf(call)<stage.indexOf('Game.Bath.Available=true'))
   assert.ok(input.includes('Game.UseToilet()') && hud.includes('PC->ToiletAt('))
   assert.ok(stage.includes('ActorHasTag(TEXT("Washstand"))') && stage.includes('Basin->GetActorBounds'))
@@ -129,7 +130,10 @@ test('住宅实景通行、门槛和餐具台位使用同一组场景约束',asy
   assert.ok(contract.includes('LeafBlocks(From,To,DoorOpen)') && contract.includes('Map.Trace(Map.Owner,From,To)'))
   assert.ok(decor.includes('SetAbsolute(true,true,true)') && decor.includes('Entry::ApronDepth'))
   assert.ok(decor.includes('Manor::EastChairOffset') && bindings.includes('Top->LineTraceComponent'))
-  assert.ok(play.includes('Game.Put(Manor::DrainBoard)') && stage.includes('Manor::DrainHeight'))
+  assert.ok(stage.includes('BindPart(Kitchen,Installed.Counter)') && stage.includes('Game.Map.Mounted=&Installed'))
+  assert.ok(play.includes('Game.Put(Game.Map.Parts().BasinEdge())') && stage.includes('Manor::DrainHeight'))
+  assert.ok(play.includes('ScreenAt(Game.Map.Parts().BasinEdge(),Manor::DrainHeight'))
+  assert.ok(bindings.includes('Game.Map.ArmClear=') && bindings.includes('FCollisionShape::MakeSphere'))
   for(const hit of ['EntryAt','KitchenAt']){
     assert.ok(hud.includes('PC->'+hit+'(') && play.includes('if ('+hit+'(At,Size))'))
   }

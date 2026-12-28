@@ -23,7 +23,8 @@ bool APineveilController::BindCleaning()
     Root->SetStaticMesh(Frame);
     Root->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Root->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
-    const auto A=Storage::Rack(), U=Storage::Along;
+    const auto Rack=Storage::RackFrame(Game.Map.Parts());
+    const auto A=Rack.Origin, U=Rack.X;
     Holder->SetActorLocationAndRotation(FVector(A.X,A.Y,0),FVector(U.X,U.Y,0).Rotation());
     auto Part=[&](UStaticMesh* Shape)
     {
@@ -62,6 +63,8 @@ void APineveilController::ShowCleaning()
 {
     using namespace Manor;
     const auto U=Storage::Along;
+    const auto Axis=Storage::RackFrame(Game.Map.Parts()).X;
+    const FVector HolderDirection(Axis.X,Axis.Y,0);
     const FVector Across(U.X,U.Y,0);
     for (int I=Storage::Broom; I<=Storage::Mop; ++I)
     {
@@ -84,10 +87,11 @@ void APineveilController::ShowCleaning()
             M->SetWorldLocationAndRotation(Foot,FRotationMatrix::MakeFromZ(Hand-Foot).Rotator());
             continue;
         }
-        const Point P=Game.Dishes.At(I);
+        const Point P=Game.Dishes.At(I,Game.Map.Parts());
         M->SetHiddenInGame(Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P));
         if (Site==BowlPlace::Shelf)
-            M->SetWorldLocationAndRotation(FVector(P.X,P.Y,Storage::Suspended),Across.Rotation());
+            M->SetWorldLocationAndRotation(FVector(P.X,P.Y,Storage::Suspended),
+                HolderDirection.Rotation());
         else
         {
             const float Rise=I==Storage::Broom ? 3.94f : 11.85f;

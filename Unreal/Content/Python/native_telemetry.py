@@ -61,3 +61,19 @@ def verify_mount(actors, tagged, before):
     if abs(after[key]["emitter"]-settings().getfloat("PendantRadiusCm")) > .01:
         raise ValueError("wrong emitter")
     return dict(count=len(shadow), pendant=key, transformed=rotated, lights=after)
+def bind_fittings(contract, tagged):
+    """Bind the actual assembled meshes before the shared household simulation."""
+    import ctypes
+    parts = {}
+    for tag in ("dining","dining_east","sofa","Farmhouse_kitchen","Store_shelves","Water_closet"):
+        transform = tagged[tag].static_mesh_component.get_world_transform()
+        origin = ue.MathLibrary.transform_location(transform, ue.Vector())
+        axis = ue.MathLibrary.transform_location(transform, ue.Vector(1,0,0)) - origin
+        if abs(origin.z)>.1 or abs(axis.z)>.001:
+            raise ValueError(f"Non-planar installation {tag}")
+        parts[tag] = [origin.x,origin.y,axis.x,axis.y]
+    data = (ctypes.c_float*24)(*(n for frame in parts.values() for n in frame))
+    contract.SceneMount.argtypes = (ctypes.POINTER(ctypes.c_float),)
+    if not contract.SceneMount(data):
+        raise ValueError("Invalid fitted mesh axis")
+    return parts
