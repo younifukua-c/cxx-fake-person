@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 首宅新方案 `homestead_n01.json` 定墙体、开口与固装。`tools/home_proposal.py` 复用 `house_sheet.py` 出图，`home_checks.py` 复核走线，`home_comparison.py` 仅出审核对照。保留原宅测绘链。
+
 - `cleaning-stock.mjs`、`fit_cleaning.py` 仅制作家务架和工具。`ManorCleaning.cpp` 装配与指向，`ManorCleaning.inl` 处理打扫、日程中断和归还。`ManorDishes` 统一持物与落点，`ManorCheckpoint.cpp` 兼容到 v10。`native_cleaning_check.py` 回查实际动线与 C 版图纸用的架体外包。
 
 - `fit_place_setting.py` 制作下层瓷盘和筷子，`ManorDishes.h/.inl` 统一取放，`ManorCrockery.cpp` 装配、命中与表现，`ManorCheckpoint.cpp` 和 `PineveilPlay.cpp` 兼容到 v9。Dusk 核验由 `native_furniture_check.py` 运行。

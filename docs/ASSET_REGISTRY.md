@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 首宅 N01 新建方案
+
+原创项目图，依据 `Unreal/Content/Python/homestead_n01.json` 的毫米参数编制。平面和门窗图不引用第三方图形或后置家具。对照稿单独嵌入本项目原宅 C 版测绘页。输出 `output/pdf/PV-01-N01*.pdf` 和同名 220 dpi PNG 仅供方案复核，不更换已装配的 Dusk 游戏页。溯源与复核见[庄园房屋动线](requests/庄园房屋动线.md)。
+
 ## 首宅家务架与长柄工具
 
 自有模型源 `src/render/housekeeping-tools.js` 仅用于取各实例的端点、半径和色号。`tools/cleaning-stock.mjs` 按工具分离，`fit_cleaning.py` 使用 UE Geometry Script 按 0.82 厘米每源单位重建圆杆，复用下文 Store_shelves 的指纹、材质槽与授权范围。保留原工程模型和 Dusk 原关卡。材质以现有木作、浅色等槽代用，刷毛和拖布仍需实机验质。
