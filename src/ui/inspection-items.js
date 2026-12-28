@@ -264,5 +264,7 @@ export function inspectionItems(person,renderer,choices,controls,open,preview){
     if(!exchange)return guide.preview(sight,person,t)
     return previewHandoff(person,exchange,()=>guide.preview(sight,person,t))
   }
-  return {actions,command,point,step,preview:previewGuide,get busy(){return exchange&&exchange.progress<1}}
+  return {actions,command,point,step,preview:previewGuide,
+    get holding(){return !!exchange||!!phone},
+    get busy(){return exchange&&exchange.progress<1}}
 }

@@ -63,8 +63,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
   function inspect(){
     if(view!=='room')return
     hidePanel()
-    actor.stop()
-    faceGuest()
+    if(!run||room?.eyes){actor.stop();faceGuest()}
     view='close'
     orbit.begin(person())
     if(performanceCue?.kind==='phone')showPhone()
@@ -127,6 +126,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
     props.cancel()
     const cancel=reason=>toast(word(reason||'left'))
     if(watching){
+      if(run&&!room?.eyes&&inspectionBearing(actor.person,person(),false).visible)return done()
       world.watch(subject,done,cancel)
       // Use the walk to load only the requested model. Arrival still owns the
       // camera, the live pose and the visibility check, even on a cache miss.
@@ -227,6 +227,7 @@ export function visitSession(world,run,{room,orbit,draw,panels,life,camp,props,f
   }
   function command(id,items){
     const {panel}=panels
+    if(orbit.obscured&&!['back','close','escape'].includes(id))return
     const active=()=>orbiting()?orbit.lens:room
     if(id==='lower'){finishGesture();return}
     if(id==='show-again'){

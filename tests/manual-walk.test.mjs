@@ -127,6 +127,7 @@ test('按键、鼠标、弹窗和失焦切换不会续走或抢走观察操作',
     env.hidden=event==='visibilitychange'
     dispatch(event,'KeyD')
     env.hidden=false
+    if(event==='blur'||event==='visibilitychange')dispatch('focus')
     tick()
     assert.ok(!p.walking)
   }

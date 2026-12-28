@@ -1,0 +1,29 @@
+/* Align walking controls to the live plan. Keep the figure, the study
+   buttons and the illustration itself clear at every zoom level. */
+#inspectionBearing:has(>#watchPad:not([hidden])) canvas {
+  pointer-events:auto;cursor:pointer;touch-action:manipulation
+}
+#inspectionBearing:has(>#watchPad:not([hidden])) canvas:hover {
+  border-color:#edcb85
+}
+#inspectionBearing #watchPad {
+  position:absolute;left:18.35cqw;bottom:calc(100% + 1.45cqw);
+  width:clamp(56px,7.65cqw,8.65cqw);aspect-ratio:1;
+  border-radius:50%;pointer-events:auto;touch-action:none;cursor:grab;
+  background:radial-gradient(circle,#171e1cde,#06090ad4);color:var(--gold)
+}
+#inspectionBearing #watchPad:active {cursor:grabbing}
+#inspectionBearing #watchPad:is(:hover,:active) {color:#ffe5ab}
+#inspectionBearing #watchPad svg {
+  display:block;width:100%;height:100%;fill:none;pointer-events:none;
+  stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.3
+}
+#watchPad circle:first-child {stroke-width:1;opacity:.56}
+#watchPad .grip {fill:#c79b5355;stroke-width:1.65}
+@container(max-width:620px){
+  #inspectionBearing #watchPad {bottom:calc(100% + .75cqw);width:9.65cqw}
+}
+/* Retain the inset's footprint through a brief obstruction, so following
+   someone past a door does not shift the controls under a held finger. */
+body[data-watch-blind] #inspectionBearing > :is(.study-rail,.outline,output,.bearing-angle,svg),
+body[data-watch-blind] #action {visibility:hidden}

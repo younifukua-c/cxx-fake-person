@@ -1,5 +1,6 @@
 import {drawClock} from './clock.js'
 import {releaseEstate,finishOverlay} from './estate-present.js'
+import {releasePortrait} from './inspection-surface.js'
 import {planPoint} from '../core/plan-angle.js'
 import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
@@ -172,6 +173,7 @@ export async function picture(canvas,campaign=false){
     c.restore()
   }
   function render(frame,t,person,facts,props,darkness=0){
+    releasePortrait(canvas)
     const {scale,x,y}=frame.hall||frame
     c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
     c.translate(x,y);c.scale(scale,scale)
@@ -238,13 +240,13 @@ export async function picture(canvas,campaign=false){
   }
   // A second projection of the current frame. Never tick the simulation,
   // change the room camera or expose anything outside the keeper's sight.
-  render.inset=(target,subject,t,people,facts,props,darkness)=>{
+  render.inset=(target,subject,t,people,facts,props,darkness,projection)=>{
     // The live inset occupies 17.2% of the scene, including on an 8K stage.
     const units=clamp(Math.ceil(canvas.width*.172/16),32,84)
     if(target.width!==16*units){target.width=16*units;target.height=9*units}
-    const h=height(subject),scale=H/(h*1.55)
+    const h=height(subject),scale=projection?.scale??H/(h*1.55)
     const [x,y]=campaign?onEstate(subject.zone,subject.x,feet(subject)):[subject.x,feet(subject)]
-    const view={scale,x:W/2-x*scale,y:H/2-(y-h*.45)*scale}
+    const view=projection??{scale,x:W/2-x*scale,y:H/2-(y-h*.45)*scale}
     const output=target.getContext('2d',{alpha:false})
     if(!lodge.current.world){
       render(campaign?{hall:view}:view,t,people,facts,props,darkness)

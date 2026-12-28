@@ -1,3 +1,4 @@
+import {residentAttention} from '../core/resident-attention.js'
 import {chat,voiceMode} from '../core/recollections.js'
 import {briefRemark,socialBeat} from '../core/conversation.js'
 import {socialEffect} from '../core/relationships.js'
@@ -14,6 +15,7 @@ import {conversation,displayName,papers} from './dialogue.js'
 export function visitorDialogue(world,run,focus,panels,{camp,life,approach,question,gesture,showPhone}){
   const actor=world.player,scene=world.people.gu.person.memory
   const {note,hidePanel,clearLine,subtitle}=panels
+  const notice=run&&residentAttention(run,actor.person)
   const person=()=>focus.person
   const memory=()=>person().memory
   function showLine(data){
@@ -109,10 +111,15 @@ export function visitorDialogue(world,run,focus,panels,{camp,life,approach,quest
     if(run){lookAt(run,person(),topic,person().profile.appearance.hands,thumb);camp.save()}
     offer(memory().relatedTopics(topic))
   }
-  function wait(seconds){
+  function wait(seconds,visible=true){
     const guest=world.people.gu.person
     const engaged=run&&focus.subject==='gu'&&(focus.view!=='room'||panels.occupied||focus.gesture)
     const data=!guest.absent&&scene.wait(seconds,engaged||panels.justSpoke,!!run)
+    const subject=visible&&focus.view==='close'?focus.person:null
+    const remark=notice&&notice(subject,seconds,!!data||!panels.lineFree||panels.occupied||!!focus.gesture)
+    if(remark&&chat(run,subject,actor.person,messageLine(remark))){
+      panels.speak(msg(remark),displayName(subject),{person:subject,duration:3.6,voice:2.1})
+    }
     if(!data)return
     if(focus.subject==='gu')return showLine(data)
     if(data.topic==='leave')panels.departing()

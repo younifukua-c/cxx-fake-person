@@ -1,15 +1,18 @@
 import {W,H} from '../render/lens.js'
 import {unlockAudio} from '../ambience.js'
 import {walkingKeys} from './walking-keys.js'
+import {watchPad} from './watch-pad.js'
 
 const shortcuts={Escape:'escape',KeyP:'life-nature',KeyV:'style',KeyR:'reset-camera',KeyE:'observe',KeyT:'talk',KeyQ:'decide',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',Space:'pause',Pause:'pause'}
 
 // The active lens identifies a view. A gesture that spans a cut must not click through.
 export function bindInput(stage,{active,paused,act,hover,point,context,moveCamera,identify,working,swing,aim,release,walking,useGear}){
-  let drag=null
-  const keys=walkingKeys(walking,()=>paused()||drag||document.hidden||
-    document.querySelector('#heatPanel:not([hidden]),#naturePanel:not([hidden]),#cupTray:not([hidden]) [aria-expanded="true"],.floorCup[aria-expanded="true"]:not([hidden])'))
+  let drag=null,lastTap=null,ran=false,focused=document.hasFocus?.()!==false
+  const foreground=()=>focused&&!document.hidden
+  const pad=watchPad(document.getElementById?.('inspectionBearing'),()=>keys.releasePad())
+  const keys=walkingKeys(walking,()=>paused()||drag&&!pad?.active||!foreground()||
+    document.querySelector('#heatPanel:not([hidden]),#naturePanel:not([hidden]),#cupTray:not([hidden]) [aria-expanded="true"],.floorCup[aria-expanded="true"]:not([hidden])'),pad)
   function coords(e){
     const r=stage.getBoundingClientRect()
     return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]
@@ -24,7 +27,11 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     else if(id)act(id)
   })
   const stopLook=()=>active?.()?.stopLook?.()
-  document.addEventListener('pointerdown',()=>{stopLook();keys.clear();unlockAudio()},{capture:true})
+  document.addEventListener('pointerdown',e=>{
+    stopLook()
+    if(!pad?.contains(e.target)&&!(pad?.active&&e.target===stage))keys.clear()
+    unlockAudio()
+  },{capture:true})
   // The game is letterboxed on wide displays. Keep turning through the
   // empty bars, but release the view over a real control or outside the tab.
   document.addEventListener('pointermove',e=>{
@@ -57,16 +64,20 @@ export function bindInput(stage,{active,paused,act,hover,point,context,moveCamer
     }
     if(e.code==='KeyC'&&!paused()){identify(true);return}
     const command=({Home:'homestead',BracketLeft:'plan-turnLeft',BracketRight:'plan-turnRight'})[e.code]??shortcuts[e.code]
-    if(command){keys.clear();e.preventDefault();act(command)}
+    if(command){
+      if(!pad?.active||!e.code.startsWith('Arrow'))keys.clear()
+      e.preventDefault()
+      act(command)
+    }
   })
   document.addEventListener('keyup',e=>{keys.up(e);if(e.code==='KeyC')identify(false)})
-  function blur(){stopLook();lastTap=null;keys.clear();identify(false)}
+  function blur(){stopLook();lastTap=null;keys.clear();identify?.(false);focused=false}
   window.addEventListener('blur',blur)
+  window.addEventListener('focus',()=>{focused=!document.hidden})
   document.addEventListener('visibilitychange',()=>{if(document.hidden){blur();act('pause')}})
   stage.oncontextmenu=e=>e.preventDefault()
   // Start walking immediately. Upgrade that same route on the second tap,
   // even if the moving camera has shifted the ground underneath the cursor.
-  let lastTap=null,ran=false
   stage.onmousedown=e=>{if(drag&&e.button===0)drag.second=e.detail===2}
   stage.ondblclick=()=>{
     const frame=active().frame()

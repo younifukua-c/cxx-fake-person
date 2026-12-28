@@ -11,6 +11,8 @@ export function cameraFinder(stage,Frame=globalThis.VideoFrame){
     held=layers=undefined
   }
   function sync(open,recording){
+    if(open)stage.dataset.finder='open'
+    else delete stage.dataset.finder
     if(!open||recording)release()
     const capture=stage.dataset.capture
     if(capture&&capture!=='camera')return

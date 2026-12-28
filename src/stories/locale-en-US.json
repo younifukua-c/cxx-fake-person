@@ -1,5 +1,7 @@
 {
   "messages": {
+    "observer.brief": "Something up? Need me?",
+    "observer.chatty": "You've been looking at me a while. What's on your mind?",
     "house.fieldGuide": "Woodland journal",
     "house.recipeBook": "Family recipes",
     "house.firstAid": "First aid kit",

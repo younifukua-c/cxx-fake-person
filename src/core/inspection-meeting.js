@@ -13,7 +13,7 @@ const busy=p=>p.active||p.recovery||p.reserved||p.exchange||p.holding||p.transfe
 
 // Approach from the near side. The visitor must not take the player's
 // spot or land on the far side of the wall beside a facility.
-function approachPoint(viewer,guest,all){
+export function approachPoint(viewer,guest,all){
   const area=walkingArea(areas[viewer.zone],viewer)
   const origin=[viewer.x,viewer.y],y=feet(viewer)
   const bearing=Math.atan2((feet(guest)-y)/depth,guest.x-viewer.x)

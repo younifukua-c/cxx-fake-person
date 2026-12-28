@@ -1,5 +1,12 @@
 # 雾松庄园模块索引
 
+## 观察时走动
+
+- `src/core/watch-route.js` 处理视线、让行、跟随和跨门。站位复用 `inspection-meeting.js` 的 approachPoint。观察本身不发出跟随命令。
+- `src/ui/watch-live.js` 令实景缩图和点地共用同一投影。`watch-pad.js`、`walking-keys.js` 和 `public/watch-pad.css` 负责左下方向盘与键盘，失焦或物件交接时中断。用例见 `tests/watch-route.test.mjs`、`tests/watch-pad.test.mjs`，实机路径见 `tests/native-watch.mjs`。
+- `src/core/resident-attention.js` 根据可见时长、手头工作和双方距离决定是否回头询问。`src/ui/visitor-dialogue.js` 在等待期间接收观察可见性。`tests/watch-remark.test.mjs` 核对日程、读档、中英回应与站立或行走时的观察入口。
+- `src/render/inspection-surface.js` 管原生观察的背景、人物和暗角，切换相机、物证和离开观察时恢复完整画布。`tests/inspection-surface.test.mjs` 验证贴合层次和退出释放。
+
 ## 隔离副本逐步试玩
 
 - `tools/solo-play.mjs` 接受逐步键鼠输入并返回独立浏览器截图。只供已授权的同机隔离副本使用。见[操作和限制](requests/隔离试玩.md)及 `tests/solo-play.test.mjs`。

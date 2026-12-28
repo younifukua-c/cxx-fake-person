@@ -57,7 +57,7 @@ export function bearingGuide(inset){
   let previous,last=-Infinity,actor
   function update(sight,yaw,framing,frame={},palm=''){
     dial.hidden=!sight
-    if(!sight){actor=undefined;return}
+    if(!sight){actor=undefined;last=-Infinity;return}
     const degrees=Math.round(yaw*180/Math.PI)
     const mode=sight.max===sight.min?'fixed':'arc'
     const top=Math.round(framing[0]*54),bottom=Math.round(framing[1]*54)

@@ -6,6 +6,7 @@ import {inspectionBearing} from '../core/inspection-bearing.js'
 import {holdExchange} from '../core/inspection-handoff.js'
 import {bearingGuide,detailCrops} from './inspection-guide.js'
 import {previewPalm} from '../render/inspection-preview.js'
+import {watchLive} from './watch-live.js'
 
 const label=id=>msg('inspect.'+id)
 const transitionsEnabled=()=>!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -15,11 +16,14 @@ const transitionsEnabled=()=>!document.body.classList.contains('still')&&!matchM
 export function inspection(canvas,controls){
   const choices=$('#choices')
   const {eyes}=controls
-  const guide=eyes?null:bearingGuide(controls.inset),studio=location.pathname==='/play'
   let loading,renderer,session,revision=0
+  const guide=eyes?null:bearingGuide(controls.inset&&((canvas,p,t)=>session.walk?
+    session.walk.inset(canvas,t):controls.inset(canvas,p,t))),studio=location.pathname==='/play'
+  const walking=()=>session?.walk&&!session.items.holding&&!['open','lifting'].includes(renderer.study?.status)
   const live=()=>!!session?.live
   function stop(){
     revision++
+    session?.walk?.stop()
     renderer?.cancel()
     guide?.(null)
     delete canvas.dataset.full
@@ -46,7 +50,11 @@ export function inspection(canvas,controls){
   }
   function direction(s){
     if(studio)return
-    return inspectionBearing(controls.viewer(),s.person,!eyes)
+    const viewer=controls.viewer()
+    const sight=inspectionBearing(viewer,s.person,!eyes)
+    // A table can stop the orbit but need not hide the person. Retain
+    // only the actual sight line, never the sweep behind the obstacle.
+    return !sight.visible&&(s.walk||controls.walkWorld?.())?inspectionBearing(viewer,s.person,false):sight
   }
   async function begin(person,visit){
     const place=visit?.portrait.shot
@@ -64,6 +72,8 @@ export function inspection(canvas,controls){
       renderer=stage
       if(!await stage.show(model,false,place,observer)||revision!==token)return
       session.items=inspectionItems(person,stage,choices,controls,open,studio)
+      const world=!studio&&controls.walkWorld?.()
+      if(world)session.walk=watchLive(world,person,controls)
       session.busy=false
       session.live=true
       controls.refresh()
@@ -81,7 +91,7 @@ export function inspection(canvas,controls){
     choices.scrollTop=0
   }
   function point(x,y){
-    if(!live()||session.items.busy)return
+    if(!live()||session.items.busy||session.walk?.blind)return
     const part=renderer.hit(x,y)
     const p=session.person
     if(!part)return
@@ -101,6 +111,7 @@ export function inspection(canvas,controls){
   }
   function command(id){
     if(!session)return false
+    if(session.walk?.blind&&id!=='back'&&id!=='escape')return true
     if(['left','right','up','down'].includes(id)){
       if(session.live){renderer.lens.turn(id);return true}
       if(session.busy)return true
@@ -126,7 +137,14 @@ export function inspection(canvas,controls){
   function paint(t,talking,lit,props){
     const s=session
     const sight=direction(s)
-    if(sight&&!sight.visible){controls.unavailable(label('lost'));return}
+    if(s.walk){
+      const state=s.walk.step(t,sight,walking())
+      if(state==='lost'||state==='hidden'&&s.items.holding){controls.unavailable(label('lost'));return}
+      if(state==='hidden'){
+        guide.preview(sight,controls.viewer(),t)
+        return
+      }
+    }else if(sight&&!sight.visible){controls.unavailable(label('lost'));return}
     renderer.lens.track(sight)
     const exchange=s.items.step(t,sight)
     if(exchange)exchange.still=!transitionsEnabled()
@@ -149,6 +167,8 @@ export function inspection(canvas,controls){
     }
   }
   return {begin,stop,decorate,command,point,paint,live,prepare,transitionsEnabled,
+    get walkAngle(){return walking()?0:undefined},
+    get obscured(){return !!session?.walk?.blind},
     get phoneView(){return live()?renderer.phoneView():null},
     get offered(){return !!session?.offered},
     get display(){return session?.display},

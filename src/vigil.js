@@ -50,8 +50,8 @@ let clock=0,elapsed=0,speed=1,muted=!!start.muted,paused=false,ended=false
 const now=()=>elapsed
 const orbit=inspection(stage,{
   eyes:room.eyes,
-  viewer:()=>actor.person,
-  inset:(canvas,p,t)=>draw.inset(canvas,p,t,world.all,world.events.facts,props,lightLevel(run)),
+  viewer:()=>actor.person,walkWorld:()=>run&&!room.eyes?world:null,
+  inset:(canvas,p,t,view)=>draw.inset(canvas,p,t,world.all,world.events.facts,props,lightLevel(run),view),
   attend:()=>world.people[visit.focus.subject].attend(actor.person,12),
   access:()=>run?.life,
   clear:()=>panels.hidePanel(),refresh:()=>visit.overlay.hud(),now,save:()=>camp?.save(),
@@ -204,7 +204,7 @@ function beginCampaign(saved,flags){
 const fieldReady=()=>visit.focus.view==='room'&&!panels.occupied&&!device.review()&&!life?.gardening()&&!visit.focus.gesture
 const keys=bindInput(stage,{
   useGear:(code,drop)=>fieldReady()&&pointer.useGear?.(code,drop),
-  walking:()=>run?{world,run,life,visit,props,panels,angle:room.frame().angle,review:device.review()}:null,
+  walking:()=>run?{world,run,life,visit,props,panels,angle:room.frame().angle,watchAngle:orbit.walkAngle,review:device.review()}:null,
   active:()=>visit.orbiting()?orbit.lens:room,identify,
   context:(u,v)=>fieldReady()&&pointer.context?.(u,v),
   paused:()=>paused||orbit.pending||visit.pending||camp?.blocked(),
@@ -262,8 +262,8 @@ function tick(now){
     fx(news.sound)
   }
   if(!$('#incident').hidden&&elapsed>Number($('#incident').dataset.until))$('#incident').hidden=true
+  if(focus.view==='room'||visit.orbiting()&&!room.eyes)room.step(dt)
   if(focus.view==='room'){
-    room.step(dt)
     const frame=room.frame()
     visit.overlay.position(frame)
     pointer.refresh?.(frame,!fieldReady())
@@ -275,7 +275,7 @@ function tick(now){
   visit.overlay.update(life)
   if(!focus.left&&scene.state.over&&panels.canLeave){end(focus.view==='patrol'?'admit':'leave');return}
   panels.expire(focus.view!=='patrol')
-  visit.dialogue.wait(dt*rate)
+  visit.dialogue.wait(dt*rate,visit.orbiting()&&!orbit.obscured)
   renderFrame(dt)
   if(focus.view==='patrol'&&(!run||run.clock)){
     const hud=$('#hud'),stamp=$('time').textContent
@@ -289,7 +289,6 @@ function renderFrame(dt){
   const talking=panels.articulation(dt)
   props.speaker=visit.focus.subject
   props.speech=talking
-  const {view}=visit.focus
   props.cameraLit=device.lit
   props.life=run?.life
   props.riverJob=life?.work.current()
@@ -297,7 +296,8 @@ function renderFrame(dt){
   props.clock=run?.clock?sceneClock(run):null
   props.heat=run?kitchenHeat(run,world.all):null
   if(visit.orbiting())orbit.paint(elapsed,talking,device.lit,props)
-  if(view==='room'||room.eyes){
+  const {view}=visit.focus
+  if(view==='room'||room.eyes||orbit.obscured){
     const frame=room.frame()
     draw(frame,elapsed,world.all,world.events.facts,props,lightLevel(run))
     if(device.lit&&!room.eyes)floorLight(stage,frame,actor.person)

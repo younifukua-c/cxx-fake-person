@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js'
-import {releaseEstate} from './estate-present.js'
+import {presentPortrait,releasePortrait} from './inspection-surface.js'
 import {H,W} from './lens.js'
 import {residentModel} from './resident-model.js'
 import {detailOrbit,sightLine} from './inspection-orbit.js'
@@ -55,6 +55,7 @@ export function inspectionStage(canvas,field){
   let current=null,revision=0
   const amber=new URLSearchParams(location.search).get('figures')!=='olive'
   function release(){
+    releasePortrait(canvas)
     scans.release()
     if(!current)return
     current.gesture.reset()
@@ -221,10 +222,8 @@ export function inspectionStage(canvas,field){
       current.first=false
     }
     renderer.render(scene,camera)
-    c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
-    releaseEstate(canvas)
-    backdrop(c,camera,current.porch,person.rig.limbs)
-    c.drawImage(renderer.domElement,0,0,W,H)
+    presentPortrait(c,renderer.domElement,!!exchange?.view,
+      ctx=>backdrop(ctx,camera,current.porch,person.rig.limbs))
     const item=pockets(exchange?.view,t)
     // Stream a single set. While dressed the centre ray can move from
     // the woven shell to the leather belt. A held item takes precedence.
@@ -235,9 +234,6 @@ export function inspectionStage(canvas,field){
     else if(eligible&&shell?.length&&!removed)scans.draw(renderer,scene,camera,lens.frame().scale,performance.now())
     else if(eligible&&panels?.length)scans.update('plaid',8192,panels,performance.now())
     else scans.update(null,0,[],performance.now())
-    const vignette=c.createRadialGradient(W/2,H*.45,264,W/2,H*.45,1000)
-    vignette.addColorStop(0,'rgba(9,8,8,0)');vignette.addColorStop(1,'rgba(0,4,7,.64)')
-    c.fillStyle=vignette;c.fillRect(0,0,W,H)
   }
   const centre=new T.Vector3(),normal=new T.Vector3(),toward=new T.Vector3()
   function phoneView(){

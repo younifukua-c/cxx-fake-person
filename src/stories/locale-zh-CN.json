@@ -1,5 +1,7 @@
 {
   "messages": {
+    "observer.brief": "怎么了？有事找我？",
+    "observer.chatty": "瞧了我半天了，想说什么呀？",
     "house.fieldGuide": "林地手记",
     "house.recipeBook": "家传食谱",
     "house.firstAid": "医药箱",
