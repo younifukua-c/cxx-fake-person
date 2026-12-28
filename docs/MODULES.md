@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 首宅工程图由 `tools/native-queue.mjs Survey` 排队，`Unreal/Content/Python/survey_house.py` 只读测绘，`tools/house_geometry.py` 校验装配并取剖切、跨度，`house_sheet.py` 定义印刷图框与尺寸线，`house_drawing.py` 生成两页。详见[房屋动线](requests/庄园房屋动线.md)。
+
 - 原生首宅餐具由 `ManorDishes.h`、`ManorDishes.inl` 管每只碗的身份、支撑和拿放，`ManorCrockery.cpp` 将同一状态映射至网格与点选。复跑 `node tools/native-queue.mjs Rules`、`Contract` 和 `Roots`。生成路径见[资产登记](ASSET_REGISTRY.md)。
 
 - `fit_bedrooms.py` 只在制作期用 UE Geometry Script 生成两张床所在房间的衍生网格。`ManorStage.cpp` 绑定实物，`native_furniture_check.py` 复测床面、座椅和旧档落点。

@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 首宅工程图 PV·01
+
+首宅 A 版两页由项目 Dusk 资产测绘生成，来源、未测项和再生成命令见[首宅图纸](requests/庄园房屋动线.md)。`output/pdf/Pineveil-01.pdf` 是 A3 矢量母版，`Unreal/Plans/Pineveil-01-{1,2}.png` 为同源 220 dpi 阅读页。使用系统等线字形子集，不附带字体文件。UE 临时导出的坐标、三角面、日志仅作制图校验，不随包分发。
+
 ## 首宅的餐具和杂物柜
 
 沿用 Dusk 已登记的 `/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/Store_shelves` 及原有使用范围，无外部新增素材。源文件 SHA-256 为 `bf59a4cebe45255d627016bdd0032afa1091e999c2c288599d27bc7ae80a72c5`。仅在目标缺失的干净环境用 `node tools/native-queue.mjs Crockery`，UE Geometry Script 通过 `Content/Python/fit_crockery.py` 和与床共用的 `furniture_parts.py` 读取原始网格，核对源指纹、连通件、材质槽、回读拓扑和全精度碰撞。原件与夜景关卡不改写。

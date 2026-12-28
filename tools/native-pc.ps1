@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package=''
@@ -82,12 +82,20 @@ function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     }
     if ($game.ExitCode -ne 0) { throw "UE exit $($game.ExitCode), see $run/Logs/game.log" }
 }
-if ($Action -in @('Furniture','Crockery')) {
-    $script = if ($Action -eq 'Furniture') { 'fit_bedrooms.py' } else { 'fit_crockery.py' }
+if ($Action -in @('Furniture','Crockery','Survey')) {
+    $script = switch ($Action) {
+        'Furniture' { 'fit_bedrooms.py' }
+        'Crockery' { 'fit_crockery.py' }
+        'Survey' { 'survey_house.py' }
+    }
     $env:PINEVEIL_CHECK_DIR = $run
     $options = @($project, '-run=pythonscript', "-script=$root/Unreal/Content/Python/$script",
         '-EnablePlugins=GeometryScripting','-DisablePlugins=MetaHumanCharacter','-NullRHI','-NoShaderCompile')
     Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 300
+    if ($Action -eq 'Survey') {
+        if (!(Test-Path "$run/survey.json")) { throw "Survey incomplete, see $run/Logs/game.log" }
+        return
+    }
     $report = Get-Content "$run/furniture.json" -Raw | ConvertFrom-Json
     if (!$report.ok) { throw $report.error }
     Write-Output $report
