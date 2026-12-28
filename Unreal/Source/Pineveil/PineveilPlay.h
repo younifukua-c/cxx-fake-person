@@ -1,0 +1,79 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "ManorSession.h"
+#include "PineveilPlay.generated.h"
+
+class ACameraActor;
+class ASkeletalMeshActor;
+
+UCLASS()
+class APineveilMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    APineveilMode();
+};
+
+UCLASS()
+class APineveilController : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    virtual void BeginPlay() override;
+    virtual void PlayerTick(float DeltaSeconds) override;
+    Manor::Session Game;
+    bool Ready=false;
+    bool CanResume=false;
+    FString Message;
+    float Feedback=0;
+    bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
+    FVector HandlePosition() const;
+private:
+    UPROPERTY(Transient)
+    TObjectPtr<ACameraActor> Lens;
+    UPROPERTY(Transient)
+    TObjectPtr<ASkeletalMeshActor> Son;
+    UPROPERTY(Transient)
+    TObjectPtr<ASkeletalMeshActor> Father;
+    UPROPERTY(Transient)
+    TObjectPtr<ASkeletalMeshActor> Cup;
+    UPROPERTY(Transient)
+    TObjectPtr<AActor> Front;
+    UPROPERTY(Transient)
+    TObjectPtr<AActor> SillTrim;
+    UPROPERTY(Transient)
+    TObjectPtr<AActor> DoorLeaf;
+    FVector2D Focus=FVector2D(798.63,955);
+    FVector2D Offset=FVector2D::ZeroVector;
+    float Zoom=1.54f, Orbit=0, DesiredOrbit=0, Obscured=0;
+    bool OnStick=false;
+    bool Suspended=false;
+    int32 TestStage=0;
+    double StageTime=0,LastFrameTime=0;
+    TArray<double> FrameTimes;
+    FKey PendingRelease;
+    bool BindStage();
+    void SyncStage();
+    bool FloorAt(FVector2D Screen, Manor::Point& Point) const;
+    void Aim(float Dt);
+    void Click(FVector2D Pixel, float Size);
+    void Report(const FString& Text);
+    FString Slot() const;
+    bool WriteSlot();
+    bool ReadSlot();
+    void ResetLens();
+    void CheckRun(float Dt);
+};
+
+UCLASS()
+class APineveilHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};

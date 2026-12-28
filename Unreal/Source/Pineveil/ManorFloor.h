@@ -1,0 +1,49 @@
+#pragma once
+
+// UE centimetres on the Dusk floor. Neither projection nor camera scale affects reach.
+#if !defined(__clang__)
+#include <cmath>
+#endif
+
+namespace Manor
+{
+struct Point
+{
+    float X = 0, Y = 0;
+    Point operator+(Point B) const { return {X+B.X, Y+B.Y}; }
+    Point operator-(Point B) const { return {X-B.X, Y-B.Y}; }
+    Point operator*(float K) const { return {X*K, Y*K}; }
+    float Length() const
+    {
+#if defined(__clang__)
+        return __builtin_sqrtf(X*X + Y*Y);
+#else
+        return std::sqrt(X*X + Y*Y);
+#endif
+    }
+    Point Unit() const { const float D = Length(); return D > .001f ? *this*(1.f/D) : Point{}; }
+};
+
+inline constexpr Point Table{655.2f,656.41f};
+inline constexpr Point TableStand{650.805f,691.884f};
+// The operable west leaf is between the hinge and the fixed east leaf.
+// The old 1455/823 portal lies on the steps, well beyond the actual door.
+inline constexpr Point Sill{1097,1326};
+inline constexpr Point HandleInside{1076,1281};
+inline constexpr Point HandleOutside{1118,1371};
+inline constexpr Point Hall{816,1177};
+inline constexpr Point Well{1422,1248};
+inline constexpr Point Gate{1787,1522};
+inline constexpr float TableHeight = 86.4f;
+inline float Distance(Point A, Point B) { return (A-B).Length(); }
+inline float Min(float A, float B) { return A < B ? A : B; }
+inline float Max(float A, float B) { return A > B ? A : B; }
+
+bool Outside(Point P);
+float Height(Point P);
+bool Walkable(Point P, bool DoorOpen);
+bool Clear(Point From, Point To, bool DoorOpen);
+
+// Return the next visible bend. The same query drives clicks, following and residents.
+bool NextBend(Point From, Point To, bool DoorOpen, Point& Bend);
+}

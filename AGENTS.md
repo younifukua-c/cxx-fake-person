@@ -19,6 +19,7 @@
 | 任务 | 优先入口 |
 | --- | --- |
 | [卧室、餐桌与厨房](docs/卧室与餐厨.md) | `src/core/bedroom-layout.js`、`bedroom-life.js`、`kitchen-layout.js`、`seasoning.js` 管家具与操作。餐厨表现从 `src/render/estate-kitchen.js`、`kitchen-range.js`、`kitchen-hood.js`、`dining-chair.js` 进入。 |
+| [UE 原生 PC 主线](docs/requests/原生PC主线.md) | `Unreal/Source/Pineveil.Target.cs`、`Unreal/Source/Pineveil/PineveilPlay.cpp`。运行时输入、日程和存档在 C++，隔离验证见 `tools/native-pc.ps1`。 |
 | 启动、当前局、时钟与输入 | `src/vigil.js`、`src/ui/game-start.js`、`play-commands.js` |
 | [正篇机位与缩放](docs/requests/正篇机位与缩放.md) | `src/ui/game-start.js` 选择机位。网页正篇默认 `src/render/manor-camera.js` 斜俯视，`src/ui/input.js` 转换鼠标位置。仅 `view=eyes` 走 `src/ui/estate-eyes.js` 的眼高分支。 |
 | 点地走路、场景物件与家务 | `src/ui/room-pointer.js`、`room-objects.js`、`life.js`、`place-options.js` |

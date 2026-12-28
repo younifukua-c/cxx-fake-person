@@ -1,0 +1,200 @@
+#include "PineveilPlay.h"
+#include "Engine/World.h"
+#include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+#include "Misc/CommandLine.h"
+#include "Kismet/KismetSystemLibrary.h"
+
+APineveilMode::APineveilMode()
+{
+    DefaultPawnClass=nullptr;
+    HUDClass=APineveilHUD::StaticClass();
+    PlayerControllerClass=APineveilController::StaticClass();
+}
+
+void APineveilController::BeginPlay()
+{
+    Super::BeginPlay();
+    bShowMouseCursor=true;
+    FInputModeGameAndUI Mode;
+    Mode.SetHideCursorDuringCapture(false);
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    SetInputMode(Mode);
+    Ready=BindStage();
+    CanResume=UGameplayStatics::DoesSaveGameExist(Slot(),0);
+    if (!Ready)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Pineveil cannot bind the Dusk scene"));
+        return;
+    }
+    SyncStage();
+    Aim(0);
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL Native title ready"));
+}
+
+FString APineveilController::Slot() const
+{
+    return FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck")) ?
+        TEXT("Pineveil_QA_01") : TEXT("Pineveil_PC_01");
+}
+
+bool APineveilController::WriteSlot()
+{
+    if (!Game.Playing) return false;
+    float Fields[Manor::Session::Fields];
+    Game.Store(Fields);
+    TArray<uint8> Bytes;
+    Bytes.Append(reinterpret_cast<const uint8*>(Fields),sizeof(Fields));
+    const uint32 Crc=FCrc::MemCrc32(Fields,sizeof(Fields));
+    Bytes.Append(reinterpret_cast<const uint8*>(&Crc),sizeof(Crc));
+    if (!UGameplayStatics::SaveDataToSlot(Bytes,Slot(),0)) return false;
+    CanResume=true;
+    return true;
+}
+
+bool APineveilController::ReadSlot()
+{
+    TArray<uint8> Bytes;
+    float Fields[Manor::Session::Fields];
+    uint32 Crc;
+    if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0) || Bytes.Num()!=int32(sizeof(Fields)+sizeof(Crc))) return false;
+    FMemory::Memcpy(Fields,Bytes.GetData(),sizeof(Fields));
+    FMemory::Memcpy(&Crc,Bytes.GetData()+sizeof(Fields),sizeof(Crc));
+    if (Crc!=FCrc::MemCrc32(Fields,sizeof(Fields)) || !Game.Restore(Fields)) return false;
+    ResetLens();
+    Focus={Game.Player.Feet.X,Game.Player.Feet.Y};
+    OnStick=false;
+    return true;
+}
+
+void APineveilController::Report(const FString& Text)
+{
+    Message=Text;
+    Feedback=1.6f;
+}
+
+void APineveilController::Click(FVector2D Pixel,float Size)
+{
+    FVector2D At;
+    auto Hit=[&](Manor::Point P,float Z,float Radius)
+    {
+        return ScreenAt(P,Z,At) && (At-Pixel).Size()<=Radius*Size;
+    };
+    if (ProjectWorldLocationToScreen(HandlePosition(),At) && (At-Pixel).Size()<25*Size)
+    {
+        Game.UseDoor();
+        return;
+    }
+    if (Game.Visible() && Hit(Game.Father.Feet,Manor::Height(Game.Father.Feet)+105,39))
+    {
+        Offset=FVector2D::ZeroVector;
+        if (Game.Watching) Game.Follow(); else Game.Watch();
+        return;
+    }
+    const bool Held=Game.Location==Manor::Place::Hand;
+    if (!Manor::Outside(Game.Player.Feet) && Hit(Manor::Table,Manor::TableHeight,19))
+    {
+        if (Held) Game.Put(Manor::Table);
+        else if (Game.Location==Manor::Place::Tabletop) Game.Take();
+        return;
+    }
+    if (Game.Location==Manor::Place::Ground &&
+        Manor::Outside(Game.Cup)==Manor::Outside(Game.Player.Feet) &&
+        Hit(Game.Cup,Manor::Height(Game.Cup)+5,19))
+    {
+        Game.Take();
+        return;
+    }
+    Manor::Point Destination;
+    if (FloorAt(Pixel,Destination) && Game.Go(Destination) && !Game.Watching)
+        Offset=FVector2D::ZeroVector;
+}
+
+void APineveilController::PlayerTick(float Dt)
+{
+    Super::PlayerTick(Dt);
+    if (!Ready) return;
+    int32 W=0,H=0;
+    GetViewportSize(W,H);
+    const float Size=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
+    float X=0,Y=0;
+    const bool Cursor=GetMousePosition(X,Y);
+    const FVector2D Pixel(X,Y);
+    auto Press=[this](const FKey& K){ return WasInputKeyJustPressed(K); };
+    auto Held=[this](const FKey& K){ return IsInputKeyDown(K); };
+    const bool Left=Cursor && Press(EKeys::LeftMouseButton);
+    Feedback=FMath::Max(0.f,Feedback-Dt);
+    if (!Game.Playing)
+    {
+        const bool Menu=Left && FMath::Abs(X-W*.5f)<155*Size;
+        if (Press(EKeys::Enter) || (Menu && FMath::Abs(Y-H*.5f)<26*Size))
+        {
+            if (Suspended) Game.Playing=true;
+            else Game.Start();
+            Suspended=false;
+            ResetLens();
+        }
+        else if (Press(EKeys::F9) || (Menu && FMath::Abs(Y-H*.5f-70*Size)<26*Size))
+        {
+            if (!ReadSlot()) Report(TEXT("未找到可用的本机存档"));
+        }
+        else if (Press(EKeys::Escape))
+            UKismetSystemLibrary::QuitGame(this,this,EQuitPreference::Quit,false);
+    }
+    else
+    {
+        if (Press(EKeys::Escape))
+        {
+            if (Game.Watching) { Game.Watch(); Offset=FVector2D::ZeroVector; }
+            else { Game.Playing=false; OnStick=false; Suspended=true; }
+        }
+        if (Press(EKeys::O)) { Offset=FVector2D::ZeroVector; Game.Watch(); }
+        if (Press(EKeys::F)) { Offset=FVector2D::ZeroVector; Game.Follow(); }
+        if (Press(EKeys::Q)) DesiredOrbit-=45;
+        if (Press(EKeys::R)) DesiredOrbit+=45;
+        if (Press(EKeys::Home)) ResetLens();
+        if (Press(EKeys::F5)) Report(WriteSlot()?TEXT("已保存"):TEXT("保存失败"));
+        if (Press(EKeys::F9)) Report(ReadSlot()?TEXT("已读取"):TEXT("存档不可用"));
+        if (Press(EKeys::E)) Game.UseDoor();
+        if (Press(EKeys::G))
+        {
+            if (Game.Location==Manor::Place::Hand)
+                Game.Put(Manor::Distance(Game.Player.Feet,Manor::Table)<68 ? Manor::Table : Game.Player.Feet);
+            else Game.Take();
+        }
+        const FVector2D Stick=(Pixel-FVector2D(115*Size,H-115*Size))/Size;
+        if (Left)
+        {
+            OnStick=Stick.Size()<=80;
+            if (!OnStick) Click(Pixel,Size);
+        }
+        if (!Held(EKeys::LeftMouseButton)) OnStick=false;
+        if (Cursor && Press(EKeys::RightMouseButton))
+        {
+            Manor::Point Target;
+            if (FloorAt(Pixel,Target)) Game.Put(Target);
+        }
+        const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
+        if (Wheel && Cursor)
+        {
+            const float NewZoom=FMath::Clamp(Zoom*(Wheel>0?1.16f:1/1.16f),.62f,12.f);
+            Manor::Point Anchor;
+            if (FloorAt(Pixel,Anchor))
+            {
+                const FVector2D Shift=(FVector2D(Anchor.X,Anchor.Y)-Focus)*(1-Zoom/NewZoom);
+                Offset+=Shift;
+                Focus+=Shift;
+            }
+            Zoom=NewZoom;
+        }
+        FVector2D Axes(int(Held(EKeys::D))-int(Held(EKeys::A)),int(Held(EKeys::S))-int(Held(EKeys::W)));
+        if (OnStick && Stick.Size()>10) Axes=Stick.GetSafeNormal();
+        if (!Axes.IsNearlyZero()) Offset=FVector2D::ZeroVector;
+        const FVector2D Direction=Axes.GetRotated(Orbit);
+        Game.Step(Dt,{float(Direction.X),float(Direction.Y)});
+    }
+    SyncStage();
+    Aim(Dt);
+    if (FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck"))) CheckRun(Dt);
+}

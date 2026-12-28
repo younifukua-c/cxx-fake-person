@@ -1,0 +1,157 @@
+#include "PineveilPlay.h"
+#include "ManorDecor.h"
+#include "ManorStride.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+namespace
+{
+void PoseActor(ASkeletalMeshActor* Actor, const Manor::Walker& Who, bool Carry)
+{
+    const auto Sample=Manor::Pose(Who,Carry);
+    auto* Mesh=Actor->GetSkeletalMeshComponent();
+    const double Heading=FMath::RadiansToDegrees(FMath::Atan2(Who.Facing.Y,Who.Facing.X));
+    const FRotator Turn(0,Heading-Sample.Yaw,0);
+    const FVector Feet(Who.Feet.X,Who.Feet.Y,Manor::Height(Who.Feet));
+    Actor->SetActorLocationAndRotation(Feet-Turn.RotateVector({Sample.X,Sample.Y,0}),Turn);
+    const float Seconds=Sample.Frame/30.f;
+    if (FMath::Abs(Mesh->GetPosition()-Seconds)<.00001f) return;
+    Mesh->SetPosition(Seconds,false);
+    Mesh->RefreshBoneTransforms();
+}
+
+void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
+{
+    auto* Mesh=Body->GetSkeletalMeshComponent();
+    Mesh->SetMobility(EComponentMobility::Movable);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    Mesh->SetAnimation(Clip);
+    Mesh->Stop();
+    Mesh->SetPosition(2.4f,false);
+    Mesh->RefreshBoneTransforms();
+    for (int32 I=0; I<Mesh->GetNumMaterials(); ++I)
+        Mesh->ShowMaterialSection(I,I,CupOnly==(I>=8 && I<12),0);
+    Body->SetActorHiddenInGame(false);
+}
+}
+
+bool APineveilController::BindStage()
+{
+    UWorld* World=GetWorld();
+    for (TActorIterator<AActor> It(World); It; ++It)
+    {
+        AActor* Part=*It;
+        if (Part->ActorHasTag(TEXT("Manor"))) Lens=Cast<ACameraActor>(Part);
+        if (Part->ActorHasTag(TEXT("Father_Table"))) Father=Cast<ASkeletalMeshActor>(Part);
+        if (Part->ActorHasTag(TEXT("Table_Cup"))) Cup=Cast<ASkeletalMeshActor>(Part);
+        if (Part->ActorHasTag(TEXT("FarmhouseFront"))) Front=Part;
+        if (Part->ActorHasTag(TEXT("Cutaway_sill"))) SillTrim=Part;
+    }
+    if (!Lens || !Father || !Cup || !Front || !SillTrim) return false;
+    auto* Clip=LoadObject<UAnimSequence>(nullptr,
+        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
+    auto* Source=Father->GetSkeletalMeshComponent();
+    if (!Clip || !Source->DoesSocketExist(TEXT("Hand_R")) || !Source->DoesSocketExist(TEXT("EnamelCup"))) return false;
+    // Temporary Dusk proxy until a separate skinned player is delivered.
+    // Never possess the household actor or let its animation drive the player's feet.
+    Son=World->SpawnActor<ASkeletalMeshActor>();
+    if (!Son) return false;
+    Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
+    Son->SetActorScale3D(Father->GetActorScale3D());
+    PrepareBody(Father,Clip,false);
+    PrepareBody(Son,Clip,false);
+    PrepareBody(Cup,Clip,true);
+    ManorDecor::FinishRoom(World);
+    DoorLeaf=ManorDecor::InstallDoor(World);
+    if (!DoorLeaf) return false;
+    Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+    Lens->GetCameraComponent()->SetProjectionMode(ECameraProjectionMode::Orthographic);
+    Lens->GetCameraComponent()->SetConstraintAspectRatio(false);
+    bAutoManageActiveCameraTarget=false;
+    SetViewTarget(Lens);
+    return true;
+}
+
+FVector APineveilController::HandlePosition() const
+{
+    return DoorLeaf->GetActorTransform().TransformPosition({104,Manor::Outside(Game.Player.Feet)?7.:-7.,94});
+}
+
+void APineveilController::SyncStage()
+{
+    PoseActor(Father,Game.Father,false);
+    PoseActor(Son,Game.Player,Game.Location==Manor::Place::Hand);
+    const bool Inside=!Manor::Outside(Game.Player.Feet);
+    Father->SetActorHiddenInGame(!Game.Visible());
+    Front->SetActorHiddenInGame(Inside);
+    SillTrim->SetActorHiddenInGame(!Inside);
+    DoorLeaf->SetActorRotation(FRotator(0,-24.8-92*Game.Opening,0));
+    // A single enamel mesh persists throughout pickup, transport and release.
+    // Use its base socket, not the import pivot two rooms away.
+    auto* Part=Cup->GetSkeletalMeshComponent();
+    FVector Base(Game.Cup.X,Game.Cup.Y,Game.Location==Manor::Place::Tabletop ?
+        Manor::TableHeight : Manor::Height(Game.Cup));
+    const bool Held=Game.Location==Manor::Place::Hand;
+    Cup->SetActorHiddenInGame(!Held && Manor::Outside(Game.Cup)!=Manor::Outside(Game.Player.Feet));
+    double Yaw=122.4;
+    if (Held)
+    {
+        Yaw=FMath::RadiansToDegrees(FMath::Atan2(Game.Player.Facing.Y,Game.Player.Facing.X))+208.6;
+        const auto Hand=Son->GetSkeletalMeshComponent()->GetSocketLocation(TEXT("Hand_R"));
+        Base=Hand-FRotator(0,Yaw,0).RotateVector({-8.645,-5.779,3.824});
+    }
+    Cup->SetActorRotation(FRotator(0,Yaw,0));
+    Cup->AddActorWorldOffset(Base-Part->GetSocketLocation(TEXT("EnamelCup")));
+}
+
+bool APineveilController::ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const
+{
+    return ProjectWorldLocationToScreen(FVector(Where.X,Where.Y,Z),Pixel);
+}
+
+bool APineveilController::FloorAt(FVector2D Screen,Manor::Point& P) const
+{
+    FVector Start,Dir;
+    if (!DeprojectScreenPositionToWorld(Screen.X,Screen.Y,Start,Dir) || Dir.Z>=-.01) return false;
+    double Height=0;
+    for (int I=0; I<4; ++I)
+    {
+        const FVector Hit=Start+Dir*((Height-Start.Z)/Dir.Z);
+        P={float(Hit.X),float(Hit.Y)};
+        Height=Manor::Height(P);
+    }
+    return true;
+}
+
+void APineveilController::ResetLens()
+{
+    DesiredOrbit=0;
+    Zoom=1.54f;
+    Offset=FVector2D::ZeroVector;
+}
+
+void APineveilController::Aim(float Dt)
+{
+    const float Weight=1.f-FMath::Exp(-7.f*Dt);
+    Orbit+=FMath::FindDeltaAngleDegrees(Orbit,DesiredOrbit)*Weight;
+    const auto P=Game.Player.Feet;
+    FVector2D Target(P.X,P.Y);
+    if (Game.Watching && Game.Visible())
+    {
+        Obscured=0;
+        Target={Game.Father.Feet.X,Game.Father.Feet.Y};
+    }
+    else if (Game.Watching && (Obscured+=Dt)<.8f)
+        Target=Focus-Offset;
+    if (Game.Playing) Focus+=(Target+Offset-Focus)*Weight;
+    const FVector Center(Focus.X,Focus.Y,0);
+    const FVector Eye=Center+FRotator(0,Orbit,0).RotateVector({0,3555.294,1832.961});
+    Lens->SetActorLocationAndRotation(Eye,(Center-Eye).Rotation());
+    Lens->GetCameraComponent()->SetOrthoWidth(1337.6f/Zoom);
+}

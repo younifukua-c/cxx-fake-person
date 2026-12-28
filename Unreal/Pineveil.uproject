@@ -2,7 +2,10 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Category": "Games",
-  "Description": "Pineveil Manor - family and ranger inspection studies",
+  "Description": "Pineveil Manor - native PC game and content studies",
+  "Modules": [
+    { "Name": "Pineveil", "Type": "Runtime", "LoadingPhase": "Default", "TargetAllowList": ["Game"] }
+  ],
   "Plugins": [
     { "Name": "MetaHumanCharacter", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "RigLogic", "Enabled": true },

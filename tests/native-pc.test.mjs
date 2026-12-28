@@ -1,0 +1,62 @@
+// Project/asset checks only. The compiled route test is Unreal/Tests/ManorRules.cpp.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile,open} from 'node:fs/promises'
+
+const base=new URL('../Unreal/',import.meta.url)
+const text=path=>readFile(new URL(path,base),'utf8')
+const standard=JSON.parse(await text('Content/Python/daily_standard.json'))
+
+async function packageHeader(path){
+  const file=await open(new URL(path,base))
+  try{
+    const {buffer}=await file.read(Buffer.alloc(4))
+    assert.equal(buffer.readUInt32LE(),0x9e2a83c1,path+' needs the UE file, not an LFS pointer')
+  }finally{await file.close()}
+}
+
+test('原生 PC 默认地图、Cook 地图和受检 Dusk 资产一致',async()=>{
+  const descriptor=JSON.parse(await text('Pineveil.uproject'))
+  const engine=await text('Config/DefaultEngine.ini')
+  const game=await text('Config/DefaultGame.ini')
+  const path=standard.approved.map
+  assert.ok(descriptor.Modules.some(m=>m.Name==='Pineveil'&&m.Type==='Runtime'&&m.TargetAllowList.includes('Game')))
+  assert.ok(engine.includes('GameDefaultMap='+path))
+  assert.ok(game.includes('MapsToCook=(FilePath="'+path+'")'))
+  await packageHeader(path.replace('/Game/','Content/')+'.umap')
+  const stage=await text('Source/Pineveil/ManorStage.cpp')
+  const clip=stage.match(/"(\/Game\/Pineveil\/Preview\/[^"]+)\.Table_Anim"/)?.[1]
+  assert.ok(clip)
+  await packageHeader(clip.replace('/Game/','Content/')+'.uasset')
+  assert.ok(game.includes(clip.slice(0,clip.lastIndexOf('/'))))
+})
+
+test('原生材质表、打包目录和采样倍率沿用日常原图规范',async()=>{
+  const room=await text('Source/Pineveil/ManorDecor.cpp')
+  const module=await text('Source/Pineveil/Pineveil.cpp')
+  const game=await text('Config/DefaultGame.ini')
+  const masters='/Game/Pineveil/Daily/Masters8K'
+  assert.ok(game.includes(masters))
+  for(const [key,entry] of Object.entries(standard.finishes)){
+    const name=entry.surface+'_'+key
+    assert.ok(room.includes('"'+name+'"'),name)
+    await packageHeader(masters.replace('/Game/','Content/')+'/M_'+name+'.uasset')
+  }
+  const vars=Object.fromEntries([...module.matchAll(/\{TEXT\("(r\.[^"]+)"\),(\d+)\}/g)].map(([,key,value])=>[key,+value]))
+  assert.deepEqual(vars,{...standard.native,...standard.quality})
+})
+
+test('实走采样从同一支撑脚回环，步距严格递增且根运动连续',async()=>{
+  const stride=await text('Source/Pineveil/ManorStride.h')
+  const data=[...stride.matchAll(/^\s*\{([\d.,f-]+)\},/gm)].map(([,line])=>line.replaceAll('f','').split(',').map(Number))
+  assert.equal(data.length,30)
+  assert.equal(data[0][1],6)
+  assert.equal(data[8][1],14)
+  assert.ok(Math.abs(data.at(-1)[0]-data[8][0]-82.33)<.01)
+  for(const [i,row] of data.entries()){
+    assert.ok(row.length===5&&row.every(Number.isFinite))
+    if(i===0)continue
+    const [d,t,x,y]=data[i-1]
+    assert.ok(row[0]>d && row[1]>t && Math.hypot(x-row[2],y-row[3])<8)
+  }
+})

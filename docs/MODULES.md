@@ -1,5 +1,10 @@
 # 雾松庄园模块索引
 
+## 原生 PC 主线
+
+- [Win64 目标和验收边界](requests/原生PC主线.md)见 `Unreal/Source/Pineveil.Target.cs`。游戏模块内 `PineveilPlay` 接收输入和存读，`PineveilHUD` 绘制标题和操作层，`ManorStage` 管机位和人物，`ManorDecor` 管门、材质和灯光。
+- `ManorSession` 管日程、持物和跟随，`ManorFloor` 校验脚下空间，`ManorStride` 采样步态，`ManorCheckpoint` 保存已发生的状态。`tools/native-pc.ps1` 区分规则、无画面地图联测和打包实机。
+
 ## 补光取景与全局录像
 
 - `src/render/estate-present.js` 记录同一帧可重用的颜色与遮挡，`camera-light.js` 固定当帧光束，`camera-finder.js` 单独绘制小屏。全画幅录像和照片仍使用原生合成结果。实测见 `tests/native-finder.mjs` 和[限制与证据](requests/补光取景与全局录像.md)。

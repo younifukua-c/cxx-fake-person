@@ -1,6 +1,8 @@
 # 雾松庄园的 UE 日常预览
 
-本机双击 `Unreal/Pineveil-Preview.cmd`，或者在仓库根目录执行 `./tools/ue-preview.ps1 -Action Open`。此入口需要本机安装在 E 盘的 UE 5.9。启动参数指定独立的 Walk 地图，工程默认地图和美术原图保持不变。
+这里记录旧版 Walk 预览。新建的 Win64 游戏目标从 Dusk 加载，操作与验证见[原生 PC 主线](../docs/requests/原生PC主线.md)。
+
+本机双击 `Unreal/Pineveil-Preview.cmd`，或者在仓库根目录执行 `./tools/ue-preview.ps1 -Action Open`。此入口需要本机安装在 E 盘的 UE 5.9。启动参数指定独立的 Walk 地图。
 
 这个关卡用于检查家具遮挡、桌面取杯、喝水和放杯。角色动作按 30 Hz 烘焙，进入地图后只播放一次。玩家使用 UE 自带的自由相机，WASD 平移，鼠标调整朝向，Q 和 E 调整高度。这里没有移植网页原型的剧情、交互、存档或联机逻辑。
 
