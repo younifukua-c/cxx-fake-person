@@ -4,7 +4,7 @@
 
 namespace Manor
 {
-enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet };
+enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash };
 enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
 struct Walker
 {
@@ -14,20 +14,26 @@ struct Walker
     bool Moving = false;
     void Move(Point By);
 };
-enum class VisitPhase : int { Idle, Enter, Using, Extended, Leave };
-// One existing fixture and one approach swept by the level at bind time.
-// Its position is never imported from a player save.
+enum class VisitPhase : int { Idle, Enter, Using, Extended, Leave, ToBasin, Rinse, FromBasin, Change };
+// The shared room and its two fixtures have one occupant. Fixture
+// locations come from the loaded scene, never from a player save.
 struct Washroom
 {
     static constexpr float Radius=18, HalfHeight=82, CenterHeight=90;
     static constexpr int Intervals=24;
-    double Duration() const { return Phase==VisitPhase::Extended ? 14 : 8; }
-    bool InUse() const { return Phase==VisitPhase::Using || Phase==VisitPhase::Extended; }
+    double Duration() const { return Phase==VisitPhase::Rinse ? 1 : Phase==VisitPhase::Extended ? 14 : 8; }
+    bool InUse() const { return Phase==VisitPhase::Using || Phase==VisitPhase::Extended || Phase==VisitPhase::Rinse; }
     Point Stand;
     bool Available=false;
     VisitPhase Phase=VisitPhase::Idle;
     bool ByPlayer=false;
     double Elapsed=0;
+    Point Basin{};
+    bool HasBasin=false;
+    bool AtSink() const { return Phase>=VisitPhase::ToBasin; }
+    Point Fixture() const { return AtSink() ? Basin : Stand; }
+    bool Private(Point P) const;
+    void Interrupt();
     static Point Approach(float X,float Front) { return {X,Front+2*Radius}; }
     bool Occupied() const { return Phase!=VisitPhase::Idle; }
     bool Valid(Point Feet) const;
@@ -74,6 +80,7 @@ public:
     bool Follow();
     bool Care();
     bool UseToilet();
+    bool WashHands();
     bool ToiletFree() const;
     bool CanCare() const { return Playing && Location!=Place::Hand && Together() && Home.CanHelp(); }
     bool Go(Point Destination);
@@ -83,10 +90,11 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=3;
+    static constexpr int Version=4;
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
-    static constexpr int Fields=FamilyFields+2+2*Needs::DigestionFields;
+    static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;
+    static constexpr int Fields=DigestFields+2;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;
     bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }

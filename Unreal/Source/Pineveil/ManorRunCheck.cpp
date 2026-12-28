@@ -67,7 +67,7 @@ void APineveilController::CheckRun(float Dt)
         FPlatformMisc::RequestExitWithStatus(false,4);
         return;
     }
-    if (!Game.HasDrainBoard || !Game.Map.Trace || !Supported(Manor::Sill))
+    if (!Game.HasDrainBoard || !Game.Bath.HasBasin || !Game.Map.Trace || !Supported(Manor::Sill))
     {
         UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL kitchen, floor sweep or threshold unavailable"));
         FPlatformMisc::RequestExitWithStatus(false,4);

@@ -25,7 +25,22 @@ def approach(contract, tagged, world, masks, state):
         if not hit:
             raise RuntimeError(f"Missing interior support {px}, {py}")
         support.append(hit)
-    return dict(aisle=[x, y], stand=[tx, ty], capsule=[radius, half, z], floorHits=support)
+    center, extent = tagged["Washstand"].get_actor_bounds(False)
+    sink = contract.SceneBasin
+    sink.argtypes = bind.argtypes
+    sink.restype = None
+    sink(center.x, center.y + extent.y, state)
+    bx, by = state[:2]
+    for sx, sy in ((x, y), (tx, ty)):
+        if ue.SystemLibrary.capsule_trace_single(world, ue.Vector(sx, sy, z), ue.Vector(bx, by, z),
+                radius, half, trace, True, [], ue.DrawDebugTrace.NONE, False):
+            raise RuntimeError("Basin approach obstructed")
+        for i in range(intervals+1):
+            u, v = sx + (bx-sx)*i/intervals, sy + (by-sy)*i/intervals
+            if not any(ue.SystemLibrary.line_trace_single(world, ue.Vector(u,v,24), ue.Vector(u,v,-24),
+                   trace, True, masks[name], ue.DrawDebugTrace.NONE, False) for name in ("Oak_floor", "Tiled_floor")):
+                raise RuntimeError("Basin support missing")
+    return dict(aisle=[x, y], stand=[tx, ty], basin=[bx, by], capsule=[radius, half, z], floorHits=support)
 
 
 def check(output, tagged, world, actors):
@@ -33,7 +48,7 @@ def check(output, tagged, world, actors):
     step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*46)()
+    state = (ctypes.c_float*49)()
     slot = (ctypes.c_float*contract.SceneFields())()
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
@@ -66,6 +81,9 @@ def check(output, tagged, world, actors):
     import json
     (output / "support.json").write_text(json.dumps(survey))
     bath = approach(contract, tagged, world, masks, state)
+    if not contract.SceneOldSlot():
+        raise RuntimeError("Failed to load prior Dusk recording from the west aisle")
+    survey["oldSlotVersion"]=3
 
     def drive(op=0):
         if not step(op, state, slot):
@@ -158,7 +176,28 @@ def check(output, tagged, world, actors):
         drive(9)
     if state[35] >= 1 or math.dist(state[:2], bath["stand"]) < 1:
         raise RuntimeError("Failed to finish and leave")
-    bath.update(playerResume=True, residentUses=[])
+    for _ in range(40):
+        drive()
+        if not state[39]:
+            break
+    if not state[46]:
+        raise RuntimeError("Player automatically washed")
+    drive(17)
+    for _ in range(80):
+        drive()
+        if state[36]:
+            break
+    if not state[36] or not state[46] or not state[48] or math.dist(state[:2],bath["basin"]) > .02:
+        raise RuntimeError("Player not at basin")
+    drive(6)
+    drive(8)
+    if not state[46] or state[36]:
+        raise RuntimeError("Interrupted hand wash completed")
+    drive(7)
+    drive(9)
+    if state[46]:
+        raise RuntimeError("Hand washing did not resume")
+    bath.update(playerResume=True, washResume=True, residentUses=[], washes=0)
     drive(1)
     meals = []
     drinks = []
@@ -169,8 +208,12 @@ def check(output, tagged, world, actors):
         before, bowel = state[34], state[42]
         food_load, liquid_load, duration = state[43:46]
         at = state[10:12]
+        soiled = state[47]
         drive(9)
-        if state[36] and (state[38] or state[37] or math.dist(state[10:12], bath["stand"]) > .02):
+        if soiled and not state[47]:
+            bath["washes"] += 1
+        fixture = bath["basin" if state[48] else "stand"]
+        if state[36] and (state[38] or state[37] or math.dist(state[10:12], fixture) > .02):
             raise RuntimeError("Resident did not have exclusive access at fixture")
         if state[34] < before:
             if math.dist(at, bath["stand"]) > .02 or not state[39]:
@@ -196,6 +239,8 @@ def check(output, tagged, world, actors):
         raise RuntimeError(f"Household day diverged {meals}, {state[26:]}")
     report["household"] = dict(steps=1200, meals=meals, workMinutes=work, drinks=drinks, drinksLeft=state[30],
                                nextMinute=state[27], careResume=True, nap=nap, sleep=sleep, washroom=bath)
+    if bath["washes"] != len(bath["residentUses"]):
+        raise RuntimeError("Resident hand wash missing")
     if errors:
         raise RuntimeError(errors)
     report["survey"] = survey

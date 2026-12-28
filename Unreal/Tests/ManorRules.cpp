@@ -53,6 +53,7 @@ static int EarlierSaves()
         const int Count=Version==1?Session::LegacyFields:Session::FamilyFields;
         VERIFY(S.Restore(Old,Count) && S.Location==Place::Hand && S.Bath.Available);
         VERIFY(S.Home.Resident.LiquidLoad==0 && S.Home.Player.FoodLoad==0 && !S.Bath.Occupied());
+        VERIFY(!S.Home.Player.HandsSoiled && !S.Home.Resident.HandsSoiled);
         float New[Session::Fields];
         S.Store(New);
         for (int I=1; I<Count; ++I) VERIFY(New[I]==Old[I]);
@@ -77,6 +78,7 @@ int main()
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;
+    if (const int Failed=BasinChecks()) return 1000+Failed;
     {
         // This stub deliberately has no walls. The moving leaf and the
         // porch perimeter still cannot be bypassed by selecting a far point.
@@ -169,7 +171,9 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==3 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==4 && Data[21]==0 && Reload.Restore(Data));
+        Data[0]=3;
+        VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::DigestFields));
         Data[0]=2;
         VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::FamilyFields));
         VERIFY(Reload.Home.Portions==Clock.Home.Portions && !Reload.Bath.Occupied());
@@ -179,7 +183,7 @@ int main()
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=4;
+        Data[0]=5;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

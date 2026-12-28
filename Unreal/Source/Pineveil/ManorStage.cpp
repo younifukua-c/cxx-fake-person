@@ -51,12 +51,14 @@ bool APineveilController::BindStage()
 {
     UWorld* World=GetWorld();
     AActor* Fixture=nullptr;
+    AActor* Basin=nullptr;
     AActor* Kitchen=nullptr;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
         if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
+        if (Part->ActorHasTag(TEXT("Washstand"))) Basin=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
         if (Part->ActorHasTag(TEXT("Manor"))) Lens=Cast<ACameraActor>(Part);
@@ -95,7 +97,7 @@ bool APineveilController::BindStage()
     for (auto* Part : EntryParts)
         if (Part->ComponentHasTag(TEXT("OakThreshold"))) Supports.Add(Part);
     BindPassages(Kitchen);
-    BindToilet(Fixture);
+    BindToilet(Fixture,Basin);
     if (!Game.Bath.Available)
         UE_LOG(LogTemp,Warning,TEXT("PINEVEIL Water_closet or supported approach unavailable"));
     Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
@@ -106,7 +108,7 @@ bool APineveilController::BindStage()
     return true;
 }
 
-void APineveilController::BindToilet(AActor* Fixture)
+void APineveilController::BindToilet(AActor* Fixture,AActor* Basin)
 {
     if (!Fixture) return;
     using Manor::DiningAisle;
@@ -126,6 +128,20 @@ void APineveilController::BindToilet(AActor* Fixture)
         if (!Supported(DiningAisle+(Stand-DiningAisle)*(float(I)/Washroom::Intervals))) return;
     Game.Bath.Stand=Stand;
     Game.Bath.Available=true;
+    if (!Basin) return;
+    Basin->GetActorBounds(false,BasinCenter,Extent);
+    const auto Sink=Washroom::Approach(float(BasinCenter.X),float(BasinCenter.Y+Extent.Y));
+    if (Extent.IsNearlyZero() || Manor::Outside(Sink)) return;
+    const FVector End(Sink.X,Sink.Y,Washroom::CenterHeight);
+    for (const auto Origin : {DiningAisle,Stand})
+    {
+        const FVector Begin(Origin.X,Origin.Y,Washroom::CenterHeight);
+        if (GetWorld()->SweepTestByChannel(Begin,End,FQuat::Identity,ECC_Visibility,Shape,Query)) return;
+        for (int I=0; I<=Washroom::Intervals; ++I)
+            if (!Supported(Origin+(Sink-Origin)*(float(I)/Washroom::Intervals))) return;
+    }
+    Game.Bath.Basin=Sink;
+    Game.Bath.HasBasin=true;
 }
 
 FVector APineveilController::HandlePosition() const

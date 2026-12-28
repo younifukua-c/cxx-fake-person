@@ -115,12 +115,14 @@ void Session::Start()
     HasDrainBoard=Kitchen;
     Bath.Stand=Binding.Stand;
     Bath.Available=Binding.Available;
+    Bath.Basin=Binding.Basin;
+    Bath.HasBasin=Binding.HasBasin;
     Playing=true;
 }
 
 bool Session::Visible() const
 {
-    if (Bath.Occupied() && !Bath.ByPlayer && Distance(Father.Feet,Bath.Stand)<36) return false;
+    if (Bath.Occupied() && !Bath.ByPlayer && Bath.Private(Father.Feet)) return false;
     if (Outside(Player.Feet)==Outside(Father.Feet)) return true;
     return Passable() && Distance(Player.Feet,Sill)<175 && Distance(Father.Feet,Sill)<175;
 }
@@ -146,11 +148,11 @@ bool Session::Follow()
 
 bool Session::Go(Point Destination)
 {
+    if (Home.Task==Occupation::Toilet && Bath.Private(Destination)) return false;
     if (Playing && Bath.ByPlayer)
     {
         if (!Path.Set(DiningAisle,Destination,Passable(),Action::Walk,Map)) return false;
-        Bath.Phase=VisitPhase::Leave;
-        Bath.Elapsed=0;
+        Bath.Interrupt();
         return true;
     }
     return Playing && Path.Set(Player.Feet,Destination,Passable(),Action::Walk,Map);
@@ -167,6 +169,7 @@ bool Session::Take()
 {
     if (!Playing || Bath.ByPlayer || Location==Place::Hand) return false;
     const Point Stand=Location==Place::Tabletop ? TableStand : Location==Place::Kitchen ? KitchenStand : Cup;
+    if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (Distance(Player.Feet,Stand)<.1f && Clear(Player.Feet,Stand,Passable(),Map))
     {
         Path={}; Resolve(Action::Take); return true;
@@ -181,6 +184,7 @@ bool Session::Put(Point Destination)
     const bool Kitchen=Distance(Destination,DrainBoard)<.1f;
     if (Kitchen && !HasDrainBoard) return false;
     const Point Stand=AtTable ? TableStand : Kitchen ? KitchenStand : Destination;
+    if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand))) return false;
     if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put,Map)) return false;
     Drop=AtTable ? Table : Destination;
@@ -189,10 +193,10 @@ bool Session::Put(Point Destination)
 
 void Session::Resolve(Action Intent)
 {
-    if (Intent==Action::Toilet && ToiletFree() && Location!=Place::Hand)
+    if ((Intent==Action::Toilet || Intent==Action::Wash) && ToiletFree() && Location!=Place::Hand)
     {
         Bath.ByPlayer=true;
-        Bath.Phase=VisitPhase::Enter;
+        Bath.Phase=Intent==Action::Wash ? VisitPhase::ToBasin : VisitPhase::Enter;
     }
     if (Intent==Action::Open) Door=true;
     if (Intent==Action::Close && !Entry::Swept(Player.Feet) && !Entry::Swept(Father.Feet)) Door=false;
@@ -242,8 +246,7 @@ void Session::Walk(float Dt, Point Input)
         if (Input.Length()>.01f)
         {
             Path={};
-            Bath.Phase=VisitPhase::Leave;
-            Bath.Elapsed=0;
+            Bath.Interrupt();
         }
         Bath.Advance(Player,Home.Player,Budget,Dt*MinutesPerSecond);
         return;
@@ -266,11 +269,8 @@ void Session::Walk(float Dt, Point Input)
         if (Distance(Player.Feet,LastSeen)<KeepBack && Outside(Player.Feet)==Outside(LastSeen)
             && Clear(Player.Feet,LastSeen,Passable(),Map)) return;
     }
-    if (Intent==Action::Put && Distance(Player.Feet,Path.Goal)<.1f &&
-        Clear(Player.Feet,Path.Goal,Passable(),Map))
-    {
-        Path={}; Resolve(Intent); return;
-    }
+    if (Home.Task==Occupation::Toilet && (Intent==Action::Take || Intent==Action::Put)
+        && Bath.Private(Path.Goal)) { Path={}; return; }
     if (Path.Advance(Player,Passable(),Budget,Map)) Resolve(Intent);
 }
 
@@ -304,7 +304,13 @@ void Session::Step(float Seconds, Point Input)
         if (!Blocked) Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
         Map.Swinging=Opening>0 && Opening<1;
         Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None || Bath.ByPlayer);
+        const Walker Before=Player;
         Walk(Dt,Input);
+        if (Home.Task==Occupation::Toilet && !Bath.Private(Before.Feet) && Bath.Private(Player.Feet))
+        {
+            Player=Before;
+            Path={};
+        }
     }
 }
 }

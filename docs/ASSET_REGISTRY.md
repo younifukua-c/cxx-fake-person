@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 首宅公卫交互点
+
+沿用 `/Game/Pineveil/Daily/Dusk` 中已有的 `Washstand` 与 `Water_closet`，保留现有来源、材质与授权范围，未新增外部模型。由 `ManorStage` 从场景查找洁具，按实物包围盒和通路确定使用位置。替换住宅时须复核两处设施及过道、净空、脚下支撑与隐私，不能复制本屋坐标。[检测记录与待验项目](requests/庄园房屋动线.md)。
+
 ## 基准住宅的场景部件
 
 资产归属为现有 `/Game/Pineveil/Daily/Dusk` 与其引用的 Estate 静态网格。复用 Oak_floor、Tiled_floor、Entry_porch、Farmhouse_kitchen、dining_near、dining_east、Office、Lodge 和原有木材 Wood_11、Wood_302。门槛临时复用发行清单已含的 Engine BasicShapes/Cube，随门框固定，无新增外部素材、许可或购买。门与桌面定位见 `ManorFloor.h`，装配见 `ManorDecor.cpp`。本轮只改变运行时摆放和查询，不改地图包、人物或贴图。使用条件和退出标准见[首宅实测](requests/庄园房屋动线.md)。

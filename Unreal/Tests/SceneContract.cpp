@@ -82,6 +82,39 @@ extern "C" __declspec(dllexport) int SceneAnchor(int Index,float* Out)
     return 1;
 }
 
+extern "C" __declspec(dllexport) void SceneBasin(float X,float Front,float* Out)
+{
+    auto& Room=World.Bath;
+    Room.Basin=Manor::Washroom::Approach(X,Front);
+    Room.HasBasin=true;
+    Out[0]=Room.Basin.X;
+    Out[1]=Room.Basin.Y;
+}
+
+// The V3 resident is in the actual west aisle, outside the legacy offline
+// footprint. Check this recording against the map that produced it.
+extern "C" __declspec(dllexport) int SceneOldSlot()
+{
+    using namespace Manor;
+    // Contract-0d0b0b1979b74d8ab94554e9201f146b/contract.bin
+    constexpr float V3[]={
+        3,650.804993f,691.883972f,.149351299f,-.988784254f,549.105591f,
+        693.307678f,1105.54224f,-.364667535f,-.931137741f,114.333252f,
+        0,0,0,0,1,655.200012f,656.409973f,1,546,.150000095f,0,
+        79.8206253f,77.8035431f,11.9261999f,16.4428005f,18.8061981f,
+        79.8206253f,77.8035431f,11.9222670f,16.4428005f,18.8061981f,
+        9,12,0,1,0,0,0,0,0,0,0,0,0,16.2090168f,0,0,16.2090168f,0,0
+    };
+    static_assert(sizeof(V3)==sizeof(float)*Session::DigestFields);
+    Session Copy=World;
+    if (!Copy.Restore(V3,Session::DigestFields) || Copy.Location!=Place::Hand ||
+        Copy.Home.Resident.HandsSoiled || Copy.Home.Player.HandsSoiled) return 0;
+    float New[Session::Fields];
+    Copy.Store(New);
+    for (int I=1; I<Session::DigestFields; ++I) if (V3[I]!=New[I]) return 0;
+    return 1;
+}
+
 extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
 {
     switch (Op)
@@ -102,6 +135,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 14: if (!World.UseDoor()) return 0; break;
     case 15: if (!World.Go(Manor::HandleOutside)) return 0; break;
     case 16: if (!World.Go(Manor::Hall)) return 0; break;
+    case 17: if (!World.WashHands()) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }
@@ -133,5 +167,8 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[43]=float(World.Home.Resident.FoodLoad);
     Out[44]=float(World.Home.Resident.LiquidLoad);
     Out[45]=float(World.Bath.Duration());
+    Out[46]=World.Home.Player.HandsSoiled;
+    Out[47]=World.Home.Resident.HandsSoiled;
+    Out[48]=World.Bath.AtSink();
     return 1;
 }

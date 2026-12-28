@@ -38,6 +38,7 @@ public:
     bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
     bool CareAt(FVector2D& Pixel,float Scale) const;
     bool ToiletAt(FVector2D& Pixel,float Scale) const;
+    bool BasinAt(FVector2D& Pixel,float Scale) const;
     bool EntryAt(FVector2D& Pixel,float Scale) const;
     bool KitchenAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
@@ -64,7 +65,8 @@ private:
     TArray<TObjectPtr<UStaticMeshComponent>> Supports;
     bool Supported(Manor::Point Target) const;
     void BindPassages(AActor* Kitchen);
-    void BindToilet(AActor* Fixture);
+    void BindToilet(AActor* Fixture,AActor* Basin);
+    FVector BasinCenter=FVector::ZeroVector;
     FVector ToiletCenter=FVector::ZeroVector;
     FVector2D Focus=FVector2D(798.63,955);
     FVector2D Offset=FVector2D::ZeroVector;

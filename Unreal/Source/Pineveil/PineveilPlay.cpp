@@ -67,7 +67,8 @@ bool APineveilController::ReadSlot()
     uint32 Crc;
     if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
     const int32 Size=Bytes.Num()-int32(sizeof(Crc));
-    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
+    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
+        Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
         Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
     FMemory::Memcpy(Fields,Bytes.GetData(),Size);
     FMemory::Memcpy(&Crc,Bytes.GetData()+Size,sizeof(Crc));
@@ -94,12 +95,28 @@ bool APineveilController::CareAt(FVector2D& Pixel,float Scale) const
     return true;
 }
 
-bool APineveilController::ToiletAt(FVector2D& Pixel,float Scale) const
+namespace
 {
+bool OverFixture(const APineveilController& PC,const FVector& Center,FVector2D& Pixel,float Scale,float Zoom)
+{
+    const auto& Game=PC.Game;
     if (!Game.ToiletFree() || Game.Location==Manor::Place::Hand || Manor::Outside(Game.Player.Feet)) return false;
     float X=0,Y=0;
-    return GetMousePosition(X,Y) && ProjectWorldLocationToScreen(ToiletCenter,Pixel) &&
-        (FVector2D(X,Y)-Pixel).Size()<=FMath::Max(18.f,26*Scale*Zoom/1.54f);
+    if (!PC.GetMousePosition(X,Y) || !PC.ProjectWorldLocationToScreen(Center,Pixel)) return false;
+    const auto Delta=FVector2D(X,Y)-Pixel;
+    return Delta.Size()<=FMath::Max(18.f,26*Scale*Zoom/1.54f) ||
+        (FMath::Abs(Delta.X)<20*Scale && Delta.Y>=-56*Scale && Delta.Y<=0);
+}
+}
+
+bool APineveilController::BasinAt(FVector2D& Pixel,float Scale) const
+{
+    return Game.Bath.HasBasin && OverFixture(*this,BasinCenter,Pixel,Scale,Zoom);
+}
+
+bool APineveilController::ToiletAt(FVector2D& Pixel,float Scale) const
+{
+    return OverFixture(*this,ToiletCenter,Pixel,Scale,Zoom);
 }
 
 bool APineveilController::EntryAt(FVector2D& Pixel,float Scale) const
@@ -150,6 +167,11 @@ void APineveilController::Click(FVector2D Pixel,float Size)
     {
         if (Held) Game.Put(Manor::DrainBoard);
         else Game.Take();
+        return;
+    }
+    if (BasinAt(At,Size))
+    {
+        Game.WashHands();
         return;
     }
     if (ToiletAt(At,Size))

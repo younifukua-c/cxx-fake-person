@@ -164,3 +164,40 @@ static int WashroomChecks()
     VERIFY(Private && Rejoined && S.Watch() && !S.Watching);
     return 0;
 }
+
+static int BasinChecks()
+{
+    Session S, Copy;
+    float Data[Session::Fields];
+    S.Bath={{1151.75f,683.68f},true};
+    S.Start();
+    VERIFY(!S.WashHands());
+    S.Bath.Basin={1068.42f,678.28f};
+    S.Bath.HasBasin=true;
+    Copy.Bath=S.Bath;
+    VERIFY(S.UseToilet() && Arrive(S));
+    for (int I=0; I<110 && S.Bath.Occupied(); ++I) S.Step(.1f);
+    VERIFY(S.Home.Player.HandsSoiled && !S.Bath.Occupied());
+    VERIFY(S.WashHands() && !S.WashHands() && !S.UseToilet());
+    for (int I=0; I<100 && S.Bath.Elapsed<=.1; ++I) S.Step(.05f);
+    VERIFY(S.Bath.Phase==VisitPhase::Rinse && S.Home.Player.HandsSoiled);
+    S.Store(Data);
+    VERIFY(Copy.Restore(Data) && Copy.Bath.Phase==VisitPhase::Rinse && Copy.Home.Player.HandsSoiled);
+    Data[Session::DigestFields]=2;
+    VERIFY(!Copy.Restore(Data));
+    S.Step(3,{1,0});
+    VERIFY(S.Home.Player.HandsSoiled && !S.Bath.Occupied());
+    const auto Before=Copy.Home.Player.Bladder;
+    Copy.Step(4);
+    VERIFY(!Copy.Home.Player.HandsSoiled && !Copy.Bath.Occupied() && Copy.Home.Player.Bladder>=Before);
+    S.Start();
+    S.Home.Resident.Bladder=85;
+    for (int I=0; I<240 && S.Bath.Phase!=VisitPhase::Change; ++I) S.Step(.1f);
+    VERIFY(S.Bath.Phase==VisitPhase::Change && S.Home.Resident.HandsSoiled);
+    VERIFY(!S.UseToilet() && !S.WashHands() && !S.Go(S.Bath.Basin) && !S.Visible());
+    S.Store(Data);
+    VERIFY(Copy.Restore(Data) && !Copy.Visible());
+    Copy.Step(5);
+    VERIFY(!Copy.Home.Resident.HandsSoiled && !Copy.Bath.Occupied());
+    return 0;
+}

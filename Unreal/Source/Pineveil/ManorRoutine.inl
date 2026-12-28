@@ -37,7 +37,7 @@ bool Session::Approach(Point Target,float Dt)
 void Session::Live(float Dt,bool PlayerMoved)
 {
     if (Home.ServedDay!=Day) { Stop=0; Rest=0; Errand={}; }
-    Home.Plan(Day,Minute,ToiletFree());
+    Home.Plan(Day,Minute,ToiletFree() && !Bath.Private(Player.Feet));
     bool Working=false,Arrived=false;
     if (Home.Task==Occupation::Toilet) VisitToilet(Dt);
     else if (Home.Task!=Occupation::Errand)

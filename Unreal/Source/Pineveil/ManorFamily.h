@@ -10,6 +10,7 @@ struct Needs
     // body-needs.js toiletThreshold at the default tolerance of 50.
     static constexpr double UsualThreshold=67;
     double Bowel=16, LiquidLoad=0, FoodLoad=0;
+    bool HandsSoiled=false;
     bool NeedsToilet() const { return Bladder>=UsualThreshold || Bowel>=UsualThreshold; }
     bool LongVisit() const { return Bowel>=UsualThreshold*.62; }
     void Tick(double Minutes,bool Working,bool Resting,bool Asleep);

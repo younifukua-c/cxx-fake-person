@@ -158,7 +158,19 @@ void APineveilHUD::DrawHUD()
             if (Family.Helping)
                 DrawRect(Gold,Cx-18*Scale,Cy+16*Scale,36*Scale*Family.Care/Family.HelpMinutes,2*Scale);
         }
-        if (PC->ToiletAt(At,Scale))
+        if (PC->BasinAt(At,Scale))
+        {
+            const auto L=At.X-20*Scale,T=At.Y-56*Scale;
+            DrawRect(Dark,L,T,40*Scale,40*Scale);
+            DrawRect(Gold,L+7*Scale,T+7*Scale,4*Scale,19*Scale);
+            DrawRect(Gold,L+9*Scale,T+7*Scale,16*Scale,4*Scale);
+            DrawRect(Gold,L+21*Scale,T+10*Scale,4*Scale,4*Scale);
+            const float Drop=FMath::Fmod(GetWorld()->GetTimeSeconds()*16.f,10.f);
+            DrawRect(Gold,L+22*Scale,T+(15+Drop)*Scale,2*Scale,4*Scale);
+            DrawRect(Gold,L+5*Scale,T+28*Scale,30*Scale,3*Scale);
+            DrawRect(Gold,L+10*Scale,T+31*Scale,20*Scale,3*Scale);
+        }
+        else if (PC->ToiletAt(At,Scale))
         {
             const auto L=At.X-20*Scale,T=At.Y-56*Scale;
             DrawRect(Dark,L,T,40*Scale,40*Scale);
