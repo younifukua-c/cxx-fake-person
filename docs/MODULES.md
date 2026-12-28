@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 原生首宅餐具由 `ManorDishes.h`、`ManorDishes.inl` 管每只碗的身份、支撑和拿放，`ManorCrockery.cpp` 将同一状态映射至网格与点选。复跑 `node tools/native-queue.mjs Rules`、`Contract` 和 `Roots`。生成路径见[资产登记](ASSET_REGISTRY.md)。
+
 - `fit_bedrooms.py` 只在制作期用 UE Geometry Script 生成两张床所在房间的衍生网格。`ManorStage.cpp` 绑定实物，`native_furniture_check.py` 复测床面、座椅和旧档落点。
 
 - 首宅隔断由 `ManorRooms.h` 定义墙线、开口和遮挡。`ManorScreens.cpp` 装配木作、剖屋并命中把手，`ManorPanels.inl` 处理操作、占用和防夹。`native_passage_check.py` 在原地图重测关门、开门与公共走道。

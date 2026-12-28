@@ -1,10 +1,10 @@
 #pragma once
-#include "ManorFloor.h"
+#include "ManorDishes.h"
 #include "ManorFamily.h"
 
 namespace Manor
 {
-enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath };
+enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath, Dish };
 enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
 struct Walker
 {
@@ -70,6 +70,9 @@ public:
     Route Path, Errand;
     Point Cup=Table;
     Place Location=Place::Tabletop;
+    DishRack Dishes;
+    bool Holding() const { return Location==Place::Hand || Dishes.Held()>=0; }
+    bool Dish(int I,BowlPlace Destination,Point At={});
     bool Playing=false, Watching=false, Door=false;
     float Opening=0, Rest=3;
     int Stop=0, Day=1;
@@ -84,7 +87,7 @@ public:
     bool UseToilet();
     bool WashHands();
     bool ToiletFree() const;
-    bool CanCare() const { return Playing && Location!=Place::Hand && Together() && Home.CanHelp(); }
+    bool CanCare() const { return Playing && !Holding() && Together() && Home.CanHelp(); }
     bool Go(Point Destination);
     bool UseDoor();
     bool Slide(int Index);
@@ -95,12 +98,13 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=6; // same fields as v5, fitted bedroom and dining layout
+    static constexpr int Version=7;
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
     static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;
     static constexpr int HygieneFields=DigestFields+2;
-    static constexpr int Fields=HygieneFields+5;
+    static constexpr int RoomFields=HygieneFields+5;
+    static constexpr int Fields=RoomFields+DishRack::Fields;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;
     bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }
@@ -110,6 +114,9 @@ private:
     Point LastSeen=Father.Feet;
     float Repath=0;
     Point Drop;
+    int DishId=-1;
+    BowlPlace DishTo=BowlPlace::Shelf;
+    void FinishDish();
     bool Together() const;
     bool Approach(Point At,float Dt);
     void Live(float Dt,bool PlayerMoved);

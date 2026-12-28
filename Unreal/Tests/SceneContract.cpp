@@ -135,13 +135,23 @@ extern "C" __declspec(dllexport) int SceneFurnitureSlot(float X,float Y,Sweep Ch
     Old.Player.Feet={X,Y};
     float Slot[Session::Fields];
     Old.Store(Slot);
-    if (Old.Restore(Slot)) return 0; // v6 must reject an impossible location.
-    Slot[0]=5;
-    if (!Old.Restore(Slot)) return 0;
+    if (Old.Restore(Slot)) return 0; // Current slots must reject an impossible location.
+    Slot[0]=Distance({X,Y},Crockery::Base())<70?6:5;
+    if (!Old.Restore(Slot,Session::RoomFields)) return 0;
     const auto B=Old.Player.Feet;
     Out[0]=B.X; Out[1]=B.Y;
     Old.Store(Slot);
     return Old.Restore(Slot) && Distance(B,Old.Player.Feet)==0;
+}
+
+extern "C" __declspec(dllexport) void SceneDresser(int I,float* Out)
+{
+    using namespace Manor::Crockery;
+    const auto P=Base(), V=Back().Axis(), A=Shelf(I), B=Stand(I);
+    Out[0]=P.X; Out[1]=P.Y; Out[2]=V.X; Out[3]=V.Y;
+    Out[4]=A.X; Out[5]=A.Y; Out[6]=Surface(I);
+    Out[7]=B.X; Out[8]=B.Y;
+    Out[9]=TableSpot.X; Out[10]=TableSpot.Y; Out[11]=Manor::TableHeight;
 }
 
 extern "C" __declspec(dllexport) int SceneWall(float X,float Y,float U,float V,int Mask)
@@ -192,10 +202,24 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     case 15: if (!World.Go(Manor::HandleOutside)) return 0; break;
     case 16: if (!World.Go(Manor::Hall)) return 0; break;
     case 17: if (!World.WashHands()) return 0; break;
+    case 18: if (!World.Dish(24,Manor::BowlPlace::Held)) return 0; break;
+    case 19: if (!World.Dish(24,Manor::BowlPlace::Table)) return 0; break;
+    case 20: if (!World.Dish(24,Manor::BowlPlace::Shelf)) return 0; break;
+    case 21: if (!World.Dish(24,Manor::BowlPlace::Floor,Manor::Hall)) return 0; break;
+    case 30: case 31: case 32: case 33:
+    case 34: case 35: case 36: case 37:
+    {
+        const int Stack=Op-30;
+        int Top=Stack;
+        while (!World.Dishes.Top(Top)) Top+=Manor::Crockery::Stacks;
+        if (!World.Dish(Top,Manor::BowlPlace::Held)) return 0;
+        break;
+    }
+    case 38: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Shelf)) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }
-    CopyWalker(World.Player,World.Location==Manor::Place::Hand,Out);
+    CopyWalker(World.Player,World.Holding(),Out);
     CopyWalker(World.Father,false,Out+10);
     Out[20]=World.Watching;
     Out[21]=float(World.Location);
@@ -226,5 +250,8 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[46]=World.Home.Player.HandsSoiled;
     Out[47]=World.Home.Resident.HandsSoiled;
     Out[48]=World.Bath.AtSink();
+    Out[49]=float(World.Dishes.Items[24].Place);
+    Out[50]=float(World.Dishes.Held());
+    Out[51]=Manor::Distance(World.Player.Feet,World.Dishes.At(24));
     return 1;
 }

@@ -41,6 +41,7 @@ public:
     bool BasinAt(FVector2D& Pixel,float Scale) const;
     bool EntryAt(FVector2D& Pixel,float Scale) const;
     int PanelAt(FVector2D& Pixel,float Scale) const;
+    int DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* To=nullptr) const;
     bool KitchenAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
 private:
@@ -66,6 +67,10 @@ private:
     TArray<TObjectPtr<UStaticMeshComponent>> Supports;
     UPROPERTY(Transient)
     TArray<TObjectPtr<AActor>> Screens;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> Bowls;
+    bool BuildDresser(AActor* Store,AActor* Dining);
+    void ShowDishes();
     bool BuildScreens(AActor* LowRail);
     void ShowScreens();
     bool Supported(Manor::Point Target) const;

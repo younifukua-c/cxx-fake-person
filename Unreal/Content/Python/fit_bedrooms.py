@@ -1,44 +1,14 @@
 """Author two new Dusk room derivatives from original Static Mesh assets, offline only."""
-import hashlib
-import json
 import math
-import os
-from pathlib import Path
-import traceback
 import unreal as ue
+from furniture_parts import Q, groups, publish
 
-OUTPUT = Path(os.environ["PINEVEIL_CHECK_DIR"])
-FOLDER = "/Game/Pineveil/Daily/Furniture"
-SOURCE = "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/"
 SPECS = {
     "Main_bedroom": ("1e0278ffbb60131e23765b79eda64ebad6b633e85a870da82fa678c1aaf9df25",
                      (139.353228, 477.646065), (.957561868, -.288227806), 122.4, 140.0),
     "Second_bedroom": ("999756afe85e1e85a0fc0d27b1046389783de61272621ec8bf6cb386b891a3f0",
                        (865.345573, 356.831717), (.958597995, -.284762854), 74.4, 80.0)
 }
-Q = ue.GeometryScript_MeshQueries
-ASSET = ue.GeometryScript_AssetUtils
-
-
-def groups(mesh, points):
-    # Work by connected part, never by a box cutting through window trim.
-    links = list(range(len(points)))
-    def root(i):
-        while links[i] != i:
-            links[i] = links[links[i]]
-            i = links[i]
-        return i
-    for t in range(mesh.get_triangle_count()):
-        ids, valid = Q.get_triangle_indices(mesh, t)
-        if not valid:
-            raise ValueError("Non-compact source")
-        a = root(ids.x)
-        links[root(ids.y)] = a
-        links[root(ids.z)] = a
-    parts = {}
-    for i in range(len(points)):
-        parts.setdefault(root(i), []).append(i)
-    return parts.values()
 
 
 def fit(name, mesh):
@@ -89,65 +59,4 @@ def fit(name, mesh):
                 length=200, height=49, triangles=mesh.get_triangle_count())
 
 
-def prepare(name):
-    path = SOURCE+name
-    file = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir()))/(path[6:]+".uasset")
-    if hashlib.sha256(file.read_bytes()).hexdigest() != SPECS[name][0]:
-        raise ValueError("Re-measure changed source "+name)
-    source = ue.load_asset(path)
-    mesh = ue.DynamicMesh()
-    _, outcome = ASSET.copy_mesh_from_static_mesh_v2(source, mesh, ue.GeometryScriptCopyMeshFromAssetOptions(),
-                                                     ue.GeometryScriptMeshReadLOD())
-    if outcome != ue.GeometryScriptOutcomePins.SUCCESS:
-        raise ValueError("Cannot read "+path)
-    info = fit(name, mesh)
-    asset_name = "Fitted_"+name
-    if ue.EditorAssetLibrary.does_asset_exist(FOLDER+"/"+asset_name):
-        raise ValueError("Preserving existing derivative "+asset_name)
-    target = ue.AssetToolsHelpers.get_asset_tools().duplicate_asset(asset_name, FOLDER, source)
-    # The original automatic Nanite proxy discards most bedding triangles.
-    # Keep the full source for non-Nanite rendering and complex collision.
-    nanite = target.get_editor_property("nanite_settings")
-    nanite.set_editor_property("fallback_target", ue.NaniteFallbackTarget.PERCENT_TRIANGLES)
-    nanite.set_editor_property("fallback_percent_triangles", 1.0)
-    nanite.set_editor_property("fallback_relative_error", 0.0)
-    target.set_editor_property("nanite_settings", nanite)
-    options = ue.GeometryScriptCopyMeshToAssetOptions()
-    options.enable_remove_degenerates = True
-    options.enable_recompute_normals = True
-    options.enable_recompute_tangents = True
-    _, outcome = ASSET.copy_mesh_to_static_mesh(mesh, target, options, ue.GeometryScriptMeshWriteLOD())
-    info["originalFallback"] = source.get_num_triangles(0)
-    info["fittedFallback"] = target.get_num_triangles(0)
-    check = ue.DynamicMesh()
-    _, read = ASSET.copy_mesh_from_static_mesh_v2(target, check, ue.GeometryScriptCopyMeshFromAssetOptions(),
-                                                  ue.GeometryScriptMeshReadLOD())
-    if (outcome != ue.GeometryScriptOutcomePins.SUCCESS or read != ue.GeometryScriptOutcomePins.SUCCESS
-            or check.get_triangle_count() != mesh.get_triangle_count() or target.get_num_triangles(0) < mesh.get_triangle_count()):
-        raise ValueError(f"Mesh topology changed {name} {outcome}: {source.get_num_triangles(0)} to {target.get_num_triangles(0)}, input={info}")
-    def finishes(asset):
-        return [(m.material_slot_name, m.material_interface) for m in asset.get_editor_property("static_materials")]
-    if finishes(source) != finishes(target):
-        raise ValueError("Finish slots changed "+name)
-    return target, info
-
-
-def main():
-    report = {}
-    try:
-        targets = []
-        for name in SPECS:
-            asset, report[name] = prepare(name)
-            targets.append(asset)
-        for asset in targets:
-            if not ue.EditorAssetLibrary.save_loaded_asset(asset, False):
-                raise ValueError("Could not save "+asset.get_path_name())
-        report["ok"] = True
-    except Exception:
-        report["error"] = traceback.format_exc()
-        raise
-    finally:
-        (OUTPUT/"furniture.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-
-main()
+publish([(name, spec[0], "Fitted_"+name, fit) for name, spec in SPECS.items()])

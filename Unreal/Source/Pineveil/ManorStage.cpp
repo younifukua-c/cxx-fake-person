@@ -53,6 +53,8 @@ bool APineveilController::BindStage()
     UWorld* World=GetWorld();
     AActor* Fixture=nullptr;
     AActor* Basin=nullptr;
+    AActor* Store=nullptr;
+    AActor* Dining=nullptr;
     AActor* Rail=nullptr;
     AActor* Kitchen=nullptr;
     int32 Bedrooms=0;
@@ -76,6 +78,8 @@ bool APineveilController::BindStage()
         if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
         if (Part->ActorHasTag(TEXT("Washstand"))) Basin=Part;
+        if (Part->ActorHasTag(TEXT("Store_shelves"))) Store=Part;
+        if (Part->ActorHasTag(TEXT("dining"))) Dining=Part;
         if (Part->ActorHasTag(TEXT("Landing"))) Rail=Part;
         if (Part->ActorHasTag(TEXT("Cloudbreak"))) Sun=Part->FindComponentByClass<UDirectionalLightComponent>();
         if (Part->ActorHasTag(TEXT("AutumnSky"))) Sky=Part->FindComponentByClass<USkyLightComponent>();
@@ -107,6 +111,7 @@ bool APineveilController::BindStage()
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
     ManorDecor::FinishRoom(World);
+    if (!BuildDresser(Store,Dining)) return false;
     Sun->SetMobility(EComponentMobility::Movable);
     Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);
@@ -181,7 +186,8 @@ void APineveilController::SyncStage()
     Sun->SetIntensity(1.25f*Direct);
     Sky->SetIntensity(.06f+.30f*Ambient);
     PoseActor(Father,Game.Father,false);
-    PoseActor(Son,Game.Player,Game.Location==Manor::Place::Hand);
+    PoseActor(Son,Game.Player,Game.Holding());
+    ShowDishes();
     const bool Inside=!Manor::Outside(Game.Player.Feet);
     Father->SetActorHiddenInGame(!Game.Visible());
     Front->SetActorHiddenInGame(Inside);

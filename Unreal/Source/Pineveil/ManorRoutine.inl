@@ -67,6 +67,6 @@ void Session::Live(float Dt,bool PlayerMoved)
         Stop=(Stop+1)%Count;
         if (Stop==0) ++Home.Trips;
     }
-    Home.Advance(Dt*MinutesPerSecond,Arrived,Working,Together() && Location!=Place::Hand,PlayerMoved);
+    Home.Advance(Dt*MinutesPerSecond,Arrived,Working,Together() && !Holding(),PlayerMoved);
 }
 }

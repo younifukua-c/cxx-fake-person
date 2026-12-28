@@ -48,7 +48,7 @@ def check(output, tagged, world, actors):
     step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*49)()
+    state = (ctypes.c_float*52)()
     slot = (ctypes.c_float*contract.SceneFields())()
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
@@ -90,11 +90,13 @@ def check(output, tagged, world, actors):
     observers["meal"] = [694, 757]
     survey["privacy"] = passage.privacy(world, actors, tagged, observers, bath["stand"])
     from native_furniture_check import install, previous_slots
-    old = [(694,757), (254,645), (1030,495)]
+    old = [(694,757), (254,645), (1030,495), (805,462)]
     before = [contract.SceneClear(x,y,x,y,0) for x,y in old]
     survey["supports"] = install(world, actors, tagged, survey["chair"])
     # The full divider and doorway take the place of the old solid low rail.
     tagged["Landing"].static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+    from native_furniture_check import dresser, walk_dishes, reach_stacks
+    survey["dresser"] = dresser(contract, world, actors, tagged, sweep)
     sweep.invalidate()
     survey["migrated"] = previous_slots(contract, world, actors, tagged, old, before, sweep, survey)
     survey["dividers"] = passage.dividers(contract, world, survey["privacy"])
@@ -120,6 +122,8 @@ def check(output, tagged, world, actors):
         tagged["Cutaway_sill"].set_actor_hidden_in_game(bool(state[23]))
         dad.set_actor_hidden_in_game(not state[38])
 
+    survey["bowls"] = walk_dishes(drive, state)
+    survey["stacks"] = reach_stacks(drive, state)
     survey["walks"] = passage.walk_rooms(contract, drive, state)
     (output / "support.json").write_text(json.dumps(survey))
     passage.round_trip(drive, state)

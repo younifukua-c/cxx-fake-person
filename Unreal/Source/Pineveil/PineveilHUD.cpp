@@ -193,6 +193,18 @@ void APineveilHUD::DrawHUD()
             DrawRect(Gold,L+26*Scale,Y+2*Scale,6*Scale,8*Scale);
             DrawRect(Dark,L+26*Scale,Y+4*Scale,4*Scale,4*Scale);
         }
+        if (PC->DishAt(At,Scale)>=0)
+        {
+            const float L=At.X-20*Scale,T=At.Y-60*Scale;
+            const float Phase=.5f+.5f*FMath::Sin(GetWorld()->GetTimeSeconds()*4.f);
+            const float Y=T+(7+10*(State.Dishes.Held()>=0 ? Phase : 1-Phase))*Scale;
+            DrawRect(Dark,L,T,40*Scale,40*Scale);
+            DrawLine(L+5*Scale,T+33*Scale,L+35*Scale,T+33*Scale,Gold,2*Scale);
+            DrawLine(L+7*Scale,Y,L+33*Scale,Y,Gold,2*Scale);
+            DrawLine(L+7*Scale,Y,L+15*Scale,Y+11*Scale,Gold,2*Scale);
+            DrawLine(L+33*Scale,Y,L+25*Scale,Y+11*Scale,Gold,2*Scale);
+            DrawLine(L+15*Scale,Y+11*Scale,L+25*Scale,Y+11*Scale,Gold,3*Scale);
+        }
         const int Panel=PC->PanelAt(At,Scale);
         if (Panel>=0 || PC->EntryAt(At,Scale))
         {

@@ -154,3 +154,20 @@ test('实走采样从同一支撑脚回环，步距严格递增且根运动连�
     assert.ok(row[0]>d && row[1]>t && Math.hypot(x-row[2],y-row[3])<8)
   }
 })
+
+test('首宅餐具与两间卧室的独立资产和 Cook 根一致',async()=>{
+  const pack=await text('../tools/native-pc.ps1')
+  const expected=new Set(['Crockery_Utility','Crockery_Dresser','Crockery_Bowl',
+    'Fitted_Main_bedroom','Fitted_Second_bedroom'])
+  const roots=pack.split('function Write-CookRoots')[1].split('$code =')[0]
+  for(const source of ['ManorStage.cpp','ManorCrockery.cpp']){
+    assert.ok(roots.includes('/'+source),source)
+    const runtime=await text('Source/Pineveil/'+source)
+    for(const [,asset,object] of runtime.matchAll(/"\/Game\/Pineveil\/Daily\/Furniture\/(\w+)\.(\w+)"/g)){
+      assert.equal(asset,object)
+      await packageHeader('Content/Pineveil/Daily/Furniture/'+asset+'.uasset')
+      assert.ok(expected.delete(asset),asset)
+    }
+  }
+  assert.deepEqual([...expected],[])
+})

@@ -1,6 +1,7 @@
 #include "ManorSession.h"
 #include "ManorRooms.h"
 #include "ManorPanels.inl"
+#include "ManorDishes.inl"
 // Keep a single rule translation unit for UE and the existing pose sampler.
 #include "ManorRoutine.inl"
 #include "ManorWash.inl"
@@ -171,7 +172,7 @@ bool Session::UseDoor()
 
 bool Session::Take()
 {
-    if (!Playing || Bath.ByPlayer || Location==Place::Hand) return false;
+    if (!Playing || Bath.ByPlayer || Holding()) return false;
     const Point Stand=Location==Place::Tabletop ? TableStand : Location==Place::Kitchen ? KitchenStand : Cup;
     if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (Distance(Player.Feet,Stand)<.1f && Clear(Player.Feet,Stand,Passable(),Map))
@@ -190,7 +191,8 @@ bool Session::Put(Point Destination)
     const Point Stand=AtTable ? TableStand : Kitchen ? KitchenStand : Destination;
     if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
     if (Map.Divided) for (int I=0; I<Rooms::Count; ++I) if (Rooms::InTrack(I,Stand)) return false;
-    if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand))) return false;
+    if (!AtTable && !Kitchen && (Entry::Swept(Stand) || NearDoor(Stand) ||
+        !Dishes.Empty(BowlPlace::Floor,Stand))) return false;
     if (!Path.Set(Player.Feet,Stand,Passable(),Action::Put,Map)) return false;
     Drop=AtTable ? Table : Destination;
     return true;
@@ -198,19 +200,20 @@ bool Session::Put(Point Destination)
 
 void Session::Resolve(Action Intent)
 {
+    if (Intent==Action::Dish) { FinishDish(); return; }
     if (Intent>=Action::SlideMain && Intent<=Action::SlideBath)
     {
         const int I=int(Intent)-int(Action::SlideMain);
         if (I!=Rooms::Bath || (!Bath.Occupied() && Home.Task!=Occupation::Toilet)) Panels^=1u<<I;
         return;
     }
-    if ((Intent==Action::Toilet || Intent==Action::Wash) && ToiletFree() && Location!=Place::Hand)
+    if ((Intent==Action::Toilet || Intent==Action::Wash) && ToiletFree() && !Holding())
     {
         Bath.BeginPlayer(Player,Intent==Action::Wash,Map.Divided,Home.Player.LongVisit());
     }
     if (Intent==Action::Open) Door=true;
     if (Intent==Action::Close && !Entry::Swept(Player.Feet) && !Entry::Swept(Father.Feet)) Door=false;
-    if (Intent==Action::Take && Location!=Place::Hand && Distance(Player.Feet,Cup)<Reach)
+    if (Intent==Action::Take && !Holding() && Distance(Player.Feet,Cup)<Reach)
         Location=Place::Hand;
     if (Intent==Action::Put && Location==Place::Hand && Distance(Player.Feet,Drop)<Reach)
     {
@@ -228,7 +231,7 @@ bool Session::Together() const
 
 bool Session::Care()
 {
-    if (!Playing || Location==Place::Hand || !Home.BeginCare(Together())) return false;
+    if (!Playing || Holding() || !Home.BeginCare(Together())) return false;
     Path={};
     return true;
 }

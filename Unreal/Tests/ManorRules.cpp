@@ -22,6 +22,63 @@ static bool Travel(Session& S,Point To)
 
 #include "ManorWashChecks.h"
 
+static int CrockeryChecks()
+{
+    Session S;
+    S.Start();
+    int Tops=0;
+    for (int I=0; I<Crockery::Count; ++I)
+    {
+        if (S.Dishes.Top(I)) ++Tops;
+        else VERIFY(!S.Dish(I,BowlPlace::Held));
+    }
+    VERIFY(Tops==Crockery::Stacks && !S.Dish(-1,BowlPlace::Held));
+    VERIFY(!S.Dish(31,BowlPlace::Held) && !S.Dish(24,BowlPlace::Table));
+    float Data[Session::Fields];
+    S.Store(Data);
+    const int A=Session::RoomFields+24*3;
+    Data[A]=float(BowlPlace::Held);
+    VERIFY(S.Restore(Data) && S.Dishes.Held()==24 && !S.Take() && !S.Dish(25,BowlPlace::Held));
+    Data[A+3]=float(BowlPlace::Held);
+    VERIFY(!S.Restore(Data) && S.Dishes.Held()==24);
+    Data[A+3]=0;
+    Data[15]=float(Place::Hand);
+    VERIFY(!S.Restore(Data));
+    S.Store(Data);
+    Data[A]=float(BowlPlace::Table);
+    Data[A+1]=Crockery::TableSpot.X;
+    Data[A+2]=Crockery::TableSpot.Y;
+    VERIFY(S.Restore(Data) && S.Dishes.Held()==-1 && S.Dishes.Top(16));
+    for (int K=0; K<3; ++K) Data[A+3+K]=Data[A+K];
+    VERIFY(!S.Restore(Data));
+    Data[A+3]=float(BowlPlace::Held);
+    Data[A+4]=Data[A+5]=0;
+    VERIFY(S.Restore(Data) && !S.Dish(25,BowlPlace::Table));
+    VERIFY(!S.Dish(25,BowlPlace::Floor,Sill));
+    Data[0]=6;
+    VERIFY(S.Restore(Data,Session::RoomFields) && !S.Holding() && !S.Dishes.Top(16));
+
+    // Exercise input cancellation and the ownership transitions on a clear
+    // floor. Only the separate UE scene run checks real furniture clearance.
+    S.Map.Trace=[](const void*,Point,Point){ return true; };
+    S.Map.Divided=true;
+    VERIFY(S.Dish(24,BowlPlace::Held));
+    Tick(S,5);
+    Tick(S,1,{1,0});
+    VERIFY(S.Path.Intent==Action::None && !S.Holding());
+    VERIFY(S.Dish(24,BowlPlace::Held) && Arrive(S) && S.Dishes.Held()==24);
+    VERIFY(S.Dish(24,BowlPlace::Table) && Arrive(S) && !S.Holding());
+    VERIFY(S.Dish(24,BowlPlace::Held) && Arrive(S) && S.Dishes.Held()==24);
+    VERIFY(S.Dish(24,BowlPlace::Floor,Hall) && Arrive(S) && !S.Holding());
+    VERIFY(Distance(S.Player.Feet,Hall)>33 && Distance(S.Dishes.At(24),Hall)<.01f);
+    S.Store(Data);
+    VERIFY(S.Restore(Data) && S.Dishes.Items[24].Place==BowlPlace::Floor);
+    VERIFY(S.Dish(24,BowlPlace::Held) && Arrive(S) && S.Dishes.Held()==24);
+    VERIFY(S.Dish(24,BowlPlace::Shelf) && Arrive(S) && !S.Holding());
+    VERIFY(S.Dishes.Items[24].Place==BowlPlace::Shelf);
+    return 0;
+}
+
 // Captured from the earlier uncooked Dusk runs at pickup. A truncation
 // of today's output alone cannot catch an accidental field reordering.
 static int EarlierSaves()
@@ -76,6 +133,7 @@ int main()
         for (int I=0; I<Bar.Count; ++I)
             VERIFY(Bar.Hit(Bar.Left+(I+.5f)*Bar.Cell,Bar.Top+Bar.Height*.5f)==I);
     }
+    if (const int Failed=CrockeryChecks()) return 3000+Failed;
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;
@@ -183,9 +241,12 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==6 && Data[21]==0 && Reload.Restore(Data));
-        Data[0]=5;
-        VERIFY(Reload.Restore(Data));
+        VERIFY(Data[0]==7 && Data[21]==0 && Reload.Restore(Data));
+        for (int V=5; V<=6; ++V)
+        {
+            Data[0]=float(V);
+            VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::RoomFields));
+        }
         Data[0]=4;
         VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::HygieneFields));
         Data[0]=3;
@@ -199,7 +260,7 @@ int main()
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=7;
+        Data[0]=8;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

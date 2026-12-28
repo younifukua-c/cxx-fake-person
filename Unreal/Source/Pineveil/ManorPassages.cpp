@@ -20,7 +20,8 @@ void APineveilController::BindPassages(AActor* Kitchen)
                 Shape,FCollisionQueryParams(SCENE_QUERY_STAT(PineveilFurniture),true))) return false;
         const auto* A=Hit.GetActor();
         return A && (A->ActorHasTag(TEXT("Main_bedroom")) || A->ActorHasTag(TEXT("Second_bedroom"))
-            || A->ActorHasTag(TEXT("dining_east")) || A->ActorHasTag(TEXT("dining_near")));
+            || A->ActorHasTag(TEXT("dining_east")) || A->ActorHasTag(TEXT("dining_near"))
+            || A->ActorHasTag(TEXT("Crockery")));
     };
     Game.Map.Trace=[](const void* Owner, Point A, Point B)
     {

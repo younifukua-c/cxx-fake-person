@@ -92,14 +92,14 @@ bool Session::ToiletFree() const
 
 bool Session::WashHands()
 {
-    if (!Playing || !Bath.HasBasin || !ToiletFree() || Location==Place::Hand || Outside(Player.Feet)) return false;
+    if (!Playing || !Bath.HasBasin || !ToiletFree() || Holding() || Outside(Player.Feet)) return false;
     const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
     return Path.Set(Player.Feet,Inside?Bath.Basin:DiningAisle,Passable(),Action::Wash,Map);
 }
 
 bool Session::UseToilet()
 {
-    if (!Playing || !ToiletFree() || Location==Place::Hand || Outside(Player.Feet)) return false;
+    if (!Playing || !ToiletFree() || Holding() || Outside(Player.Feet)) return false;
     const bool Inside=Map.Divided && Rooms::InBath(Player.Feet);
     return Path.Set(Player.Feet,Inside?Bath.Stand:DiningAisle,Passable(),Action::Toilet,Map);
 }

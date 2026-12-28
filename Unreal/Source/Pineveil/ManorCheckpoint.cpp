@@ -27,16 +27,17 @@ void Session::Store(float (&Data)[Fields]) const
     Data[DigestFields]=Home.Resident.HandsSoiled ? 1.f : 0.f;
     Data[DigestFields+1]=Home.Player.HandsSoiled ? 1.f : 0.f;
     Data[HygieneFields]=float(Panels);
-    Data[Fields-1]=Bath.OnSite?1.f:0.f;
+    Data[RoomFields-1]=Bath.OnSite?1.f:0.f;
+    Dishes.Write(Data+RoomFields);
     for (int I=0; I<3; ++I) Data[HygieneFields+1+I]=Map.Gap[I];
 }
 
 bool Session::Restore(const float* Data,int Count)
 {
-    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=Fields)) return false;
+    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=RoomFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Version;
-    if (Data[0]!=Expected && !(Count==Fields && Data[0]==5)) return false;
+    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Count==RoomFields?6:Version;
+    if (Data[0]!=Expected && !(Count==RoomFields && Data[0]==5)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
@@ -63,10 +64,10 @@ bool Session::Restore(const float* Data,int Count)
     auto& Room=Loaded.Bath;
     const bool ResidentTrip=Loaded.Home.Task==Occupation::Toilet;
     if (ResidentTrip && (Count<DigestFields || !Room.Available || Loaded.Home.Helping)) return false;
-    if (Count==Fields)
+    if (Count>=RoomFields)
     {
-        if (Data[Fields-1]!=0 && Data[Fields-1]!=1) return false;
-        Room.OnSite=Data[Fields-1]!=0;
+        if (Data[RoomFields-1]!=0 && Data[RoomFields-1]!=1) return false;
+        Room.OnSite=Data[RoomFields-1]!=0;
         const float Flags=Data[HygieneFields];
         if (Flags!=int(Flags) || Flags<0 || Flags>7) return false;
         Loaded.Panels=unsigned(Flags);
@@ -102,7 +103,7 @@ bool Session::Restore(const float* Data,int Count)
     // Only migrate an older position actually covered by changed furniture.
     // Search on the same side of the partition. Never replay entry, a meal
     // or a hand action, and leave the current session untouched on failure.
-    if (Data[0]<Version && Loaded.Map.FurnitureAt)
+    if (Data[0]<7 && Loaded.Map.FurnitureAt)
     {
         const auto& Scene=Loaded.Map;
         auto Fit=[&](Point& At,Point Other,bool Body)
@@ -134,6 +135,12 @@ bool Session::Restore(const float* Data,int Count)
     if (Loaded.Location==Place::Kitchen && (!HasDrainBoard || !Kitchen || Count<DigestFields)) return false;
     if (Loaded.Location==Place::Ground && (AtTable || Kitchen)) return false;
     if (!AtTable && !Kitchen && !Clear(Loaded.Cup,Loaded.Cup,false,Loaded.Map)) return false;
+    if (Count==Fields)
+    {
+        if (!Loaded.Dishes.Read(Data+RoomFields,Loaded.Map)) return false;
+        if (Loaded.Dishes.Held()>=0 && (Room.ByPlayer || Loaded.Location==Place::Hand)) return false;
+        if (Loaded.Location==Place::Ground && !Loaded.Dishes.Empty(BowlPlace::Floor,Loaded.Cup)) return false;
+    }
     *this=Loaded;
     return true;
 }

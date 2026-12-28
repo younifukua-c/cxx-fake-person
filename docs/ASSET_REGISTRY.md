@@ -1,5 +1,13 @@
 # 视觉素材与资产登记
 
+## 首宅的餐具和杂物柜
+
+沿用 Dusk 已登记的 `/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/Store_shelves` 及原有使用范围，无外部新增素材。源文件 SHA-256 为 `bf59a4cebe45255d627016bdd0032afa1091e999c2c288599d27bc7ae80a72c5`。仅在目标缺失的干净环境用 `node tools/native-queue.mjs Crockery`，UE Geometry Script 通过 `Content/Python/fit_crockery.py` 和与床共用的 `furniture_parts.py` 读取原始网格，核对源指纹、连通件、材质槽、回读拓扑和全精度碰撞。原件与夜景关卡不改写。
+
+`/Game/Pineveil/Daily/Furniture/Crockery_` 下列三个后缀各指独立静态网格，Git LFS 追踪。Utility 保留非餐碗部分，Dresser 复用十四块柜板，Bowl 复用一只原碗的外形和材质。生成记录 `Crockery-2a864ee486a84c40abbee412073edf99/furniture.json` 中的非退化回读面数依次为 7048、168、320。运行时由 `ManorCrockery.cpp` 加载，Cook 清单读同一入口。暂不能以清单代替独立包加载。
+
+在本轮禁用编辑器 MetaHumanCharacter 插件的无画面探针中，三份 MH 源件出现 `unknown custom version`，不可作为运行时人物已加载的证据。人物组仍维护独立源件与动作。按下文装配后的骨架、服装、动作及道具插槽交接，完整包还须检查非默认人物没有回退到 Table。
+
 ## Dusk 卧室家具衍生件
 
 `Daily/Furniture/Fitted_Main_bedroom` 与 `Fitted_Second_bedroom` 来自项目自有 `Manor/Geometry/Estate/StaticMeshes` 下同名去前缀资产，沿用原模型、UV 和材质授权，无外购。保留原夜景关卡。源散列和厘米基准在 `Unreal/Content/Python/fit_bedrooms.py`，仅在目标不存在时可用 `node tools/native-queue.mjs Furniture` 离线生成，已有目标拒绝覆盖。引擎自带 Geometry Script 按连通部件调整床、被褥和相邻床头柜。重新计算法线与切线，保留全部源三角形供非 Nanite 和碰撞使用。原自动回退只有 3120 和 1971 面，新件分别为 27320 和 19088 面。装配与 Cook 根走 ManorStage 的显式引用，不用整个目录。正式包不执行 Python。

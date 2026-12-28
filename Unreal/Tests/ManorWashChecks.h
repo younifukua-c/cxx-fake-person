@@ -44,7 +44,7 @@ static int DigestionChecks()
     VERIFY(Copy.Restore(Data) && Copy.Bath.Elapsed>8);
     VERIFY(Near(Day.Home.Player.FoodLoad,Copy.Home.Player.FoodLoad));
     VERIFY(Near(Day.Home.Resident.LiquidLoad,Copy.Home.Resident.LiquidLoad));
-    Data[Session::Fields-1]=-1;
+    Data[Session::RoomFields-1]=-1;
     VERIFY(!Copy.Restore(Data) && Copy.Bath.Phase==VisitPhase::Extended);
     Copy.Step(4);
     VERIFY(Copy.Home.Resident.Bladder<1 && Copy.Home.Resident.Bowel<1);

@@ -38,7 +38,7 @@ def install(world, actors, tagged, chair):
 
 
 def previous_slots(contract, world, actors, tagged, old, before, sweep, survey):
-    moved = [tagged[k] for k in ("Main_bedroom", "Second_bedroom", "dining_east", "dining_near")]
+    moved = [tagged[k] for k in ("Main_bedroom", "Second_bedroom", "dining_east", "dining_near", "Landing")]
     ignored = [a for a in actors if a not in moved]
     scalar = ctypes.c_float
     @type(sweep)
@@ -57,3 +57,94 @@ def previous_slots(contract, world, actors, tagged, old, before, sweep, survey):
             raise RuntimeError(f"Unexpected furniture correction {out[:]}")
         results.append(dict(old=[x,y], restored=out[:]))
     return results
+
+
+def dresser(contract, world, actors, tagged, sweep):
+    meshes = {}
+    for key, faces in (("Utility",7048), ("Dresser",168), ("Bowl",320)):
+        name = "Crockery_"+key
+        mesh = ue.load_object(None, "/Game/Pineveil/Daily/Furniture/"+name+"."+name)
+        if not mesh or mesh.get_num_triangles(0) != faces:
+            raise RuntimeError("Incomplete crockery mesh "+name)
+        meshes[key] = mesh
+    # Reuse the retired rail actor only in this transient -game world.
+    # The controller creates a separate actor at the same transform.
+    point = (ctypes.c_float*12)()
+    contract.SceneDresser.restype = None
+    contract.SceneDresser(0, point)
+    x, y, u, v = point[:4]
+    cabinet = tagged["Landing"]
+    for key, obj in (("Utility",tagged["Store_shelves"]), ("Dresser",cabinet)):
+        part = obj.static_mesh_component
+        part.set_mobility(ue.ComponentMobility.MOVABLE)
+        part.set_static_mesh(meshes[key])
+        if part.static_mesh != meshes[key]:
+            raise RuntimeError("Missing "+key)
+    cabinet.set_actor_scale3d(ue.Vector(1,1,1))
+    cabinet.set_actor_location_and_rotation(ue.Vector(x,y,0),
+        ue.Rotator(yaw=math.degrees(math.atan2(v,u))), False, True)
+    part.set_collision_enabled(ue.CollisionEnabled.QUERY_ONLY)
+    sweep.invalidate()
+    def contact(holder, a, b, z):
+        ignored = [e for e in actors if e != holder]
+        for dx, dy in ((0,0), (5,0), (-5,0), (0,5), (0,-5)):
+            if not ue.SystemLibrary.line_trace_single(world, ue.Vector(a+dx,b+dy,z+.4),
+                    ue.Vector(a+dx,b+dy,z-.4), ue.TraceTypeQuery.TRACE_TYPE_QUERY1, True,
+                    ignored, ue.DrawDebugTrace.NONE, False):
+                raise RuntimeError(f"No support at {a+dx},{b+dy},{z}")
+    contact(tagged["dining"], *point[9:12])
+    for i in range(8):
+        contract.SceneDresser(i, point)
+        contact(cabinet, *point[4:7])
+        sx, sy = point[7:9]
+        if not contract.SceneClear(sx,sy,sx,sy,0):
+            raise RuntimeError(f"Blocked shelf {i} at {sx},{sy}")
+    if contract.SceneClear(x,y,x,y,0):
+        raise RuntimeError("Cabinet is not solid")
+    return dict(base=[x,y], shelfSupports=40, tableSupports=5, stands=4)
+
+
+def walk_dishes(drive, state):
+    drive(1)
+    drive(18)
+    drive()
+    drive(8)
+    if state[49] or state[50] != -1:
+        raise RuntimeError("Remote dish pickup")
+    path = []
+    for op, site in ((18,1),(19,2),(18,1),(21,3),(18,1),(20,0)):
+        drive(op)
+        for ticks in range(200):
+            drive()
+            if state[49] == site:
+                break
+        if state[49]!=site or state[50]!=(24 if site==1 else -1):
+            raise RuntimeError(f"Dish transition {op} to {site} failed {state[:2]}, {state[49:]}")
+        if site==3 and abs(state[51]-34)>.1:
+            raise RuntimeError(f"Player is standing on the bowl {state[51]}")
+        path.append(dict(site=site, steps=ticks+1, feet=state[:2], clearance=state[51] if site==3 else None))
+        drive(6)
+        drive(7)
+        if state[49]!=site or state[50]!=(24 if site==1 else -1) or state[:2]!=path[-1]["feet"]:
+            raise RuntimeError(f"Dish reload {site} failed")
+    return path
+
+
+def reach_stacks(drive, state):
+    seen = []
+    for stack in range(8):
+        drive(1)
+        drive(30+stack)
+        for _ in range(200):
+            drive()
+            if state[50]>=0:
+                break
+        item = int(state[50])
+        if item!=max(range(stack,31,8)):
+            raise RuntimeError(f"Stack {stack} incorrect top {item}")
+        seen.append(item)
+        drive(38)
+        drive()
+        if state[50]!=-1:
+            raise RuntimeError(f"Failed to replace {item}")
+    return seen
