@@ -5,8 +5,8 @@ from numpy import asarray, linspace, concatenate, maximum, minimum, linalg
 
 TRIPS=[
     [(11600,13050),(11600,7400),(13300,7400),(13300,5130),(15130,5130)],
-    [(8020,7760),(6880,7760),(6880,6500),(3780,6500),(3780,3610),(1960,3610),(1960,5570)],
-    [(6430,-1080),(6430,1540),(5640,1540),(5640,2020),(10600,2020),(10600,4650)]
+    [(8020,7760),(6880,7760),(6880,6500),(3780,6500),(3780,3610),(2100,3610),(2100,5080),(1660,5620),(1660,6240)],
+    [(6290,-1080),(6290,1540),(5640,1540),(5640,2020),(10600,2020),(10600,4650)]
 ]
 
 def barriers(data):
@@ -27,7 +27,7 @@ def barriers(data):
     for k,*r in data['fixed']:
         yield k,r
 
-def check(data):
+def check(data,trips=TRIPS):
     obstacles=list(barriers(data))
     def clearance(parts,skip=()):
         points=concatenate([linspace(p,q,2+int(math.dist(p,q)/10)) for p,q in zip(parts,parts[1:])])
@@ -35,7 +35,7 @@ def check(data):
             v=asarray(b)
             return linalg.norm(points-maximum(v[:2],minimum(v[2:],points)),axis=1).min()
         return min((round(float(gap(b)),1),k) for k,b in obstacles if k not in skip)
-    for trip in TRIPS:
+    for trip in trips:
         distance,hit=clearance(trip)
         assert distance>=305,(hit,distance,trip)
         print('plan route minimum sampled distance (mm)',distance,hit)

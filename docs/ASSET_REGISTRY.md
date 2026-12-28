@@ -1,5 +1,7 @@
 # 视觉素材与资产登记
 
+- `output/pdf/PV-01-N01-fit.pdf` 从现有 Dusk 的餐桌、四椅、沙发、茶几和书桌测量切片生成。两种床垫取标高 49 cm 的支撑面。`homestead_n01.json` 只提供新宅固定结构和设备。S–04 与四页 `PV-01-N01-review.pdf` 仅供审阅，未引入第三方素材，不进入 Cook。复印证据见 `docs/requests/庄园房屋动线.md`。
+
 - 接触预检取自人物组已有 `ue-native-body`、`ue-reach-body`、`ue-body-state` 对右臂绑定姿态的离线测量。父亲骨架摘要 `91f863694c5e907f2c76d1b6bbc1713208e92b23d385fd89b78274f17dcb01d6`，母亲 `5ecac4ec9c6d7f9cc4539861f4de5ad40b74dbcae4149eeb4152f24a2e5c2f3b`。肩高 137.87 / 128.04 cm，掌宽 6.33 / 6.01 cm。主角沿用临时成人包络。没有新增人物资源，骨架更新需重测。握持质量、接触摩擦、挤压力为暂定玩法值，未校准实物或物理材质。
 
 - PV-01 H01 使用定版 Survey-4e8e6d5fbdb9409c9d27f568ffcc0c56 和 Contract-fd4575112ce7499d85c146bdcb549385 的 Dusk 结构层。PDF 摘要 12db6d02e767e98b56df315ca39dc9b640304072fabfa2397c5c8f601e6a9865，阅读页仍为 Unreal/Plans 下两张 220 dpi 的原生 UFS 文件。N01 只作独立设计稿。

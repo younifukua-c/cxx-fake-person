@@ -18,6 +18,29 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def test_furnishing(temp):
+    from home_fit import LAYOUT, beds, furniture, inspect, study
+    data = json.loads(SOURCE.read_text(encoding="utf8"))
+    initial = digest(build(data,temp))
+    items = {k:furniture(k) for k in LAYOUT}
+    bedding = list(beds())
+    checks = inspect(data,items,bedding)
+    plate = study(data,items,bedding,checks,temp)
+    assert digest(plate) == digest(ROOT/"output/pdf/PV-01-N01-fit.pdf")
+    # Shift the tea table over the edge of the living room route. A real
+    # obstruction must fail even though the unfurnished plan still works.
+    box,lines = items["tea"]
+    items["tea"] = box-[0,760,0,760],lines
+    try:
+        inspect(data,items,bedding)
+    except AssertionError as failure:
+        assert failure.args[0][0]=="tea",failure
+    else:
+        raise AssertionError("furniture on route accepted")
+    assert digest(build(data,temp)) == initial
+    print("furnishing survey reproduced, blocked route rejected, fixed drawing unchanged")
+
+
 def test_house_record(temp):
     verify()
     assert s["fixtures"]["count"] == 17
@@ -60,5 +83,6 @@ def test_proposals(temp):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=ROOT / ".work") as work:
+        test_furnishing(Path(work))
         test_house_record(Path(work))
         test_proposals(Path(work))

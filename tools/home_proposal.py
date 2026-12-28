@@ -35,7 +35,7 @@ def frame(d,data,num,title,subtitle,scale):
         d.txt(x,274,t,2.32,muted,bold=True)
         d.txt(x,280,b,3.64,ink,bold=True)
 
-def plan(d,data,origin=(41,78),ratio=80,review=False):
+def plan(d,data,origin=(41,78),ratio=80,review=False,*,labels=True):
     ox,oy=origin
     def pt(x,y):return (ox+x/ratio,oy+y/ratio)
     def line(p,q,c=ink,w=.2,dash=None):d.line(*pt(*p),*pt(*q),c,w,dash)
@@ -99,6 +99,7 @@ def plan(d,data,origin=(41,78),ratio=80,review=False):
                     d.draw([pt(*p(pivot+sign*b*math.cos(j*math.pi/50),side*b*math.sin(j*math.pi/50))) for j in range(26)],teal,.205,dash=[.95,.45])
                     line(p(a,0),p(l,0),teal,.16)
                 if not review:text(*p(a+b/2,70),i,2.58,teal,white)
+    if not labels:return
     centers=[(2300,2320),(1660,5880),(3770,5470),(2270,9250),(6020,1600),(5680,3550),
              (9220,2310),(9070,5100),(7550,8410),(11540,8100),(13040,10860),(13300,6200),
              (15200,2120),(15300,5720),(16100,9380)]
