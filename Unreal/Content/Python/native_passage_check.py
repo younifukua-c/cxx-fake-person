@@ -51,10 +51,12 @@ def bind(contract, state, tagged, world, actors, masks):
                 errors.append(str(exc))
             return 0
 
+    sweep.invalidate = free.cache_clear
     contract.SceneSurvey.argtypes = (signature, ctypes.POINTER(scalar))
     contract.SceneSurvey.restype = None
     contract.SceneSurvey(sweep, state)
     dx, dy, east, x, y, z, radius, step, stand_x, stand_y = state[:10]
+    draw = dict(delta=state[10:12], pan=state[12:14])
     half = 82
     height = half + step
     for name, delta in (("dining_near", ue.Vector(dx, dy, 0)), ("dining_east", ue.Vector(east, 0, 0))):
@@ -86,7 +88,7 @@ def bind(contract, state, tagged, world, actors, masks):
             world, at+dz, at-dz, trace, True, masks[key], debug, False)]
         if not support(at.x, at.y):
             raise RuntimeError(f"Missing threshold at {t} cm")
-    return sweep, errors, dict(door=supports, kitchen=[x, y, z], counterStand=[stand_x, stand_y],
+    return sweep, errors, dict(chair=draw, door=supports, kitchen=[x, y, z], counterStand=[stand_x, stand_y],
                                radius=radius, height=height)
 
 
@@ -178,6 +180,14 @@ def walk_rooms(contract, drive, state):
         if not op(1):
             raise RuntimeError(f"Room {i} cannot close inside")
         until(lambda: pos[4] == 0, "shut")
+        if i != 2:
+            if not op(4):
+                raise RuntimeError(f"Room {i} blocked walk to bed {pos[:2]}")
+            bedside = pos[:2]
+            until(lambda: math.dist(state[:2], bedside) < .02, "bedside")
+            if not op(2):
+                raise RuntimeError(f"Room {i} cannot walk back from bed")
+            until(lambda: math.dist(state[:2], pos[:2]) < .02, "return to handle")
         if i == 2:
             drive(12)
             until(lambda: bool(state[36]), "closed-room WC")

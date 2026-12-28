@@ -95,7 +95,7 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=5;
+    static constexpr int Version=6; // same fields as v5, fitted bedroom and dining layout
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
     static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;

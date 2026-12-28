@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `fit_bedrooms.py` 只在制作期用 UE Geometry Script 生成两张床所在房间的衍生网格。`ManorStage.cpp` 绑定实物，`native_furniture_check.py` 复测床面、座椅和旧档落点。
+
 - 首宅隔断由 `ManorRooms.h` 定义墙线、开口和遮挡。`ManorScreens.cpp` 装配木作、剖屋并命中把手，`ManorPanels.inl` 处理操作、占用和防夹。`native_passage_check.py` 在原地图重测关门、开门与公共走道。
 
 - 首宅空间复核用 `tools/native-pc.ps1` 的 `Contract` 入口。`native_passage_check.py` 记录实际移动通路、地板支撑和公共位置看向公卫及卧室的几何遮挡，入口单独报告无遮挡数量。见[分区缺陷](requests/庄园房屋动线.md)。

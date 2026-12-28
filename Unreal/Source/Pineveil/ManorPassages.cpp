@@ -10,6 +10,18 @@ void APineveilController::BindPassages(AActor* Kitchen)
     // Both residents and manual input use level collision even without
     // baked Recast data. Character and door visuals are not nav geometry.
     Game.Map.Owner=this;
+    Game.Map.FurnitureAt=[](const void* Owner,Point At)
+    {
+        const auto* PC=static_cast<const APineveilController*>(Owner);
+        FHitResult Hit;
+        const FVector Origin(At.X,At.Y,Washroom::HalfHeight+Entry::StepUp);
+        const auto Shape=FCollisionShape::MakeCapsule(Entry::Radius,Washroom::HalfHeight);
+        if (!PC->GetWorld()->SweepSingleByChannel(Hit,Origin,Origin,FQuat::Identity,ECC_Visibility,
+                Shape,FCollisionQueryParams(SCENE_QUERY_STAT(PineveilFurniture),true))) return false;
+        const auto* A=Hit.GetActor();
+        return A && (A->ActorHasTag(TEXT("Main_bedroom")) || A->ActorHasTag(TEXT("Second_bedroom"))
+            || A->ActorHasTag(TEXT("dining_east")) || A->ActorHasTag(TEXT("dining_near")));
+    };
     Game.Map.Trace=[](const void* Owner, Point A, Point B)
     {
         const auto* PC=static_cast<const APineveilController*>(Owner);

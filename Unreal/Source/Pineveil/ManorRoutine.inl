@@ -46,7 +46,7 @@ void Session::Live(float Dt,bool PlayerMoved)
         // Keep the next errand. Never finish old work from another room.
         const bool Dining=Home.Task==Occupation::Eat || Home.Task==Occupation::Drink;
         Arrived=Approach(Dining?MealSeat:SofaSide,Dt);
-        if (Arrived) Father.Facing={0,-1};
+        if (Arrived) Father.Facing=Dining ? SeatForward : Point{0,-1};
     }
     else if (Rest>0)
     {

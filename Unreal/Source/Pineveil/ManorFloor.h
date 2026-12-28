@@ -10,9 +10,9 @@ namespace Manor
 struct Point
 {
     float X = 0, Y = 0;
-    Point operator+(Point B) const { return {X+B.X, Y+B.Y}; }
+    constexpr Point operator+(Point B) const { return {X+B.X, Y+B.Y}; }
     Point operator-(Point B) const { return {X-B.X, Y-B.Y}; }
-    Point operator*(float K) const { return {X*K, Y*K}; }
+    constexpr Point operator*(float K) const { return {X*K, Y*K}; }
     float Length() const
     {
 #if defined(__clang__)
@@ -26,8 +26,12 @@ struct Point
 
 inline constexpr Point Table{655.2f,656.41f};
 inline constexpr Point TableStand{650.805f,691.884f};
-// Temporary Dusk approach points, south of the table and sofa bounds.
-inline constexpr Point MealSeat{694,757};
+// From the Dusk seat pan and the seated clip's farthest reach. Pull
+// away from the edge along the chair axis, not along the world Y axis.
+inline constexpr Point SeatForward{-.3207792f,-.947154f};
+inline constexpr Point SeatDraw=SeatForward*(-28);
+inline constexpr Point SeatPan=Point{693.4f,698.51135f}+SeatDraw;
+inline constexpr Point MealSeat=SeatPan+SeatForward*(-56);
 inline constexpr Point DiningAisle{809,785};
 inline constexpr Point SofaSide{593,1189};
 // The operable west leaf is between the hinge and the fixed east leaf.
@@ -71,6 +75,7 @@ struct Survey
     bool Swinging=false;
     bool Divided=false;
     float Gap[3]{};
+    bool (*FurnitureAt)(const void*,Point)=nullptr;
 };
 inline constexpr Point DrainBoard{715,431};
 inline constexpr Point KitchenStand{726,485};

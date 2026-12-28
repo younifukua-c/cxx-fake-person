@@ -1,4 +1,5 @@
 #include "ManorSession.h"
+#include "ManorRooms.h"
 
 namespace Manor
 {
@@ -34,7 +35,8 @@ bool Session::Restore(const float* Data,int Count)
 {
     if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    if (Data[0]!=(Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Version)) return false;
+    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Version;
+    if (Data[0]!=Expected && !(Count==Fields && Data[0]==5)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
         Data[12]<0 || Data[12]>14 || (Data[13]!=0 && Data[13]!=1) || Data[14]<0 || Data[14]>1 ||
@@ -96,6 +98,29 @@ bool Session::Restore(const float* Data,int Count)
         if (!Room.Occupied() && (Room.ByPlayer || Room.Elapsed!=0)) return false;
         if (Room.Occupied() && (Room.ByPlayer==ResidentTrip || Loaded.Home.Helping ||
             (Room.ByPlayer && Loaded.Location==Place::Hand))) return false;
+    }
+    // Only migrate an older position actually covered by changed furniture.
+    // Search on the same side of the partition. Never replay entry, a meal
+    // or a hand action, and leave the current session untouched on failure.
+    if (Data[0]<Version && Loaded.Map.FurnitureAt)
+    {
+        const auto& Scene=Loaded.Map;
+        auto Fit=[&](Point& At,Point Other,bool Body)
+        {
+            if (Clear(At,At,Loaded.Passable(),Scene) || !Scene.FurnitureAt(Scene.Owner,At)) return;
+            constexpr Point Rays[]={{0,1},{1,0},{-1,0},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+            for (float Step=4; Step<=88; Step+=4)
+                for (Point Ray : Rays)
+                {
+                    const Point B=At+Ray.Unit()*Step;
+                    if (Outside(B) || Rooms::Obstacle(Scene,At,B)>=0) continue;
+                    if (Body && Distance(Other,B)<Entry::Radius*2) continue;
+                    if (Clear(B,B,Loaded.Passable(),Scene)) { At=B; return; }
+                }
+        };
+        if (!Room.ByPlayer) Fit(Loaded.Player.Feet,Loaded.Father.Feet,true);
+        if (!ResidentTrip) Fit(Loaded.Father.Feet,Loaded.Player.Feet,true);
+        if (Loaded.Location==Place::Ground) Fit(Loaded.Cup,{},false);
     }
     auto Valid=[&](const Walker& Who,bool UsingRoom)
     {

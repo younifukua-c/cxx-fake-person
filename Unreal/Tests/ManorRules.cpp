@@ -183,7 +183,9 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==5 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==6 && Data[21]==0 && Reload.Restore(Data));
+        Data[0]=5;
+        VERIFY(Reload.Restore(Data));
         Data[0]=4;
         VERIFY(!Reload.Restore(Data) && Reload.Restore(Data,Session::HygieneFields));
         Data[0]=3;
@@ -197,7 +199,7 @@ int main()
         Clock.Step(.006f);
         Reload.Step(.006f);
         VERIFY(Reload.Minute>540 && Reload.Minute-Clock.Minute<.00001 && Clock.Minute-Reload.Minute<.00001);
-        Data[0]=6;
+        Data[0]=7;
         VERIFY(!Reload.Restore(Data));
         Clock.Start();
         Clock.Step(960);

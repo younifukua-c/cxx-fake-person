@@ -45,6 +45,8 @@ extern "C" __declspec(dllexport) void SceneSurvey(Sweep Trace,float* Out)
     Out[3]=DrainBoard.X; Out[4]=DrainBoard.Y; Out[5]=DrainHeight;
     Out[6]=Entry::Radius; Out[7]=Entry::StepUp;
     Out[8]=KitchenStand.X; Out[9]=KitchenStand.Y;
+    Out[10]=SeatDraw.X; Out[11]=SeatDraw.Y;
+    Out[12]=SeatPan.X; Out[13]=SeatPan.Y;
 }
 
 extern "C" __declspec(dllexport) int SceneClear(float X,float Y,float U,float V,int Open)
@@ -122,6 +124,26 @@ extern "C" __declspec(dllexport) int SceneOldSlot()
     return 1;
 }
 
+extern "C" __declspec(dllexport) int SceneFurnitureSlot(float X,float Y,Sweep Changed,float* Out)
+{
+    using namespace Manor;
+    static Sweep Furniture;
+    Furniture=Changed;
+    Session Old=World;
+    Old.Map.FurnitureAt=[](const void*,Point P){ return Furniture(P.X,P.Y,P.X,P.Y)!=0; };
+    Old.Start();
+    Old.Player.Feet={X,Y};
+    float Slot[Session::Fields];
+    Old.Store(Slot);
+    if (Old.Restore(Slot)) return 0; // v6 must reject an impossible location.
+    Slot[0]=5;
+    if (!Old.Restore(Slot)) return 0;
+    const auto B=Old.Player.Feet;
+    Out[0]=B.X; Out[1]=B.Y;
+    Old.Store(Slot);
+    return Old.Restore(Slot) && Distance(B,Old.Player.Feet)==0;
+}
+
 extern "C" __declspec(dllexport) int SceneWall(float X,float Y,float U,float V,int Mask)
 {
     auto Map=World.Map;
@@ -140,6 +162,12 @@ extern "C" __declspec(dllexport) int ScenePanel(int I,int Op,float* Out)
     if (Op==1) return World.Slide(I);
     if (Op==2) return World.Go(In);
     if (Op==3) return World.Go(Approach);
+    if (Op==4 && I!=Rooms::Bath)
+    {
+        const Point SideAisle=I==Rooms::Main ? Point{347,526} : Point{920,508};
+        Out[0]=SideAisle.X; Out[1]=SideAisle.Y;
+        return World.Go(SideAisle);
+    }
     return 1;
 }
 

@@ -86,9 +86,17 @@ def check(output, tagged, world, actors):
     bath = approach(contract, tagged, world, masks, state)
     observers["aisle"] = bath["aisle"]
     observers["counter"] = survey["counterStand"]
+    # Freeze the original observers and targets before swapping room meshes.
+    observers["meal"] = [694, 757]
     survey["privacy"] = passage.privacy(world, actors, tagged, observers, bath["stand"])
+    from native_furniture_check import install, previous_slots
+    old = [(694,757), (254,645), (1030,495)]
+    before = [contract.SceneClear(x,y,x,y,0) for x,y in old]
+    survey["supports"] = install(world, actors, tagged, survey["chair"])
     # The full divider and doorway take the place of the old solid low rail.
     tagged["Landing"].static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+    sweep.invalidate()
+    survey["migrated"] = previous_slots(contract, world, actors, tagged, old, before, sweep, survey)
     survey["dividers"] = passage.dividers(contract, world, survey["privacy"])
     (output / "support.json").write_text(json.dumps(survey))
     if not contract.SceneOldSlot():

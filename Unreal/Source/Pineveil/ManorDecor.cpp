@@ -61,6 +61,8 @@ void FinishRoom(UWorld* World)
             {
                 Mesh->SetMobility(EComponentMobility::Movable);
                 A->AddActorWorldOffset(FVector(Manor::EastChairOffset,0,0));
+                const auto Draw=Manor::SeatDraw;
+                A->AddActorWorldOffset(FVector(Draw.X,Draw.Y,0));
             }
             if (A->ActorHasTag(TEXT("FarmhouseFront"))) Mesh->SetCastHiddenShadow(true);
         }

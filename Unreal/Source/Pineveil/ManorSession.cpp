@@ -115,6 +115,7 @@ void Session::Start()
     *this=Session{};
     Map={Scene.Owner,Scene.Trace};
     Map.Divided=Scene.Divided;
+    Map.FurnitureAt=Scene.FurnitureAt;
     HasDrainBoard=Kitchen;
     Bath.Stand=Binding.Stand;
     Bath.Available=Binding.Available;

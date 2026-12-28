@@ -13,6 +13,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 
 namespace
@@ -54,9 +55,24 @@ bool APineveilController::BindStage()
     AActor* Basin=nullptr;
     AActor* Rail=nullptr;
     AActor* Kitchen=nullptr;
+    int32 Bedrooms=0;
     for (TActorIterator<AActor> It(World); It; ++It)
     {
         AActor* Part=*It;
+        const bool Main=Part->ActorHasTag(TEXT("Main_bedroom"));
+        if (Main || Part->ActorHasTag(TEXT("Second_bedroom")))
+        {
+            auto* Mesh=Part->FindComponentByClass<UStaticMeshComponent>();
+            auto* Fitted=Main ? LoadObject<UStaticMesh>(nullptr,
+                TEXT("/Game/Pineveil/Daily/Furniture/Fitted_Main_bedroom.Fitted_Main_bedroom"))
+                : LoadObject<UStaticMesh>(nullptr,
+                TEXT("/Game/Pineveil/Daily/Furniture/Fitted_Second_bedroom.Fitted_Second_bedroom"));
+            if (!Mesh || !Fitted) return false;
+            Mesh->SetMobility(EComponentMobility::Movable);
+            Mesh->SetStaticMesh(Fitted);
+            if (Mesh->GetStaticMesh()!=Fitted || !Mesh->IsQueryCollisionEnabled()) return false;
+            Bedrooms|=Main?1:2;
+        }
         if (Part->ActorHasTag(TEXT("Farmhouse_kitchen"))) Kitchen=Part;
         if (Part->ActorHasTag(TEXT("Water_closet"))) Fixture=Part;
         if (Part->ActorHasTag(TEXT("Washstand"))) Basin=Part;
@@ -76,7 +92,7 @@ bool APineveilController::BindStage()
             for (auto* Mesh : Meshes) if (Mesh->IsQueryCollisionEnabled()) Supports.Add(Mesh);
         }
     }
-    if (!Lens || !Father || !Cup || !Front || !SillTrim || !Sun || !Sky) return false;
+    if (Bedrooms!=3 || !Lens || !Father || !Cup || !Front || !SillTrim || !Sun || !Sky) return false;
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
         TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
     auto* Source=Father->GetSkeletalMeshComponent();

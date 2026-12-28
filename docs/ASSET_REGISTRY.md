@@ -1,5 +1,11 @@
 # 视觉素材与资产登记
 
+## Dusk 卧室家具衍生件
+
+`Daily/Furniture/Fitted_Main_bedroom` 与 `Fitted_Second_bedroom` 来自项目自有 `Manor/Geometry/Estate/StaticMeshes` 下同名去前缀资产，沿用原模型、UV 和材质授权，无外购。保留原夜景关卡。源散列和厘米基准在 `Unreal/Content/Python/fit_bedrooms.py`，仅在目标不存在时可用 `node tools/native-queue.mjs Furniture` 离线生成，已有目标拒绝覆盖。引擎自带 Geometry Script 按连通部件调整床、被褥和相邻床头柜。重新计算法线与切线，保留全部源三角形供非 Nanite 和碰撞使用。原自动回退只有 3120 和 1971 面，新件分别为 27320 和 19088 面。装配与 Cook 根走 ManorStage 的显式引用，不用整个目录。正式包不执行 Python。
+
+原位置和角色复核见[房屋动线](requests/庄园房屋动线.md)。编辑器生成留据 `Furniture-4f4c35c7dc1a41cd96c2f2425fc3e315/furniture.json`。原图视觉确认不自动适用于衍生资产，仍需对比白天、夜间、被褥和墙窗接缝。
+
 ## 首宅内墙与动作接口
 
 Dusk 保留原关卡及 Landing。装配时按 ManorRooms 的厘米轴线将低栏替换为带双扇的木隔断，复用引擎 BasicShapes/Cube、项目 Masters8K 的 Wood_11 和 Wood_302。木作是运行时装配验证件，待实机核对纹理物理尺度、接缝、日夜光影及两侧把手。未改原夜灯和材质源。其他住宅需从各自的墙线、家具包围体、执手与通道生成站位并重测，不能套用 Dusk 坐标。
