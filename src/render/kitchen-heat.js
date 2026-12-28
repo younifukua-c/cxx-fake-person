@@ -1,7 +1,10 @@
+import {inkBounds} from './estate-present.js'
+
 // A column of rising, spreading wisps. The simulation supplies intensity;
 // phase only moves the air and never determines the temperature of the food.
 export function vapor(c,x,y,t,level,size=1,speed=0){
   if(!(level>.015))return
+  inkBounds(c,x,y-35*size,52*size,60*size)
   c.save()
   c.translate(x,y);c.scale(size,size)
   const alpha=c.globalAlpha

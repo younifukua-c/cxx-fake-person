@@ -1,5 +1,5 @@
 import {drawClock} from './clock.js'
-import {releaseEstate} from './estate-present.js'
+import {releaseEstate,finishOverlay} from './estate-present.js'
 import {planPoint} from '../core/plan-angle.js'
 import {drawWell} from './yard-well.js'
 import {kitchenLayer,vapor} from './kitchen-heat.js'
@@ -181,7 +181,8 @@ export async function picture(canvas,campaign=false){
       lodge.current.world()(frame.hall,t,person,facts,props,darkness)
       if(props.eyes)return
       if(facts.has('printsInside'))footprints(frame.hall)
-      lodge.current.furnishingsLayer.objects(props,person,t,frame.hall)
+      const carried=lodge.current.furnishingsLayer.objects(props,person,t,frame.hall)
+      if(carried===false&&!facts.has('printsInside'))finishOverlay(canvas)
       const [sx,sy]=planPoint(frame,observer.x,observer.y)
       const x=(sx-frame.hall.x)/scale,y=(sy-frame.hall.y)/scale
       // Keep the sight cone at walking scale, even kilometres from home.

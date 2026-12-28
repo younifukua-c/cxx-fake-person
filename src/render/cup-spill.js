@@ -1,7 +1,7 @@
 import * as T from '/three/three.module.js'
 import {flightOf} from '../core/hand-state.js'
 import {wetness} from '../core/cup-spill.js'
-import {smooth} from '../core/gait.js'
+import {depth,smooth} from '../core/gait.js'
 import {onEstate} from '../core/property-space.js'
 import {leafBed} from '../core/yard-tracks.js'
 import {locate,v} from './estate-craft.js'
@@ -25,7 +25,8 @@ export function cupSurface(scene,item){
   if(saved&&saved.sceneId===scene.id&&saved.zone===zone&&saved.x===x&&saved.y===y)return saved
   const [u,w]=onEstate(zone,x,y)
   const point=locate({position:v()},u,w,grade(u,w,zone)).position
-  if(zone==='yard'&&point.y===yardLevel)point.y+=leafBed(x,y,0)
+  const soil=zone==='yard'&&point.y===yardLevel
+  if(soil)point.y+=leafBed(x,y,0)
   let spring=zone==='hall'?1:.43
   if(zone==='hall'){
     const covers=scene.children.filter(o=>surfaces.has(o.name))
@@ -33,11 +34,14 @@ export function cupSurface(scene,item){
     for(const cover of covers)cover.updateWorldMatrix(true,true)
     const hit=ray.intersectObjects(covers,true)[0]
     if(hit){
-      point.y=hit.point.y
-      spring=hit.object.parent.name==='Woven rug'?.28:1.16
+      // A mug bridges narrow grout lines. At a seam the point ray alone
+      // hits the backing under the tiles, below the actual contact plane.
+      const cover=hit.object.parent,rug=cover.name==='Woven rug'
+      point.y=rug?hit.point.y:new T.Box3().setFromObject(cover).max.y
+      spring=rug?.28:1.16
     }
   }
-  const result={sceneId:scene.id,x,y,zone,point,spring}
+  const result={sceneId:scene.id,x,y,zone,point,spring,soil}
   surfaceCache.set(item,result)
   return result
 }
@@ -80,15 +84,60 @@ export function fallenCup(scene,mug,cup,people,spring){
 
 const spread=mark=>6+17*Math.sqrt(fraction(mark))
 
+// Draw up to the raised binding. A single flat puddle straddling the rug
+// otherwise floats over the boards or disappears underneath the pile.
+function trimRug(scene,mark,mesh){
+  const rug=scene.children.find(o=>o.name==='Woven rug')
+  const pile=rug?.children.find(o=>o.geometry?.type==='PlaneGeometry')
+  if(!pile)return
+  mesh.scale.setScalar(spread(mark))
+  mesh.updateMatrix()
+  const local=new T.Matrix4().copy(pile.matrixWorld).invert().multiply(mesh.matrix)
+  const p=v().applyMatrix4(local)
+  const {width,height}=pile.geometry.parameters
+  const x=width/2,z=height/2,dx=Math.abs(p.x)-x,dz=Math.abs(p.z)-z
+  if(Math.abs(Math.max(dx,dz))>spread(mark)*1.8)return
+  const sx=Math.sign(p.x),sz=Math.sign(p.z)
+  const back=local.clone().invert(),pos=mesh.geometry.attributes.position
+  for(let i=0;i<pos.count;i++){
+    p.fromBufferAttribute(pos,i).applyMatrix4(local)
+    if(Math.max(dx,dz)<=0){
+      p.x=T.MathUtils.clamp(p.x,-x,x)
+      p.z=T.MathUtils.clamp(p.z,-z,z)
+    }else if(dx>dz)p.x=sx*Math.max(x+.02,sx*p.x)
+    else p.z=sz*Math.max(z+.02,sz*p.z)
+    p.applyMatrix4(back)
+    pos.setXYZ(i,p.x,0,p.z)
+  }
+}
+
+// The worn path and soil meet inside a single splash. Sample the actual
+// wheel-rut triangles only after the footprint has moved appreciably.
+function followRuts(pool,mark,r){
+  if(Math.abs(r-pool.lastRadius)<.6)return
+  pool.lastRadius=r
+  const {geometry,rotation,position}=pool.mesh
+  const pos=geometry.attributes.position,c=r*cos(rotation.y),s=r*sin(rotation.y)
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i)
+    const bed=leafBed(mark.x+c*x+s*z,mark.y+(c*z-s*x)*depth,0)
+    pos.setY(i,yardLevel+bed+.36-position.y)
+  }
+  pos.needsUpdate=true
+  geometry.computeVertexNormals()
+}
+
 // Single mesh, soft irregular shore, wet rim and separated beads. Keep
 // the floor texture visible through the stain as it dries.
-function patch(scene,mark){
-  const {point,spring}=cupSurface(scene,mark)
+function patch(scene,mark,poolState){
+  const {point,spring,soil}=cupSurface(scene,mark)
   const rand=noise(mark.id),xyz=[],ink=[],index=[]
   const water=spring>.6
   function pool(x,z,r,n,phase){
     const first=xyz.length/3
-    for(const [edge,alpha] of [[.01,.98],[.85,.88],[.95,1],[1,0]]){
+    const rings=[[.01,.98],[.85,.88],[.95,1],[1,0]]
+    if(soil&&n===64)rings.splice(1,0,[.22,.96],[.43,.94],[.64,.91])
+    for(const [edge,alpha] of rings){
       for(let i=0;i<n;i++){
         const a=i*2*PI/n
         const w=r*edge*(1+.09*sin(a*3+phase)+.07*cos(a*5)+.06*cos(11*a+phase))
@@ -99,7 +148,7 @@ function patch(scene,mark){
     }
     for(let i=0;i<n;i++){
       index.push(first,first+i,first+(i+1)%n)
-      for(let row=0;row<3;row++){
+      for(let row=0;row<rings.length-1;row++){
         const a=first+i+n*row,b=first+(i+1)%n+n*row
         index.push(a,a+n,b,b,a+n,b+n)
       }
@@ -123,6 +172,8 @@ function patch(scene,mark){
   mesh.position.y+=water?.22:.64
   mesh.rotation.y=rand()*PI
   mesh.receiveShadow=true
+  if(mark.zone==='hall')trimRug(scene,mark,mesh)
+  if(soil)poolState.lastRadius=-1
   scene.add(mesh)
   return mesh
 }
@@ -220,9 +271,11 @@ export function wetFloor(scene){
         release(pool.drops)
         pool.flight=pool.drops=null
       }
-      const mesh=pool.mesh??=patch(scene,mark)
+      const mesh=pool.mesh??=patch(scene,mark,pool)
       const wet=wetness(mark,life.plan?.day,life.bodyMinute)
-      mesh.scale.setScalar(spread(mark)*Math.sqrt(size)*(.4+.6*wet))
+      const r=spread(mark)*Math.sqrt(size)*(.4+.6*wet)
+      mesh.scale.set(r,1,r)
+      if(pool.lastRadius!=null)followRuts(pool,mark,r)
       mesh.material.opacity=.6*Math.sqrt(wet)
     }
     return !!marks?.length

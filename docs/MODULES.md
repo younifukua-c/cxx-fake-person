@@ -1,5 +1,11 @@
 # 雾松庄园模块索引
 
+## 取景与地表湿迹
+
+- `src/render/camera-finder.js` 管理原生场景帧、透明绘画层和视野层，`camera-buffer.js` 留存原生色彩缓冲并给小屏取样。拍照或开始录像时合成，连续录像沿用完整舞台。`src/ui/field-camera.js` 负责快门、收起与挂起时释放。`tests/camera-finder.test.mjs` 和 `tests/camera-buffer.test.mjs` 验证生命周期、像素方向和兼容路径。
+- `src/render/estate-weather.js` 以真实湿度控制道路反光。`src/render/cup-spill.js` 将水迹限制在承托面上并跟随车辙。`tests/road-reflection.test.mjs` 与 `tests/cup-ground.test.mjs` 核对湿地反光、落点与消退。
+- `tests/native-finder.mjs` 和 `tests/native-cup-ground.mjs` 分别实测摄影与出门投杯，使用独立浏览器和测试存储。流程与测量边界见[取景与地表湿迹](requests/取景与地表湿迹.md)。
+
 ## 原生帧时间与落杯
 
 - `src/render/estate-present.js` 负责斜俯视原生画面、视野投影和需要整张画面的取景、录像、导出。`estate-light-cost.js` 检查当前渲染器的点光源片元循环，只在兼容时略过零贡献光源。`tests/native-cost.mjs` 从标题页实测室内外操作和渲染间隔。

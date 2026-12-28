@@ -1,4 +1,5 @@
 import {snapshot,film,canFilm} from './camera-media.js'
+import {cameraFinder} from '../render/camera-finder.js'
 import {camText as t,dayText,lengthText,cameraRoll} from './camera-roll.js'
 import {time,toast} from './paper.js'
 import {msg} from '../languages.js'
@@ -37,6 +38,7 @@ export function handCamera(stage,occupied=()=>false){
   const digital=find('.camClock'),day=find('.camReadout span')
   const control=id=>find('[data-cam="'+id+'"]')
   const lcd=screen.querySelector('canvas').getContext('2d',{alpha:false})
+  const finder=cameraFinder(stage)
   let open=false,lit=false,recording=null,saving=false,shooting=false
   let metadata,ready=false,model,rotation=0,raf,lastFrame=0
 
@@ -66,8 +68,7 @@ export function handCamera(stage,occupied=()=>false){
     model?.status(lit,!!recording,shooting)
     root.classList.toggle('lit',lit)
     root.classList.toggle('recording',!!recording)
-    if(open||recording)stage.dataset.capture='camera'
-    else if(stage.dataset.capture==='camera')delete stage.dataset.capture
+    finder.sync(open,recording)
     control('light').setAttribute('aria-pressed',String(lit))
     control('video').setAttribute('aria-pressed',String(!!recording))
     caption('video')
@@ -181,6 +182,7 @@ export function handCamera(stage,occupied=()=>false){
     if(!ready||!metadata){toast(t('loading'));return}
     const meta={...metadata,width:stage.width,height:stage.height}
     if(action==='photo'&&!shooting){
+      if(!finder.expose())return toast(t('loading'))
       shooting=true;updateButtons()
       screen.animate([{filter:'brightness(3.2)'},{filter:'brightness(1)'}],{duration:215})
       try{await snapshot(stage,meta);notice('saved')}
@@ -189,6 +191,7 @@ export function handCamera(stage,occupied=()=>false){
     }
     if(action==='video'&&!saving){
       if(!canFilm()){toast(t('unsupported'));return}
+      if(!finder.expose())return toast(t('loading'))
       try{recording=film(stage,{...meta,light:lit},()=>done(true),()=>done(false));updateButtons()}
       catch{done(false)}
     }
@@ -215,13 +218,14 @@ export function handCamera(stage,occupied=()=>false){
     if((busy||ended)&&recording)stop()
     if(busy)fold()
     if(root.hidden!==blocked)root.hidden=blocked
-    if(blocked||loading)ready=false
+    if(blocked||loading){ready=false;finder.release()}
     recording?.pause(blocked||loading)
   }
   function frame(view,zone,n,minute){
     ready=true
     metadata={view,zone,day:n+Math.floor(minute/1440),minute:Math.floor(minute)%1440,light:lit}
     if(!open&&!recording)return
+    finder.hold()
     const now=performance.now()
     if(now-lastFrame<75)return
     lastFrame=now
@@ -241,13 +245,13 @@ export function handCamera(stage,occupied=()=>false){
       lcd.canvas.width=width
       lcd.canvas.height=width*9/16
     }
-    lcd.drawImage(stage,0,0,width,lcd.canvas.height)
+    finder.paint(lcd)
   }
   window.addEventListener('beforeunload',e=>{
     if(!recording&&!shooting&&!saving)return
     e.preventDefault();e.returnValue=true
   })
-  window.addEventListener('pagehide',stop)
+  window.addEventListener('pagehide',()=>{finder.release();stop()})
   updateButtons()
   return {frame,suspend,finish,stow,review:roll.visible,get lit(){return lit}}
 }

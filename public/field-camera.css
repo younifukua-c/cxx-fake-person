@@ -1,5 +1,7 @@
 /* Coordinates follow the 180 × 116 orthographic back of the instrument. */
-#fieldCamera{--camera-width:clamp(248px,26cqw,max(470px,19cqw));--camera-room-bottom:4.6cqw}
+#fieldCamera,#planCompass{--camera-width:clamp(248px,26cqw,max(470px,19cqw));--camera-room-bottom:4.6cqw}
+/* Keep the compass clear of the LCD, fill light and album during framing. */
+#game:has(#fieldCamera.open:not([hidden])) #stage[data-world=estate] ~ #planCompass{right:calc(var(--camera-width) + 2cqw)}
 #fieldCamera{
   position:absolute;right:.95cqw;bottom:.2cqw;width:clamp(50px,5.85cqw,105px);
   aspect-ratio:180/116;z-index:5;isolation:isolate;container-type:inline-size;
@@ -88,5 +90,5 @@ body.still #fieldCamera{transition:none}
   .camReadout span{font-size:clamp(9px,3.45cqw,11px)}
   #game:has(#fieldCamera.open) #line{left:34%;max-width:58%}
 }
-@container(max-width:760px){#fieldCamera,#sounds{--camera-width:min(232px,41cqw)}#fieldCamera{right:.25cqw}body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:21cqw}}
+@container(max-width:760px){#fieldCamera,#sounds,#planCompass{--camera-width:min(232px,41cqw)}#fieldCamera{right:.25cqw}body[data-view=room] #game:has(#fieldCamera:not([hidden])) #action{right:21cqw}}
 @media(max-height:540px){.cardHeading,.cardActions{padding:.35em .75em;gap:.52em}#cameraRoll{width:128vh}.cardPreview :is(img,video){max-height:72vh}}

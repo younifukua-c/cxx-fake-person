@@ -122,7 +122,7 @@ export function carriedObjects(c,print,source){
   function objects(props,all,time,frame){
     const {box,soup,pass}=props
     const lifting=box.phase>=.56&&box.phase<.8
-    if(!lifting&&!soup.owner)return
+    if(!lifting&&!soup.owner)return false
     const models=typeof source==='function'?source():source
     const player=all.find(p=>p.id==='zhou')
     function projected([x,y],base){

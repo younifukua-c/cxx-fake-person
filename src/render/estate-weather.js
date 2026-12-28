@@ -168,18 +168,23 @@ export function rainFinish(a,lamps,wet={value:1}){
       varying vec2 leafUV;
       uniform vec2 litterRepeat;
       varying float gleam;
+      uniform float rainWet;
       uniform vec3 lanternPositions[${lights.length}];
       uniform float lanternPowers[${lights.length}];
     `+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
-      vec3 pathPos=(modelMatrix*vec4(transformed,1.)).xyz;
       track=wear;
       leafUV=litterCoord*litterRepeat;
       gleam=0.;
-      for(int i=0;i<${lights.length};i++){
-        vec3 bulb=lanternPositions[i];
-        vec2 q=(pathPos.xz-bulb.xy-vec2(0.,bulb.z*1.39))/vec2(25.+bulb.z*.14,145.);
-        gleam+=exp(-dot(q,q))*.97*lanternPowers[i];
+      if(rainWet!=0.){
+        vec3 pathPos=(modelMatrix*vec4(transformed,1.)).xyz;
+        for(int i=0;i<${lights.length};i++){
+          if(lanternPowers[i]!=0.){
+            vec3 bulb=lanternPositions[i];
+            vec2 q=(pathPos.xz-bulb.xy-vec2(0.,bulb.z*1.39))/vec2(25.+bulb.z*.14,145.);
+            gleam+=exp(-dot(q,q))*.97*lanternPowers[i];
+          }
+        }
       }
     `)
     shader.fragmentShader=`
@@ -213,9 +218,11 @@ export function rainFinish(a,lamps,wet={value:1}){
       dirtN.xy*=.75-.6*pool;
       normal=normalize(mix(tbn*dirtN,normal,grit*(1.-pool)));
     `).replace('#include <opaque_fragment>',`
-      float ripple=texture2D(clay,vMapUv*vec2(1.35,5.7)).r;
-      float shimmer=smoothstep(.41,.68,normal.z+2.6*(ripple-.061));
-      outgoingLight+=pool*(.13+shimmer)*(vec3(.012,.02,.026)+vec3(.17,.075,.024)*gleam);
+      if(rainWet!=0.){
+        float ripple=texture2D(clay,vMapUv*vec2(1.35,5.7)).r;
+        float shimmer=smoothstep(.41,.68,normal.z+2.6*(ripple-.061));
+        outgoingLight+=pool*(.13+shimmer)*(vec3(.012,.02,.026)+vec3(.17,.075,.024)*gleam);
+      }
       #include <opaque_fragment>
     `)
   }

@@ -1,5 +1,8 @@
+import {inkBounds} from './estate-present.js'
+
 // A brass mantel clock on the reception cabinet. Both hands use estate time.
 export function drawClock(c,minute){
+  inkBounds(c,1076,367,25,27)
   c.save()
   c.translate(1076,367)
   c.transform(.95,-.12,0,1,0,0)
