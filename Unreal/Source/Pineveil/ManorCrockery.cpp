@@ -63,7 +63,7 @@ bool APineveilController::BuildDresser(AActor* Store,AActor* Dining)
     Tableware.SetNum(Storage::Count);
     for (int I=0; I<Storage::Count; ++I)
     {
-        if (I==Storage::Plan) continue;
+        if (I==Storage::Plan || Storage::Tool(I)) continue;
         if (Storage::Setting(I) && (!SupportsDish(Root,Storage::Shelf(I),Storage::SideShelfZ) ||
             !SupportsDish(Dining->FindComponentByClass<UStaticMeshComponent>(),Storage::Dining(I),TableHeight))) return false;
         auto* Item=NewObject<UStaticMeshComponent>(Cabinet);
@@ -84,7 +84,7 @@ void APineveilController::ShowDishes()
     ShowPlan();
     for (int I=0; I<Tableware.Num(); ++I)
     {
-        if (I==Storage::Plan) continue;
+        if (I==Storage::Plan || Storage::Tool(I)) continue;
         auto* Mesh=Tableware[I].Get();
         const Point P=Rack.At(I);
         const bool Held=Rack.Items[I].Place==BowlPlace::Held;
@@ -130,6 +130,8 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
     };
     if (Held==Storage::Plan)
         Offer(Held,Storage::Shelf(Held),Storage::PlanZ,18,BowlPlace::Shelf);
+    else if (Storage::Tool(Held))
+        Offer(Held,Storage::Shelf(Held),100,28,BowlPlace::Shelf);
     else if (Held>=0)
     {
         if (Storage::Setting(Held))
@@ -144,7 +146,17 @@ int APineveilController::DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* T
     {
         for (int I=0; I<Storage::Count; ++I)
         {
-            if (!Rack.Top(I)) continue;
+            if (!Rack.Top(I) || Rack.Items[I].Place==BowlPlace::Resident) continue;
+            if (Storage::Tool(I))
+            {
+                const bool Flat=Rack.Items[I].Place==BowlPlace::Floor;
+                for (int N=-3; N<=3; ++N)
+                {
+                    const Point P=Flat ? Rack.At(I)+Storage::End(I)*(N/3.f) : Rack.At(I);
+                    Offer(I,P,Rack.BaseHeight(I)+(Flat?3:70+20*N),15,BowlPlace::Held);
+                }
+                continue;
+            }
             const float Center=I==Storage::Plate ? 1.5f : (I==Storage::Plan || I==Storage::Chopsticks) ? .3f : 4.f;
             Offer(I,Rack.At(I),Rack.BaseHeight(I)+Center,I==Storage::Plan?15:14,BowlPlace::Held);
         }

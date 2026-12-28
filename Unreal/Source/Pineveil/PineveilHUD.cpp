@@ -199,7 +199,8 @@ void APineveilHUD::DrawHUD()
             DrawRect(Dark,L+26*Scale,Y+4*Scale,4*Scale,4*Scale);
         }
         const bool Reading=PC->AtPaper(At,Scale);
-        const int Item=Reading ? Manor::Storage::Plan : PC->DishAt(At,Scale);
+        const bool Cleaning=PC->CleanAt(At,Scale);
+        const int Item=Cleaning ? State.Dishes.Held() : Reading ? Manor::Storage::Plan : PC->DishAt(At,Scale);
         if (Item==Manor::Storage::Plan)
         {
             const auto P=At-FVector2D(22,62)*Scale;
@@ -219,7 +220,16 @@ void APineveilHUD::DrawHUD()
             const float Y=T+(7+10*(State.Dishes.Held()>=0 ? Phase : 1-Phase))*Scale;
             DrawRect(Dark,L,T,40*Scale,40*Scale);
             DrawLine(L+5*Scale,T+33*Scale,L+35*Scale,T+33*Scale,Gold,2*Scale);
-            if (Item==Manor::Storage::Chopsticks)
+            if (Manor::Storage::Tool(Item))
+            {
+                const float Head=L+(Cleaning?12+13*Phase:16)*Scale;
+                const float Floor=Cleaning?T+31*Scale:Y+11*Scale;
+                DrawLine(Head,Floor-7*Scale,L+26*Scale,Floor-24*Scale,Gold,2*Scale);
+                for (int I=-2; I<=2; ++I)
+                    DrawLine(Head+I*Scale,Floor-8*Scale,Head+I*3.5f*Scale,
+                        Floor-(Item==Manor::Storage::Mop && I%2 ? 2:0)*Scale,Gold,2*Scale);
+            }
+            else if (Item==Manor::Storage::Chopsticks)
             {
                 DrawLine(L+6*Scale,Y+9*Scale,L+31*Scale,Y-3*Scale,Gold,2*Scale);
                 DrawLine(L+9*Scale,Y+13*Scale,L+35*Scale,Y+2*Scale,Gold,2*Scale);

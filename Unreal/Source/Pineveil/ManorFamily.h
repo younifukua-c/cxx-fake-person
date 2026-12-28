@@ -26,6 +26,8 @@ struct Needs
 // This is the Dusk household for the trial day, not a daily replenishment.
 struct Family
 {
+    static constexpr double Lunch=720, Nap=780, Wake=835, Supper=1080;
+    static constexpr bool Napping(double Minute) { return Minute>=Nap && Minute<Wake; }
     Needs Resident,Player;
     int Portions=9, Drinks=12;
     int Meals=0, ServedDay=1, Trips=0, Course=0;

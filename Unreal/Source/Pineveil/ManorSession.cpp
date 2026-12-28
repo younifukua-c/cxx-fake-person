@@ -2,6 +2,7 @@
 #include "ManorRooms.h"
 #include "ManorPanels.inl"
 #include "ManorDishes.inl"
+#include "ManorCleaning.inl"
 // Keep a single rule translation unit for UE and the existing pose sampler.
 #include "ManorRoutine.inl"
 #include "ManorWash.inl"
@@ -113,7 +114,9 @@ void Session::Start()
     const auto Binding=Bath;
     const auto Scene=Map;
     const bool Kitchen=HasDrainBoard;
+    const bool Cleaning=HasRack;
     *this=Session{};
+    HasRack=Cleaning;
     Map={Scene.Owner,Scene.Trace};
     Map.Divided=Scene.Divided;
     Map.FurnitureAt=Scene.FurnitureAt;
@@ -231,7 +234,7 @@ bool Session::Together() const
 
 bool Session::Care()
 {
-    if (!Playing || Holding() || !Home.BeginCare(Together())) return false;
+    if (!CanCare() || !Home.BeginCare(true)) return false;
     Path={};
     return true;
 }
@@ -253,6 +256,7 @@ void Session::RefreshFollow()
 
 void Session::Walk(float Dt, Point Input)
 {
+    if (Path.Intent!=Action::Clean || Input.Length()>.01f) Brushing=0;
     const float Budget=Speed*Dt;
     if (Bath.ByPlayer)
     {
@@ -286,7 +290,11 @@ void Session::Walk(float Dt, Point Input)
     }
     if (Home.Task==Occupation::Toilet && (Intent==Action::Take || Intent==Action::Put)
         && Bath.Private(Path.Goal)) { Path={}; return; }
-    if (Path.Advance(Player,Passable(),Budget,Map)) Resolve(Intent);
+    if (Path.Advance(Player,Passable(),Budget,Map))
+    {
+        if (Intent==Action::Clean) Brush(Dt);
+        else Resolve(Intent);
+    }
 }
 
 void Session::Step(float Seconds, Point Input)
@@ -319,6 +327,7 @@ void Session::Step(float Seconds, Point Input)
         if (!Blocked) Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
         Map.Swinging=Opening>0 && Opening<1;
         if (Map.Divided) MovePanels(Dt);
+        const bool ResidentOutside=Outside(Father.Feet);
         Live(Dt,Input.Length()>.01f || Path.Intent!=Action::None || Bath.ByPlayer);
         const Walker Before=Player;
         Walk(Dt,Input);
@@ -327,6 +336,11 @@ void Session::Step(float Seconds, Point Input)
         {
             Player=Before;
             Path={};
+        }
+        if (HasRack && ((ResidentOutside && !Outside(Father.Feet)) || (Outside(Before.Feet) && !Outside(Player.Feet))))
+        {
+            Soil=2;
+            Brushing=Sweeping=0;
         }
     }
 }

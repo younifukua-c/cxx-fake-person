@@ -52,14 +52,14 @@ void Family::Plan(int Day,double Minute,bool ToiletFree)
     // after their window, and no topping up the pantry at midnight.
     if (Task==Occupation::Eat || Task==Occupation::Drink || Task==Occupation::Toilet) return;
     const int Due=Minute>=390 && Minute<520 ? 1 :
-        Minute>=720 && Minute<855 ? 2 : Minute>=1080 && Minute<1215 ? 4 : 0;
+        Minute>=Lunch && Minute<855 ? 2 : Minute>=Supper && Minute<1215 ? 4 : 0;
     if (ToiletFree && Resident.NeedsToilet()) Task=Occupation::Toilet;
     else if (Minute>=1320 || Minute<360) Task=Occupation::Sleep;
     else if (Drinks>0 && Resident.Water<64) Task=Occupation::Drink;
     else if (Due && !(Meals&Due) && Portions>0) { Task=Occupation::Eat; Course=Due; }
     else if (Resident.Fatigue>=62 || (Task==Occupation::Rest && Resident.Fatigue>34)
-        || (Minute>=780 && Minute<835) || Minute>=1200 ||
-        Trips>=(Minute<720?1:Minute<960?2:3)) Task=Occupation::Rest;
+        || Napping(Minute) || Minute>=1200 ||
+        Trips>=(Minute<Lunch?1:Minute<960?2:3)) Task=Occupation::Rest;
     else Task=Occupation::Errand;
 }
 

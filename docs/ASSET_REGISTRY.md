@@ -1,5 +1,11 @@
 # 视觉素材与资产登记
 
+## 首宅家务架与长柄工具
+
+自有模型源 `src/render/housekeeping-tools.js` 仅用于取各实例的端点、半径和色号。`tools/cleaning-stock.mjs` 按工具分离，`fit_cleaning.py` 使用 UE Geometry Script 按 0.82 厘米每源单位重建圆杆，复用下文 Store_shelves 的指纹、材质槽与授权范围。保留原工程模型和 Dusk 原关卡。材质以现有木作、浅色等槽代用，刷毛和拖布仍需实机验质。
+
+仅当目标不存在时运行 `node tools/native-queue.mjs Cleaning`。生成记录 Cleaning-aa65153f8d234217bd5aaeb0039981ed 的 `furniture.json`。在 `/Game/Pineveil/Daily/Furniture/` 中，Cleaning_Stand、Cleaning_Broom、Cleaning_Mop 分别为 13、74、97 根，520、2960、3880 三角面，高约 117.26、142.45、135.71 厘米。输出由 Git LFS 管理。砂粒与鞋印临时用引擎 BasicShapes 的 Sphere，场景发布只依赖 UE 网格和材质。住宅图纸 C 版的制图输入和实测缺口见[家务区](requests/庄园房屋动线.md)。
+
 ## 首宅餐盘与木筷
 
 `Crockery_Plate`、`Crockery_Chopsticks` 是项目内衍生件。沿用下文 `Store_shelves` 同一指纹、授权边界和材质，分别从器皿和柜体原件选取主材质。复用仓内 `src/render/kitchen-hutch.js` 的盘截面，筷子为新制一对渐细圆杆。仅制作时读取截面，发行包只使用 UE 网格。原始材质不改。

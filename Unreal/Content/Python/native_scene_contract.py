@@ -48,7 +48,7 @@ def check(output, tagged, world, actors):
     step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*56)()
+    state = (ctypes.c_float*61)()
     slot = (ctypes.c_float*contract.SceneFields())()
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
@@ -97,6 +97,8 @@ def check(output, tagged, world, actors):
     tagged["Landing"].static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
     from native_furniture_check import dresser, walk_dishes, reach_stacks, walk_plan
     survey["dresser"] = dresser(contract, world, actors, tagged, sweep)
+    from native_cleaning_check import install_rack, walk_tools, clean_after_entry
+    survey["rack"] = install_rack(contract, tagged, sweep)
     sweep.invalidate()
     survey["migrated"] = previous_slots(contract, world, actors, tagged, old, before, sweep, survey)
     survey["dividers"] = passage.dividers(contract, world, survey["privacy"])
@@ -130,9 +132,12 @@ def check(output, tagged, world, actors):
     survey["plan"] = walk_plan(drive, state)
     from native_furniture_check import walk_setting
     survey["setting"] = walk_setting(drive, state)
+    survey["tools"] = walk_tools(drive,state)
     survey["walks"] = passage.walk_rooms(contract, drive, state)
     (output / "support.json").write_text(json.dumps(survey))
     passage.round_trip(drive, state)
+    survey["playerCleaning"] = clean_after_entry(drive, state)
+    (output / "support.json").write_text(json.dumps(survey))
     drive(1)
     drive(2)
     for _ in range(130):
@@ -240,6 +245,7 @@ def check(output, tagged, world, actors):
     drinks = []
     work = 0
     nap = sleep = False
+    cleaning=[]
     for _ in range(1200):
         remaining, water = state[29:31]
         before, bowel = state[34], state[42]
@@ -247,6 +253,8 @@ def check(output, tagged, world, actors):
         at = state[10:12]
         soiled = state[47]
         drive(9)
+        if not cleaning or state[56:59]!=cleaning[-1][1:]:
+            cleaning.append([state[27],*state[56:59]])
         if soiled and not state[47]:
             bath["washes"] += 1
         fixture = bath["basin" if state[48] else "stand"]
@@ -284,5 +292,10 @@ def check(output, tagged, world, actors):
         raise RuntimeError(f"First trip stuck at door, exit={first_exit}, nearest={nearest}")
     if not returned or closest <= 34:
         raise RuntimeError(f"return={returned}, closest={closest} at {nearest}")
+    survey["cleaning"]=cleaning
+    changes = [row[1:] for row in cleaning]
+    if ([4, 0, 1] not in changes or [0, 4, 0] not in changes or
+            [0, 0, 0] not in changes[1:] or any(changes[-1][:2])):
+        raise RuntimeError(f"Resident chores incomplete {cleaning}")
     report["survey"] = survey
     return report

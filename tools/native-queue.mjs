@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {reserve} from './test-slot.mjs'
 
 const [action,...args]=process.argv.slice(2)
-if(!['Roots','Map','Contract','Furniture','Crockery','PlaceSetting','ServiceAisle','Survey','Verify','Build','Package','Sdk','Rules'].includes(action))throw Error('Unknown native action')
+if(!['Roots','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','Survey','Verify','Build','Package','Sdk','Rules'].includes(action))throw Error('Unknown native action')
 const lock=await reserve()
 try{
   const script=fileURLToPath(new URL('./native-pc.ps1',import.meta.url))

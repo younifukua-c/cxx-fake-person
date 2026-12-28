@@ -4,7 +4,7 @@
 
 namespace Manor
 {
-enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath, Dish };
+enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath, Dish, Clean };
 enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
 struct Walker
 {
@@ -71,6 +71,17 @@ public:
     Point Cup=Table;
     Place Location=Place::Tabletop;
     DishRack Dishes;
+    bool HasRack=false;
+    // The entry has loose grit over a damp print. One shared patch, no
+    // separate player and resident copies of a cleaning job.
+    static constexpr Point Mat{1018,1208}, MatStand{980,1196};
+    static constexpr float StrokeTime=3;
+    int Soil=0;
+    float Brushing=0, Sweeping=0;
+    bool Returning=false;
+    int Needed() const { return Soil==2 ? Storage::Broom : Soil==1 ? Storage::Mop : -1; }
+    bool CanClean() const { return HasRack && Soil>0 && Dishes.Held()==Needed() && !Outside(Player.Feet) && Sees(Mat); }
+    bool Clean();
     bool Holding() const { return Location==Place::Hand || Dishes.Held()>=0; }
     bool CanReadPlan() const { return Playing && Dishes.Held()==Storage::Plan; }
     bool Dish(int I,BowlPlace Destination,Point At={});
@@ -88,7 +99,7 @@ public:
     bool UseToilet();
     bool WashHands();
     bool ToiletFree() const;
-    bool CanCare() const { return Playing && !Holding() && Together() && Home.CanHelp(); }
+    bool CanCare() const { return Playing && !Holding() && Dishes.Loan()<0 && Together() && Home.CanHelp(); }
     bool Go(Point Destination);
     bool UseDoor();
     bool Slide(int Index);
@@ -99,7 +110,7 @@ public:
     void Step(float Seconds, Point Input={});
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
-    static constexpr int Version=9;
+    static constexpr int Version=10;
     static constexpr int LegacyFields=22;
     static constexpr int FamilyFields=LegacyFields+Family::Fields;
     static constexpr int DigestFields=FamilyFields+2+2*Needs::DigestionFields;
@@ -107,7 +118,9 @@ public:
     static constexpr int RoomFields=HygieneFields+5;
     static constexpr int CrockeryFields=RoomFields+Crockery::Count*3;
     static constexpr int PlanFields=CrockeryFields+3;
-    static constexpr int Fields=RoomFields+DishRack::Fields;
+    static constexpr int SettingFields=PlanFields+6;
+    static constexpr int TaskFields=RoomFields+DishRack::Fields;
+    static constexpr int Fields=TaskFields+3;
     static constexpr int VisitCount=6;
     void Store(float (&Data)[Fields]) const;
     bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }
@@ -120,6 +133,8 @@ private:
     int DishId=-1;
     BowlPlace DishTo=BowlPlace::Shelf;
     void FinishDish();
+    bool TendEntry(float Dt);
+    void Brush(float Dt);
     bool Together() const;
     bool Approach(Point At,float Dt);
     void Live(float Dt,bool PlayerMoved);

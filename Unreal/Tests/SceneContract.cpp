@@ -181,6 +181,15 @@ extern "C" __declspec(dllexport) void ScenePlan(float* Out)
     Out[5]=CrateShift.X; Out[6]=CrateShift.Y;
 }
 
+extern "C" __declspec(dllexport) void SceneCleaning(float* Out)
+{
+    using namespace Manor;
+    World.HasRack=true;
+    const Point Sites[]={Storage::Rack(),Storage::Along,Storage::Stand(Storage::Broom),
+                         Storage::Stand(Storage::Mop),Session::MatStand,Session::Mat};
+    for (const auto P : Sites) { *Out++=P.X; *Out++=P.Y; }
+}
+
 extern "C" __declspec(dllexport) int SceneWall(float X,float Y,float U,float V,int Mask)
 {
     auto Map=World.Map;
@@ -251,11 +260,15 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
         break;
     case 42: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Table)) return 0; break;
     case 43: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Floor,Manor::Hall)) return 0; break;
+    case 44: case 45:
+        if (!World.Dish(Op==44?Manor::Storage::Broom:Manor::Storage::Mop,Manor::BowlPlace::Held)) return 0;
+        break;
+    case 46: if (!World.Clean()) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }
     CopyWalker(World.Player,World.Holding(),Out);
-    CopyWalker(World.Father,false,Out+10);
+    CopyWalker(World.Father,World.Dishes.Loan()>=0,Out+10);
     Out[20]=World.Watching;
     Out[21]=float(World.Location);
     Out[22]=World.Opening;
@@ -292,5 +305,10 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[53]=float(World.CanReadPlan());
     Out[54]=float(World.Dishes.Items[Manor::Storage::Plate].Place);
     Out[55]=float(World.Dishes.Items[Manor::Storage::Chopsticks].Place);
+    Out[56]=float(World.Dishes.Items[Manor::Storage::Broom].Place);
+    Out[57]=float(World.Dishes.Items[Manor::Storage::Mop].Place);
+    Out[58]=float(World.Soil);
+    Out[59]=World.Sweeping;
+    Out[60]=World.Brushing;
     return 1;
 }

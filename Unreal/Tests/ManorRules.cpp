@@ -21,6 +21,7 @@ static bool Travel(Session& S,Point To)
 }
 
 #include "ManorWashChecks.h"
+#include "ManorCleaningChecks.h"
 
 static int PlanChecks()
 {
@@ -200,7 +201,8 @@ int main()
     }
     if (const int Failed=PlanChecks()) return 4000+Failed;
     if (const int Failed=CrockeryChecks()) return 3000+Failed;
-    if (const int Failed=SettingChecks()) return 4000+Failed;
+    if (const int Failed=SettingChecks()) return 5000+Failed;
+    if (const int Failed=CleaningChecks()) return 6000+Failed;
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;

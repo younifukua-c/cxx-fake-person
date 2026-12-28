@@ -1,0 +1,66 @@
+// Controller-independent tool ownership, cancellation and restock checks.
+static int CleaningChecks()
+{
+    Session S;
+    S.HasRack=true;
+    S.Map.Trace=[](const void*,Point,Point){ return true; };
+    S.Map.Divided=true;
+    S.Start();
+    float Data[Session::Fields];
+    S.Store(Data);
+    Data[0]=9;
+    VERIFY(S.Restore(Data,Session::SettingFields) && S.Dishes.Loan()==-1 && !S.Soil);
+    VERIFY(!S.Clean() && !S.Dish(Storage::Broom,BowlPlace::Resident));
+    VERIFY(S.Dish(Storage::Broom,BowlPlace::Held) && Arrive(S));
+    VERIFY(!S.Dish(Storage::Broom,BowlPlace::Table) && !S.Take());
+    VERIFY(!S.Clean());
+    S.Soil=2;
+    VERIFY(S.Clean());
+    for (int I=0; I<900 && S.Brushing<.8f; ++I) Tick(S,1);
+    VERIFY(S.Brushing>.7f && S.Soil==2 && S.Dishes.Loan()<0);
+    Tick(S,1,{1,0});
+    VERIFY(S.Brushing==0 && S.Soil==2);
+    VERIFY(S.Clean() && Arrive(S) && S.Soil==1 && !S.CanClean());
+    VERIFY(S.Dish(Storage::Broom,BowlPlace::Shelf) && Arrive(S));
+    VERIFY(S.Dish(Storage::Mop,BowlPlace::Held) && Arrive(S));
+    VERIFY(S.Clean() && Arrive(S) && S.Soil==0 && !S.Clean());
+    S.Store(Data);
+    VERIFY(S.Restore(Data) && S.Dishes.Held()==Storage::Mop && !S.Soil);
+    S.Start();
+    S.Home.Trips=1;
+    S.Soil=2;
+    for (int I=0; I<1200 && S.Sweeping<.5f; ++I) Tick(S,1);
+    VERIFY(S.Sweeping>=.5f && S.Dishes.Loan()==Storage::Broom);
+    VERIFY(!S.Dish(Storage::Broom,BowlPlace::Held));
+    S.Store(Data);
+    VERIFY(S.Restore(Data) && S.Dishes.Loan()==Storage::Broom && S.Sweeping>=.5f);
+    Data[Session::RoomFields+3*Storage::Mop]=float(BowlPlace::Resident);
+    VERIFY(!S.Restore(Data));
+    Data[Session::RoomFields+3*Storage::Mop]=0;
+    Data[Session::TaskFields]=0;
+    VERIFY(!S.Restore(Data));
+    Tick(S,60*55);
+    VERIFY(S.Soil==0 && S.Dishes.Loan()==-1 && !S.Returning);
+    VERIFY(S.Dishes.Items[Storage::Broom].Place==BowlPlace::Shelf &&
+           S.Dishes.Items[Storage::Mop].Place==BowlPlace::Shelf);
+    S.Start();
+    S.Home.Trips=1;
+    S.Soil=1;
+    S.Minute=Family::Lunch-5;
+    S.Father.Feet=Storage::Stand(Storage::Mop);
+    S.Step(1);
+    VERIFY(S.Dishes.Loan()<0 && S.Soil==1);
+    S.Step(120);
+    VERIFY((S.Home.Meals&2) && !S.Soil && S.Dishes.Loan()<0);
+    S.Start();
+    VERIFY(S.Dish(Storage::Mop,BowlPlace::Held) && Arrive(S));
+    VERIFY(S.Dish(Storage::Mop,BowlPlace::Floor,Hall) && Arrive(S));
+    VERIFY(S.Take() && Arrive(S));
+    VERIFY(!S.Put(Hall+Storage::End(Storage::Mop)));
+    const Point Beside=Hall+Point{Storage::Along.Y,-Storage::Along.X}*52;
+    VERIFY(S.Put(Beside) && Arrive(S));
+    S.Store(Data);
+    VERIFY(S.Restore(Data) && S.Dish(Storage::Mop,BowlPlace::Held) && Arrive(S));
+    VERIFY(S.Dish(Storage::Mop,BowlPlace::Floor,Hall) && Arrive(S));
+    return 0;
+}

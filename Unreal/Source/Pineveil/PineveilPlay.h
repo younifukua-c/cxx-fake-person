@@ -43,6 +43,7 @@ public:
     bool EntryAt(FVector2D& Pixel,float Scale) const;
     int PanelAt(FVector2D& Pixel,float Scale) const;
     int DishAt(FVector2D& Pixel,float Scale,Manor::BowlPlace* To=nullptr) const;
+    bool CleanAt(FVector2D& Pixel,float Scale) const;
     bool KitchenAt(FVector2D& Pixel,float Scale) const;
     FVector HandlePosition() const;
     bool ReadingPlan() const { return Page!=nullptr && Game.CanReadPlan(); }
@@ -73,6 +74,10 @@ private:
     TArray<TObjectPtr<AActor>> Screens;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> Tableware;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> FootSoil;
+    bool BindCleaning();
+    void ShowCleaning();
     UPROPERTY(Transient)
     TObjectPtr<UStaticMeshComponent> Paper;
     UPROPERTY(Transient)

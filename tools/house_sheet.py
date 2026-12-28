@@ -81,7 +81,7 @@ class Sheet:
         self.line(15,40,282,40,ink,.43)
         self.box(15,386,267,19,white,ink,.35)
         for x in [104,185,224,255]:self.line(x,386,x,405,ink,.25)
-        for x,title,body in [(18,'工程名称   /   PROJECT','雾松庄园  ·  首宅  01'),(107,'图名   /   DRAWING',name),(188,'图纸比例   /   SCALE',sc),(227,'版本   /   REV','B   ·   '+self.revision),(258,'图号   /   ID','A–0'+str(no))]:
+        for x,title,body in [(18,'工程名称   /   PROJECT','雾松庄园  ·  首宅  01'),(107,'图名   /   DRAWING',name),(188,'图纸比例   /   SCALE',sc),(227,'版本   /   REV','C   ·   '+self.revision),(258,'图号   /   ID','A–0'+str(no))]:
             self.txt(x,392,title,2.52,muted,bold=True)
             self.txt(x,401,body,3.9 if x!=227 else 3.22,ink,bold=True)
     def scale(self,x,y,unit,bar):

@@ -110,6 +110,13 @@ def floorplan(D):
     ln([fold(-10.5,-7.425),fold(10.5,-7.425),fold(10.5,7.425),fold(-10.5,7.425)],teal,.3,white,closed=True)
     ln([(sx,sy),(sx+12,sy+40),(sx+37,sy+40)],teal,.23)
     tag((sx+49,sy+40),'图纸',2.87,teal)
+    x,y,u,v=e['rack']['sites'][:4]
+    rack=pivot(np.array([x,y]),np.array([u,v]))
+    left,near,right,far,_=e['rack']['bounds']
+    ln([rack(left,near),rack(right,near),rack(right,far),rack(left,far)],teal,.32,white,closed=True)
+    ln([rack(left,0),rack(right,0)],teal,.22)
+    ln([rack(right,0),(363,1469),(388,1469)],teal,.23)
+    tag((411,1469),'清洁架',2.87,teal)
     tag((224,559),'1400 × 2000',2.9,teal)
     tag((970,430),'800 × 2000',2.9,teal)
     for _,x,y,_,_ in spans():
@@ -142,7 +149,7 @@ def floorplan(D):
     D.txt(156,359,'蓝色十字为测线交点。坐标值及测量范围见 A–02。',3.02)
     D.scale(20,363,20,5)
     D.line(16,368,281,368,light)
-    for x,col,a in [(17,ink,'新隔断'),(50,muted,'原墙 / 矮墙'),(97,teal,'门扇及餐具柜'),(151,blue,'尺寸 / 洞口'),(200,red,'地板折点')]:
+    for x,col,a in [(17,ink,'新隔断'),(50,muted,'原墙 / 矮墙'),(97,teal,'门扇及柜架'),(151,blue,'尺寸 / 洞口'),(200,red,'地板折点')]:
         D.line(x,373,x+9,373,col,1.25);D.txt(x+11,374,a,2.96,col,bold=True)
     D.txt(16,381,'按 A3 原尺寸打印。平面尺寸单位为毫米，标高单位为米。室内家具为多高度切线投影，主层无完整天花。详见 A–02。',2.94,muted)
 
@@ -246,7 +253,9 @@ def schedule(D):
 if __name__=='__main__':
     verify()
     OUT.mkdir(exist_ok=True,parents=True)
+    stand=ROOT/'Unreal/Content/Pineveil/Daily/Furniture/Cleaning_Stand.uasset'
     source=dict(meshes={k:[v['sha256'],v['basis']] for k,v in m.items()},
+                rack=[e['rack']['sites'][:4],e['rack']['bounds'],hashlib.sha256(stand.read_bytes()).hexdigest()],
                 partitions=walls, storage=e['dresser'], chair=e['chair'])
     revision=hashlib.sha256(json.dumps(source,sort_keys=True).encode()).hexdigest()[:7]
     D=Sheet(OUT/'Pineveil-01.pdf',revision)

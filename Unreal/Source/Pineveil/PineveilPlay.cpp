@@ -69,6 +69,7 @@ bool APineveilController::ReadSlot()
     const int32 Size=Bytes.Num()-int32(sizeof(Crc));
     if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
         Size!=Manor::Session::PlanFields*int32(sizeof(float)) &&
+        Size!=Manor::Session::SettingFields*int32(sizeof(float)) &&
         Size!=Manor::Session::CrockeryFields*int32(sizeof(float)) &&
         Size!=Manor::Session::RoomFields*int32(sizeof(float)) &&
         Size!=Manor::Session::HygieneFields*int32(sizeof(float)) &&
@@ -174,6 +175,11 @@ void APineveilController::Click(FVector2D Pixel,float Size)
         return;
     }
     const bool Held=Game.Location==Manor::Place::Hand;
+    if (CleanAt(At,Size))
+    {
+        Game.Clean();
+        return;
+    }
     Manor::BowlPlace To;
     if (const int I=DishAt(At,Size,&To); I>=0)
     {

@@ -177,9 +177,10 @@ test('首宅餐具与两间卧室的独立资产和 Cook 根一致',async()=>{
   const pack=await text('../tools/native-pc.ps1')
   const expected=new Set(['Crockery_Utility','Crockery_Dresser','Crockery_Bowl',
     'Crockery_Plate','Crockery_Chopsticks',
+    'Cleaning_Stand','Cleaning_Broom','Cleaning_Mop',
     'Fitted_Main_bedroom','Fitted_Second_bedroom','Fitted_Store_partition'])
   const roots=pack.split('function Write-CookRoots')[1].split('$code =')[0]
-  for(const source of ['ManorStage.cpp','ManorCrockery.cpp']){
+  for(const source of ['ManorStage.cpp','ManorCrockery.cpp','ManorCleaning.cpp']){
     assert.ok(roots.includes('/'+source),source)
     const runtime=await text('Source/Pineveil/'+source)
     for(const [,asset,object] of runtime.matchAll(/"\/Game\/Pineveil\/Daily\/Furniture\/(\w+)\.(\w+)"/g)){

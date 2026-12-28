@@ -20,7 +20,9 @@ inline float Surface(int I) { return (I%Stacks)<Columns ? 72.f : 104.6f; }
 // utility shelf, outside the bowl stacks. Measurements are in UE centimetres.
 namespace Storage
 {
-inline constexpr int Plan=Crockery::Count, Plate=Plan+1, Chopsticks=Plate+1, Count=Chopsticks+1;
+inline constexpr int Plan=Crockery::Count, Plate=Plan+1, Chopsticks=Plate+1;
+inline constexpr int Broom=Chopsticks+1, Mop=Broom+1, Count=Mop+1;
+inline bool Tool(int I) { return I==Broom || I==Mop; }
 inline constexpr float SideShelfZ=39.4f;
 inline constexpr Point SettingStand{750,666};
 inline constexpr Point TableAxis{.93597f,-.35208f};
@@ -33,18 +35,34 @@ inline Point Dining(int I)
     return Point{676.8f,626.96f}+TableAxis*(I==Plate ? 32.f : 58.f)+Point{-TableAxis.Y,TableAxis.X}*10;
 }
 inline constexpr Point Along{.93501513f,-.35460782f};
-inline Point Bay(float Depth)
+inline Point Bay(float Depth,float Offset=256)
 {
     const Point Origin{35.11485f,1374.53431f}, Face{-Along.Y,Along.X};
-    return Origin+Along*256+Face*Depth;
+    return Origin+Along*Offset+Face*Depth;
 }
+inline Point Rack() { return Bay(225,201); }
+inline float Hook(int I) { return I==Broom ? 179.68f : 222.32f; }
+inline float Length(int I) { return I==Broom ? 142.45f : 135.71f; }
+inline Point End(int I) { return Tool(I)?Along*(Length(I)*.5f):Point{}; }
+// A cup uses the ordinary dish footprint. Apply the same handle clearance
+// whichever object was set down first, including when reading a slot.
+inline bool Overlap(int I,int J,Point D)
+{
+    if (!Tool(I) && !Tool(J)) return D.Length()<Radius(I)+Radius(J);
+    const float X=D.X*Along.X+D.Y*Along.Y, Y=D.X*Along.Y-D.Y*Along.X;
+    const float Width=End(I).Length()+End(J).Length();
+    return Point{Max(0,Max(X,-X)-Width),Y}.Length()<32;
+}
+inline constexpr float Suspended=6;
 inline Point Shelf(int I)
 {
+    if (Tool(I)) return Bay(219,Hook(I));
     if (Setting(I)) return Crockery::Back().At(I==Plate ? 48 : 88,27);
     return I==Plan ? Bay(29) : Crockery::Shelf(I);
 }
 inline Point Stand(int I)
 {
+    if (Tool(I)) return Bay(176,Hook(I));
     if (Setting(I)) return Crockery::Stand(I==Plate ? 1 : 2);
     return I==Plan ? Bay(72) : Crockery::Stand(I);
 }
@@ -53,7 +71,7 @@ inline constexpr float PlanZ=72;
 inline constexpr Point CrateShift{-120,95};
 }
 
-enum class BowlPlace { Shelf, Held, Table, Floor };
+enum class BowlPlace { Shelf, Held, Table, Floor, Resident };
 struct ShelfItem
 {
     BowlPlace Place=BowlPlace::Shelf;
@@ -63,6 +81,12 @@ struct ShelfItem
 struct DishRack
 {
     ShelfItem Items[Storage::Count];
+    int Loan() const
+    {
+        for (int I=Storage::Broom; I<Storage::Count; ++I)
+            if (Items[I].Place==BowlPlace::Resident) return I;
+        return -1;
+    }
     int Held() const
     {
         for (int I=0; I<Storage::Count; ++I)
@@ -79,7 +103,10 @@ struct DishRack
     bool Empty(BowlPlace Place,Point At,int Candidate=-1) const
     {
         for (int I=0; I<Storage::Count; ++I)
-            if (Items[I].Place==Place && Distance(Items[I].Feet,At)<Storage::Radius(I)+Storage::Radius(Candidate)) return false;
+        {
+            if (Items[I].Place!=Place) continue;
+            if (Storage::Overlap(I,Candidate,Items[I].Feet-At)) return false;
+        }
         return true;
     }
     Point At(int I) const
@@ -92,6 +119,7 @@ struct DishRack
         if (B.Place==BowlPlace::Table) return TableHeight;
         if (B.Place==BowlPlace::Floor) return Height(B.Feet);
         if (I==Storage::Plan) return Storage::PlanZ;
+        if (Storage::Tool(I)) return Storage::Suspended;
         if (Storage::Setting(I)) return Storage::SideShelfZ;
         int Level=0;
         for (int J=I%Crockery::Stacks; J<I; J+=Crockery::Stacks)

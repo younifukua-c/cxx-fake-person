@@ -131,7 +131,7 @@ bool APineveilController::BindStage()
     PrepareBody(Son,Clip,false);
     PrepareBody(Cup,Clip,true);
     ManorDecor::FinishRoom(World);
-    if (!ServiceBay || !Chest || !BuildDresser(Store,Dining)) return false;
+    if (!ServiceBay || !Chest || !BuildDresser(Store,Dining) || !BindCleaning()) return false;
     Sun->SetMobility(EComponentMobility::Movable);
     Sky->SetMobility(EComponentMobility::Movable);
     DoorLeaf=ManorDecor::InstallDoor(World);
@@ -205,9 +205,10 @@ void APineveilController::SyncStage()
     Sun->SetWorldRotation(FRotator(-FMath::RadiansToDegrees(Elevation),49.+90.*(Phase+6./11.),0));
     Sun->SetIntensity(1.25f*Direct);
     Sky->SetIntensity(.06f+.30f*Ambient);
-    PoseActor(Father,Game.Father,false);
+    PoseActor(Father,Game.Father,Game.Dishes.Loan()>=0);
     PoseActor(Son,Game.Player,Game.Holding());
     ShowDishes();
+    ShowCleaning();
     const bool Inside=!Manor::Outside(Game.Player.Feet);
     Father->SetActorHiddenInGame(!Game.Visible());
     Front->SetActorHiddenInGame(Inside);

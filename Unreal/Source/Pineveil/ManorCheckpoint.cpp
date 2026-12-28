@@ -29,16 +29,19 @@ void Session::Store(float (&Data)[Fields]) const
     Data[HygieneFields]=float(Panels);
     Data[RoomFields-1]=Bath.OnSite?1.f:0.f;
     Dishes.Write(Data+RoomFields);
+    Data[TaskFields]=float(Soil);
+    Data[TaskFields+1]=Sweeping;
+    Data[TaskFields+2]=Returning ? 1.f : 0.f;
     for (int I=0; I<3; ++I) Data[HygieneFields+1+I]=Map.Gap[I];
 }
 
 bool Session::Restore(const float* Data,int Count)
 {
     if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields &&
-                  Count!=RoomFields && Count!=CrockeryFields && Count!=PlanFields && Count!=Fields)) return false;
+                  Count!=RoomFields && Count!=CrockeryFields && Count!=PlanFields && Count!=SettingFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
     const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:
-                       Count==RoomFields?6:Count==CrockeryFields?7:Count==PlanFields?8:Version;
+                       Count==RoomFields?6:Count==CrockeryFields?7:Count==PlanFields?8:Count==SettingFields?9:Version;
     if (Data[0]!=Expected && !(Count==RoomFields && Data[0]==5)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||
@@ -48,6 +51,7 @@ bool Session::Restore(const float* Data,int Count)
     Session Loaded;
     Loaded.Map=Map;
     Loaded.HasDrainBoard=HasDrainBoard;
+    Loaded.HasRack=HasRack;
     Loaded.Bath=Bath;
     Loaded.Start();
     Loaded.Player={{Data[1],Data[2]},{Data[3],Data[4]},Data[5]};
@@ -106,8 +110,8 @@ bool Session::Restore(const float* Data,int Count)
     // Search on the same side of the partition. Never replay entry, a meal
     // or a hand action, and leave the current session untouched on failure.
     const float* RackData=Count>=CrockeryFields ? Data+RoomFields : nullptr;
-    float OldRack[Crockery::Count*3];
-    if (Data[0]<8 && Loaded.Map.FurnitureAt)
+    float OldRack[DishRack::Fields];
+    if (Data[0]<Version && Loaded.Map.FurnitureAt)
     {
         const auto& Scene=Loaded.Map;
         auto Fit=[&](Point& At,Point Other,bool Body)
@@ -126,11 +130,11 @@ bool Session::Restore(const float* Data,int Count)
         if (!Room.ByPlayer) Fit(Loaded.Player.Feet,Loaded.Father.Feet,true);
         if (!ResidentTrip) Fit(Loaded.Father.Feet,Loaded.Player.Feet,true);
         if (Loaded.Location==Place::Ground) Fit(Loaded.Cup,{},false);
-        if (Count==CrockeryFields)
+        if (Count>=CrockeryFields)
         {
             // Preserve the old records. A blocked floor item moves only
             // when the re-positioned furniture actually covers its centre.
-            for (int I=0; I<Crockery::Count*3; I+=3)
+            for (int I=0; I<Count-RoomFields; I+=3)
             {
                 Point P{RackData[I+1],RackData[I+2]};
                 if (RackData[I]==float(BowlPlace::Floor)) Fit(P,{},false);
@@ -155,9 +159,21 @@ bool Session::Restore(const float* Data,int Count)
     if (!AtTable && !Kitchen && !Clear(Loaded.Cup,Loaded.Cup,false,Loaded.Map)) return false;
     if (Count>=CrockeryFields)
     {
-        if (!Loaded.Dishes.Read(RackData,Loaded.Map,(Count-RoomFields)/3)) return false;
+        if (!Loaded.Dishes.Read(RackData,Loaded.Map,((Count==Fields?TaskFields:Count)-RoomFields)/3)) return false;
         if (Loaded.Dishes.Held()>=0 && (Room.ByPlayer || Loaded.Location==Place::Hand)) return false;
         if (Loaded.Location==Place::Ground && !Loaded.Dishes.Empty(BowlPlace::Floor,Loaded.Cup)) return false;
+    }
+    if (Count==Fields)
+    {
+        const float Dirt=Data[TaskFields], Time=Data[TaskFields+1], Back=Data[TaskFields+2];
+        if (Dirt!=int(Dirt) || Dirt<0 || Dirt>2 || Time<0 || Time>=StrokeTime || (Back!=0 && Back!=1)) return false;
+        Loaded.Soil=int(Dirt);
+        Loaded.Sweeping=Time;
+        Loaded.Returning=Back==1;
+        const int Loan=Loaded.Dishes.Loan();
+        if ((Loan>=0 && (!HasRack || (Room.Occupied() && !Room.ByPlayer))) || (Back && Loan<0)) return false;
+        if (Time>0 && (Back || Loan<0 || Loan!=Loaded.Needed() || Distance(Loaded.Father.Feet,MatStand)>.1f)) return false;
+        if (!HasRack && (Loaded.Soil || Storage::Tool(Loaded.Dishes.Held()))) return false;
     }
     *this=Loaded;
     return true;
