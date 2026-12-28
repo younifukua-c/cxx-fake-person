@@ -5,19 +5,14 @@ import pypdfium2 as pdfium
 from pypdf import PdfWriter
 import house_geometry as geo
 from home_proposal import SOURCE, OUT, Sheet, frame, plan, ink, muted, blue, teal, red, paper, white, light
-from home_checks import TRIPS, check
+from home_checks import TRIPS, check, SCENE
 
 # Centre (mm), approximate mesh axis (deg), proposed rotation in the new room.
 # Numerical refinement only changes the measurement frame, never the vertex scale.
-LAYOUT={
-    'dining': (9350,4530,-20.5,0),
-    'dining_near': (8950,5190,-2.8,0), 'dining_east': (9750,5190,-18.8,0),
-    'dining_west': (8950,3870,69.2,180), 'dining_far': (9750,3870,35.5,180),
-    'sofa': (7680,10000,-25.8,0), 'tea': (7680,8750,-25.2,0),
-    'desk': (1790,7820,34.5,0)
-}
+MESH={k:model for k,model,*_ in SCENE['items']}
+LAYOUT={k:(x,y,SCENE['axesCm'][model][0],turn) for k,model,role,x,y,turn,*_ in SCENE['items'] if role in ('Desk','Table','Seat')}
 CUTS={'dining':(49,80,85,92),'sofa':(32,50,70),'tea':(20,42,49),'desk':(38,79,91)}
-BEDS=[('Main_bedroom',3210,2220,90),('Second_bedroom',15450,2740,180),('Second_bedroom',16170,8750,0)]
+BEDS=[(model[4:],x,y,turn) for _,model,role,x,y,turn,*_ in SCENE['items'] if role=='Bed']
 DRAW=450
 def rotation(deg):
     r=math.radians(deg)
@@ -25,7 +20,7 @@ def rotation(deg):
 
 def furniture(key):
     x,y,guess,turn=LAYOUT[key]
-    mesh=geo.load(key).reshape(-1,3)
+    mesh=geo.load(MESH[key]).reshape(-1,3)
     xy=mesh[:,:2]
     def bounds(deg):
         p=xy@rotation(deg)
@@ -46,7 +41,7 @@ def furniture(key):
     bounds_mm=np.r_[np.floor(verts.min(0)),np.ceil(verts.max(0))].astype(int)
     lines=[]
     for z in CUTS.get(key,(28,44,52)):
-        for a,b in place(geo.trace(key,z)):
+        for a,b in place(geo.trace(MESH[key],z)):
             if np.linalg.norm(a-b)>4:lines.append([a,b])
     return bounds_mm,lines
 
@@ -65,7 +60,7 @@ def beds():
 def inspect(data,items,bedding):
     # Reserve extra width for the bed frame. The source bedroom mesh also
     # contains a wall, so only its real mattress is being reused for this test.
-    checks=[]
+    checks=[(k,np.array(rect)) for k,role,*rect in SCENE['joinery'] if role!='board']
     for key,(rect,_) in items.items():
         extended=rect.copy()
         if key.startswith('dining_'):
@@ -82,12 +77,7 @@ def inspect(data,items,bedding):
             assert u<=a or c<=x or v<=b or d<=y,(name,k)
     check(dict(data,fixed=data['fixed']+[(k,*r) for k,r in checks]),TRIPS+BRANCHES)
     return dict(checks)
-BRANCHES=[
-    [(13300,5130),(13300,2560),(14500,2560)],
-    [(13300,7400),(13300,8730),(15250,8730)],
-    [(5900,6500),(5900,8100),(3090,8100),(3090,8870),(1900,8870)],
-    [(6300,6500),(6300,3650)]
-]
+BRANCHES=SCENE['trips'][3:]
 
 def study(data,items,bedding,checks,output=OUT):
     pdf=output/'PV-01-N01-fit.pdf'
@@ -102,6 +92,10 @@ def study(data,items,bedding,checks,output=OUT):
         x,y,u,v=q
         d.draw([pt(a) for a in ((x,y),(x,v),(u,v),(u,y))],c,.2,fill,dash,True)
     plan(d,data,(ox,oy),scale,True,labels=False)
+    for k,role,*r in SCENE['joinery']:
+        if role=='board':continue
+        rect(r,white,blue)
+        if k in ('worktop','archive'):label((r[0]+r[2])/2,(r[1]+r[3])/2+60,'电脑桌' if k=='worktop' else '相册柜',blue,2.38)
     for name,(r,lines) in items.items():
         if name.startswith('dining_'):
             shift=-DRAW if r[1]<LAYOUT['dining'][1] else DRAW
@@ -121,8 +115,8 @@ def study(data,items,bedding,checks,output=OUT):
     for x,y,t in [(1050,1710,'主卧'),(910,4900,'主卫'),(3840,6900,'过厅'),(3200,10090,'书房'),
                   (6540,2360,'洗衣'),(5590,4320,'储藏'),(8940,1540,'厨房'),(7990,4680,'餐厅'),
                   (5550,9510,'起居室'),(11160,9480,'玄关'),(13050,11020,'衣帽'),
-                  (15580,1100,'次卧一'),(15550,6200,'公卫'),(16060,10660,'次卧二')]:
-        label(x,y,t,ink,2.95)
+                  (16950,2000,'主角卧室'),(15550,6200,'公卫'),(16060,10660,'次卧')]:
+        label(x+400,y,t,ink,2.95)
     for key,y,offset,sz in [('dining',2920,-1.5,2.55),('sofa',10870,1.6,2.55)]:
         x,_,u,_=checks[key]
         d.dimension(pt([x,y]),pt([u,y]),offset,u-x,size=sz)
@@ -141,12 +135,12 @@ def study(data,items,bedding,checks,output=OUT):
         d.txt(291,top,label,3.62,ink,bold=True)
         d.txt(402,top,f'{q[2]-q[0]}   ×   {q[3]-q[1]}',3.58,blue,'end',True)
         d.line(291,top+2.3,403,top+2.3,light,.13)
-    d.txt(291,111,'外包向外取整至毫米。四椅各预留 450。',3.05,muted)
+    d.txt(291,111,'外包向外取整至毫米。四把餐椅各留 450。',3.05,muted)
     d.title(290,119,114,'02    /    卧室复用条件')
-    for i,t in enumerate(['双人床垫 1 400 × 2 000，单人 800 × 2 000。','取高 490 的承托面，四边暂留 150 给床架。','原整组含墙板，拆分后再查床头、插座和窗。','次卧二沿用同尺寸，未作第二份网格。']):
+    for i,t in enumerate(['双人床垫 1 400 × 2 000，单人 800 × 2 000。','取高 490 的承托面，四边暂留 150 给床架。','北卧朝窗设电脑桌，深柜上方留推理墙。','两间单人卧室共用从旧宅拆出的床。']):
         d.txt(291,137+7*i,t,3.2,ink if i<2 else muted)
     d.title(290,168,114,'03    /    通行核对')
-    for i,(c,t) in enumerate([(teal,'前廊经玄关到公卫'),(blue,'起居室经主卧到主卫洗手台'),(red,'后门经洗衣间到厨房、餐厅'),(muted,'分支到两间次卧、书房和储藏室')]):
+    for i,(c,t) in enumerate([(teal,'前廊经玄关到公卫'),(blue,'起居室经主卧到主卫洗手台'),(red,'后门经洗衣间到厨房、餐厅'),(muted,'分支到东翼两卧、书房和储藏室')]):
         y=185+i*8
         d.line(291,y-1,301,y-1,c,.5,[1.4,.68])
         d.txt(305,y,t,3.22,c,bold=True)

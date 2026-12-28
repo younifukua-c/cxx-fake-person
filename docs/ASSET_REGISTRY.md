@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## PV-01 N01 R2
+
+`Unreal/Content/Pineveil/Daily/N01.umap` 为独立地图，沿用项目自有 Estate 和 Daily，引用原网格、原材质槽、Masters8K 与原 Sky。N01_Main_bedroom、N01_Second_bedroom 由 n01_parts.py 对已登记的 Main_bedroom、Second_bedroom 按 fit_bedrooms 的源指纹和连通分件派生，去除共网格的原墙与床旁杂件，保留床品和 UV，同一单人床实例化两次。门窗墙体和细木工按 mm 参数用 UE 基础形状组装。未引入外购或新许可。来源、重建及实测边界见[首宅动线](requests/庄园房屋动线.md)。
+
 - `output/pdf/PV-01-N01-fit.pdf` 从现有 Dusk 的餐桌、四椅、沙发、茶几和书桌测量切片生成。两种床垫取标高 49 cm 的支撑面。`homestead_n01.json` 只提供新宅固定结构和设备。S–04 与四页 `PV-01-N01-review.pdf` 仅供审阅，未引入第三方素材，不进入 Cook。复印证据见 `docs/requests/庄园房屋动线.md`。
 
 - 接触预检取自人物组已有 `ue-native-body`、`ue-reach-body`、`ue-body-state` 对右臂绑定姿态的离线测量。父亲骨架摘要 `91f863694c5e907f2c76d1b6bbc1713208e92b23d385fd89b78274f17dcb01d6`，母亲 `5ecac4ec9c6d7f9cc4539861f4de5ad40b74dbcae4149eeb4152f24a2e5c2f3b`。肩高 137.87 / 128.04 cm，掌宽 6.33 / 6.01 cm。主角沿用临时成人包络。没有新增人物资源，骨架更新需重测。握持质量、接触摩擦、挤压力为暂定玩法值，未校准实物或物理材质。

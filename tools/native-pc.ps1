@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','Survey','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','N01Parts','N01Build','N01Check','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package=''
@@ -85,7 +85,7 @@ function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     }
     if ($game.ExitCode -ne 0) { throw "UE exit $($game.ExitCode), see $run/Logs/game.log" }
 }
-if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','Survey')) {
+if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','N01Parts','N01Build','N01Check','Survey')) {
     if ($Action -eq 'Cleaning') {
         & node "$root/tools/cleaning-stock.mjs" "$run/cleaning.json"
         if ($LASTEXITCODE) { throw 'Could not read the original cleaning tools' }
@@ -96,12 +96,25 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
         'PlaceSetting' { 'fit_place_setting.py' }
         'Cleaning' { 'fit_cleaning.py' }
         'ServiceAisle' { 'fit_service_aisle.py' }
+        'N01Parts' { 'n01_parts.py' }
+        'N01Build' { 'n01_level.py' }
+        'N01Check' { 'n01_check.py' }
         'Survey' { 'survey_house.py' }
     }
     $env:PINEVEIL_CHECK_DIR = $run
     $options = @($project, '-run=pythonscript', "-script=$root/Unreal/Content/Python/$script",
         '-EnablePlugins=GeometryScripting','-DisablePlugins=MetaHumanCharacter','-NullRHI','-NoShaderCompile')
-    Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 300
+    if ($Action -eq 'N01Check') {
+        $options = @($project, '/Game/Pineveil/Daily/N01?game=/Script/Engine.GameModeBase', '-game',
+            '-NullRHI','-NoShaderCompile','-DisablePlugins=MetaHumanCharacter','-ForceEnablePython',"-ExecutePythonScript=$root/Unreal/Content/Python/$script")
+    }
+    Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 420
+    if ($Action -in @('N01Build','N01Check')) {
+        $report = Get-Content "$run/n01.json" -Raw | ConvertFrom-Json
+        if (!$report.ok) { throw $report.error }
+        Write-Output $report
+        return
+    }
     if ($Action -eq 'Survey') {
         if (!(Test-Path "$run/survey.json")) { throw "Survey incomplete, see $run/Logs/game.log" }
         return

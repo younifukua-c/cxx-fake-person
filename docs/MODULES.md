@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 首宅 N01 独立关卡由 `Unreal/Content/Python/n01_level.py` 组装。n01_assembly 管 UE 实例与墙洞，n01_fittings 管室内陈设，n01_parts 仅拆源床，n01_check 在重新加载的游戏世界查碰撞和资产。固定结构及图纸复验见[首宅动线](requests/庄园房屋动线.md)。
+
 - 新宅设计复核从 `tools/home_fit.py` 进入，读取 `house_geometry.py` 的原件三角网格，复用 `home_checks.py` 的门和线路检查。历史施工图、陈设试排与开发实况各自输出。
 
 - `ManorFloor.h` 的 `Fittings` 保存装配时的局部参照，`ManorStage.cpp` 读取组件。`ManorContact.h` 负责伸距与握持预检，`ManorPassages.cpp` 查询世界阻挡。用 `Unreal/Tests/ManorContactChecks.h` 验位姿、负载、中断及 v10，地图绑定还需 `native_telemetry.py`、`SceneContract.cpp`。

@@ -22,16 +22,16 @@ def frame(d,data,num,title,subtitle,scale):
     d.box(0,0,W,H,paper,None)
     d.box(8,7,404,283,None,ink,.55)
     d.box(9,8,402,281,None,ink,.12)
-    d.txt(16,17,'雾 松 庄 园    /    首 宅 新 建 方 案      +      '+data['house']+'    ·    '+data['edition'],3.2,teal,bold=True)
+    d.txt(16,17,'雾 松 庄 园    /    首 宅 新 建 方 案      +      '+data['house']+'    ·    '+(data['edition']+' R'+str(data['revision'])),3.2,teal,bold=True)
     d.txt(16,28,title,6.9,ink,bold=True)
     d.txt(16,34,subtitle,2.95,muted)
     d.txt(404,22,'S–0'+str(num),8.7,blue,'end',True)
-    d.txt(404,33,'方案阶段    /    未实装    ·    非实测',3.8,red,'end',True)
+    d.txt(404,33,'装配校核    /    设计尺寸    ·    非实测',3.8,red,'end',True)
     d.line(15,38,405,38,ink,.4)
     d.box(15,269,390,14,white,ink,.3)
     for x in [104,222,291,362]: d.line(x,269,x,283,ink,.25)
     for x,t,b in [(19,'项目  /  PROJECT','雾松庄园   ·   三卧两卫农舍'),(108,'图名  /  DRAWING',title),
-                  (226,'比例  /  SCALE',scale),(295,'房屋编号及设计版次',data['house']+'    ·    '+data['edition']),(366,'图纸编号','S–0'+str(num))]:
+                  (226,'比例  /  SCALE',scale),(295,'房屋编号及设计版次',data['house']+'    ·    '+(data['edition']+' R'+str(data['revision']))),(366,'图纸编号','S–0'+str(num))]:
         d.txt(x,274,t,2.32,muted,bold=True)
         d.txt(x,280,b,3.64,ink,bold=True)
 
@@ -50,12 +50,12 @@ def plan(d,data,origin=(41,78),ratio=80,review=False,*,labels=True):
         for j in range(y+120,v,120):line((x,j),(u,j),'#c3b69d',.105)
         text(x+1280,(y+v)/2+80,label,3,ink,'#f1ebdf')
     x,y,u,v=data['porch']
-    for a in [x+160,10100,13200,u-160]:box(a-85,v-250,a+85,v-80,ink)
+    for a in [x+160,10500,13600,u-160]:box(a-85,v-250,a+85,v-80,ink)
     for i in range(4):
-        line((10500,v+i*300),(12700,v+i*300),muted)
-    for x in [10500,12700]:line((x,v),(x,v+900),muted)
-    for x in [5540,7020]:line((x,-1400),(x,-2300),muted)
-    for y in [-1700,-2000,-2300]:line((5540,y),(7020,y),muted)
+        line((10900,v+i*300),(13100,v+i*300),muted)
+    for x in [10900,13100]:line((x,v),(x,v+900),muted)
+    for x in [5940,7420]:line((x,-1400),(x,-2300),muted)
+    for y in [-1700,-2000,-2300]:line((5940,y),(7420,y),muted)
     for t,x,y,u,v in data['fixed']:
         box(x,y,u,v,white,muted)
         if t in ('tub','shower','basin','sink'):
@@ -103,6 +103,7 @@ def plan(d,data,origin=(41,78),ratio=80,review=False,*,labels=True):
     centers=[(2300,2320),(1660,5880),(3770,5470),(2270,9250),(6020,1600),(5680,3550),
              (9220,2310),(9070,5100),(7550,8410),(11540,8100),(13040,10860),(13300,6200),
              (15200,2120),(15300,5720),(16100,9380)]
+    centers=[(x+(200 if i in (0,1,3) else 400),y) for i,(x,y) in enumerate(centers)]
     for (k,title,x,y,u,v,g),(a,b) in zip(data['zones'],centers,strict=True):
         small=k in ('02','03','11','12','05','06','10')
         label=k+'  '+title if not small else title
@@ -112,9 +113,9 @@ def plan(d,data,origin=(41,78),ratio=80,review=False,*,labels=True):
             text(a,b,label,2.72 if k=='02' else 3.15 if small else 4.1,ink,zones[g])
             if k!='11':text(a,b+340,str(u-x)+' × '+str(v-y),2.06 if small or k=='02' else 2.96,muted,zones[g])
     if review:return
-    for ticks,y,offset in [([0,4560,7160,12540,X],0,-29.7),([0,4560,10740,12540,14060,X],Y,42.2)]:
+    for ticks,y,offset in [([0,4960,7560,12940,X],0,-29.7),([0,4960,11140,12940,14460,X],Y,42.2)]:
         for a,b in zip(ticks,ticks[1:]):d.dimension(pt(a,y),pt(b,y),offset,b-a,size=2.88)
-    d.dimension(pt(0,0),pt(X,0),-35,'18 000',size=3.3)
+    d.dimension(pt(0,0),pt(X,0),-35,f'{X:,}'.replace(',', ' '),size=3.3)
     for x,ticks in [(0,[0,4660,7260,Y]),(X,[0,4070,7430,Y])]:
         for a,b in zip(ticks,ticks[1:]):d.dimension(pt(x,a),pt(x,b),14 if not x else -16,b-a)
     d.dimension(pt(0,0),pt(0,Y),22,'11 500',size=3.3)
@@ -141,7 +142,7 @@ def notes(d,data):
         d.txt(a+13,b+3.9,t,3.1)
     for i,(title,rows) in enumerate([
         ('02    /    入户先转向',['从南侧前廊入户，右边挂衣，左转进客厅。','玄关的端墙挡住餐桌，客人无需经过灶台。','书房门设在公共一侧，可单独会客。']),
-        ('03    /    睡眠与洗浴',['西侧过厅连接父母卧室。主卫只向主卧开门。','东侧走廊净宽 1 400，公卫门与过道口错开。','两间次卧和公卫从走廊进入，卫浴设高窗。']),
+        ('03    /    睡眠与洗浴',['西侧过厅连接父母卧室。主卫只向主卧开门。','东侧走廊净宽 1 400，公卫门与过道口错开。','主角卧室、次卧及公卫从走廊进入，卫浴设高窗。']),
         ('04    /    后门与收纳',['从后院进洗衣换鞋间，先洗手，再进厨房。','餐具放在厨房固定柜。纸质图纸收在储藏室。','清洁工具在家务区单独挂放，远离食品。']),
         ('05    /    设计边界',['图中只画初始结构、门窗及固定设施。','床、沙发、餐桌和个人物品随居住状态变化。','尺寸为游戏设计值，待碰撞、采光及实机复验。'])]):
         y=111+39*i
@@ -198,8 +199,8 @@ def build(data,output=OUT):
     if data["phase"]!="proposal" or data["units"]!="mm":
         raise ValueError("expected a proposal in millimetres")
     buf=output/(data["house"]+"-"+data["edition"]+".pdf")
-    d=Sheet(buf,data['edition'])
-    d.c.setTitle('雾松庄园 · 首宅新建方案 '+data['edition'])
+    d=Sheet(buf,(data['edition']+' R'+str(data['revision'])))
+    d.c.setTitle('雾松庄园 · 首宅新建方案 '+(data['edition']+' R'+str(data['revision'])))
     frame(d,data,1,'首层平面与功能分区','后院朝上    /    北侧家务入口    ·    西侧父母套间    ·    东侧卧室与公卫','1 : 80    /    A3')
     plan(d,data)
     notes(d,data)

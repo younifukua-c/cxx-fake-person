@@ -11,7 +11,7 @@ SPECS = {
 }
 
 
-def fit(name, mesh):
+def fit(name, mesh, detached=False):
     _, (x, y), (c, s), width, desired = SPECS[name]
     # Keep the double against its original wall. Lay the single along
     # East_wall rather than extending its foot across the sliding doorway.
@@ -34,7 +34,7 @@ def fit(name, mesh):
         frame = a >= -5.7 and r <= width+5.7 and b >= -5.7 and f <= 162.5 and z <= 88.1
         quilt = a >= -13 and r <= width+14 and b > 31 and f <= 161 and r-a > width
         table = b >= 0 and f <= 42 and (width+10 <= a and r <= width+53 if double else -53 <= a and r <= -10)
-        if not (frame or quilt or table):
+        if not (frame or quilt or (table and not detached)):
             continue
         for i in part:
             side, length, height = local[i]
@@ -51,6 +51,10 @@ def fit(name, mesh):
             changed[i] = ue.Vector(hx+u*side-v*length, hy+v*side+u*length, height)
     if len(corners) != 4 or len(changed) < 4000 or len(changed) >= len(local):
         raise ValueError(f"Part selection {name}: {corners} {len(changed)} of {len(local)} at {local[0]}")
+    if detached:
+        for i in reversed(range(len(local))):
+            if i not in changed:
+                ue.GeometryScript_MeshEdits.delete_vertex_from_mesh(mesh, i, True)
     for i, position in changed.items():
         _, ok = ue.GeometryScript_MeshEdits.set_vertex_position(mesh, i, position, True)
         if not ok:
@@ -59,4 +63,5 @@ def fit(name, mesh):
                 length=200, height=49, triangles=mesh.get_triangle_count())
 
 
-publish([(name, spec[0], "Fitted_"+name, fit) for name, spec in SPECS.items()])
+if __name__ == "__main__":
+    publish([(name, spec[0], "Fitted_"+name, fit) for name, spec in SPECS.items()])

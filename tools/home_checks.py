@@ -1,13 +1,10 @@
 """Plan-only checks on architectural inputs. No substitution for a UE collision test."""
-import math
-from home_proposal import openings
+import math, json
+from home_proposal import openings, SOURCE
 from numpy import asarray, linspace, concatenate, maximum, minimum, linalg
 
-TRIPS=[
-    [(11600,13050),(11600,7400),(13300,7400),(13300,5130),(15130,5130)],
-    [(8020,7760),(6880,7760),(6880,6500),(3780,6500),(3780,3610),(2100,3610),(2100,5080),(1660,5620),(1660,6240)],
-    [(6290,-1080),(6290,1540),(5640,1540),(5640,2020),(10600,2020),(10600,4650)]
-]
+SCENE=json.loads(SOURCE.with_name('n01_interiors.json').read_text(encoding='utf8'))
+TRIPS=SCENE['trips'][:3]
 
 def barriers(data):
     holes=list(openings(data))
