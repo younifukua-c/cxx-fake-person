@@ -60,4 +60,5 @@ def select(target):
     return fit
 
 
-publish([(SOURCE, FINGERPRINT, "Crockery_"+key, select(key)) for key in ("Bowl", "Dresser", "Utility")])
+if __name__ == "__main__":
+    publish([(SOURCE, FINGERPRINT, "Crockery_"+key, select(key)) for key in ("Bowl", "Dresser", "Utility")])

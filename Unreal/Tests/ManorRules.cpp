@@ -39,12 +39,51 @@ static int PlanChecks()
     VERIFY(!S.Dish(24,BowlPlace::Held) && !S.Take() && !S.Dish(Plan,BowlPlace::Table));
     S.Store(Data);
     VERIFY(S.Restore(Data) && S.CanReadPlan());
+    Data[0]=8;
+    VERIFY(S.Restore(Data,Session::PlanFields) && S.CanReadPlan());
+    VERIFY(S.Dishes.Items[Storage::Plate].Place==BowlPlace::Shelf &&
+           S.Dishes.Items[Storage::Chopsticks].Place==BowlPlace::Shelf);
+    S.Store(Data);
     Data[Session::RoomFields+3*24]=float(BowlPlace::Held);
     VERIFY(!S.Restore(Data) && S.CanReadPlan());
     Data[0]=7;
     VERIFY(S.Restore(Data,Session::CrockeryFields) && S.Dishes.Held()==24);
     VERIFY(!S.CanReadPlan() && S.Dishes.Items[Plan].Place==BowlPlace::Shelf);
     VERIFY(!S.Restore(Data) && S.Dishes.Held()==24);
+    return 0;
+}
+
+static int SettingChecks()
+{
+    Session S;
+    S.Start();
+    S.Map.Trace=[](const void*,Point,Point){ return true; };
+    S.Map.Divided=true;
+    float Data[Session::Fields];
+    const int Order[]={Storage::Plate,Storage::Chopsticks,24};
+    for (const int I : Order)
+    {
+        VERIFY(S.Dish(I,BowlPlace::Held));
+        Tick(S,2);
+        Tick(S,1,{1,0});
+        VERIFY(!S.Holding() && S.Dishes.Items[I].Place==BowlPlace::Shelf);
+        VERIFY(S.Dish(I,BowlPlace::Held) && Arrive(S) && S.Dishes.Held()==I);
+        VERIFY(!S.CanReadPlan() && !S.Take() && !S.Dish(Storage::Plan,BowlPlace::Held));
+        S.Store(Data);
+        VERIFY(S.Restore(Data) && S.Dishes.Held()==I);
+        VERIFY(S.Dish(I,BowlPlace::Table) && Arrive(S) && !S.Holding());
+        VERIFY(Distance(S.Dishes.At(I),Storage::Dining(I))<.01f);
+    }
+    S.Store(Data);
+    VERIFY(S.Restore(Data));
+    Data[Session::PlanFields+1]+=1;
+    VERIFY(!S.Restore(Data) && S.Dishes.Items[Storage::Plate].Place==BowlPlace::Table);
+    VERIFY(S.Dish(Storage::Plate,BowlPlace::Held) && Arrive(S));
+    VERIFY(S.Dish(Storage::Plate,BowlPlace::Floor,Hall) && Arrive(S));
+    VERIFY(S.Dish(Storage::Chopsticks,BowlPlace::Held) && Arrive(S));
+    VERIFY(!S.Dish(Storage::Chopsticks,BowlPlace::Floor,Hall+Point{20,0}));
+    VERIFY(S.Dish(Storage::Chopsticks,BowlPlace::Shelf) && Arrive(S));
+    VERIFY(S.Dishes.Items[Storage::Plate].Place==BowlPlace::Floor);
     return 0;
 }
 
@@ -161,6 +200,7 @@ int main()
     }
     if (const int Failed=PlanChecks()) return 4000+Failed;
     if (const int Failed=CrockeryChecks()) return 3000+Failed;
+    if (const int Failed=SettingChecks()) return 4000+Failed;
     if (const int Failed=EarlierSaves()) return Failed;
     if (const int Failed=DigestionChecks()) return 1000+Failed;
     if (const int Failed=WashroomChecks()) return 1000+Failed;
@@ -268,7 +308,7 @@ int main()
         Clock.Start();
         Clock.Step(.007f);
         Clock.Store(Data);
-        VERIFY(Data[0]==8 && Data[21]==0 && Reload.Restore(Data));
+        VERIFY(Data[0]==Session::Version && Data[21]==0 && Reload.Restore(Data));
         for (int V=5; V<=6; ++V)
         {
             Data[0]=float(V);

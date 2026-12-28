@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `fit_place_setting.py` 制作下层瓷盘和筷子，`ManorDishes.h/.inl` 统一取放，`ManorCrockery.cpp` 装配、命中与表现，`ManorCheckpoint.cpp` 和 `PineveilPlay.cpp` 兼容到 v9。Dusk 核验由 `native_furniture_check.py` 运行。
+
 - 储藏架取放与图纸沿用 `ManorDishes.h/.inl` 的物件编号、支撑点与互斥，`ManorCheckpoint.cpp` 读 v1–v8，`ManorCrockery.cpp` 选中架面与物件，`ManorPlan.cpp` 负责手中折页、两页读图与缩放。仅持有时可展开。矮隔断由 `fit_service_aisle.py` 处理，装配见 `ManorStage.cpp`。
 
 - 首宅工程图由 `tools/native-queue.mjs Survey` 排队，`Unreal/Content/Python/survey_house.py` 只读测绘，`tools/house_geometry.py` 校验装配并取剖切、跨度，`house_sheet.py` 定义印刷图框与尺寸线，`house_drawing.py` 生成两页。详见[房屋动线](requests/庄园房屋动线.md)。

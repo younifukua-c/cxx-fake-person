@@ -72,7 +72,7 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<AActor>> Screens;
     UPROPERTY(Transient)
-    TArray<TObjectPtr<UStaticMeshComponent>> Bowls;
+    TArray<TObjectPtr<UStaticMeshComponent>> Tableware;
     UPROPERTY(Transient)
     TObjectPtr<UStaticMeshComponent> Paper;
     UPROPERTY(Transient)

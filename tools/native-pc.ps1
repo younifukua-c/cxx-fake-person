@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','ServiceAisle','Survey','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','ServiceAisle','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package=''
@@ -85,10 +85,11 @@ function Invoke-GameCheck($exe, $gameArgs, $minMB, $limit) {
     }
     if ($game.ExitCode -ne 0) { throw "UE exit $($game.ExitCode), see $run/Logs/game.log" }
 }
-if ($Action -in @('Furniture','Crockery','ServiceAisle','Survey')) {
+if ($Action -in @('Furniture','Crockery','PlaceSetting','ServiceAisle','Survey')) {
     $script = switch ($Action) {
         'Furniture' { 'fit_bedrooms.py' }
         'Crockery' { 'fit_crockery.py' }
+        'PlaceSetting' { 'fit_place_setting.py' }
         'ServiceAisle' { 'fit_service_aisle.py' }
         'Survey' { 'survey_house.py' }
     }

@@ -13,7 +13,7 @@ void DishRack::Write(float* Data) const
 
 bool DishRack::Read(const float* Data,const Survey& Scene,int Records)
 {
-    if (Records!=Crockery::Count && Records!=Storage::Count) return false;
+    if (Records!=Crockery::Count && Records!=Storage::Plan+1 && Records!=Storage::Count) return false;
     bool Hand=false;
     for (int I=0; I<Records; ++I)
     {
@@ -31,8 +31,8 @@ bool DishRack::Read(const float* Data,const Survey& Scene,int Records)
         }
         else
         {
-            if (!Empty(Site,At)) return false;
-            if (Site==BowlPlace::Table && (I==Storage::Plan || Distance(At,Crockery::TableSpot)>.01f)) return false;
+            if (!Empty(Site,At,I)) return false;
+            if (Site==BowlPlace::Table && (I==Storage::Plan || Distance(At,Storage::Dining(I))>.01f)) return false;
             if (Site==BowlPlace::Floor && !Clear(At,At,false,Scene)) return false;
         }
         B={Site,At};
@@ -51,12 +51,12 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
     if (I==Storage::Plan && Site==BowlPlace::Table) return false;
     if (Take) At=Dishes.At(I);
     else if (Site==BowlPlace::Shelf) At=Storage::Shelf(I);
-    else if (Site==BowlPlace::Table) At=Crockery::TableSpot;
-    if (!Take && Site!=BowlPlace::Shelf && !Dishes.Empty(Site,At)) return false;
+    else if (Site==BowlPlace::Table) At=Storage::Dining(I);
+    if (!Take && Site!=BowlPlace::Shelf && !Dishes.Empty(Site,At,I)) return false;
     if (Site==BowlPlace::Floor)
     {
         if (Entry::Swept(At) || Distance(At,Sill)<38 ||
-            (Location==Place::Ground && Distance(At,Cup)<18)) return false;
+            (Location==Place::Ground && Distance(At,Cup)<9+Storage::Radius(I))) return false;
         if (Map.Divided) for (int J=0; J<Rooms::Count; ++J)
             if (Rooms::InTrack(J,At)) return false;
     }
@@ -82,7 +82,8 @@ bool Session::Dish(int I,BowlPlace Destination,Point At)
     }
     else
     {
-        const Point Stand=Site==BowlPlace::Shelf ? Storage::Stand(I) : TableStand;
+        const Point Stand=Site==BowlPlace::Shelf ? Storage::Stand(I) :
+            Storage::Setting(I) ? Storage::SettingStand : TableStand;
         if (Home.Task==Occupation::Toilet && Bath.Private(Stand)) return false;
         if (!Path.Set(Player.Feet,Stand,Passable(),Action::Dish,Map)) return false;
     }

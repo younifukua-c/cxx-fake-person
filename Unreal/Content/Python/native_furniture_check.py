@@ -61,7 +61,7 @@ def previous_slots(contract, world, actors, tagged, old, before, sweep, survey):
 
 def dresser(contract, world, actors, tagged, sweep):
     meshes = {}
-    for key, faces in (("Utility",7048), ("Dresser",168), ("Bowl",320)):
+    for key, faces in (("Utility",7048), ("Dresser",168), ("Bowl",320), ("Plate",768), ("Chopsticks",192)):
         name = "Crockery_"+key
         mesh = ue.load_object(None, "/Game/Pineveil/Daily/Furniture/"+name+"."+name)
         if not mesh or mesh.get_num_triangles(0) != faces:
@@ -101,6 +101,20 @@ def dresser(contract, world, actors, tagged, sweep):
                     ignored, ue.DrawDebugTrace.NONE, False):
                 raise RuntimeError(f"No support at {a+dx},{b+dy},{z}")
     contact(tagged["dining"], *point[9:12])
+    contract.SceneSetting.restype = None
+    for index in range(2):
+        contract.SceneSetting(index,point)
+        for surface, start in ((cabinet,0),(tagged["dining"],5)):
+            a,b,z,ux,uy = point[start:start+5]
+            contact(surface,a,b,z)
+            for dx in (-.72,.72) if index else (-4,4):
+                for dy in (-11,11) if index else (-4,4):
+                    tip=ue.Vector(a+dx*ux-dy*uy,b+dx*uy+dy*ux,z)
+                    rise=ue.Vector(0,0,.4)
+                    if not ue.SystemLibrary.line_trace_single(world,tip+rise,tip-rise,
+                        ue.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[o for o in actors if o!=surface],
+                        ue.DrawDebugTrace.NONE,False):
+                        raise RuntimeError(f"Unsupported edge {index} {tip}")
     spot = (ctypes.c_float*7)()
     contract.ScenePlan.restype = None
     contract.ScenePlan(spot)
@@ -146,6 +160,31 @@ def walk_dishes(drive, state):
         if state[49]!=site or state[50]!=(24 if site==1 else -1) or state[:2]!=path[-1]["feet"]:
             raise RuntimeError(f"Dish reload {site} failed")
     return path
+
+
+def walk_setting(drive, state):
+    drive(1)
+    moves=[]
+    # Put both down together. Move one at a time without displacing the other.
+    spots=[0,0]
+    for i,target in ((0,2),(1,2),(0,3),(0,0),(1,3),(1,0)):
+        for op,place in ((40+i,1),({2:42,3:43,0:38}[target],target)):
+            drive(op)
+            spots[i]=place
+            for tick in range(200):
+                drive()
+                if state[54+i]==place:
+                    break
+            expected=32+i if place==1 else -1
+            if state[54:56]!=spots or state[50]!=expected:
+                raise RuntimeError(f"Setting op {op}, wanted {spots}: {state[:2]} {state[49:]}")
+            before=state[:2]+state[49:]
+            drive(6)
+            drive(7)
+            if state[:2]+state[49:]!=before:
+                raise RuntimeError("Place setting changed after reload")
+            moves.append(dict(sites=spots[:],steps=tick+1,feet=state[:2]))
+    return moves
 
 
 def check_aisle(contract, world, tagged, actors, survey):

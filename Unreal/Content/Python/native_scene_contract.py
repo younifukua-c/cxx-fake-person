@@ -48,7 +48,7 @@ def check(output, tagged, world, actors):
     step = contract.SceneStep
     step.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))
     step.restype = ctypes.c_int
-    state = (ctypes.c_float*54)()
+    state = (ctypes.c_float*56)()
     slot = (ctypes.c_float*contract.SceneFields())()
     surfaces = ("Oak_floor", "Entry_porch", "Estate_soil", "Courtyard_setts", "Tiled_floor", "Landing")
     masks = {key: [a for a in actors if a != tagged[key]] for key in surfaces}
@@ -128,6 +128,8 @@ def check(output, tagged, world, actors):
     survey["bay"] = check_aisle(contract, world, tagged, actors, survey)
     (output / "aisle.json").write_text(json.dumps(survey["bay"]))
     survey["plan"] = walk_plan(drive, state)
+    from native_furniture_check import walk_setting
+    survey["setting"] = walk_setting(drive, state)
     survey["walks"] = passage.walk_rooms(contract, drive, state)
     (output / "support.json").write_text(json.dumps(survey))
     passage.round_trip(drive, state)

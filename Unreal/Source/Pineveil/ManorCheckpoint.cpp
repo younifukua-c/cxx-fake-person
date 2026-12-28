@@ -34,9 +34,11 @@ void Session::Store(float (&Data)[Fields]) const
 
 bool Session::Restore(const float* Data,int Count)
 {
-    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields && Count!=RoomFields && Count!=CrockeryFields && Count!=Fields)) return false;
+    if (!Data || (Count!=LegacyFields && Count!=FamilyFields && Count!=DigestFields && Count!=HygieneFields &&
+                  Count!=RoomFields && Count!=CrockeryFields && Count!=PlanFields && Count!=Fields)) return false;
     for (int I=0; I<Count; ++I) if (!(Data[I]>=-100000000 && Data[I]<=100000000)) return false;
-    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:Count==RoomFields?6:Count==CrockeryFields?7:Version;
+    const int Expected=Count==LegacyFields?1:Count==FamilyFields?2:Count==DigestFields?3:Count==HygieneFields?4:
+                       Count==RoomFields?6:Count==CrockeryFields?7:Count==PlanFields?8:Version;
     if (Data[0]!=Expected && !(Count==RoomFields && Data[0]==5)) return false;
     if (Data[21]!=0 && (Count<DigestFields || Data[21]!=1)) return false;
     if (Data[11]!=int(Data[11]) || Data[11]<0 || Data[11]>=VisitCount ||

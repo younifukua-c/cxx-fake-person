@@ -163,6 +163,15 @@ extern "C" __declspec(dllexport) void SceneDresser(int I,float* Out)
     Out[9]=TableSpot.X; Out[10]=TableSpot.Y; Out[11]=Manor::TableHeight;
 }
 
+extern "C" __declspec(dllexport) void SceneSetting(int Index,float* Out)
+{
+    using namespace Manor::Storage;
+    const int I=Index==0?Plate:Chopsticks;
+    const auto S=Shelf(I), D=Dining(I), V=Manor::Crockery::Back().Axis();
+    Out[0]=S.X; Out[1]=S.Y; Out[2]=SideShelfZ; Out[3]=V.X; Out[4]=V.Y;
+    Out[5]=D.X; Out[6]=D.Y; Out[7]=Manor::TableHeight; Out[8]=TableAxis.X; Out[9]=TableAxis.Y;
+}
+
 extern "C" __declspec(dllexport) void ScenePlan(float* Out)
 {
     using namespace Manor::Storage;
@@ -237,6 +246,11 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
         break;
     }
     case 38: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Shelf)) return 0; break;
+    case 40: case 41:
+        if (!World.Dish(Op==40?Manor::Storage::Plate:Manor::Storage::Chopsticks,Manor::BowlPlace::Held)) return 0;
+        break;
+    case 42: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Table)) return 0; break;
+    case 43: if (!World.Dish(World.Dishes.Held(),Manor::BowlPlace::Floor,Manor::Hall)) return 0; break;
     case 0: World.Step(.1f); break;
     default: return 0;
     }
@@ -276,5 +290,7 @@ extern "C" __declspec(dllexport) int SceneStep(int Op,float* Out,float* Slot)
     Out[51]=Manor::Distance(World.Player.Feet,World.Dishes.At(24));
     Out[52]=float(World.Dishes.Items[Manor::Storage::Plan].Place);
     Out[53]=float(World.CanReadPlan());
+    Out[54]=float(World.Dishes.Items[Manor::Storage::Plate].Place);
+    Out[55]=float(World.Dishes.Items[Manor::Storage::Chopsticks].Place);
     return 1;
 }

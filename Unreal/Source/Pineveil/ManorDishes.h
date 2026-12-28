@@ -20,15 +20,34 @@ inline float Surface(int I) { return (I%Stacks)<Columns ? 72.f : 104.6f; }
 // utility shelf, outside the bowl stacks. Measurements are in UE centimetres.
 namespace Storage
 {
-inline constexpr int Plan=Crockery::Count, Count=Plan+1;
+inline constexpr int Plan=Crockery::Count, Plate=Plan+1, Chopsticks=Plate+1, Count=Chopsticks+1;
+inline constexpr float SideShelfZ=39.4f;
+inline constexpr Point SettingStand{750,666};
+inline constexpr Point TableAxis{.93597f,-.35208f};
+inline bool Setting(int I) { return I==Plate || I==Chopsticks; }
+inline float Radius(int I) { return Setting(I) ? 12.f : 9.f; }
+inline Point Dining(int I)
+{
+    if (!Setting(I)) return Crockery::TableSpot;
+    // Positive end of the dining table, clear of the fixed centrepiece.
+    return Point{676.8f,626.96f}+TableAxis*(I==Plate ? 32.f : 58.f)+Point{-TableAxis.Y,TableAxis.X}*10;
+}
 inline constexpr Point Along{.93501513f,-.35460782f};
 inline Point Bay(float Depth)
 {
     const Point Origin{35.11485f,1374.53431f}, Face{-Along.Y,Along.X};
     return Origin+Along*256+Face*Depth;
 }
-inline Point Shelf(int I) { return I==Plan ? Bay(29) : Crockery::Shelf(I); }
-inline Point Stand(int I) { return I==Plan ? Bay(72) : Crockery::Stand(I); }
+inline Point Shelf(int I)
+{
+    if (Setting(I)) return Crockery::Back().At(I==Plate ? 48 : 88,27);
+    return I==Plan ? Bay(29) : Crockery::Shelf(I);
+}
+inline Point Stand(int I)
+{
+    if (Setting(I)) return Crockery::Stand(I==Plate ? 1 : 2);
+    return I==Plan ? Bay(72) : Crockery::Stand(I);
+}
 inline constexpr float PlanZ=72;
 // Park the single Dusk storage chest along the closed end of the bay.
 inline constexpr Point CrateShift{-120,95};
@@ -57,10 +76,10 @@ struct DishRack
                 if (Items[J].Place==BowlPlace::Shelf) return false;
         return true;
     }
-    bool Empty(BowlPlace Place,Point At) const
+    bool Empty(BowlPlace Place,Point At,int Candidate=-1) const
     {
-        for (const auto& B : Items)
-            if (B.Place==Place && Distance(B.Feet,At)<18) return false;
+        for (int I=0; I<Storage::Count; ++I)
+            if (Items[I].Place==Place && Distance(Items[I].Feet,At)<Storage::Radius(I)+Storage::Radius(Candidate)) return false;
         return true;
     }
     Point At(int I) const
@@ -73,6 +92,7 @@ struct DishRack
         if (B.Place==BowlPlace::Table) return TableHeight;
         if (B.Place==BowlPlace::Floor) return Height(B.Feet);
         if (I==Storage::Plan) return Storage::PlanZ;
+        if (Storage::Setting(I)) return Storage::SideShelfZ;
         int Level=0;
         for (int J=I%Crockery::Stacks; J<I; J+=Crockery::Stacks)
             if (Items[J].Place==BowlPlace::Shelf) ++Level;

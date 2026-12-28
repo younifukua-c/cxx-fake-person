@@ -219,10 +219,20 @@ void APineveilHUD::DrawHUD()
             const float Y=T+(7+10*(State.Dishes.Held()>=0 ? Phase : 1-Phase))*Scale;
             DrawRect(Dark,L,T,40*Scale,40*Scale);
             DrawLine(L+5*Scale,T+33*Scale,L+35*Scale,T+33*Scale,Gold,2*Scale);
-            DrawLine(L+7*Scale,Y,L+33*Scale,Y,Gold,2*Scale);
-            DrawLine(L+7*Scale,Y,L+15*Scale,Y+11*Scale,Gold,2*Scale);
-            DrawLine(L+33*Scale,Y,L+25*Scale,Y+11*Scale,Gold,2*Scale);
-            DrawLine(L+15*Scale,Y+11*Scale,L+25*Scale,Y+11*Scale,Gold,3*Scale);
+            if (Item==Manor::Storage::Chopsticks)
+            {
+                DrawLine(L+6*Scale,Y+9*Scale,L+31*Scale,Y-3*Scale,Gold,2*Scale);
+                DrawLine(L+9*Scale,Y+13*Scale,L+35*Scale,Y+2*Scale,Gold,2*Scale);
+            }
+            else
+            {
+                const bool Flat=Item==Manor::Storage::Plate;
+                const float Lip=Y+(Flat?6:0)*Scale,Base=Y+11*Scale;
+                DrawLine(L+7*Scale,Lip,L+33*Scale,Lip,Gold,2*Scale);
+                DrawLine(L+7*Scale,Lip,L+15*Scale,Base,Gold,2*Scale);
+                DrawLine(L+33*Scale,Lip,L+25*Scale,Base,Gold,2*Scale);
+                DrawLine(L+15*Scale,Base,L+25*Scale,Base,Gold,3*Scale);
+            }
         }
         const int Panel=PC->PanelAt(At,Scale);
         if (Panel>=0 || PC->EntryAt(At,Scale))

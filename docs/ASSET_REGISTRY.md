@@ -1,5 +1,11 @@
 # 视觉素材与资产登记
 
+## 首宅餐盘与木筷
+
+`Crockery_Plate`、`Crockery_Chopsticks` 是项目内衍生件。沿用下文 `Store_shelves` 同一指纹、授权边界和材质，分别从器皿和柜体原件选取主材质。复用仓内 `src/render/kitchen-hutch.js` 的盘截面，筷子为新制一对渐细圆杆。仅制作时读取截面，发行包只使用 UE 网格。原始材质不改。
+
+仅在目标资产缺失时运行 `node tools/native-queue.mjs PlaceSetting`。UE 5.9 通过 `fit_place_setting.py` 复用 `fit_crockery.py` 的选件及 `furniture_parts.py` 的验证和发布。制作记录 `PlaceSetting-5c3fed5e59a34aa0bcc0a14072efde84/furniture.json`，盘直径 24、高 2.9 厘米，768 三角面，木筷长约 23 厘米，192 三角面。装配在 `ManorCrockery.cpp`，与动态 Cook 清单一同检查。
+
 ## 储藏隔断及工程图 B 版
 
 Dusk 原有 `Store_partition` 源 SHA-256 为 `1a8228eaccc2b5e5fc269f239bf290a9cfba7e6720e8217cbfb5dd352dd55787`。沿用项目原有授权和材质。独立衍生件 `/Game/Pineveil/Daily/Furniture/Fitted_Store_partition` 实际输出 SHA-256 为 `c703061faca3d6081f5ff6232f378993330ef1db48fdc87749acda87f7a335e2`。目标缺失时执行 `node tools/native-queue.mjs ServiceAisle`，以 `fit_service_aisle.py` 复用现有 Geometry Script 家具导出，保留 13 片、移动原端柱并截短横件 66.123 厘米，回读 264 三角面、相同材质槽。运行时装配于原变换，木箱只改位置，原始关卡不变。
