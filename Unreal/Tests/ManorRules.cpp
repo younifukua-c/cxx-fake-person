@@ -86,6 +86,16 @@ int main()
         VERIFY(Entry::Swept({1076,1281}) && !Entry::Swept(HandleInside));
         VERIFY(Entry::Threshold(Sill) && !Entry::Threshold(Entry::Hinge));
         VERIFY(!Clear(HandleInside,HandleOutside,false,Empty));
+        // The well return crossed a wide-open panel in the offline replay.
+        const Point Mid{1018.8833f,1269.151f}, Tip{991.1157f,1215.0579f};
+        const Survey Sources[]={{},Empty};
+        for (Survey Map : Sources)
+        {
+            VERIFY(!Clear(Mid,Mid,true,Map));
+            VERIFY(!Clear(Tip,Tip,true,Map));
+            VERIFY(Clear(HandleInside,HandleInside,true,Map));
+        }
+        VERIFY(Distance(HandleInside,Entry::Hinge)>Entry::Width+40);
         VERIFY(Clear({1076,1281},HandleOutside,true,Empty));
         VERIFY(!Clear({960,1285},{1080,1285},true,Empty));
         VERIFY(!Clear(HandleOutside,Well,true,Empty));

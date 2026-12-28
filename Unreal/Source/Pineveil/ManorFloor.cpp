@@ -60,7 +60,13 @@ bool LeafBlocks(Point A,Point B,bool Open)
     constexpr float R=Entry::Radius+Entry::HalfTrim;
     const Strip Leaf{-R,-R,Entry::Width+R,R};
     const Strip Knobs{Entry::Knob-R,-31,Entry::Knob+R,31};
+    // A walking elbow reaches beyond the foot capsule as the body turns
+    // around the free end. Keep the clear width at the hinge unchanged.
+    constexpr float Arm=36;
+    const Strip Tip{Entry::Width-R,-Arm,Entry::Width+Arm,Arm};
     float Start=0,End=1;
+    if (Open && Tip.Clip(From,Delta,Start,End)) return true;
+    Start=0; End=1;
     if (Leaf.Clip(From,Delta,Start,End)) return true;
     Start=0; End=1;
     return Knobs.Clip(From,Delta,Start,End);
@@ -110,9 +116,11 @@ bool Walkable(Point P, bool DoorOpen)
 bool Clear(Point From, Point To, bool DoorOpen, Survey Map)
 {
     if (Map.Swinging && Entry::Swept(To) && !Entry::Swept(From)) return false;
+    // The same solid leaf exists even when the walkable floor comes from
+    // the offline fixture. Otherwise returning from the well cuts the panel.
+    if (LeafBlocks(From,To,DoorOpen)) return false;
     if (Map.Trace)
     {
-        if (LeafBlocks(From,To,DoorOpen)) return false;
         const bool A=Outside(From), B=Outside(To);
         if (A!=B)
         {

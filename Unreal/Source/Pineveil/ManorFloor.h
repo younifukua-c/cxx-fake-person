@@ -33,7 +33,7 @@ inline constexpr Point SofaSide{593,1189};
 // The operable west leaf is between the hinge and the fixed east leaf.
 // The old 1455/823 portal lies on the steps, well beyond the actual door.
 inline constexpr Point Sill{1097,1326};
-inline constexpr Point HandleInside{1056,1208};
+inline constexpr Point HandleInside{1070,1193};
 inline constexpr Point HandleOutside{1118,1371};
 inline constexpr Point Hall{816,1177};
 inline constexpr Point Well{1422,1248};
