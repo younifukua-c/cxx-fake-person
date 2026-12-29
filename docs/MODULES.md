@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- [办公期调度](requests/原生PC主线.md#办公期间的测试边界)由 `tools/test-slot.mjs` 管同一工作区的排他、待确认记录和回执核对。`tools/private-probe.mjs` 只构造微型常量任务，沿用已获准的传输。短测用 `node --test --test-concurrency=1 tests/test-slot.test.mjs`，不连接私网。
+
 - 新宅共用 `ManorFamily` 和 `ManorSession` 的时间、需求与库存。`ManorService.h` 处理目的地与到位结算，`ManorSurveyResident.cpp` 连接关卡家具挂点和 UE 角色移动，`ManorSurveyCheckpoint.cpp` 负责 N01 双人恢复。无画面地图碰撞由 `n01_check.py` 验证，日程由 `ManorServiceChecks.h` 验证。
 
 - 新宅家具离线导入从 `tools/n01-furniture.mjs`、`n01-equipment.mjs` 和 `n01-desk.mjs` 到 `Unreal/Content/Python/n01_stock.py`，共用 `furniture_parts.py`。N01Stock 在 N01Build 之前运行。`n01_interiors.json` 提供局部摆位，固定结构仍在 `homestead_n01.json`。

@@ -7,6 +7,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
+if ((Test-Path -LiteralPath "$root/.work/office.lock") -or
+    (Test-Path -LiteralPath "$root/.work/remote-pending.json")) {
+    throw 'Local native jobs disabled during office hours or while a remote result is unresolved.'
+}
 $project = "$root/Unreal/Pineveil.uproject"
 $ddc = 'E:/temp/Pineveil/ManorLight/Unreal/DDC'
 $run = 'E:/temp/Pineveil/NativePC/' + $Action + '-' + [guid]::NewGuid().ToString('N')
