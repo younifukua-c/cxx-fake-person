@@ -11,9 +11,9 @@ def install(name,kind,x,y,u,v):
         return
     if kind in ("wc","basin","sink"):
         if kind=="wc":
-            item(name,"Water_closet","WC",u-263,cy,90)
+            return item(name,"Water_closet","WC",u-263,cy,90)
         elif kind=="basin":
-            item(name,"Washstand","Basin",cx,v-233,180)
+            return item(name,"Washstand","Basin",cx,v-233,180)
         elif y>plan["shell"][2]:
             item(name,"Washstand","Basin",x+233,cy,-90)
         return
@@ -44,6 +44,37 @@ def install(name,kind,x,y,u,v):
         raise ValueError("Missing native fixture "+name)
 
 
+def shared_wash():
+    """Select the shared wet room, never the en-suite or kitchen sink."""
+    room, = [r for r in plan["zones"] if r[0]==fit["sharedWashZone"] and r[-1]=="wet"]
+    _,label,x,y,u,v,_ = room
+    door, = [d[0] for d in plan["doors"] if d[-1]==label and d[4]]
+    low = spawn(ue.TargetPoint,"wash.min","Wash",(x,y,0))
+    low.set_editor_property("tags",[*low.tags,door])
+    spawn(ue.TargetPoint,"wash.max","Wash",(u,v,0))
+    return x,y,u,v
+
+
+def mount_wash(owner,row,bounds):
+    # Source front is +Y. Toilet turns 90 degrees and washstand turns 180.
+    kind,left,top,_,_ = row
+    mesh,turn = ("Water_closet",90) if kind=="wc" else ("Washstand",180)
+    x,y,u,v = bounds
+    depth = fit["axesCm"][mesh][5]*10
+    centre = owner.get_actor_bounds(False)[0]
+    angle = math.radians(turn)
+    # Keep clear of both the mesh and the larger construction envelope.
+    # N01 capsule + lateral arrival tolerance + 10 mm for rounding.
+    reserved = centre.x*10-left if kind=="wc" else centre.y*10-top
+    offset = max(depth/2+360,reserved+200+80+10)
+    a,b = centre.x*10-math.sin(angle)*offset,centre.y*10+math.cos(angle)*offset
+    if min(a-x,u-a,b-y,v-b)<280:
+        raise ValueError("No standing clearance at "+kind)
+    spot = spawn(ue.TargetPoint,"wash."+kind,"Wash",(a,b,0),turn-90)
+    keep = ue.AttachmentRule.KEEP_WORLD
+    spot.attach_to_actor(owner,"",keep,keep,keep,False)
+
+
 def furnish():
     for row in fit["items"]:
         actor = item(*row)
@@ -57,11 +88,14 @@ def furnish():
             anchor = spawn(ue.TargetPoint,"use."+purpose,"Service",(x+dx,y+dy,0),yaw+look)
             keep = ue.AttachmentRule.KEEP_WORLD
             anchor.attach_to_actor(actor,"",keep,keep,keep,False)
+    wet = shared_wash()
     for i,row in enumerate(plan["fixed"]):
         kind,x,y,u,v = row
         if kind=="shelves" and any(role=="Storage" and x<a<u and y<b<v
                                    for _,_,role,a,b,*rest in fit["items"]):
             continue  # Existing cabinet already fills this recess.
-        install("fixture"+str(i),*row)
+        owner = install("fixture"+str(i),*row)
+        if kind in ("wc","basin") and wet[0]<=x<u<=wet[2] and wet[1]<=y<v<=wet[3]:
+            mount_wash(owner,row,wet)
     for row in fit["joinery"]:
         install(*row)

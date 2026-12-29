@@ -89,6 +89,8 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
     {
         ResidentRoute.ObstacleChanged();
         if (Housemate.IsValid()) HousemateRoute.ObstacleChanged();
+        ResidentWashBlocked=HousemateWashBlocked=false;
+        RetryWashAt=0;
         ClickRoute.ObstacleChanged();
     }
     return true;
@@ -109,6 +111,7 @@ void APineveilController::SurveyInteract(bool Mouse)
             !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
             !Target.GetActor()) return;
         auto* Hit=Target.GetActor();
+        if (SelectWash(*Hit)) return;
         if (Crops.Owns(Hit))
         {
             WalkTo.Reset();

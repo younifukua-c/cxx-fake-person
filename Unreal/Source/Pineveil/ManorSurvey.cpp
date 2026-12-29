@@ -61,6 +61,12 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (A->ActorHasTag(TEXT("Role.Wash")))
+        {
+            if (WashMarks.Contains(Id)) return false;
+            WashMarks.Add(Id,A);
+            continue;
+        }
         if (A->ActorHasTag(TEXT("Role.Crops")))
         {
             Plantings.Add(A);
@@ -230,6 +236,7 @@ void APineveilController::SurveyInput(float Dt)
     const bool Mouse=Cursor && !OverStats && Press(EKeys::LeftMouseButton);
     if (Mouse) OnStick=Stick.Size()<=80;
     if (!Cursor || !IsInputKeyDown(EKeys::LeftMouseButton)) OnStick=false;
+    if (WashUser.Get()==SurveyPawn.Get() && (Mouse || Press(EKeys::E) || Press(EKeys::C))) EndWash(false);
     FVector2D At;
     if (Press(EKeys::C) || (Mouse && !OnStick && CareAt(At,Scale) && (At-Pixel).Size()<=20*Scale))
     {
@@ -245,11 +252,22 @@ void APineveilController::SurveyInput(float Dt)
         int(IsInputKeyDown(EKeys::S))-int(IsInputKeyDown(EKeys::W)),0);
     if (OnStick && Stick.Size()>10) Step=FVector(Stick.X,Stick.Y,0);
     Step=FRotator(0,Orbit,0).RotateVector(Step);
-    if (!Step.IsNearlyZero()) WalkTo.Reset();
+    if (!Step.IsNearlyZero())
+    {
+        if (WashUser.Get()==SurveyPawn.Get()) EndWash(false);
+        WalkTo.Reset();
+    }
+    const bool UsingFixture=WashUser.Get()==SurveyPawn.Get();
     if (WalkTo.IsSet())
     {
-        if (FVector::Dist2D(WalkTo.GetValue(),P)<12) WalkTo.Reset();
+        const auto Near=UsingFixture ? Manor::Service::Reach : 12.;
+        if (FVector::Dist2D(WalkTo.GetValue(),P)<Near) WalkTo.Reset();
         else Step=ClickRoute.Direction(*SurveyPawn,WalkTo.GetValue(),Dt);
+    }
+    if (UsingFixture && Dt>0)
+    {
+        UseWash(*SurveyPawn,Dt);
+        if (!WalkTo.IsSet()) Step=FVector::ZeroVector;
     }
     if (!WalkTo.IsSet()) ClickRoute.Cancel();
     if (Game.Home.Helping && (!Step.IsNearlyZero() || Game.Holding() || !SurveyVisible))

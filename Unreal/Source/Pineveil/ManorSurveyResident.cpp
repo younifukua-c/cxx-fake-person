@@ -59,7 +59,8 @@ int APineveilController::SurveyStation(const ACharacter& Person) const
 
 bool APineveilController::SurveyCanCare() const
 {
-    return SurveyVisible && Game.Home.CanHelp() && SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
+    return WashUser.Get()!=SurveyResident.Get() && SurveyVisible && Game.Home.CanHelp() &&
+        SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
         Manor::Service::CareContact(Game,SurveyStation(*SurveyResident),true) && SurveySight(0);
 }
 
@@ -71,6 +72,7 @@ int APineveilController::CheckStation(ACharacter& Person,float Seconds,bool List
     Body.Moving=false;
     const FVector Now=Person.GetActorLocation();
     Body.Move({float(Now.X)-Body.Feet.X,float(Now.Y)-Body.Feet.Y});
+    if (WashUser.Get()==&Person) return Routine::Count;
     int Contact=SurveyStation(Person);
     if (Contact!=INDEX_NONE)
     {
@@ -89,6 +91,7 @@ void APineveilController::UpdateResident(float Seconds)
     if (Seconds<=0) return;
     const bool Listening=ResidentRecall.Listening(SurveyTime(),
         ResidentRecall.AttendUntil>SurveyTime() && CanCallResident());
+    PlanWash();
     const int Contact=CheckStation(*SurveyResident,Seconds,Listening);
     auto* Other=Housemate.Get();
     const int Second=Other ? CheckStation(*Other,Seconds,false) : INDEX_NONE;
@@ -114,6 +117,7 @@ void APineveilController::WalkResident(ACharacter& Person,float Seconds,int Cont
     auto& Body=Other ? HousemateBody : Game.Father;
     auto& Route=Other ? HousemateRoute : ResidentRoute;
     auto* Walk=Person.GetCharacterMovement();
+    if (WashUser.Get()==&Person) return UseWash(Person,Seconds);
     if (Contact==INDEX_NONE)
     {
         Route.Cancel();
@@ -153,6 +157,12 @@ void APineveilController::WalkResident(ACharacter& Person,float Seconds,int Cont
         Walk->StopMovementImmediately();
         return;
     }
+    ApproachStation(Person,Route,Destination,Seconds);
+}
+
+void APineveilController::ApproachStation(ACharacter& Person,FManorNavigation& Route,const FVector& Destination,float Seconds)
+{
+    auto* Walk=Person.GetCharacterMovement();
     const auto Gap=Route.Direction(Person,Destination,Seconds);
     if (Gap.IsNearlyZero()) { Walk->StopMovementImmediately(); return; }
     Walk->MaxWalkSpeed=FMath::Min(Manor::Session::ResidentPace,float(Gap.Size2D())/FMath::Max(.1f,Seconds));

@@ -13,7 +13,7 @@ double APineveilController::SurveyTime() const
 
 bool APineveilController::CanCallResident() const
 {
-    return Game.Home.Task==Manor::Occupation::Errand && !Game.Home.Helping &&
+    return WashUser.Get()!=SurveyResident.Get() && Game.Home.Task==Manor::Occupation::Errand && !Game.Home.Helping &&
         FVector::DistSquared2D(SurveyResident->GetActorLocation(),SurveyPawn->GetActorLocation())<=FMath::Square(180.) &&
         SurveySight(70);
 }

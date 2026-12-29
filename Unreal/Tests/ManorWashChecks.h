@@ -28,6 +28,31 @@ static int DigestionChecks()
     VERIFY(Near(N.Bladder,44.28233567) && Near(N.Bowel,26.98907959));
     VERIFY(Near(N.LiquidLoad,.21842181) && Near(N.FoodLoad,2.91360517));
 
+    // N01 uses only the on-site effect. Neither an interrupted visit nor
+    // switching the actor on load may finish the old interaction.
+    {
+        Walker Still{{21,37}};
+        Washroom Visit;
+        Needs Guest;
+        Guest.Bladder=81;
+        Guest.Bowel=75;
+        Visit.HasBasin=Visit.Available=Visit.OnSite=true;
+        Visit.Phase=VisitPhase::Extended;
+        Visit.Advance(Still,Guest,0,Visit.Duration()-.1);
+        Visit.Interrupt();
+        VERIFY(!Visit.Occupied() && Guest.Bladder==81 && Guest.Bowel==75 && !Guest.HandsSoiled);
+        Visit.OnSite=true;
+        Visit.Phase=VisitPhase::Extended;
+        Visit.Advance(Still,Guest,0,Visit.Duration());
+        VERIFY(!Visit.Occupied() && !Guest.Bladder && !Guest.Bowel && Guest.HandsSoiled);
+        Visit.OnSite=true;
+        Visit.Phase=VisitPhase::Rinse;
+        Visit.Advance(Still,Guest,0,.5);
+        VERIFY(Guest.HandsSoiled && Visit.InUse());
+        Visit.Advance(Still,Guest,0,.5);
+        VERIFY(!Guest.HandsSoiled && !Visit.Occupied() && Still.Feet.X==21 && Still.Feet.Y==37);
+    }
+
     Session Day,Copy;
     Day.Bath={Washroom::Approach(1151.75f,647.68f),true};
     Day.Start();

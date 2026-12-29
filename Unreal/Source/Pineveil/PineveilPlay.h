@@ -146,6 +146,17 @@ private:
     float HousemateDelay=0;
     bool CheckingOther=false;
     bool BindHousemate(AActor& Actor);
+    TMap<FName,TWeakObjectPtr<AActor>> WashMarks;
+    TWeakObjectPtr<ACharacter> WashUser;
+    // Only a failed approach is suspended. Other household members keep their own route.
+    bool ResidentWashBlocked=false, HousemateWashBlocked=false;
+    double RetryWashAt=0;
+    void PlanWash();
+    bool SelectWash(AActor& Selected);
+    void EndWash(bool Blocked);
+    void UseWash(ACharacter& Person,float Seconds);
+    void ApproachStation(ACharacter& Person,FManorNavigation& Route,const FVector& Destination,float Seconds);
+    bool RoomClear(const ACharacter& Person) const;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     FManorNavigation ResidentRoute, ClickRoute;
     FManorPenStation Pen;

@@ -117,6 +117,15 @@ def check():
     legs = (("Store","Prep"),("Prep","Serve"),("Serve","Pause"),("Store","Serve"))
     for a,b in legs:
         service_route(a,b)
+    wash = {}
+    for key,role in (("wc","WC"),("basin","Basin")):
+        spot = by_id["wash."+key]
+        parent = spot.get_attach_parent_actor()
+        expect(parent and parent.actor_has_tag("Role."+role),key+" missing owner")
+        wash[key] = point(spot.get_actor_location())
+    door = str(by_id["wash.min"].tags[3])
+    expect(by_id[door].actor_has_tag("Role.Leaf"),"missing privacy leaf")
+    route(tuple(t*10 for t in wash["wc"][:2]),tuple(t*10 for t in wash["basin"][:2]),"WC and washstand")
     chair = by_id["pcChair"]
     origin = chair.get_actor_transform()
     chair.set_actor_location(chair.get_actor_location()+ue.Vector(0,45,0),False,True)
@@ -249,7 +258,7 @@ def check():
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
                   soilFinishes=len(panels),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
-                  mounts=mounted,service=service,furnishing=fit["furnishing"],coop=coop,crops=crops)
+                  mounts=mounted,service=service,wash=wash,furnishing=fit["furnishing"],coop=coop,crops=crops)
     expect(len(contact)==22,"missing support checks")
     if errors:
         result.update(ok=False,error=str(errors))

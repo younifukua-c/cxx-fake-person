@@ -608,3 +608,57 @@ test('N01 家庭一天按真实第二角色绑定，个人进度、视线和读�
   assert.doesNotMatch(shift,/Portions|Drinks|SetMinute|Player\./)
   assert.ok(checks.includes('ResidentShift::Fields-1,Break') && checks.includes('Loaded.Resident.HandsSoiled'))
 })
+test('N01 公卫从住宅分区绑定一对实体洁具，脱离占用与视线条件不结算',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [plan,fit,author,probe,access,residents,player,actions,save,checks]=await Promise.all([
+    text('Content/Python/homestead_n01.json').then(JSON.parse),text('Content/Python/n01_interiors.json').then(JSON.parse),
+    text('Content/Python/n01_fittings.py'),text('Content/Python/n01_check.py'),source('ManorSurveyWash.cpp'),
+    source('ManorSurveyResident.cpp'),source('ManorSurvey.cpp'),source('ManorSurveyActions.cpp'),
+    source('ManorSurveyCheckpoint.cpp'),text('Tests/ManorWashChecks.h')])
+  const [id,label,x,y,u,v,type]=plan.zones.find(z=>z[0]===fit.sharedWashZone)
+  assert.deepEqual([label,type],['公卫','wet'])
+  const doors=plan.doors.filter(d=>d.at(-1)===label&&d[4])
+  assert.equal(doors.length,1)
+  const pair=plan.fixed.filter(([k,a,b,c,d])=>['wc','basin'].includes(k)&&a>=x&&b>=y&&c<=u&&d<=v)
+  assert.deepEqual(pair.map(a=>a[0]).sort(),['basin','wc'])
+  const radius=Number(player.match(/SetCapsuleSize\((\d+),/)[1])*10
+  const service=await source('ManorService.h')
+  const tolerance=Number(service.match(/double Reach=(\d+)/)[1])*10
+  const [,clearance,body,stop,slack]=author.match(/offset = max\(depth\/2\+(\d+),reserved\+(\d+)\+(\d+)\+(\d+)\)/).map(Number)
+  assert.deepEqual([body,stop],[radius,tolerance])
+  const arms=await source('ManorContact.h')
+  const spans=[...arms.matchAll(/ArmFit (?:AdultFit|SecondFit)\{([.\d]+)f\+([.\d]+)f,([.\d]+)f,/g)]
+  assert.equal(spans.length,2)
+  const shortest=Math.min(...spans.map(([,a,b,c])=>(Number(a)+Number(b)+Number(c))*10))
+  const distance=(p,[,x,y,u,v])=>Math.hypot(Math.max(x-p[0],0,p[0]-u),Math.max(y-p[1],0,p[1]-v))
+  for(const [kind,a,b,c,d] of pair){
+    const wc=kind==='wc'
+    const reserved=wc?c-263-a:d-233-b
+    const depth=fit.axesCm[wc?'Water_closet':'Washstand'][5]*10
+    const reach=Math.max(clearance+depth/2,reserved+radius+tolerance+slack)
+    const [r,s]=wc?[c-263-reach,(b+d)/2]:[(a+c)/2,d-233-reach]
+    assert.ok(Math.min(r-x,u-r,s-y,v-s)>radius+tolerance,id+' '+kind)
+    for(const item of plan.fixed)assert.ok(distance([r,s],item)>radius+tolerance,kind+' '+item[0])
+    assert.ok(reach-depth/2+tolerance<shortest,'out of reach '+kind)
+  }
+  assert.ok(author.includes('spot.attach_to_actor(owner') && probe.includes('"WC and washstand"'))
+  assert.match(actions,/SelectWash\(\*Hit\)/)
+  assert.match(player,/if \(UsingFixture && Dt>0\)\s*\{\s*UseWash\(\*SurveyPawn,Dt\)/)
+  assert.match(access,/if \(Route.Exhausted\(\)\)[^]*HousemateWashBlocked : ResidentWashBlocked\)=true/)
+  assert.ok(actions.includes('ResidentWashBlocked=HousemateWashBlocked=false')&&save.includes('ResidentWashBlocked=HousemateWashBlocked=false'))
+  assert.ok(residents.includes('WashUser.Get()==&Person) return Routine::Count'))
+  assert.ok(residents.includes('WashUser.Get()==&Person) return UseWash(Person,Seconds)'))
+  const commit=access.indexOf('Visit.Advance(Body,N,0,Seconds*Manor::Session::MinutesPerSecond)')
+  for(const term of ['Shut && !Inside(&Person)','Other!=&Person && Inside(Other)','!Walk->IsMovingOnGround()',
+    'FVector::Dist2D(Here,Goal)>Manor::Service::Reach','Hit.GetComponent()!=Mesh',
+    'LineTraceTestByChannel(From,Eye','Visit.OnSite=true','if (!Visit.InUse())'])
+    assert.ok(access.indexOf(term)>=0 && access.indexOf(term)<commit,term)
+  assert.ok(access.includes('!KeeperInput && N.HandsSoiled')&&save.includes('EndWash(false)'))
+  assert.match(save,/Game=Saved;[^]*EndWash\(false\);[^]*PlaceWalker\(\*SurveyPawn/)
+  for(const id of ['Player','Resident']){
+    assert.ok(save.includes(`Record->${id}Soiled=Game.Home.${id}.HandsSoiled`))
+    assert.ok(save.includes(`Saved.Home.${id}.HandsSoiled=Record->${id}Soiled`))
+  }
+  assert.doesNotMatch(access,/SetActorLocation|SetMinute\(|\.Bladder\s*=|\.Bowel\s*=|\.HandsSoiled\s*=/)
+  assert.ok(checks.includes('Visit.Duration()-.1')&&checks.includes('Still.Feet.X==21'))
+})

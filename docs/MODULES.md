@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 公卫分区见 n01_interiors.json 的 sharedWashZone。n01_fittings 随洁具安装操作点，n01_check 复测通道。ManorSurveyWash 只管到位、隐私和占用，ManorWash 继续独占耗时与身体变化。
+
 - 容器量尺见 tools/n01_water_fit.py 与 tests/n01-water-fit.py。ManorContact 的 PayloadGrams 复用实际握持测试。ManorCrops 按当前持有者和余量限流，ManorCropContact 复核握点、遮挡和原托架。
 
 - 原型菜畦的种子、浇水、逐果标识和夜班结算见 src/core/garden-stock.js，跨夜温度与湿度积分见 crop-climate.js，由 garden.js 和 provisions.js 调用。短测见 tests/garden-shift.test.mjs、tests/garden-short-cases.test.mjs。

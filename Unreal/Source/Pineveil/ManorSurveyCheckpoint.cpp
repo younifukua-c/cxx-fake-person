@@ -265,6 +265,10 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    // A pending approach is not a toilet or rinse. Only completed effects
+    // persist. Re-evaluate occupancy and the new physical contact after load.
+    EndWash(false);
+    ResidentWashBlocked=HousemateWashBlocked=false;
     Crops.Restore(WithCrops,Planting,Game);
     Garden.Restore(Yard.IsSet() ? &Yard.GetValue() : nullptr,Record->SoilFilm);
     Pen.Work.Cancel();

@@ -14,6 +14,7 @@ struct FManorNavigation
     void Cancel();
     void ObstacleChanged();
     bool Waiting() const { return Failures>=MaxAttempts; }
+    bool Exhausted() const { return Waiting() && !AwaitingBuild; }
     FString Summary() const;
 private:
     static constexpr int32 MaxAttempts=3;
