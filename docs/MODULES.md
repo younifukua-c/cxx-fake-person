@@ -148,6 +148,8 @@
 
 ## 家庭作息与户外照料
 
+- [UE 原生户外生态切片](requests/原生户外生态.md)由 `ManorWeather`、`ManorEcology`、`ManorEcologySave` 和 `Unreal/Tests/ManorEcologyRules.cpp` 组成。主组队列复测用 `node tools/native-ecology.mjs Rules`。资产导出见 `tools/estate-hen-bind.mjs`，UE 检查见 `outdoor_assets.py`、`outdoor_world.py`。尚未接正式入口。原型[十年合账](requests/户外经营试算.md)由 `tests/estate-supply.mjs` 和 `estate-yard-ledger.mjs` 联合核算，短测入口为 `tests/estate-supply.test.mjs`。
+
 - `src/core/leisure.js` 记录到达后的闲时活动、时长和当日历史，`estate-controls.js` 在参数板显示最近三项。家庭行动由 `daily-life.js` 排程，忙碌和生理需要优先。
 - `src/core/animal-needs.js` 定义个体、摄食、供水份额和健康，`livestock.js` 维护饲料、咬合时间和位置，`pen-sips.js` 维护饮水路径、吞咽时刻和分次扣水。`pen-visit.js` 用同一位置判断点击，`src/ui/farm-use.js` 负责查看或携饲料前往。规则见 `tests/animal-needs.test.mjs` 和 `tests/pen-sips.test.mjs`。实机运行 `node tests/farmstead.mjs sip-check --pen-drink`，另用 `--sweep --valve --channel --areas=pen` 核对两槽供水。取图时换用空闲的输出目录名。
 - `src/core/orchard-care.js` 维护果树根区和旱情。浇水沿用 `tree-work.js` 的接近和动作完成逻辑。水杯与阀门共用 `src/render/water-jet.js`。给 `tests/farmstead.mjs` 传入独立批次名和 `--living --sweep --care --areas=oakwood`，核对点击目标、饲料、水杯和根区水量。

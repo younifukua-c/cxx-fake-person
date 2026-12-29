@@ -167,6 +167,10 @@ Dusk 保留原关卡及 Landing。装配时按 ManorRooms 的厘米轴线将低�
 | 人物与造型 | `miniature-portrait`、`miniature-strands`、`inspection-mesh`、`portrait-studio`、本地 MetaHuman 派生资源 | [动作与建模](动作与建模.md)、[三维观察](三维观察.md)说明来源与用途。区分导出网格、程序毛发和 UE 原生效果。未作整包授权复核 |
 | 插画与肖像 | `public/art`、`tools/art-prompts.md` | 按 README 区分原画与运行资源。顾卫东三张原画只作造型对照，不能作为实时动作证据 |
 
+## UE 户外生态切片
+
+详见[资产与复测](requests/原生户外生态.md)。`/Game/Pineveil/Outdoors/M_Litter` 沿用 Poly Haven forest_floor 的三张 Masters8K 纹理，未另存贴图。母鸡复用上表 mint.gg 的 farm-hen，原 GLB 的 SHA-256 为 `8833425fdcee6b34ff40c6bd8cd27801f1009a491bd4fc0b58b7894272dc80e0`。Outdoors/Poultry/FarmHen 保留 2K 图，新增项目骨骼绑定和 Peck、Sip、Roost 动作。来源许可按[既有 CC0 登记](庄园日常实机标准.md#素材和重建)，未重新下载。另行核实发行凭证与 Cook 依赖。
+
 ## 参考图落实情况
 
 本次按缩略图复核本机 `Desktop/临时/伪人建模` 根目录 19 张及 `庄园` 内 26 张图。目录内容有变化，不沿用旧记录的 29 张计数。未将外部参考复制进发行包。以下文件名相对该目录，图片只供对照。
