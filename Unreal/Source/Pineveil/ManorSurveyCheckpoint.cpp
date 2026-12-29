@@ -67,6 +67,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->Facing={Game.Player.Facing.X,Game.Player.Facing.Y};
         Record->ResidentFacing={Game.Father.Facing.X,Game.Father.Facing.Y};
         Record->bHeld=Game.CanReadPlan();
+        Record->bWatching=Game.Watching;
         Record->FamilyVersion=CurrentFamilyVersion;
         Record->Day=Game.Day;
         Record->Minute=Game.Minute;
@@ -128,6 +129,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    Game.Watching=!Legacy && Record->bWatching;
+    Obscured=0;
     PlaceWalker(*SurveyPawn,Game.Player,At,Record->Facing);
     PlaceWalker(*SurveyResident,Game.Father,Other,Record->ResidentFacing);
     Focus={At.X,At.Y};
@@ -135,6 +138,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
     if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
     SurveyPose();
+    if (Game.Watching && SurveyVisible)
+        Focus={Other.X,Other.Y};
     if (Record->bHeld) ShowPlan();
     Aim(0);
     SurveyView();

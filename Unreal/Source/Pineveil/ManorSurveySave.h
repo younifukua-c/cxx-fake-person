@@ -20,6 +20,9 @@ public:
     TArray<FName> Adjusted;
     UPROPERTY(SaveGame)
     bool bHeld=false;
+    // Save the player's intent only. Visibility comes from the restored world.
+    UPROPERTY(SaveGame)
+    bool bWatching=false;
 
     // Missing in the single-occupant records. Do not interpret a truncated
     // family payload in a new save as an older file.

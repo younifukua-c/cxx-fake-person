@@ -36,9 +36,11 @@ struct Service
         const bool AtGoal=Contact==Goal(S);
         const bool Working=AtGoal && Home.Task==Occupation::Errand;
         const int PreviousTrips=Home.Trips;
+        // Contact with this station cannot count toward the next one.
+        const double ActiveSeconds=Working && S.Rest<Seconds ? double(S.Rest) : Seconds;
         if (Working)
         {
-            S.Rest-=float(Seconds);
+            S.Rest-=float(ActiveSeconds);
             if (S.Rest<=0)
             {
                 if (++S.Stop==Errands) { S.Stop=0; ++Home.Trips; }
@@ -46,7 +48,9 @@ struct Service
             }
         }
         const bool Arrived=AtGoal && Home.Task!=Occupation::Sleep && Home.Task!=Occupation::Toilet;
-        Home.Advance(Minutes,Arrived,Working,false,S.Player.Moving);
+        Home.Advance(ActiveSeconds*Session::MinutesPerSecond,Arrived,Working,false,S.Player.Moving);
+        if (ActiveSeconds<Seconds)
+            Home.Advance((Seconds-ActiveSeconds)*Session::MinutesPerSecond,false,false,false,S.Player.Moving);
         // Resolve the next intent before steering. A second drink should not
         // send the resident toward the cupboard for a frame between sips.
         if (Home.Task!=Before || Home.Trips!=PreviousTrips)
@@ -72,7 +76,7 @@ struct Service
             !Saved.Resident.ReadDigestion(Loads+Needs::DigestionFields) ||
             Saved.Task==Occupation::Toilet || Saved.Helping) return false;
         const float Stop=Values[StateFields-2], Rest=Values[StateFields-1];
-        if (!(Stop>=0 && Stop<Errands && int(Stop)==Stop && Rest>=0 && Rest<=Duration[int(Stop)])) return false;
+        if (!(Stop>=0 && Stop<Errands && int(Stop)==Stop && Rest>0 && Rest<=Duration[int(Stop)])) return false;
         S.Day=Day;
         S.Minute=Minute;
         S.Home=Saved;
