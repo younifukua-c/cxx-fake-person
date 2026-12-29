@@ -94,6 +94,7 @@ public:
     static constexpr int StepsPerSecond=90;
     static constexpr double MinutesPerSecond=1.5;
     bool Passable() const { return Opening >= 1.f; }
+    static constexpr float CareRange=72;
     bool Visible() const;
     bool Watch();
     bool Follow();

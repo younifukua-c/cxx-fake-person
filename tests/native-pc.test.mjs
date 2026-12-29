@@ -311,3 +311,29 @@ test('N01 用角色胶囊核对闭门、开口、占道、住宅路线与家庭�
   assert.ok(live.includes('Capsule->bTraceComplexOnMove=true') && live.includes('Capsule->SetCapsuleSize(20,88)'))
   for(const [id] of fit.service)assert.ok(live.includes('"use.'+id+'"'))
 })
+
+test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界',async()=>{
+  const level=JSON.parse(await text('../output/pdf/PV-01-N01-scene.json'))
+  const plan=JSON.parse(await text('Content/Python/homestead_n01.json'))
+  const source=file=>text('Source/Pineveil/'+file)
+  const input=await source('ManorSurvey.cpp')
+  const radius=Number(input.match(/SetCapsuleSize\((\d+),/)?.[1])*10
+  assert.ok(radius>0 && plan.units==='mm')
+  const destination={Store:'厨房',Prep:'厨房',Serve:'餐厅',Pause:'起居室'}
+  assert.deepEqual(Object.keys(level.service).sort(),Object.keys(destination).sort())
+  for(const [key,room] of Object.entries(destination)){
+    const [x,y]=level.service[key].map(cm=>10*cm)
+    const [,,left,top,right,bottom]=plan.zones.find(row=>row[1]===room)
+    assert.ok(Math.min(x-left,y-top,right-x,bottom-y)>=radius,key+' '+room)
+  }
+  const resident=await source('ManorSurveyResident.cpp')
+  assert.match(resident,/Routine::Advance\(Game,Seconds,Contact,Together\);\s*if \(Contact==INDEX_NONE\)/)
+  assert.match(input,/UpdateResident\(Dt\);\s*SurveyPose\(\);/)
+  assert.ok(input.includes('Game.Home.BeginCare(SurveyCanCare())') && input.includes('CareAt(At,Scale)'))
+  const stage=await source('ManorStage.cpp')
+  assert.match(stage,/SurveyPose\(\)\s*\{\s*UpdateDaylight\(\);/)
+  assert.ok(stage.includes('SunAt(Game.Day,Game.Minute)'))
+  const checkpoint=await source('ManorSurveyCheckpoint.cpp')
+  assert.match(checkpoint,/Record->bWatching=Game.Watching;[^]*Game.Watching=!Legacy && Record->bWatching;/)
+  assert.match(checkpoint,/SurveyPose\(\);[^]*CareContact\([^]*Game.Watching && SurveyVisible/)
+})

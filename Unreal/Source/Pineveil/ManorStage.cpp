@@ -56,6 +56,17 @@ void APineveilController::PrepareSurveyBody(UAnimSequence* Clip)
     PrepareBody(Father,Clip,false);
 }
 
+bool APineveilController::SurveySight(double Height) const
+{
+    FCollisionQueryParams Ray;
+    Ray.bTraceComplex=true;
+    Ray.AddIgnoredActor(SurveyPawn);
+    Ray.AddIgnoredActor(SurveyResident);
+    const FVector OffsetZ(0,0,Height);
+    return !GetWorld()->LineTraceTestByChannel(SurveyPawn->GetActorLocation()+OffsetZ,
+        SurveyResident->GetActorLocation()+OffsetZ,ECC_Visibility,Ray);
+}
+
 void APineveilController::SurveyPose()
 {
     UpdateDaylight();
@@ -64,13 +75,7 @@ void APineveilController::SurveyPose()
         return Who->GetActorLocation().Z-Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     };
     PoseActor(Son,Game.Player,false,TOptional<double>(Foot(SurveyPawn)));
-    FCollisionQueryParams Ray;
-    Ray.bTraceComplex=true;
-    Ray.AddIgnoredActor(SurveyPawn);
-    Ray.AddIgnoredActor(SurveyResident);
-    const FVector Eye(0,0,70);
-    SurveyVisible=!GetWorld()->LineTraceTestByChannel(SurveyPawn->GetActorLocation()+Eye,
-        SurveyResident->GetActorLocation()+Eye,ECC_Visibility,Ray);
+    SurveyVisible=SurveySight(70);
     Father->SetActorHiddenInGame(!SurveyVisible);
     if (SurveyVisible) PoseActor(Father,Game.Father,false,TOptional<double>(Foot(SurveyResident)));
 }

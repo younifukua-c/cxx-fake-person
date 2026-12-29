@@ -24,8 +24,16 @@ struct Service
         }
     }
 
+    // The runtime checks floor contact and line of sight against the live room.
+    static bool CareContact(const Session& S,int Contact,bool Clear)
+    {
+        return S.Playing && Clear && Contact==Pause && S.Home.Task==Occupation::Rest &&
+            !S.Player.Moving && !S.Father.Moving && !S.Holding() && S.Dishes.Loan()<0 &&
+            Distance(S.Player.Feet,S.Father.Feet)<=Session::CareRange;
+    }
+
     // Do not award sleep, hygiene or any work at an inaccessible fixture.
-    static void Advance(Session& S,double Seconds,int Contact)
+    static void Advance(Session& S,double Seconds,int Contact,bool Clear=false)
     {
         if (!S.Playing || !(Seconds>0 && Seconds<=1440./Session::MinutesPerSecond)) return;
         const double Minutes=Seconds*Session::MinutesPerSecond;
@@ -48,7 +56,8 @@ struct Service
             }
         }
         const bool Arrived=AtGoal && Home.Task!=Occupation::Sleep && Home.Task!=Occupation::Toilet;
-        Home.Advance(ActiveSeconds*Session::MinutesPerSecond,Arrived,Working,false,S.Player.Moving);
+        const bool Helping=Home.Helping && CareContact(S,Contact,Clear);
+        Home.Advance(ActiveSeconds*Session::MinutesPerSecond,Arrived,Working,Helping,S.Player.Moving);
         if (ActiveSeconds<Seconds)
             Home.Advance((Seconds-ActiveSeconds)*Session::MinutesPerSecond,false,false,false,S.Player.Moving);
         // Resolve the next intent before steering. A second drink should not
@@ -74,7 +83,8 @@ struct Service
         const auto* Loads=Values+Family::Fields;
         if (!Saved.Read(Values,Day) || !Saved.Player.ReadDigestion(Loads) ||
             !Saved.Resident.ReadDigestion(Loads+Needs::DigestionFields) ||
-            Saved.Task==Occupation::Toilet || Saved.Helping) return false;
+            Saved.Task==Occupation::Toilet ||
+            (Saved.Helping && (Saved.Task!=Occupation::Rest || Saved.Care>=Family::HelpMinutes))) return false;
         const float Stop=Values[StateFields-2], Rest=Values[StateFields-1];
         if (!(Stop>=0 && Stop<Errands && int(Stop)==Stop && Rest>0 && Rest<=Duration[int(Stop)])) return false;
         S.Day=Day;

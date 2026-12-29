@@ -1,6 +1,7 @@
 #include "PineveilPlay.h"
 #include "ManorMeterBar.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "GameTime.h"
 #include "InputCoreTypes.h"
 #include "UnrealClient.h"
@@ -98,8 +99,16 @@ void APineveilController::Report(const FString& Text)
 
 bool APineveilController::CareAt(FVector2D& Pixel,float Scale) const
 {
-    if (!Game.Visible() || !(Game.Home.Helping || Game.CanCare())) return false;
-    if (!ScreenAt(Game.Father.Feet,Manor::Height(Game.Father.Feet)+141,Pixel)) return false;
+    if (InSurvey())
+    {
+        if (!SurveyVisible || (!Game.Home.Helping && !SurveyCanCare())) return false;
+        if (!ProjectWorldLocationToScreen(SurveyResident->GetActorLocation()+FVector(0,0,53),Pixel)) return false;
+    }
+    else
+    {
+        if (!Game.Visible() || !(Game.Home.Helping || Game.CanCare())) return false;
+        if (!ScreenAt(Game.Father.Feet,Manor::Height(Game.Father.Feet)+141,Pixel)) return false;
+    }
     float X=0,Y=0;
     if (!Game.Home.Helping && (!GetMousePosition(X,Y) || (Pixel-FVector2D(X,Y)).Size()>78*Scale)) return false;
     Pixel.X+=51*Scale;

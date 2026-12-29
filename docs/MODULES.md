@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 新宅 `ManorSurveyResident.cpp` 读取已挂接的实际工位，`ManorService.h` 按抵达结果调用共享家庭规则。照护和视线读取现场，`PineveilHUD.cpp` 复用体感、移动和照护提示。跨场景规则由 `ManorFamily.cpp` 处理。
+
 - 衣物试穿复用 `Unreal/Content/Python/subject_sizing.py` 与 `garments.json`。传本人尺寸和版型、固定码给 `check_fit`，`review_worn` 只读已穿实例。每件以 id 区分，表湿、里湿、耐久、最后结算的绝对游戏分钟独立保存。通风无雨才用 `air_dry_until`。地面积水不能代替衣物湿度，派生重量和保暖不另存。属于编辑期合同，尚无原生物权存档。
 
 - [办公期调度](requests/原生PC主线.md#办公期间的测试边界)由 `tools/test-slot.mjs` 管同一工作区的排他、待确认记录和回执核对。`tools/private-probe.mjs` 只构造微型常量任务，沿用已获准的传输。短测用 `node --test --test-concurrency=1 tests/test-slot.test.mjs`，不连接私网。

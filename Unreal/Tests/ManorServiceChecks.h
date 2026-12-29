@@ -94,5 +94,59 @@ static int ServiceChecks()
     Save[Service::StateFields-1]=0;
     VERIFY(!Service::Read(Restored,Short.Day,Short.Minute,Save,Service::StateFields));
     VERIFY(Restored.Stop==1 && Restored.Rest==Service::Duration[1]);
+
+    Session Resting;
+    Resting.Playing=true;
+    Resting.Home.Trips=1;
+    Resting.Home.Resident.Fatigue=35;
+    Resting.Player.Feet={0,0};
+    Resting.Father.Feet={60,0};
+    Service::Advance(Resting,1,Service::Pause);
+    VERIFY(!Service::CareContact(Resting,Service::Pause,false));
+    VERIFY(!Service::CareContact(Resting,Service::Store,true));
+    VERIFY(Resting.Home.BeginCare(Service::CareContact(Resting,Service::Pause,true)));
+    Service::Advance(Resting,2,Service::Pause,true);
+    VERIFY(Resting.Home.Helping && Resting.Home.Care==3);
+    Service::Write(Resting,Save);
+    Session Help;
+    Help.Playing=true;
+    VERIFY(Service::Read(Help,Resting.Day,Resting.Minute,Save,Service::StateFields));
+    Help.Player=Resting.Player;
+    Help.Father=Resting.Father;
+    const double Effort=Help.Home.Player.Fatigue;
+    for (int Why=0; Why<6; ++Why)
+    {
+        Session Cancelled=Help;
+        if (Why==1) Cancelled.Player.Moving=true;
+        if (Why==2) Cancelled.Father.Moving=true;
+        if (Why==3) Cancelled.Father.Feet.X=Session::CareRange+1;
+        if (Why==4) Cancelled.Dishes.Items[Storage::Plan].Place=BowlPlace::Held;
+        Service::Advance(Cancelled,1,Why==5 ? -1 : int(Service::Pause),Why!=0);
+        VERIFY(!Cancelled.Home.Helping && Cancelled.Home.Care==0);
+        VERIFY(Cancelled.Home.Player.Fatigue<=Effort && Cancelled.Home.Resident.Fatigue>33);
+        VERIFY(Cancelled.Minute==Help.Minute+1.5 && Cancelled.Home.Work==0);
+    }
+    Service::Advance(Help,1,Service::Pause,true);
+    VERIFY(!Help.Home.Helping && Help.Home.Resident.Fatigue<25);
+    // Only the last minute of help is effort. The remaining half is rest.
+    VERIFY(Help.Home.Player.Fatigue>Effort+.047 && Help.Home.Player.Fatigue<Effort+.049);
+    Service::Advance(Help,1,Service::Pause,true);
+    VERIFY(Help.Home.Resident.Fatigue>23);
+
+    Session Blocked;
+    Blocked.Playing=true;
+    Blocked.Minute=720;
+    Service::Advance(Blocked,1,-1);
+    VERIFY(Blocked.Home.Task==Occupation::Eat && Blocked.Home.Done==0);
+    Service::Advance(Blocked,90,-1);
+    VERIFY(Blocked.Home.Task!=Occupation::Eat && !Blocked.Home.Course && Blocked.Home.Portions==9);
+    VERIFY(Blocked.Minute==856.5 && Blocked.Home.Player.Water<78 && Blocked.Home.Work==0);
+    Blocked.Minute=1214;
+    Service::Advance(Blocked,.5,Service::Serve);
+    VERIFY(Blocked.Home.Done==.75);
+    Service::Advance(Blocked,12,Service::Serve);
+    VERIFY(Blocked.Home.Portions==8 && Blocked.Home.Meals==4);
+    Service::Advance(Blocked,140,-1);
+    VERIFY(Blocked.Day==2 && !Blocked.Home.Meals && Blocked.Home.Portions==8);
     return 0;
 }

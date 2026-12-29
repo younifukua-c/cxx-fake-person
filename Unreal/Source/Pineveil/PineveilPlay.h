@@ -127,6 +127,9 @@ private:
     TObjectPtr<ACharacter> SurveyResident;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     bool SurveyVisible=false;
+    int SurveyStation() const;
+    bool SurveyCanCare() const;
+    bool SurveySight(double Height) const;
     void UpdateResident(float Seconds);
     double MorningYaw=49;
     float KeyLux=1.25f, AmbientScale=.36f;

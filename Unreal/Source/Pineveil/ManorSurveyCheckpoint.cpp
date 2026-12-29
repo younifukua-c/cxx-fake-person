@@ -138,6 +138,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
     if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
     SurveyPose();
+    if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(),SurveyVisible && SurveySight(0)))
+        Game.Home.CancelCare();
     if (Game.Watching && SurveyVisible)
         Focus={Other.X,Other.Y};
     if (Record->bHeld) ShowPlan();

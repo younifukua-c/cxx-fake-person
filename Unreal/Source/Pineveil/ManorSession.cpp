@@ -11,7 +11,7 @@ namespace Manor
 {
 namespace
 {
-constexpr float Speed=135, CareRange=72, KeepBack=97;
+constexpr float Speed=135, KeepBack=97;
 bool NearDoor(Point P) { return Distance(P,Sill)<38; }
 }
 

@@ -37,6 +37,7 @@ struct Family
     void Plan(int Day,double Minute,bool ToiletFree);
     void Advance(double Minutes,bool Arrived,bool Working,bool Nearby,bool PlayerMoving);
     bool BeginCare(bool Nearby);
+    void CancelCare() { Helping=false; Care=0; }
     bool CanHelp() const;
     static constexpr double HelpMinutes=4;
     static constexpr int Fields=2*Needs::Fields+11;

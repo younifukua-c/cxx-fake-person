@@ -78,12 +78,6 @@ void APineveilHUD::DrawHUD()
     Super::DrawHUD();
     auto* PC=Cast<APineveilController>(GetOwningPlayerController());
     if (!PC || !Canvas || !GEngine) return;
-    if (PC->InSurvey())
-    {
-        const float UI=FMath::Max(.5f,FMath::Min(Canvas->SizeX/1600.f,Canvas->SizeY/900.f));
-        PC->PaintPlan(*this,Canvas->SizeX,Canvas->SizeY,UI);
-        return;
-    }
     const auto& State=PC->Game;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
@@ -138,7 +132,7 @@ void APineveilHUD::DrawHUD()
         }
         // Marker follows the actual visible body. No disclosure through a closed door.
         FVector2D At;
-        if (PC->ScreenAt(State.Player.Feet,Manor::Height(State.Player.Feet),At))
+        if (!PC->InSurvey() && PC->ScreenAt(State.Player.Feet,Manor::Height(State.Player.Feet),At))
         {
             for (int I=0; I<32; ++I)
             {
@@ -148,7 +142,7 @@ void APineveilHUD::DrawHUD()
                          At.X+B.X*23*Scale,At.Y+B.Y*11*Scale,Gold,1.4f*Scale);
             }
         }
-        if (State.Watching && State.Visible() && PC->ScreenAt(State.Father.Feet,Manor::Height(State.Father.Feet)+188,At))
+        if (!PC->InSurvey() && State.Watching && State.Visible() && PC->ScreenAt(State.Father.Feet,Manor::Height(State.Father.Feet)+188,At))
             Label(TEXT("父亲"),At.X,At.Y,.8f,Pale);
         if (PC->CareAt(At,Scale))
         {
@@ -168,6 +162,14 @@ void APineveilHUD::DrawHUD()
             }
             if (Family.Helping)
                 DrawRect(Gold,Cx-18*Scale,Cy+16*Scale,36*Scale*Family.Care/Family.HelpMinutes,2*Scale);
+        }
+        if (PC->InSurvey())
+        {
+            DrawMeters(*this,*PC,W,Scale,Dark,Gold);
+#if !UE_BUILD_SHIPPING
+            PC->InspectScene(*this,W,Scale);
+#endif
+            return;
         }
         if (PC->BasinAt(At,Scale))
         {

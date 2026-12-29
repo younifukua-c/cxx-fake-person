@@ -42,6 +42,16 @@ void Needs::Tick(double Minutes,bool Working,bool Resting,bool Asleep)
 
 void Family::Plan(int Day,double Minute,bool ToiletFree)
 {
+    const int Due=Minute>=390 && Minute<520 ? 1 :
+        Minute>=Lunch && Minute<855 ? 2 : Minute>=Supper && Minute<1215 ? 4 : 0;
+    // An unreachable table is not a meal. Allow an actual sitting to finish
+    // past the window, but do not charge yesterday's plate to a new day.
+    if (Task==Occupation::Eat && (ServedDay!=Day || (!Done && Course!=Due)))
+    {
+        Task=Occupation::Errand;
+        Course=0;
+        Done=0;
+    }
     if (ServedDay!=Day)
     {
         ServedDay=Day;
@@ -51,8 +61,6 @@ void Family::Plan(int Day,double Minute,bool ToiletFree)
     // Finish service at the table before changing activities. No catch-up meals
     // after their window, and no topping up the pantry at midnight.
     if (Task==Occupation::Eat || Task==Occupation::Drink || Task==Occupation::Toilet) return;
-    const int Due=Minute>=390 && Minute<520 ? 1 :
-        Minute>=Lunch && Minute<855 ? 2 : Minute>=Supper && Minute<1215 ? 4 : 0;
     if (ToiletFree && Resident.NeedsToilet()) Task=Occupation::Toilet;
     else if (Minute>=1320 || Minute<360) Task=Occupation::Sleep;
     else if (Drinks>0 && Resident.Water<64) Task=Occupation::Drink;
@@ -80,17 +88,15 @@ void Family::Advance(double Minutes,bool Arrived,bool Working,bool Nearby,bool P
     const bool Sleeping=Arrived && Task==Occupation::Sleep;
     const bool Resting=Arrived && Task!=Occupation::Errand;
     Resident.Tick(Minutes,Working,Resting,Sleeping);
-    Player.Tick(Minutes,Helping && Nearby,!PlayerMoving,false);
+    if (Helping && (!Nearby || PlayerMoving || Sleeping)) CancelCare();
+    const double Assisted=Helping ? (Minutes<HelpMinutes-Care ? Minutes : HelpMinutes-Care) : 0;
+    if (Assisted>0) Player.Tick(Assisted,true,false,false);
+    if (Minutes>Assisted) Player.Tick(Minutes-Assisted,false,!PlayerMoving,false);
     if (Working) Work+=Minutes;
-    if (Helping)
+    if (Helping && (Care+=Minutes)>=HelpMinutes)
     {
-        if (!Nearby || PlayerMoving || Sleeping) { Helping=false; Care=0; }
-        else if ((Care+=Minutes)>=HelpMinutes)
-        {
-            Resident.Fatigue=Points(Resident.Fatigue-10);
-            Helping=false;
-            Care=0;
-        }
+        Resident.Fatigue=Points(Resident.Fatigue-10);
+        CancelCare();
     }
     if (!Arrived) return;
     const bool Food=Task==Occupation::Eat;

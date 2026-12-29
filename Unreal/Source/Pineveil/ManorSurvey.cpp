@@ -1,5 +1,6 @@
 #include "PineveilPlay.h"
 #include "ManorService.h"
+#include "ManorMeterBar.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Animation/AnimSequence.h"
@@ -123,7 +124,8 @@ void APineveilController::SurveyInput(float Dt)
     int32 W=0,H=0;
     GetViewportSize(W,H);
     const bool Cursor=GetMousePosition(X,Y);
-    if (ReadPaper({X,Y},Cursor,W,H,FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f))))
+    const float Scale=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
+    if (ReadPaper({X,Y},Cursor,W,H,Scale))
     {
         WalkTo.Reset();
         return;
@@ -145,16 +147,29 @@ void APineveilController::SurveyInput(float Dt)
     if (Press(EKeys::Q)) DesiredOrbit-=45;
     if (Press(EKeys::R)) DesiredOrbit+=45;
     if (Press(EKeys::Home)) ResetLens();
-    const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
+    const bool OverStats=Cursor && (Manor::MeterBar(float(W),Scale).Hit(X,Y)>=0 ||
+        (X>=20*Scale && X<=338*Scale && Y>=20*Scale && Y<=62*Scale));
+    const int Wheel=OverStats ? 0 : int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
     Zoom=FMath::Clamp(Zoom*FMath::Pow(1.16f,float(Wheel)),.65f,8.f);
-    const bool Mouse=Cursor && Press(EKeys::LeftMouseButton);
-    if (Mouse || Press(EKeys::E))
+    const FVector2D Pixel(X,Y);
+    const FVector2D Stick=(Pixel-FVector2D(115*Scale,H-115*Scale))/Scale;
+    const bool Mouse=Cursor && !OverStats && Press(EKeys::LeftMouseButton);
+    if (Mouse) OnStick=Stick.Size()<=80;
+    if (!Cursor || !IsInputKeyDown(EKeys::LeftMouseButton)) OnStick=false;
+    FVector2D At;
+    if (Press(EKeys::C) || (Mouse && !OnStick && CareAt(At,Scale) && (At-Pixel).Size()<=20*Scale))
+    {
+        if (Game.Home.Helping) Game.Home.CancelCare();
+        else if (Game.Home.BeginCare(SurveyCanCare())) WalkTo.Reset();
+    }
+    else if ((Mouse && !OnStick) || Press(EKeys::E))
     {
         SurveyInteract(Mouse);
         SurveyPose();
     }
     FVector Step(int(IsInputKeyDown(EKeys::D))-int(IsInputKeyDown(EKeys::A)),
         int(IsInputKeyDown(EKeys::S))-int(IsInputKeyDown(EKeys::W)),0);
+    if (OnStick && Stick.Size()>10) Step=FVector(Stick.X,Stick.Y,0);
     Step=FRotator(0,Orbit,0).RotateVector(Step);
     if (!Step.IsNearlyZero()) WalkTo.Reset();
     if (WalkTo.IsSet())
@@ -163,6 +178,8 @@ void APineveilController::SurveyInput(float Dt)
         Step.Z=0;
         if (Step.Size()<12) { WalkTo.Reset(); Step=FVector::ZeroVector; }
     }
+    if (Game.Home.Helping && (!Step.IsNearlyZero() || Game.Holding() || !SurveyVisible))
+        Game.Home.CancelCare();
     SurveyPawn->AddMovementInput(Step.GetSafeNormal());
     Aim(Dt);
     SurveyView();
