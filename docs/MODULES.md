@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `tools/n01-garden-fit.mjs` 与 `tools/n01_coop_fit.py` 仅从原件提取尺寸，配套 `tests/n01-garden-fit.test.mjs`、`tests/n01-coop-fit.py`。`n01_coop.py` 和 `ManorPenStation` 共同检查主槽、管路和两个闩点。
+
 - `n01_yard.soil_finishes` 从承托尺寸裁出显示面，`n01_level`、`n01_check` 装配与复核。`ManorGround` 把 UE 静态遮挡、真实脚下承托与独立材质绑定至 `ManorWeather::GroundCell` 的同钟水膜，`ManorSurveyCheckpoint` 恢复同布局局部值。
 
 - 首宅鸡栏由 `ManorPenStation` 校验持续接触，`ManorPen.h` 负责隔栏用水、照料、清栏与整只转移。`ManorEcologySave` 统一校验主鸡与隔栏个体，`ManorSurveyCheckpoint` 仅在检查完成后替换旧档余额。

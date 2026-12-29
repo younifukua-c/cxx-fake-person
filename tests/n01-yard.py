@@ -125,6 +125,17 @@ class YardSchedule(unittest.TestCase):
         self.assertLess(use.index("!Y.TakeEgg(Seed)"),use.index("++Stock.Eggs"))
         self.assertIn("EggTaken!=Today()",read(NATIVE/"ManorEcology.cpp"))
 
+    def test_gate_selection_uses_two_real_controls(self):
+        bind = read(NATIVE/"ManorPenStation.cpp")
+        build = read(PY/"n01_coop.py")
+        for role in ("Trough","Pipe","Cistern","ReserveBowl","UseReserve","StandReserve"):
+            self.assertIn(role,bind)
+            self.assertIn(role,build)
+        self.assertIn('mounts["GateReserve"]',build)
+        self.assertNotIn("Spare->Bounds",bind)
+        self.assertIn("FMath::IsNearlyEqual(Main,Other",bind)
+        self.assertIn("if (!Mesh->bHiddenInGame) return false",bind)
+
 
 if __name__=="__main__":
     unittest.main()

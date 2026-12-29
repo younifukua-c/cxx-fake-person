@@ -16,7 +16,8 @@ def socket(part, name):
 
 
 def inspect(actor):
-    groups = {k:[] for k in (*CONTROLS,"StoredEgg","Hen","ReserveHen","Frame","Nest","Tray","Divider","Channel")}
+    groups = {k:[] for k in (*CONTROLS,"StoredEgg","Hen","ReserveHen","Frame","Nest","Tray","Divider",
+                             "Channel","Cistern","Trough","Pipe","ReserveBowl")}
     for part in actor.get_components_by_class(ue.MeshComponent):
         tags = [str(t)[4:] for t in part.get_editor_property("component_tags") if str(t).startswith("Pen.")]
         if not tags:
@@ -98,6 +99,12 @@ def describe(actor):
             raise ValueError(key+" standing position off soil")
         touch = mm(socket(part,"Use"))
         mounts[key] = dict(stand=feet,touch=touch,component=part.get_name(),**trial_reach(feet,touch))
+    gate = parts["Gate"][0]
+    touch = mm(socket(gate,"UseReserve"))
+    feet = mm(socket(gate,"StandReserve"))
+    if abs(feet[2]-soil)>1 or (vec(touch)-vec(mounts["Gate"]["touch"])).length()<=.1:
+        raise ValueError("Reserve side of gate is not independently accessible")
+    mounts["GateReserve"] = dict(stand=feet,touch=touch,component=gate.get_name(),**trial_reach(feet,touch))
     for slot in parts["StoredEgg"]:
         centre = ue.SystemLibrary.get_component_bounds(slot)[0]
         trial_reach(mounts["Egg"]["stand"],mm(centre))

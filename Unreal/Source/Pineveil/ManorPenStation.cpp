@@ -17,6 +17,14 @@ bool FManorPenStation::Bind(AActor& Owner)
 {
     if (Owner.Tags.Num()<3 || Owner.Tags[1].IsNone() || Owner.IsHidden()) return false;
     TInlineComponentArray<UStaticMeshComponent*> Parts(&Owner);
+    for (const TCHAR* Role : {TEXT("Pen.Frame"),TEXT("Pen.Nest"),TEXT("Pen.Tray"),TEXT("Pen.Divider"),
+        TEXT("Pen.Channel"),TEXT("Pen.Cistern"),TEXT("Pen.Trough"),TEXT("Pen.Pipe"),TEXT("Pen.ReserveBowl")})
+    {
+        int32 Count=0;
+        for (auto* Mesh : Parts)
+            if (Mesh->ComponentHasTag(FName(Role)) && Mesh->GetStaticMesh() && Mesh->GetMaterial(0)) ++Count;
+        if (Count!=1) return false;
+    }
     for (auto* Mesh : Parts)
     {
         const bool Stored=Mesh->ComponentHasTag(TEXT("Pen.StoredEgg"));
@@ -32,10 +40,15 @@ bool FManorPenStation::Bind(AActor& Owner)
             !Assign(TEXT("Pen.Gate"),Gate) || !Assign(TEXT("Pen.Egg"),Egg)) return false;
         if (!Stored && !Target) continue;
         if (!Mesh->GetStaticMesh() || !Mesh->GetVisibleFlag()) return false;
-        if (Stored) Rack.Add(Mesh);
+        if (Stored)
+        {
+            if (!Mesh->bHiddenInGame) return false;
+            Rack.Add(Mesh);
+        }
         else
         {
-            if (Mesh->GetCollisionResponseToChannel(ECC_Visibility)!=ECR_Block ||
+            if (!Mesh->DoesSocketExist(TEXT("Use")) || !Mesh->DoesSocketExist(TEXT("Stand")) ||
+                Mesh->GetCollisionResponseToChannel(ECC_Visibility)!=ECR_Block ||
                 !Mesh->IsQueryCollisionEnabled()) return false;
             *Target=Mesh;
         }
@@ -56,7 +69,10 @@ bool FManorPenStation::Bind(AActor& Owner)
         if (Slot->GetStaticMesh()!=Egg->GetStaticMesh()) return false;
     Rack.Sort([](const Part& A,const Part& B){ return A->GetFName().LexicalLess(B->GetFName()); });
     // The authored spare mesh is a hidden display slot, never stock.
-    if (!Spare->bHiddenInGame) return false;
+    if (!Spare->bHiddenInGame || !Gate->DoesSocketExist(TEXT("UseReserve")) ||
+        !Gate->DoesSocketExist(TEXT("StandReserve")) ||
+        FVector::Dist(Gate->GetSocketLocation(TEXT("Use")),Gate->GetSocketLocation(TEXT("UseReserve")))<=.1)
+        return false;
     Id=Owner.Tags[1];
     return true;
 }
@@ -125,12 +141,15 @@ void FManorPenStation::Select(const FHitResult& Hit,ACharacter& Player,const Man
     else if (Target==Egg.Get()) Request=Use::Collect;
     else if (Target==Gate.Get())
     {
-        // The side nearest the spare serves its bowl, even after the main hen dies.
-        // Keep the other half available for clearing and transfer.
-        const auto TowardSpare=Spare->Bounds.Origin-Gate->Bounds.Origin;
-        const bool SpareSide=FVector::DotProduct(Hit.ImpactPoint-Gate->Bounds.Origin,TowardSpare)>0;
-        if (Stock.Occupied() && (SpareSide || Yard.Bird.Alive()))
+        // Both points follow the actual latch, independent of the animated birds.
+        const double Main=FVector::Dist(Hit.ImpactPoint,Gate->GetSocketLocation(TEXT("Use")));
+        const double Other=FVector::Dist(Hit.ImpactPoint,Gate->GetSocketLocation(TEXT("UseReserve")));
+        if (FMath::IsNearlyEqual(Main,Other,.05)) return;
+        if (Other<Main)
+        {
+            if (!Stock.Occupied()) return;
             Request=Stock.Reserve.Alive() ? Use::TendReserve : Use::ClearReserve;
+        }
         else if (Yard.Bird.Cleared) Request=Use::Transfer;
         else Request=Use::Clear;
     }
