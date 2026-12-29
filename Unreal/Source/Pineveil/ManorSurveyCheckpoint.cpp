@@ -293,6 +293,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
         PlaceWalker(*Companion,HousemateBody,Start,Facing);
         Companion->SetActorRotation(FVector(Facing.X,Facing.Y,0).Rotation());
     }
+    PlayerMotion={};
+    ResidentMotion={};
+    HousemateMotion={};
     Focus={At.X,At.Y};
     Game.Dishes.Items[Manor::Storage::Plan].Place=Record->bHeld?Manor::BowlPlace::Held:Manor::BowlPlace::Shelf;
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);

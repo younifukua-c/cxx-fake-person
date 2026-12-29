@@ -262,6 +262,29 @@ test('角色状态条仅绑定已模拟的六项体感，沿用源图标和两�
   assert.ok(input.includes('Left && !OverStats') && input.includes('Wheel && Cursor && !OverStats'))
 })
 
+test('N01 家庭步程跟随每人位移，停步、遮挡与读档不串人',async()=>{
+  const source=file=>text('Source/Pineveil/Manor'+file)
+  const [stride,walk,input,load,stage,rule]=await Promise.all([
+    source('Stride.h'),source('SurveyResident.cpp'),source('Survey.cpp'),
+    source('SurveyCheckpoint.cpp'),source('Stage.cpp'),text('Tests/ManorRules.cpp')])
+  assert.match(walk,/Other \? HousemateMotion : ResidentMotion;\s*Motion.Track\(Body,[^;]*Person.GetVelocity\(\)[^;]+;\s*if \(WashUser/)
+  assert.equal(input.match(/PlayerMotion\.Track\(/g)?.length,1)
+  assert.doesNotMatch(stage,/\.Track\(|HousemateMotion|Body\.Travel\s*=/)
+  for(const who of ['Player','Resident','Housemate']) assert.ok(load.includes(who+'Motion={};'))
+  assert.match(load,/PlaceWalker\(\*Companion[^]*HousemateMotion=\{\};[^]*SurveyPose\(\);/)
+  assert.ok(stage.includes('ResidentMotion.ForPose(Game.Father)')&&stage.includes('PlayerMotion.ForPose(Game.Player)'))
+  assert.match(stride,/if \(Body.Moving\)[^]*WalkCm\+=By.Length\(\);[^]*StillSeconds\+=Seconds/)
+  assert.ok(rule.includes('Separate.ForPose(Peer).Travel==5')&&rule.includes('Body.Travel==44'))
+})
+
+test('N01 家庭缺水或饥饿仅从跨过阈值时减缓恢复，劳动仍按时长计',async()=>{
+  const tick=await text('Source/Pineveil/ManorFamily.cpp')
+  const checks=await text('Tests/ManorServiceChecks.h')
+  assert.ok(tick.includes('const double Both=Fed<Hydrated ? Fed : Hydrated;'))
+  assert.match(tick,/RecoveryMinutes=\.5\*\(Minutes\+\(Both>0 \? Both : 0\)\);[^]*Working \? Minutes\*\.113 : -Rate\*RecoveryMinutes/)
+  assert.ok(checks.includes('Once.Tick(2,false,true,false)')&&checks.includes('Pieces.Tick(.5,false,true,false)'))
+})
+
 test('实走采样从同一支撑脚回环，步距严格递增且根运动连续',async()=>{
   const stride=await text('Source/Pineveil/ManorStride.h')
   const data=[...stride.matchAll(/^\s*\{([\d.,f-]+)\},/gm)].map(([,line])=>line.replaceAll('f','').split(',').map(Number))

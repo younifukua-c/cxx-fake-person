@@ -1,6 +1,44 @@
 #include "ManorCropStation.h"
 #include "Components/SkeletalMeshComponent.h"
 
+FTransform FManorCropStation::ReturnPose(const Portable& What,Manor::FieldItem Item) const
+{
+    return Item.Type==Manor::FieldItem::Kind::Can ? Tools[Item.Index].RestPose() : What.Home;
+}
+
+TOptional<FManorCropStation::FHandContact> FManorCropStation::HandContact(
+    const USkeletalMeshComponent& Body,const Manor::Session& Game) const
+{
+    using Use=Manor::FieldUse;
+    using K=Manor::FieldItem::Kind;
+    if (!Enabled || Holder.Get()!=&Body || !Kit.IsValid()) return {};
+    const auto Held=Game.FieldHand;
+    const bool Carry=Held.Type!=K::Empty;
+    const auto& Intent=Work.Target;
+    if (!Carry && Intent.Use!=Use::Lift && Intent.Use!=Use::Pick) return {};
+    if (Intent.Use!=Use::None && !Work.Before.Matches(Held)) return {};
+    const auto Item=Carry ? Held : Intent.Item;
+    const auto* What=Find(Item);
+    if (!What || !What->Part.IsValid() || !Holder->GetSocketByName(What->Hand)) return {};
+    const auto* Part=What->Part.Get();
+    if (Part->bHiddenInGame || !Part->IsVisible() || !Part->DoesSocketExist(TEXT("Grip"))) return {};
+
+    FHandContact Out;
+    Out.Item=Item;
+    Out.Hand=What->Hand;
+    // The proposed transfer only enters the feasibility check in Touch().
+    Out.Grip=Item.Type==K::Can ? What->Grip.Loaded(Stock.Tools[Item.Index].Water) : What->Grip;
+    Out.GripLocal=Part->GetSocketTransform(TEXT("Grip"),RTS_Component);
+    Out.GripLocal.RemoveScaling();
+    Out.Held=Carry;
+    if (!Carry) Out.TargetWorld=Part->GetSocketTransform(TEXT("Grip"));
+    else if (Intent.Use==Use::Return && Intent.Item.Matches(Held) &&
+        (Item.Type!=K::Can || Tools[Item.Index].Rest.IsValid()))
+        Out.TargetWorld=Out.GripLocal*ReturnPose(*What,Item);
+    if (Out.TargetWorld.IsSet()) Out.TargetWorld.GetValue().RemoveScaling();
+    return TOptional<FHandContact>(Out);
+}
+
 bool FManorCropStation::Touch(ACharacter& Player,const Manor::Session& Game,
     const Manor::FieldTarget& Action,const Manor::Ecology& Yard) const
 {
@@ -26,7 +64,7 @@ bool FManorCropStation::Touch(ACharacter& Player,const Manor::Session& Game,
     const bool Cradle=Returning && Action.Item.Type==K::Can;
     if (Cradle && (!Tools[Action.Item.Index].Rest.IsValid() ||
         Point.Selected.Get()!=Tools[Action.Item.Index].Rest.Get())) return false;
-    const auto Home=Cradle ? Tools[Action.Item.Index].RestPose() : What->Home;
+    const auto Home=Returning ? ReturnPose(*What,Action.Item) : What->Home;
     const auto Current=Part->GetSocketLocation(TEXT("Grip"));
     const FVector GripAt=Returning ? Home.TransformPosition(
         Part->GetSocketTransform(TEXT("Grip"),RTS_Component).GetLocation()) : Current;

@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "ManorSession.h"
+#include "ManorStride.h"
 #include "ManorEcology.h"
 #include "ManorFrame.h"
 #include "ManorNavigation.h"
@@ -159,6 +160,7 @@ private:
     bool RoomClear(const ACharacter& Person) const;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     FManorNavigation ResidentRoute, ClickRoute;
+    Manor::GroundMotion PlayerMotion, ResidentMotion, HousemateMotion;
     FManorPenStation Pen;
     FManorGround Garden;
     FManorCropStation Crops;

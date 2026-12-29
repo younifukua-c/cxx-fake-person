@@ -64,14 +64,21 @@ void APineveilController::InspectScene(AHUD& Hud,float W,float Scale) const
         if (!Mesh) return;
         Rows.Add(FString::Printf(TEXT("%s    脚点  %.1f, %.1f    朝向  %.2f, %.2f    %s"),
             Who,Actor.Feet.X,Actor.Feet.Y,Actor.Facing.X,Actor.Facing.Y,Actor.Moving?TEXT("移动"):TEXT("停步")));
-        const FName Bone(TEXT("Hand_R"));
+        const auto Contact=Crops.HandContact(*Mesh,Game);
+        const FName Bone=Contact.IsSet() ? Contact->Hand : FName(TEXT("Hand_R"));
+        if (Contact.IsSet())
+        {
+            Rows.Add(FString::Printf(TEXT("手持负重  %.3f kg"),Contact->LoadKg()));
+            if (Contact->TargetWorld.IsSet())
+                Rows.Add(TEXT("握点目标  ")+Contact->TargetWorld->GetLocation().ToString());
+        }
         if (Mesh->DoesSocketExist(Bone))
         {
             const FVector Palm=Mesh->GetSocketLocation(Bone);
             FVector Closest;
             const float Gap=Target->GetClosestPointOnCollision(Palm,Closest);
-            Rows.Add(TEXT("右腕   ")+Palm.ToString());
-            Rows.Add(Gap>0 ? FString::Printf(TEXT("右腕至简单碰撞体  %.2f cm"),Gap) :
+            Rows.Add(Bone.ToString()+TEXT("   ")+Palm.ToString());
+            Rows.Add(Gap>0 ? FString::Printf(TEXT("手部至简单碰撞体  %.2f cm"),Gap) :
                 TEXT("接触距离未解出或已在体内"));
         }
     };

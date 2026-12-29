@@ -15,9 +15,8 @@ void DisplayPart(UStaticMeshComponent& Part,bool Show,bool Query)
 }
 }
 
-void FManorCropStation::Portable::Align(FName Anchor,const FTransform& Destination) const
+void FManorCropStation::Portable::Align(FTransform Origin,const FTransform& Destination) const
 {
-    auto Origin=Part->GetSocketTransform(Anchor,RTS_Component);
     Origin.RemoveScaling();
     auto Goal=Destination;
     Goal.RemoveScaling();
@@ -113,8 +112,10 @@ void FManorCropStation::Update(const Manor::Session& Game,const Manor::Ecology& 
         Display(Game);
         Displayed=Yard.Through;
     }
-    if (const auto* Carry=Find(Game.FieldHand))
-        if (Carry->Part.IsValid() && Holder->GetSocketByName(Carry->Hand)) Carry->Align(TEXT("Grip"),Holder->GetSocketTransform(Carry->Hand));
+    if (Game.FieldHand.Type==CropKind::Empty) return;
+    const auto Contact=HandContact(*Holder.Get(),Game);
+    if (Contact.IsSet() && Contact->Held)
+        Find(Contact->Item)->Align(Contact->GripLocal,Holder->GetSocketTransform(Contact->Hand));
 }
 
 bool FManorCropStation::Store(const Manor::Session& Game,FString& Id,TArray<double>& Values) const

@@ -185,9 +185,7 @@ bool APineveilController::BindSurvey()
 void APineveilController::SurveyInput(float Dt)
 {
     const FVector P=SurveyPawn->GetActorLocation();
-    auto& Actor=Game.Player;
-    Actor.Moving=false;
-    Actor.Move({float(P.X)-Actor.Feet.X,float(P.Y)-Actor.Feet.Y});
+    PlayerMotion.Track(Game.Player,{float(P.X),float(P.Y)},SurveyPawn->GetVelocity().IsNearlyZero(),Dt);
     UpdateResident(Dt);
     if (Yard.IsSet()) Garden.SampleFeet(*SurveyPawn,*SurveyResident,Yard.GetValue(),WorldSeed);
     SurveyPose();

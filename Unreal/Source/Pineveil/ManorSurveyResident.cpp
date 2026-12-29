@@ -33,6 +33,7 @@ bool APineveilController::BindHousemate(AActor& Actor)
     Walk->MaxStepHeight=20;
     Walk->SetMovementMode(MOVE_Walking);
     Housemate=Person;
+    HousemateMotion={};
     HousemateId=Actor.Tags[1];
     HousemateStart=Actor.GetActorTransform();
     const FVector At=Actor.GetActorLocation(), Face=Actor.GetActorForwardVector();
@@ -69,9 +70,9 @@ int APineveilController::CheckStation(ACharacter& Person,float Seconds,bool List
     using Routine=Manor::Service;
     const bool Other=&Person==Housemate.Get();
     auto& Body=Other ? HousemateBody : Game.Father;
-    Body.Moving=false;
     const FVector Now=Person.GetActorLocation();
-    Body.Move({float(Now.X)-Body.Feet.X,float(Now.Y)-Body.Feet.Y});
+    auto& Motion=Other ? HousemateMotion : ResidentMotion;
+    Motion.Track(Body,{float(Now.X),float(Now.Y)},Person.GetVelocity().IsNearlyZero(),Seconds);
     if (WashUser.Get()==&Person) return Routine::Count;
     int Contact=SurveyStation(Person);
     if (Contact!=INDEX_NONE)

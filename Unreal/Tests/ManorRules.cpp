@@ -1,4 +1,5 @@
 #include "ManorSession.h"
+#include "ManorStride.h"
 #include "ManorRooms.h"
 #include "ManorFrame.h"
 #include "ManorMeterBar.h"
@@ -200,6 +201,32 @@ int main()
         VERIFY(Bar.Hit(Bar.Left-1,Bar.Top)==-1 && Bar.Hit(Bar.Left,Bar.Top+Bar.Height)==-1);
         for (int I=0; I<Bar.Count; ++I)
             VERIFY(Bar.Hit(Bar.Left+(I+.5f)*Bar.Cell,Bar.Top+Bar.Height*.5f)==I);
+    }
+    {
+        Walker Body{};
+        GroundMotion Motion;
+        Motion.Track(Body,{40,0},false,.02f);
+        Body.Facing={-1,0};
+        VERIFY(Motion.ForPose(Body).Facing.X==1 && Body.Facing.X==-1);
+        Motion.Track(Body,{40,0},false,.02f);
+        VERIFY(!Body.Moving && Motion.ForPose(Body).Moving && Motion.WalkCm==40);
+        Motion.Track(Body,{40,0},true,.02f);
+        VERIFY(!Motion.ForPose(Body).Moving && Motion.ForPose(Body).Facing.X==-1);
+        Motion.Track(Body,{40,2},false,.02f);
+        const auto Restart=Motion.ForPose(Body);
+        VERIFY(Body.Travel==42 && Restart.Travel==2 && Restart.Facing.Y==1);
+        Walker Fresh{};
+        Fresh.Move({0,2});
+        VERIFY(Pose(Restart,false).Frame==Pose(Fresh,false).Frame);
+        VERIFY(Motion.ForPose(Body).Travel==2 && Body.Travel==42);
+        Walker Peer{};
+        GroundMotion Separate;
+        Separate.Track(Peer,{3,4},false,.02f);
+        Motion.Track(Body,{40,2},false,.11f);
+        VERIFY(!Motion.ForPose(Body).Moving && Separate.ForPose(Peer).Travel==5);
+        Motion.Track(Body,{40,4},false,.02f);
+        Motion={};
+        VERIFY(!Motion.ForPose(Body).Moving && Body.Travel==44);
     }
     if (const int Failed=ServiceChecks()) return 8000+Failed;
     if (const int Failed=FittedChecks()) return 7000+Failed;

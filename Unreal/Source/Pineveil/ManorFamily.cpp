@@ -30,14 +30,27 @@ void Needs::Tick(double Minutes,bool Working,bool Resting,bool Asleep,bool Quiet
 {
     // Base daily costs and awake/sleep rates from the prototype. Physical
     // load is paid only while doing work, not for being assigned an errand.
-    Full=Points(Full-Minutes*(42./1440+(Working?.012:0)));
-    Water=Points(Water-Minutes*(46./1440+(Working?.026:0)));
+    const double FoodRate=42./1440+(Working?.012:0);
+    const double WaterRate=46./1440+(Working?.026:0);
+    // Count only the time actually spent below the existing threshold.
+    // A longer frame crossing it must not halve recovery retroactively.
+    constexpr double Low=25;
+    double RecoveryMinutes=Minutes;
+    if (!Working && (Full-Minutes*FoodRate<Low || Water-Minutes*WaterRate<Low))
+    {
+        const double Fed=(Full-Low)/FoodRate;
+        const double Hydrated=(Water-Low)/WaterRate;
+        const double Both=Fed<Hydrated ? Fed : Hydrated;
+        RecoveryMinutes=.5*(Minutes+(Both>0 ? Both : 0));
+    }
+    Full=Points(Full-Minutes*FoodRate);
+    Water=Points(Water-Minutes*WaterRate);
     // A deliberate pause arrests the rise but does not repay sleep debt.
     Sleepiness=Points(Sleepiness+Minutes*(Asleep?-.205:QuietBreak?0.:.072));
     Bladder=Points(Bladder+Absorb(LiquidLoad,Minutes/44)+Minutes*(.075+.072*Water/100)*(Asleep?.48:1));
     Bowel=Points(Bowel+Absorb(FoodLoad,Minutes/178)+Minutes*(.022+.015*Full/100));
-    const double Recovery=Water<25 || Full<25 ? .5 : 1;
-    Fatigue=Points(Fatigue+Minutes*(Working?.113:Asleep?-.19*Recovery:Resting?-.13*Recovery:-.012*Recovery));
+    const double Rate=Asleep?.19:Resting?.13:.012;
+    Fatigue=Points(Fatigue+(Working ? Minutes*.113 : -Rate*RecoveryMinutes));
 }
 
 double ResidentDay::NextChange(double Minute)

@@ -11,6 +11,17 @@ const rule=src('Crops.cpp'), bind=src('CropBind.cpp'), contact=src('CropContact.
 const station=src('CropStation.cpp'), save=src('SurveyCheckpoint.cpp')
 const has=(file,...items)=>items.forEach(item=>assert.ok(file.includes(item),item))
 
+test('手部目标和承载同源，放回追踪当前托架，装水意图不提前增重',()=>{
+  const sample=contact.slice(contact.indexOf('FManorCropStation::HandContact('),contact.indexOf('bool FManorCropStation::Touch('))
+  has(sample,'Holder.Get()!=&Body','!Work.Before.Matches(Held)','What->Grip.Loaded(Stock.Tools[Item.Index].Water)',
+    'Out.Hand=What->Hand','!Carry) Out.TargetWorld=Part->GetSocketTransform','Intent.Item.Matches(Held)',
+    'Tools[Item.Index].Rest.IsValid()','Out.GripLocal*ReturnPose(*What,Item)')
+  assert.doesNotMatch(sample,/\.Draw\(|Finish\(|Hand_R|SetWorldTransform|Work\.Cancel\(/)
+  has(contact,'Tools[Item.Index].RestPose()','Returning ? ReturnPose(*What,Action.Item)')
+  has(station,'HandContact(*Holder.Get(),Game)','Align(Contact->GripLocal,Holder->GetSocketTransform(Contact->Hand))')
+  has(src('Inspector.cpp'),'Crops.HandContact(*Mesh,Game)','Contact->LoadKg()')
+})
+
 test('N01 量尺不生成库存，场景按登记的组合件、稳定组件和实际握点接入',()=>{
   const site=JSON.parse(cfg('yard.json')),level=cfg('level.py')
   if (site.cropKit) assert.match(site.cropKit.prefab,/^\/Game\/Pineveil\//)

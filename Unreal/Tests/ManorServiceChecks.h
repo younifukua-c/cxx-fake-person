@@ -328,5 +328,20 @@ static int ServiceChecks()
     Pending.Write(Personal);
     Personal[ResidentShift::Fields-3]=2;
     VERIFY(!Loaded.Read(Personal,ResidentShift::Fields,Break) && Loaded.Resident.HandsSoiled);
+    // Same two minutes, either one update or half-minute slices.
+    for (int Low=0; Low<3; ++Low)
+    {
+        Needs Once;
+        Once.Fatigue=60;
+        if (Low!=1) Once.Water=25+46./1440;
+        if (Low!=0) Once.Full=25+42./1440;
+        Needs Pieces=Once;
+        Once.Tick(2,false,true,false);
+        for (int I=0; I<4; ++I) Pieces.Tick(.5,false,true,false);
+        VERIFY(Once.Fatigue>59.804999 && Once.Fatigue<59.805001);
+        VERIFY(Pieces.Fatigue>Once.Fatigue-.000001 && Pieces.Fatigue<Once.Fatigue+.000001);
+        Once.Tick(2,true,false,false);
+        VERIFY(Once.Fatigue>60.030999 && Once.Fatigue<60.031001);
+    }
     return 0;
 }

@@ -5,6 +5,45 @@
 // root trajectory so that footsteps follow real travel, never clip time.
 namespace Manor
 {
+// Transient motion of one N01 capsule. Sample at the movement boundary,
+// never in a draw call: interaction may redraw twice, visibility may skip it.
+struct GroundMotion
+{
+    float WalkCm=0;
+    float StillSeconds=0;
+    Point Direction{};
+
+    void Track(Walker& Body,Point At,bool Stopped,float Seconds)
+    {
+        const auto By=At-Body.Feet;
+        Body.Moving=false;
+        Body.Move(By);
+        if (Body.Moving)
+        {
+            WalkCm+=By.Length();
+            Direction=Body.Facing;
+            StillSeconds=0;
+        }
+        // Keep the last sample across a repeated tick, but never keep
+        // playing a half stride against a wall on velocity alone.
+        else if (Stopped || (StillSeconds+=Seconds)>=.1f)
+        {
+            WalkCm=0;
+            StillSeconds=0;
+        }
+    }
+
+    // The last displacement can coincide with a new look target. Preserve
+    // that stride's direction without delaying perception or changing the route.
+    Walker ForPose(Walker Body) const
+    {
+        Body.Travel=WalkCm;
+        Body.Moving=WalkCm>0;
+        if (Body.Moving) Body.Facing=Direction;
+        return Body;
+    }
+};
+
 struct Sample { float Cm, Frame, X, Y, Yaw; };
 inline Sample Pose(const Walker& Body, bool Carrying)
 {
