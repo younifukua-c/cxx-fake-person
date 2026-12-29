@@ -5,6 +5,8 @@ sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import (ue, api, editor, plan, fit, STANDARD, LEVEL, DAILY, asset,
                           spawn, vec, frame, block, report)
 from n01_fittings import furnish
+from n01_yard import hardscape
+from n01_coop import install
 from daily_fixtures import settings
 
 
@@ -88,16 +90,8 @@ def build():
     X,Y,_ = plan["shell"]
     ground = plan["heights"]["ground"]
     block("floor","Floor",(X/2,Y/2,ground/2),(X,Y,-ground),200)
-    block("garden","Soil",(X/2,Y/2,ground-120),(X+14400,Y+14400,240),0)
-    for name,sign in (("porch",1),("stoop",-1)):
-        x,y,u,v = plan[name]
-        top = plan["heights"]["porch"]
-        block(name,"Deck",((x+u)/2,(y+v)/2,(ground+top)/2),(u-x,v-y,top-ground),11)
-        for i in range(2):
-            left,right = plan["steps"][name]
-            h = (top-ground)*(2-i)/3
-            block(name+str(i),"Stair",((left+right)/2,(v if sign>0 else y)+sign*(150+i*300),ground+h/2),
-                  (right-left,300,h),134)
+    for surface in hardscape(plan):
+        block(*surface)
     # The porch post axes are also the dimension references on S-01.
     x,y,u,v = plan["porch"]
     for i,a in enumerate(plan["posts"]):
@@ -107,12 +101,13 @@ def build():
     for row in plan["walls"]:
         frame(*row)
     furnish()
+    coop = install()
     lighting(sources)
     camera()
     count = len(editor.get_all_level_actors())
     if not api.save_map(world,LEVEL):
         raise RuntimeError("Save failed")
-    return dict(actors=count,source=STANDARD["approved"]["map"])
+    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop)
 
 
 report(build)

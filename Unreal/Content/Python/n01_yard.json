@@ -1,0 +1,12 @@
+{
+  "house": "PV-01",
+  "edition": "N01",
+  "gardenMargin": 7200,
+  "tread": 300,
+  "border": 500,
+  "serviceLane": 1200,
+  "exit": "M02",
+  "station": "yard.poultry.1",
+  "prefab": null,
+  "hen": "/Game/Pineveil/Outdoors/Poultry/FarmHen/SkeletalMeshes/FarmHen"
+}

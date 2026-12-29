@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import ue, LEVEL, plan, fit, vec, report, line
+from n01_coop import check_yard
 
 
 def check():
@@ -196,6 +197,8 @@ def check():
     sweep(start,finish,"occupied",False)
     sweep(finish,start,"occupied",False)
     visitor.set_actor_location(vec((-2000,-2000,550)),False,True)
+    pawn.get_component_by_class(ue.CharacterMovementComponent).set_editor_property("max_step_height",20)
+    coop = check_yard(by_id,pawn,ray,spawn)
     for i,trip in enumerate(fit["trips"]):
         for p,q in zip(trip,trip[1:]):
             route(p,q,"route"+str(i+1))
@@ -222,7 +225,7 @@ def check():
     pawn.destroy_actor()
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
-                  mounts=mounted,service=service,furnishing=fit["furnishing"])
+                  mounts=mounted,service=service,furnishing=fit["furnishing"],coop=coop)
     expect(len(contact)==22,"missing support checks")
     if errors:
         result.update(ok=False,error=str(errors))

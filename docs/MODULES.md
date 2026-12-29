@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 庭院沿用 `n01_level.py` 与 `n01_check.py`。`n01_yard.json` 和 `n01_yard.py` 从房型派生土面、台阶与服务区，`n01_coop.py` 装配已登记的单栏并核对开口到实物的往返扫掠。动态寻路、库存仍由 `ManorNavigation`、`ManorPenStation` 和既有生态存档负责。
+
 - 两宅试走统一由 `ManorStage.cpp::BindTablePreview` 选择现有 Table 代理及步幅比例，Dusk 不再复制父亲当前网格。模型读入与正式人物审批独立。
 
 - 原生 Development 隔离试玩中，`ManorRunCheck.cpp` 复用现有计时缓冲。F8 记录手动段，`ManorFrame.h` 汇总控制器帧时，手动结果与离屏自动 PASS 分开。

@@ -3,7 +3,8 @@ param(
     [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','N01Parts','N01Stock','N01Build','N01Check','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
-    [string]$Package=''
+    [string]$Package='',
+    [switch]$RequireCoop
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
@@ -12,6 +13,11 @@ if ((Test-Path -LiteralPath "$root/.work/office.lock") -or
     throw 'Local native jobs disabled during office hours or while a remote result is unresolved.'
 }
 $project = "$root/Unreal/Pineveil.uproject"
+if ($RequireCoop) {
+    if ($Action -notin @('N01Build','N01Check')) { throw 'RequireCoop is for N01Build or N01Check only' }
+    $yard = Get-Content "$root/Unreal/Content/Python/n01_yard.json" -Raw | ConvertFrom-Json
+    if (!$yard.prefab) { throw 'No approved poultry assembly registered. Existing map unchanged.' }
+}
 $ddc = 'E:/temp/Pineveil/ManorLight/Unreal/DDC'
 $run = 'E:/temp/Pineveil/NativePC/' + $Action + '-' + [guid]::NewGuid().ToString('N')
 Write-Output $run
@@ -125,6 +131,7 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
     if ($Action -in @('N01Build','N01Check')) {
         $report = Get-Content "$run/n01.json" -Raw | ConvertFrom-Json
         if (!$report.ok) { throw $report.error }
+        if ($RequireCoop -and $report.coop.station -ne $yard.station) { throw 'No matching station in map report' }
         Write-Output $report
         return
     }
