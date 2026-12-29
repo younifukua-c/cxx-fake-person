@@ -46,6 +46,7 @@ private:
     {
         Mesh Rest;
         Portable Can;
+        FTransform RestPose() const { return Can.Home*Rest->GetComponentTransform(); }
     };
     bool Enabled=false;
     FString Layout;

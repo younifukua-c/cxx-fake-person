@@ -19,14 +19,26 @@ bool FManorCropStation::Touch(ACharacter& Player,const Manor::Session& Game,
     {
         const auto& Can=Stock.Tools[Action.Item.Index];
         int Water=Can.Water;
-        if (Action.Use==Use::Fill) Water+=Can.Draw(Yard);
-        Grip.MassKg+=Water/1000.f;
+        if (Action.Use==Use::Fill) Water+=Can.Draw(Yard,Game,What->Grip);
+        Grip=Grip.Loaded(Water);
     }
     const bool Returning=Action.Use==Use::Return;
-    const FVector GripAt=Returning ? What->Home.TransformPosition(Part->GetSocketTransform(TEXT("Grip"),RTS_Component).GetLocation()) :
-        Part->GetSocketLocation(TEXT("Grip"));
-    if (Game.PlayerFit.Test(Grip,float(FVector::Dist(Shoulder,GripAt)),Game.Day,Game.Home.Player.Fatigue)!=Manor::Access::Ready)
-        return false;
+    const bool Cradle=Returning && Action.Item.Type==K::Can;
+    if (Cradle && (!Tools[Action.Item.Index].Rest.IsValid() ||
+        Point.Selected.Get()!=Tools[Action.Item.Index].Rest.Get())) return false;
+    const auto Home=Cradle ? Tools[Action.Item.Index].RestPose() : What->Home;
+    const auto Current=Part->GetSocketLocation(TEXT("Grip"));
+    const FVector GripAt=Returning ? Home.TransformPosition(
+        Part->GetSocketTransform(TEXT("Grip"),RTS_Component).GetLocation()) : Current;
+    const auto Access=Game.PlayerFit.Test(Grip,float(FVector::Dist(Shoulder,GripAt)),Game.Day,Game.Home.Player.Fatigue);
+    if (Access!=Manor::Access::Ready)
+    {
+        // A weakened grip may release directly onto the original support,
+        // never lift, reach further or snap across the room to deposit.
+        if (!Cradle || Access!=Manor::Access::NoGrip || Current.Z<GripAt.Z ||
+            Current.Z-GripAt.Z>9. || FVector::Dist2D(Current,GripAt)>.5*Grip.Opening ||
+            !Part->GetComponentQuat().Equals(Home.GetRotation(),.01)) return false;
+    }
     FCollisionQueryParams Query(SCENE_QUERY_STAT(CropReach),true,&Player);
     Query.AddIgnoredComponent(Part);
     auto Clear=[&](FVector From,FVector To)
@@ -66,7 +78,12 @@ void FManorCropStation::Select(const FHitResult& Hit,ACharacter& Player,const Ma
     if (!Enabled || !M || !Owns(Hit.GetActor()) || !Intact()) return;
     const auto H=Game.FieldHand;
     Manor::FieldTarget T;
-    if (M==Tap.Get()) T={Use::Fill,H};
+    if (M==Tap.Get() && H.Type==K::Can)
+    {
+        const auto* Held=Find(H);
+        if (!Held) return;
+        T={Use::Fill,H,-1,Held->Grip};
+    }
     for (int I=0;I<Stock.Beds;++I)
         if (Beds[I].Soil.Get()==M) T={H.Type==K::Can ? Use::Pour : Use::Sow,H,I};
     for (int I=0;I<Stock.Cans;++I)

@@ -100,7 +100,7 @@ void FManorCropStation::Display(const Manor::Session& Game)
     {
         const bool Carry=Held.Matches({CropKind::Can,I});
         const auto& Can=Tools[I].Can;
-        if (!Carry) Can.Part->SetWorldTransform(Can.Home);
+        if (!Carry) Can.Part->SetWorldTransform(Tools[I].RestPose());
         DisplayPart(*Can.Part.Get(),Enabled,!Carry);
     }
 }

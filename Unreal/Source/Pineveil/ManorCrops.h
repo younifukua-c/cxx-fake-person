@@ -27,7 +27,7 @@ struct CropBed
 struct WateringCan
 {
     int Capacity=0, Water=0; // ml, never the number of HUD clicks
-    int Draw(const Ecology& Source) const;
+    int Draw(const Ecology& Source,const Session& S,const GripSpec& Empty) const;
 };
 
 enum class FieldUse { None, Lift, Return, Sow, Cover, Pick, Fill, Pour };
@@ -36,6 +36,7 @@ struct FieldTarget
     FieldUse Use=FieldUse::None;
     FieldItem Item;
     int Bed=-1;
+    GripSpec Tare{}; // fill only, sampled from the bound tool, never a save field
 };
 
 struct Cultivation

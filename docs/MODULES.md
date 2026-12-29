@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 容器量尺见 tools/n01_water_fit.py 与 tests/n01-water-fit.py。ManorContact 的 PayloadGrams 复用实际握持测试。ManorCrops 按当前持有者和余量限流，ManorCropContact 复核握点、遮挡和原托架。
+
 - 原型菜畦的种子、浇水、逐果标识和夜班结算见 src/core/garden-stock.js，跨夜温度与湿度积分见 crop-climate.js，由 garden.js 和 provisions.js 调用。短测见 tests/garden-shift.test.mjs、tests/garden-short-cases.test.mjs。
 
 - N01 的第二位场景家人由 ManorSurveyResident 绑定，ManorSurveyNotice 复用目击和接触，ManorResidentShift 保管个人工作进度，ManorSurveyCheckpoint 按身份和实物站位恢复。人物资产交由造型组正式装配。

@@ -41,7 +41,9 @@ static int CropChecks()
     EXPECT(Use(Cover) && !Use(Cover));
     EXPECT(Use({A::Lift,Seed1}) && !Use({A::Sow,Seed1,0}) && Use({A::Sow,Seed1,1}));
     EXPECT(Use({A::Cover,Seed1,1}) && Use({A::Lift,Can}));
-    const FieldTarget Fill{A::Fill,Can},Pour{A::Pour,Can,0};
+    const GripSpec Empty{.35f,.4f,20,2,true};
+    const FieldTarget Fill{A::Fill,Can,-1,Empty},Pour{A::Pour,Can,0};
+    EXPECT(!Work.Begin({A::Fill,Can},S,Yard,Patch,true)); // unknown tare
     EXPECT(!Use(Pour) && Work.Begin(Fill,S,Yard,Patch,true));
     const double Before=Yard.Cistern;
     S.Player.Moving=true;
@@ -55,7 +57,30 @@ static int CropChecks()
     EXPECT(Patch.Plots[0].Root.Moisture==50 && Patch.Plots[1].Root.Moisture==Other);
     Yard.Cistern=1.001;
     const WateringCan Large{1200,0};
-    EXPECT(Large.Draw(Yard)==1001);
+    EXPECT(Large.Draw(Yard,S,Empty)==1001);
+    // The same source and vessel, with existing water. Finish must use
+    // the current carrier's capacity, not a quantity reserved on mouse-down.
+    {
+        auto Carry=S;
+        auto WaterSource=Yard;
+        auto Garden=Patch;
+        WaterSource.Cistern=12;
+        Garden.Tools[0]={12000,150};
+        auto& Jar=Garden.Tools[0];
+        const int Fresh=Jar.Draw(WaterSource,Carry,Empty);
+        Carry.Home.Player.Fatigue=100;
+        const int Tired=Jar.Draw(WaterSource,Carry,Empty);
+        EXPECT(Tired>0 && Tired<Fresh && Fresh<Jar.Capacity-Jar.Water);
+        const auto& Fit=Carry.PlayerFit;
+        EXPECT(Fit.Test(Empty.Loaded(150+Tired),0,Carry.Day,100)==Access::Ready);
+        EXPECT(Fit.Test(Empty.Loaded(151+Tired),0,Carry.Day,100)==Access::NoGrip);
+        EXPECT(Garden.Finish(Fill,Carry,WaterSource));
+        EXPECT(Jar.Water==150+Tired && WaterSource.Cistern==12-Tired/1000.);
+        EXPECT(!Garden.Finish(Fill,Carry,WaterSource) && Jar.Water==150+Tired);
+        EXPECT(!Garden.Tools[1].Water && Patch.Tools[0].Water==0 && Yard.Cistern==1.001);
+        Carry.Home.Player.Fatigue=0;
+        EXPECT(Garden.Finish(Fill,Carry,WaterSource) && Jar.Water>150+Tired);
+    }
     OutdoorBed Damp{86,0,0};
     int Water=100;
     EXPECT(Ecology::Irrigate(Damp,Water,500) && Water==30 && Damp.Moisture==100);

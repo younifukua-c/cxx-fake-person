@@ -150,6 +150,7 @@ bool FManorCropStation::Bind(AActor& Owner,USkeletalMeshComponent* Body,AActor* 
             if (!T.Can.Bind(Can,*Body) || !Can->DoesSocketExist(TEXT("Spout")) ||
                 !Can->DoesSocketExist(TEXT("Fill")) || !Can->DoesSocketExist(TEXT("FillEdge"))) return false;
             T.Can.Grip.Hook=true;
+            T.Can.Home=T.Can.Home.GetRelativeTransform(M->GetComponentTransform());
             Stock.Tools[Stock.Cans++].Capacity=Measure(*Can,6);
             Tools.Add(T);
             Consumed+=2;

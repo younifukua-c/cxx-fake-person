@@ -47,8 +47,8 @@ test('N01 收取必须用同一只手、同一日、同一接触实例，重按�
 
 test('N01 实例水壶取自实际相连的蓄水池，覆土后只按同一时钟生长',()=>{
   has(bind,'Pen.Cistern','GardenOutlet','TEXT("Inlet")','TEXT("Outlet")')
-  has(contact,'Action.Use==Use::Fill && !Connected()','Water+=Can.Draw(Yard)','Hit.GetComponent()==Point.Selected.Get()')
-  has(rule,'const int Transfer=Jar.Draw(Yard)','Yard.Cistern-=Transfer/1000.',
+  has(contact,'Action.Use==Use::Fill && !Connected()','Water+=Can.Draw(Yard,Game,What->Grip)','Hit.GetComponent()==Point.Selected.Get()')
+  has(rule,'const int Transfer=Jar.Draw(Yard,S,T.Tare)','Yard.Cistern-=Transfer/1000.',
     'Ecology::Irrigate(Plots[T.Bed].Root,Tools[I].Water,Plots[T.Bed].FullDose)',
     'if (!Plot.Covered) continue','Local.Rain*=Plot.Exposure')
   has(src('Slots.cpp'),'InSurvey() ? Crops.Active() : nullptr')
@@ -64,6 +64,19 @@ test('N01 可选菜畦载荷先校验再替换，无旧档赠种、保存意图�
   has(src('CropSave.cpp'),'Count!=Fields()','if (!Next.Valid(Grip)) return false','++Active[Lot.Bed]!=1')
   assert.doesNotMatch(save+src('SurveySave.h'),/FieldWork|FieldTarget|Crops.Hold\(|Crops.Select\(/)
   has(read('Tests/ManorEcologyRules.cpp'),'if (int Line=CropChecks()) return Line;')
-  has(read('Tests/ManorCropChecks.h'),'Large.Draw(Yard)==1001','Copy=Unused','!Copy.Finish(Ripe',
+  has(read('Tests/ManorCropChecks.h'),'Large.Draw(Yard,S,Empty)==1001','Copy=Unused','!Copy.Finish(Ripe',
     'Patch.Living(0)<0','Work.Target.Use==A::None')
+})
+
+test('N01 取水上限同时扣除空壶和现有水重，体力变化按提交时重验，原托架随实体移动',()=>{
+  has(src('Contact.h'),'Test(Empty.Loaded(Load),0,Day,Fatigue)','if (Fits(Upper)) return Upper;')
+  has(rule,'const int Total=Water+(Space<Available ? Space : Available)',
+    'S.PlayerFit.PayloadGrams(Empty,Total,S.Day,S.Home.Player.Fatigue)','Held>Water ? Held-Water : 0',
+    'Tools[H.Index].Draw(Yard,S,T.Tare)>0')
+  assert.equal(rule.match(/Yard\.Cistern-=/g)?.length,1)
+  has(bind,'T.Can.Home.GetRelativeTransform(M->GetComponentTransform())')
+  has(contact,'T={Use::Fill,H,-1,Held->Grip}','Point.Selected.Get()!=Tools[Action.Item.Index].Rest.Get()',
+    'Access!=Manor::Access::NoGrip','Current.Z<GripAt.Z','Clear(Shoulder,GripAt)')
+  has(station,'SetWorldTransform(Tools[I].RestPose())')
+  has(read('Tests/ManorCropChecks.h'),'Tired<Fresh','151+Tired','Jar.Water==150+Tired','!Garden.Finish(Fill')
 })

@@ -9,6 +9,12 @@ struct GripSpec
 {
     float MassKg, Friction, MaxSqueeze, Opening;
     bool Hook=false;
+    GripSpec Loaded(int Grams) const
+    {
+        auto Result=*this;
+        Result.MassKg+=Grams/1000.f;
+        return Result;
+    }
 };
 
 enum class Access { Ready, OutOfReach, TooWide, NoGrip, Blocked };
@@ -42,6 +48,24 @@ struct ArmFit
         if (!(Grip.MassKg>0 && Grip.Friction>=0 && Capacity>=Grip.MassKg*Peak))
             return Access::NoGrip;
         return Access::Ready;
+    }
+
+    // Maximum contents, including any already in the vessel. Use the same
+    // lift test for the final whole gram. Actual reach and visibility remain
+    // mandatory at contact. No second strength formula for different tools.
+    int PayloadGrams(const GripSpec& Empty,int Upper,int Day,double Fatigue) const
+    {
+        if (Upper<=0 || Test(Empty,0,Day,Fatigue)!=Access::Ready) return 0;
+        const auto Fits=[&](int Load) { return Test(Empty.Loaded(Load),0,Day,Fatigue)==Access::Ready; };
+        if (Fits(Upper)) return Upper;
+        int Low=0,High=Upper;
+        while (High-Low>1)
+        {
+            const int Mid=Low+(High-Low)/2;
+            if (Fits(Mid)) Low=Mid;
+            else High=Mid;
+        }
+        return Low;
     }
 };
 

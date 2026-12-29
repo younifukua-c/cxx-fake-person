@@ -2,13 +2,17 @@
 
 namespace Manor
 {
-int WateringCan::Draw(const Ecology& Source) const
+int WateringCan::Draw(const Ecology& Source,const Session& S,const GripSpec& Empty) const
 {
-    if (!(Source.Cistern>0 && Source.Cistern<=Ecology::CisternCapacity) || Capacity<=Water) return 0;
+    if (!(Source.Cistern>0 && Source.Cistern<=Ecology::CisternCapacity) || Water<0 || Capacity<=Water) return 0;
     // Litres ↔ millilitres can round 1.001 L down to 1000.999... ml.
     const int Available=int(Source.Cistern*1000+1.e-9);
     const int Space=Capacity-Water;
-    return Space<Available ? Space : Available;
+    // Water only, one gram per ml. Both existing water and the empty tool
+    // count against this particular hand's limit at the instant of transfer.
+    const int Total=Water+(Space<Available ? Space : Available);
+    const int Held=S.PlayerFit.PayloadGrams(Empty,Total,S.Day,S.Home.Player.Fatigue);
+    return Held>Water ? Held-Water : 0;
 }
 
 int Cultivation::Living(int Bed) const
@@ -60,7 +64,7 @@ bool Cultivation::Can(const FieldTarget& T,const Session& S,const Ecology& Yard)
     if (T.Use==FieldUse::Lift) return Empty && OnTray(T.Item);
     if (T.Use==FieldUse::Return) return !Empty && H.Matches(T.Item);
     if (T.Use==FieldUse::Fill)
-        return H.Type==K::Can && H.Matches(T.Item) && Tools[H.Index].Draw(Yard)>0;
+        return H.Type==K::Can && H.Matches(T.Item) && Tools[H.Index].Draw(Yard,S,T.Tare)>0;
     if (T.Bed<0 || T.Bed>=Beds) return false;
     const auto& Plot=Plots[T.Bed];
     const int I=Living(T.Bed);
@@ -104,7 +108,7 @@ bool Cultivation::Finish(const FieldTarget& T,Session& S,Ecology& Yard)
     case FieldUse::Fill:
     {
         auto& Jar=Tools[I];
-        const int Transfer=Jar.Draw(Yard);
+        const int Transfer=Jar.Draw(Yard,S,T.Tare);
         Jar.Water+=Transfer;
         Yard.Cistern-=Transfer/1000.;
         if (Yard.Cistern<=0) { Yard.Cistern=0; Yard.Valve=false; }
