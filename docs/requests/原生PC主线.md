@@ -2,7 +2,7 @@
 
 ## N01 首次独立试玩检查点
 
-**待执行。** 源码、资料和运行参数锁定 `65035bbc1d25825dc142c66bf2993f3563329f3e`，住宅 `PV-01.N01.R2`，对照[三处 Dusk 实景](../庄园日常实机标准.md)。先走一次南廊进屋、拉椅、取图、过夜色变化、跨进程恢复。单次实测只对同一构建、内容与配置有效。若运行文件有改动，换提交及运行号。
+**待执行。** 以下命令锁定源码与运行输入提交 `f35ada408923a5b7a23ae3d063aed72db2eac6ba`，住宅 `PV-01.N01.R2`，对照[三处 Dusk 实景](../庄园日常实机标准.md)。先走一次南廊进屋、拉椅、取图、过夜色变化、跨进程恢复。组内[首帧对照位置](N01首帧.md#固定对照与普通视角)包含一处未经特调的门侧普通墙面。单次实测只对同一构建、内容与配置有效。若运行文件有改动，换提交及运行号。
 
 ### 放行和输入
 
@@ -13,58 +13,77 @@
 | 历史住宅与新宅来源 | 受版本管理的 Dusk、N01 地图，22 个 Masters8K 母材包，13 个 N01 家具包，两宅各两张图纸和 Table 预览件 | 以上为路径清点。工位须核实际包、LFS 内容、授权缓存和贴图最高级。不能用旧 N01 地图代替重建，不能改写 Dusk。缺件时核原件来源，按需先跑 `N01Parts`、`N01Stock` 并复核，不做替代几何 |
 | 原生构建 | 已批准独立工位的同版 UE 5.9.0、Node、PowerShell 7.4 或更新版本，规则短验需要已有 LLVM | Win64 SDK 至少 10.0.22621.0、MSVC x64 至少 14.38.33130，避开本引擎禁用段，以 UBT 核验和实际 Build 为准。未在这里安装、编译或核准远端 |
 | 独立试玩 | 构建席和 GPU 席可分开，只用获准交付的同版 staged 包及独立用户目录 | 缺图形会话、原生 8K 输出或采样条件要分项记录。网页测试机和 NullRHI 不作图形验收 |
-| 室外与人物 | 地面雨膜沿用 M_Litter。该包不在本次 Git 路径清单，须在授权缓存核实或重建。果树、鸡栏和菜畦不作为进屋前提 | 当前缺合格鸡栏与菜畦组合件、独立周野正式源和已核准的第二住户类。试走仍用 Table 代理。持物仅复用站姿，行走、手指、交接、洗手接触及家庭用水另验 |
+| 室外与人物 | 地面雨膜沿用 M_Litter。该包不在本次 Git 路径清单，须在授权缓存核实或重建。果树、鸡栏和菜畦不作为进屋前提 | [人物正式导入](../ASSET_REGISTRY.md#n01-动作来源与上线条件)缺独立审批、尺码绑定、实际装配和项目动作包，试演目录不得补入正式根。当前缺合格鸡栏与菜畦组合件、独立周野正式源和已核准的第二住户类。试走仍用 Table 代理。持物仅复用站姿，行走、手指、交接、洗手接触及家庭用水另验 |
 
 ### 执行次序
 
-从获准工位的冻结工作区根目录开始，不要在多人共用工作树切换版本。以下每条都要等上一条成功。锁住输入原件后保留本次生成的 n01.json、地图与构建摘要。已有 E 盘专属缓存、运行目录、可用内存和提交余量须满足脚本检查。不要在个人电脑调用。
+从获准工位的冻结工作区根目录开始，不要在多人共用工作树切换版本。使用下列完整提交的授权工位，文档后续提交不参与构建。以下每条都要等上一条成功，沿用同一个 PowerShell 会话、批次号和独立队列。不要从旧分支抄脚本或使用历史包补流程。锁住输入原件后保留本次生成的 n01.json、地图与构建摘要。已有 E 盘专属缓存、运行目录、可用内存和提交余量须满足脚本检查。不要在个人电脑调用。
 
 ```powershell
-$revision = '65035bbc1d25825dc142c66bf2993f3563329f3e'
-if ((git rev-parse HEAD) -ne $revision) { throw 'Different source revision' }
+$revision = 'f35ada408923a5b7a23ae3d063aed72db2eac6ba'
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-node tools/native-queue.mjs Sdk
-node tools/native-queue.mjs Rules
-node tools/native-queue.mjs N01Build -RequireSoilFilm
-node tools/native-queue.mjs N01Check -RequireSoilFilm
+if ((git rev-parse HEAD) -cne $revision) { throw 'Different source revision' }
+$trialId = [guid]::NewGuid().ToString('N')
+$pin = @('-Revision',$revision,'-Trial',$trialId)
+$proof = "E:/temp/Pineveil/NativePC/N01-$trialId"
+$receiptScript = (Resolve-Path -LiteralPath ./tools/native-receipt.ps1).Path
+$scriptDigest = (Get-FileHash -LiteralPath $receiptScript -Algorithm SHA256).Hash
+node tools/native-queue.mjs Sdk @pin
+node tools/native-queue.mjs Rules @pin
+node tools/native-queue.mjs N01Build @pin -RequireSoilFilm
+node tools/native-queue.mjs N01Check @pin -RequireSoilFilm
 ```
 
 - SDK 输出须含 `PlatformValidate: Win64 VALID`。工位若没有已核验的 M_Litter，在 N01Build 前通过同一槽先跑 `node tools/native-ecology.mjs Assets`、`node tools/native-ecology.mjs Check`。该入口还依赖已有母鸡素材。缺源时可将两条构图命令都去掉 `-RequireSoilFilm` 做干地通行排障，单列该版本，不得用来签收雨后画面。
-- 两份报告都须为 N01、revision 2、ok 为真。本版湿地应为 63/63 分区，回读另查门、支撑、双向路径、灯具、卫浴和材料。缺实际湿地分区时不可声称已验。生成脚本在隔离工作区写出新图，保留生成前后 N01 包的 SHA-256，并确认 Dusk 摘要未变。N01Check 使用 GameModeBase，只确认装配。
+- 两份报告都须为 N01、revision 2、ok 为真。本版湿地应为 63/63 分区，回读的 `porchCutaway` 为 porchBeam、porchRoof，逐件核静态碰撞、隐藏投影和梁的挂接关系。另查门、支撑、双向路径、灯具、卫浴和材料。缺实际湿地分区时不可声称已验。生成脚本在隔离工作区写出新图，保留生成前后 N01 包的 SHA-256，并确认 Dusk 摘要未变。N01Check 使用 GameModeBase，只确认装配。
 - 核图后依次运行下列命令。保留 UBT、UAT、Cook、各内容索引和延迟加载材质日志。若 `Package` 返回的运行目录不同，以下只认该次实际输出，不能选历史最新包。
 
 ```powershell
-node tools/native-queue.mjs Roots
-node tools/native-queue.mjs Build
+node tools/native-queue.mjs Roots @pin
+node tools/native-queue.mjs Build @pin
 $packageRun = $null
-node tools/native-queue.mjs Package | ForEach-Object {
+node tools/native-queue.mjs Package @pin | ForEach-Object {
     if ($_ -match '^E:/temp/Pineveil/NativePC/Package-[0-9a-f]{32}\z') { $packageRun = $_ }
     Write-Host $_
 }
 if ($LASTEXITCODE -or !$packageRun) { throw 'Missing successful Package run' }
 $package = Join-Path $packageRun 'Archive/Windows'
-node tools/native-queue.mjs Verify -Package $package
+node tools/native-queue.mjs Verify @pin -Package $package
+$receipt = "$proof/verified.json"
+$receiptDigest = (Get-FileHash -LiteralPath $receipt -Algorithm SHA256).Hash
+[pscustomobject]@{ Revision=$revision; Trial=$trialId; Receipt=$receiptDigest; Script=$scriptDigest } | Format-List
 ```
 
-`Verify` 同时核两宅的四页图纸、包索引及禁止携带的网页程序，离屏自动输入、截图和重启覆盖 Dusk。另查日志中迟载人物骨架和材质、缺包或回退。归档 EXE 与 pak、utoc、ucas 的 SHA-256 和同版源码、生成记录绑定。隔离试玩席核对同一整包，分机时只替换下方 `$package` 为该包在试玩席的授权目录。
+`Verify` 同时核两宅的四页图纸、包索引及禁止携带的网页程序，离屏自动输入、截图和重启覆盖 Dusk。另查日志中迟载人物骨架和材质、缺包或回退。指定批次会依次生成 `built.json`、`checked.json`、`package.json` 和 `verified.json`，核对受控源码、Dusk 的 LFS 摘要、本次重建后的 N01、复检运行号、整包相对路径和文件 SHA-256。不可覆盖同名回执。工位保留两份 n01.json、灯光与几何记录、UE 版本和缓存清单，另核非 Git 授权原件。该校验不证明引擎已使用正确 mip 或所有已授权依赖。无批次的旧诊断命令不能签收 N01。
+
+若构建与试玩分机，经授权只交付这一整包、verified.json 和同版 native-receipt.ps1。独立记录上面打印的完整 Revision、Trial、Receipt、Script 四项。试玩席用受信记录分别设置 `$revision`、`$trialId`、`$receiptDigest`、`$scriptDigest`，另将 `$package`、`$receipt`、`$receiptScript` 设为落地后的绝对路径。不得从待测目录自行认领摘要。
 
 ### 实际输入和重启
 
 只有经批准的交互式图形席可启动下列前台客户端。独立目录 A 首次生成后保存其路径，进程结束后第二次仍传 A。第三次用全新 B 作隔离对照。不得加 `-unattended`、`-RenderOffscreen` 或个人存档路径。正常流送保留，关流送的 Dusk 历史测试单列。
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+if ((Get-FileHash -LiteralPath $receiptScript -Algorithm SHA256).Hash -ne $scriptDigest) { throw 'Wrong check script' }
+. $receiptScript
 $exe = Join-Path $package 'Pineveil/Binaries/Win64/Pineveil.exe'
 $trial = 'E:/temp/Pineveil/Manual/' + [guid]::NewGuid().ToString('N')
 function Invoke-PineveilTrial([string]$slot,[string]$pass) {
+    if ("$slot/$pass" -cnotin 'A/cold','A/restart','B/empty') { throw 'Unknown pass' }
+    foreach ($lock in 'office.lock','remote-pending.json') {
+        if (Test-Path -LiteralPath (Join-Path (Split-Path $receiptScript) "../.work/$lock")) { throw 'Work paused' }
+    }
+    Assert-PineveilTrial $package $receipt $receiptDigest $revision $trialId
     $user = "$trial/$slot"
+    if ((Test-Path -LiteralPath $user) -ne ($pass -eq 'restart')) { throw 'Unexpected save directory' }
     $run = "$trial/$pass"
     New-Item -ItemType Directory -Path $user -Force | Out-Null
     New-Item -ItemType Directory -Path "$run/Frames" -ErrorAction Stop | Out-Null
     Write-Output $run
     $flags = @('-PineveilCheck','-SaveToUserDir',"-UserDir=$user/",'-windowed','-ForceRes',
         '-ResX=7680','-ResY=4320',"-abslog=$run/game.log","-ScreenshotSaveDirectory=$run/Frames")
-    $client = Start-Process -FilePath $exe -ArgumentList $flags -Wait -PassThru
+    $client = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $flags -Wait -PassThru
     if ($client.ExitCode) { throw "Client exited $($client.ExitCode)" }
 }
 Invoke-PineveilTrial A cold
@@ -75,9 +94,9 @@ Invoke-PineveilTrial B empty
 
 1. 标题按 F6。记录 `manual title-bound-ms`、`N01 request-ms` 与 `N01 bound-ms`，后两者相减只表示请求至绑定。另测第一帧可见、首次输入到动作、冷暖启动和贴图稳定时间。出现 `Missing N01 entry` 即失败。
 2. A 首次用 WASD 或鼠标走到南廊 M01，避开门扫掠范围，靠近门把按 E。入屋再出屋，关门不能穿过。回餐区拉出 dining_near，确认相邻椅不动。保留该变化再到储藏间 M08，近身取纸，Tab 展开、左右翻页、Tab 合页。确认手持状态持续且架上无复制。开门和拉椅目前是变换结果，另验连续手部动作。
-3. 走动、转向及室内外切换分别以 F8 开始、再次 F8 结束。用 Home 复位，记录原机位，固定站点从晨间正常推进到日落以后再比同构图。保存起居室、门廊、庭院日夜原图。核主次倍率 100、动态关闭、原生 7680×4320 和实际渲染缓冲。F8 日志含视点、朝向、光强、时刻、导航摘要、FPS、p95、p99 和 1% 低帧。独立用 Insights 补 CPU/GPU、卡顿、显存内存与输入延迟，截图和切图时段单列，不把绑定成功或控制器采样当成画面放行。
+3. 走动、转向及室内外切换分别以 F8 开始、再次 F8 结束。用 Home 复位，记录原机位，固定站点从晨间正常推进到日落以后再比同构图。保存起居室、门廊、庭院日夜原图。另存前门把手侧第一处普通墙脚和地面接缝的首个可用视角，固定站位、不调灯或曝光。Dusk 对照另留暖灯石板路。保存进出连续画面并核对雨棚横梁是否同时恢复、父亲跟看与公卫隐私。低设置首览和缺件单列。核主次倍率 100、动态关闭、原生 7680×4320 和实际渲染缓冲。F8 日志含视点、朝向、光强、时刻、导航摘要、FPS、p95、p99 和 1% 低帧。独立用 Insights 补 CPU/GPU、卡顿、显存内存与输入延迟，整包校验会预热文件缓存，首次进程启动与真正冷缓存分开计。截图和切图时段单列，不把绑定成功或控制器采样当成画面放行。
 4. A 保持携图、关闭阅读、人物落地后按 F5。以 `checkpoint=saved` 和独立槽 `Pineveil_N01_QA.sav` 为证。Esc 退出跟看、返回标题再退出客户端。A 第二进程 F6、F9。比对 `checkpoint=restored` 中的版号、日时、两人脚位、已移动物件 ID 和携图，核实际门角与光照、椅位、图页可读，回原架放回再取一次。只有 request 没有成功记录的操作不通过。
-5. B 新进程 F6、F9 不应恢复 A，核无存档和无 restored，动作及画面仍可用。证据量不足、角色缺件、Dusk 与 N01 差异、运行失败分别记录。未通过前不清除旧包或源资产。) { $packageRun = $_ }
+5. B 新进程 F6、F9 不应恢复 A，核无存档和无 restored，动作及画面仍可用。证据量不足、角色缺件、Dusk 与 N01 差异、运行失败分别记录。未通过前不清除旧包或源资产。
 
 ## N01 公卫动作复核
 
