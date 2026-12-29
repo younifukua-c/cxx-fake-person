@@ -52,22 +52,28 @@ def check_fit(body, selections):
     return layers
 
 
-def air_dry_until(item, minute, humidity):
-    """Preview one rain-free interval. The session supplies absolute game minutes."""
+def air_dry_until(item, minute, humidity, *, temperature_c=20, wind_m_s=0,
+                  surface_exposed=1, lining_exposed=1):
+    """One rain-free interval at the material. Exposure is the ventilated fraction of each face."""
     elapsed = number(minute, "minute") - number(item["condition_minute"], "condition minute")
     if elapsed < 0:
         raise ValueError("Cannot dry a garment backwards")
     pattern, _ = garment(item)
     half_life = pattern["material"]["air_dry_half_life_min_at_50pct_rh"]
-    # Design estimate for a ventilated rack. A sealed container or rain needs
-    # a different exposure from the world. Never infer it from a person's ID.
+    # Game estimates relative to the existing 20 C still-air calibration.
+    # The world supplies local airflow and area after folds, layers and body
+    # contact. No wardrobe/placement flags or stored drying timer.
+    temperature = number(temperature_c, "air temperature", -80, 80)
+    wind = number(wind_m_s, "air speed")
     rate = (1 - number(humidity, "humidity", 0, 1)) / .5
+    rate *= 2 ** ((temperature - 20) / 15) * (1 + .5 * math.sqrt(wind))
     result = dict(item, condition_minute=minute)
-    for part in ("surface", "lining"):
+    for part, fraction in (("surface", surface_exposed), ("lining", lining_exposed)):
+        exposure = number(fraction, part + " exposure", 0, 1)
         minutes = number(half_life[part], "half life")
         if not minutes:
             raise ValueError("Expected positive drying half life")
-        result[part] = number(item[part], part, 0, 1) * 2 ** (-elapsed * rate / minutes)
+        result[part] = number(item[part], part, 0, 1) * 2 ** (-elapsed * exposure * rate / minutes)
     return result
 
 
