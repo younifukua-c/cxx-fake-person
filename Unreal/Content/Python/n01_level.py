@@ -151,7 +151,8 @@ def build():
     count = len(editor.get_all_level_actors())
     if not api.save_map(world,LEVEL):
         raise RuntimeError("Save failed")
-    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop,soilFinishes=finishes,crops=crops)
+    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop,soilFinishes=finishes,
+                expectedSoilFinishes=sum(1 for _ in soil_finishes(plan)),crops=crops)
 
 
 report(build)

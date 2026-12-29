@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 隔离试玩沿用 tools/native-queue.mjs。ManorSurveyCheckpoint.cpp 记录手动 QA 读写结果，ManorRunCheck.cpp 在 F8 起止记录视点、日光和帧间隔。Verify 的自动操作只覆盖 Dusk。
+
 - N01 公卫沿用 ManorSurveyWash 与 ManorWash.inl。n01_check.py 按 n01-wash-contacts.json 的原网格局部候选点核对旋钮和出水口，仅供装配回读。
 
 - [果树与乔木近景](requests/果树与乔木近景.md) 的 tools/n01-tree-fit.mjs 复核枝条、果位和叶图来源，仅作装配前检查。

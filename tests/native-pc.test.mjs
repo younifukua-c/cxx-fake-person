@@ -129,6 +129,39 @@ test('手动性能采样仅限隔离 QA 进程，按段计时且不写画质和�
   assert.ok(rules.includes('Report.LowOne==20') && rules.includes('Report.Over60==2 && Report.Over30==1'))
 })
 
+test('N01 关卡生成和复查按同版房屋核对雨膜，打包必须包含新旧住宅的四张固定图纸',async()=>{
+  const [script,build,draw,level,check]=await Promise.all([
+    '../tools/native-pc.ps1','Source/Pineveil/Pineveil.Build.cs','Source/Pineveil/ManorPlan.cpp',
+    'Content/Python/n01_level.py','Content/Python/n01_check.py'
+  ].map(text))
+  const index=script.slice(script.indexOf('function Assert-NativePayload'),script.indexOf("if ($Action -eq 'Verify')"))
+  const sheets=[...index.matchAll(/'([^']+\.png)'/g)].map(m=>m[1])
+  assert.deepEqual(sheets,['Pineveil-01-1.png','Pineveil-01-2.png','PV-01-N01-1.png','PV-01-N01-2.png'])
+  for(const prefix of ['Pineveil-01-','PV-01-N01-']){
+    assert.ok(build.includes('$(ProjectDir)/Plans/'+prefix))
+    assert.ok(draw.includes(prefix+'%d.png'))
+  }
+  assert.ok(index.includes('if ($plans.Count) { throw')&&script.includes('Assert-NativePayload $folder'))
+  assert.ok(script.includes('$report.revision -cne $house.revision')&&script.includes('$report.soilFinishes -ne $report.expectedSoilFinishes'))
+  assert.ok(level.includes('expectedSoilFinishes=sum(1 for _ in soil_finishes(plan))'))
+  assert.ok(check.includes('expectedSoilFinishes=len(expected)')&&check.includes('panels=={k for k,*_ in expected}'))
+})
+
+test('N01 隔离试玩记录读写结果与镜头，物件随当前手持姿态更新',async()=>{
+  const [play,save,stage,run,view]=await Promise.all(['PineveilPlay','ManorSurveyCheckpoint',
+    'ManorStage','ManorRunCheck','ManorSurvey'].map(name=>text('Source/Pineveil/'+name+'.cpp')))
+  assert.match(play,/Ready=BindSurvey\(\);[^]*if \(Ready && ManualQA\)[^]*N01 bound-ms=/)
+  assert.match(play,/Press\(EKeys::F6\)[^]*if \(ManualQA\)[^]*N01 request-ms=[^]*OpenLevel/)
+  assert.ok(run.includes('GetPlayerViewPoint(Eye,Direction)')&&run.includes('Sun->Intensity,Sky->Intensity'))
+  assert.match(save,/if \(!ManualQA\) return;[^]*Adjusted\.Sort\(\);[^]*checkpoint=%s[^]*GetNavAgentLocation\(\)[^]*int32\(Game.CanReadPlan\(\)\)/)
+  assert.equal(save.match(/ReportCheckpoint\(\);/g)?.length,2)
+  assert.match(save,/if \(!UGameplayStatics::SaveGameToSlot\([^]*?return;\s*\}\s*#if !UE_BUILD_SHIPPING\s*ReportCheckpoint\(\);/)
+  assert.match(save,/PlaceWalker\(\*SurveyPawn[^]*SurveyPose\(\);[^]*SurveyView\(\);\s*#if !UE_BUILD_SHIPPING\s*ReportCheckpoint\(\);/)
+  assert.match(stage,/PlayerMotion\.ForPose\(Game.Player\),Game.Holding\(\)[^;]*;\s*if \(Game.CanReadPlan\(\)\) ShowPlan\(\);/)
+  assert.ok(stage.includes('ResidentMotion.ForPose(Game.Father),Game.Dishes.Loan()>=0'))
+  assert.match(view,/SurveyInteract\(Mouse\);\s*SurveyPose\(\);/)
+})
+
 test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验证保留独立入口',async()=>{
   const source=async file=>text('Source/Pineveil/'+file)
   const family=await Promise.all(['ManorSession.h','ManorSession.cpp','ManorFamily.h','ManorFamily.cpp',

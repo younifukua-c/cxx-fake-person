@@ -142,11 +142,14 @@ void APineveilController::SurveyPose()
     {
         return Who->GetActorLocation().Z-Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     };
-    PoseActor(Son,PlayerMotion.ForPose(Game.Player),false,TOptional<double>(Foot(SurveyPawn)));
+    // Match the carried state, never the current camera. The Table stance
+    // remains a preview and does not establish hand or finger contact.
+    PoseActor(Son,PlayerMotion.ForPose(Game.Player),Game.Holding(),TOptional<double>(Foot(SurveyPawn)));
+    if (Game.CanReadPlan()) ShowPlan();
     SurveyVisible=PrivateWashUser()!=SurveyResident.Get() && SurveySight(70);
     Father->SetActorHiddenInGame(!SurveyVisible);
     if (SurveyVisible)
-        PoseActor(Father,ResidentMotion.ForPose(Game.Father),false,TOptional<double>(Foot(SurveyResident)));
+        PoseActor(Father,ResidentMotion.ForPose(Game.Father),Game.Dishes.Loan()>=0,TOptional<double>(Foot(SurveyResident)));
 }
 
 bool APineveilController::BindStage()

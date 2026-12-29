@@ -146,7 +146,12 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
     if ($Action -in @('N01Build','N01Check')) {
         $report = Get-Content "$run/n01.json" -Raw | ConvertFrom-Json
         if (!$report.ok) { throw $report.error }
-        if ($RequireSoilFilm -and !($report.soilFinishes -gt 0)) { throw 'Missing N01 rain finish coverage' }
+        $house = Get-Content "$root/Unreal/Content/Python/homestead_n01.json" -Raw | ConvertFrom-Json
+        if ($report.level -cne '/Game/Pineveil/Daily/N01' -or $report.revision -cne $house.revision) {
+            throw 'N01 level or floor plan revision mismatch'
+        }
+        if ($RequireSoilFilm -and (!($report.soilFinishes -gt 0) -or
+            $report.soilFinishes -ne $report.expectedSoilFinishes)) { throw 'Missing N01 rain finish coverage' }
         if ($RequireCoop -and $report.coop.station -ne $yard.station) { throw 'No matching station in map report' }
         Write-Output $report
         return
@@ -228,7 +233,7 @@ function Assert-NativePayload($folder) {
     $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File)
     $bad = $files | Where-Object { $_.FullName -match $forbidden } | Select-Object -First 1
     if ($bad) { throw "Unexpected web or test payload: $($bad.Name)" }
-    $plans = @('Pineveil-01-1.png','Pineveil-01-2.png')
+    $plans = @('Pineveil-01-1.png','Pineveil-01-2.png','PV-01-N01-1.png','PV-01-N01-2.png')
     $containers = @($files | Where-Object { $_.Extension -in '.pak','.utoc' })
     if (!$containers.Count) { throw 'No packaged content to verify' }
     $index = 0

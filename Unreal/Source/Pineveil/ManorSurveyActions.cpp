@@ -197,7 +197,6 @@ void APineveilController::SurveyInteract(bool Mouse)
         Game.Dishes.Items[Manor::Storage::Plan].Place=Held?Manor::BowlPlace::Shelf:Manor::BowlPlace::Held;
         Paper->SetCollisionEnabled(Held?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
         if (Held) A->SetActorTransform(Home);
-        else ShowPlan();
     }
     else AdjustFixture(Selected,A->GetActorTransform().Equals(Home,.01),false);
 }

@@ -62,6 +62,25 @@ void APineveilController::SurveyCheckpoint(bool Read)
     {
         return !Fixtures.FindChecked(Id)->GetActorTransform().Equals(AtRest.FindChecked(Id),.01);
     };
+#if !UE_BUILD_SHIPPING
+    // Sample the live components after success, not the values from the save.
+    // Two isolated processes can then be compared without logging personal saves.
+    const auto ReportCheckpoint=[&]()
+    {
+        if (!ManualQA) return;
+        TArray<FString> Adjusted;
+        for (const auto& Pair : Fixtures)
+            if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
+                Adjusted.Add(Pair.Key.ToString());
+        Adjusted.Sort();
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 checkpoint=%s edition=%s day=%d minute=%.6f player=(%s) resident=(%s) sheet=%d adjusted=[%s]"),
+            Read?TEXT("restored"):TEXT("saved"),*SurveyEdition.ToString(),Game.Day,Game.Minute,
+            *SurveyPawn->GetNavAgentLocation().ToString(),*SurveyResident->GetNavAgentLocation().ToString(),
+            int32(Game.CanReadPlan()),*FString::Join(Adjusted,TEXT(",")));
+    };
+    if (ManualQA)
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 request=%s"),Read?TEXT("read"):TEXT("write"));
+#endif
     if (!Read)
     {
         if (!SurveyPawn->GetCharacterMovement()->IsMovingOnGround() ||
@@ -127,7 +146,13 @@ void APineveilController::SurveyCheckpoint(bool Read)
             if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
                 Record->Adjusted.Add(Pair.Key);
         if (!UGameplayStatics::SaveGameToSlot(Record,Name,0))
+        {
             UE_LOG(LogTemp,Error,TEXT("N01 save failed"));
+            return;
+        }
+#if !UE_BUILD_SHIPPING
+        ReportCheckpoint();
+#endif
         return;
     }
     auto* Record=Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
@@ -308,7 +333,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Game.Home.CancelCare();
     if (Game.Watching && SurveyVisible)
         Focus={Other.X,Other.Y};
-    if (Record->bHeld) ShowPlan();
     Aim(0);
     SurveyView();
+#if !UE_BUILD_SHIPPING
+    ReportCheckpoint();
+#endif
 }

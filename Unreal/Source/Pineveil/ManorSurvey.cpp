@@ -191,7 +191,6 @@ void APineveilController::SurveyInput(float Dt)
     SurveyPose();
     if (!Pen.Id.IsNone() && Yard.IsSet()) Pen.Refresh(&Yard.GetValue(),WorldSeed);
     if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
-    if (Game.CanReadPlan()) ShowPlan();
     float X=0,Y=0;
     int32 W=0,H=0;
     GetViewportSize(W,H);

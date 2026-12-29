@@ -9,6 +9,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Crc.h"
 #include "Engine/SkeletalMesh.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Materials/Material.h"
 #include "UnrealClient.h"
 
@@ -80,6 +82,14 @@ void APineveilController::SampleRoute()
         Recording ? TEXT("end") : TEXT("begin"),*GetWorld()->GetMapName(),W,H,
         Setting(TEXT("r.ScreenPercentage")),Setting(TEXT("r.SecondaryScreenPercentage.GameViewport")),
         Setting(TEXT("r.DynamicRes.OperationMode")),Game.Day,Game.Minute);
+    if (Sun && Sky)
+    {
+        FVector Eye;
+        FRotator Direction;
+        GetPlayerViewPoint(Eye,Direction);
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL camera=(%s) rotation=(%s) zoom=%.4f sun=(%s) key=%.6f ambient=%.6f"),
+            *Eye.ToString(),*Direction.ToString(),Zoom,*Sun->GetComponentRotation().ToString(),Sun->Intensity,Sky->Intensity);
+    }
     if (InSurvey())
     {
         UE_LOG(LogTemp,Display,TEXT("PINEVEIL resident %s player %s"),*ResidentRoute.Summary(),*ClickRoute.Summary());

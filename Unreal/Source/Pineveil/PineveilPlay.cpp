@@ -39,6 +39,10 @@ void APineveilController::BeginPlay()
     {
         Ready=BindSurvey();
         if (!Ready) UE_LOG(LogTemp,Error,TEXT("Missing N01 entry, pawn, or actor binding"));
+#if !UE_BUILD_SHIPPING
+        if (Ready && ManualQA)
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 bound-ms=%.2f"),(FPlatformTime::Seconds()-GStartTime)*1000);
+#endif
         return;
     }
     Ready=BindStage();
@@ -51,6 +55,10 @@ void APineveilController::BeginPlay()
     SyncStage();
     Aim(0);
     UE_LOG(LogTemp,Display,TEXT("PINEVEIL Native title ready"));
+#if !UE_BUILD_SHIPPING
+    if (ManualQA)
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL manual title-bound-ms=%.2f"),(FPlatformTime::Seconds()-GStartTime)*1000);
+#endif
 }
 
 FString APineveilController::Slot() const
@@ -270,6 +278,10 @@ void APineveilController::PlayerTick(float Dt)
         const bool Menu=Left && FMath::Abs(X-W*.5f)<155*Size;
         if (!Suspended && Press(EKeys::F6))
         {
+#if !UE_BUILD_SHIPPING
+            if (ManualQA)
+                UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 request-ms=%.2f"),(FPlatformTime::Seconds()-GStartTime)*1000);
+#endif
             UGameplayStatics::OpenLevel(this,TEXT("/Game/Pineveil/Daily/N01"));
             return;
         }

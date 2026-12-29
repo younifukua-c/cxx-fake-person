@@ -275,7 +275,7 @@ def check():
             expect((a.get_actor_location()-vec(centre)).length()<.01,k+" misplaced")
             expect((a.get_actor_scale3d()-vec(size)/100).length()<.0001,k+" wrong size")
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
-                  soilFinishes=len(panels),
+                  soilFinishes=len(panels),expectedSoilFinishes=len(expected),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
                   mounts=mounted,service=service,wash=wash,furnishing=fit["furnishing"],coop=coop,crops=crops)
     expect(len(contact)==22,"missing support checks")
