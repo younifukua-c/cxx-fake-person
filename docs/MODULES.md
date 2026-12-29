@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- subject_binding.py 只在量体模式列出发色候选槽，subject_skin.py 从本人原件和已绑定材质读取肤色、眼部、材质输入及关节距离。只读，不生成身体或修改材质。
+
 - tools/native-ecology.ps1 的 Assets 和 Check 共用显式开关。-CultivatedSoil 调用 n01_soil_master 验三通道、水膜和共享世界投影，-GrassSources 调用 tools/n01_grass_fit.py 验几何原流、图集及独立遮罩。两者均不改 Dusk。
 
 - N01 公卫分区见 n01_interiors.json 的 sharedWashZone。n01_fittings 随洁具安装操作点，n01_check 复测通道。ManorSurveyWash 只管到位、隐私和占用，ManorWash 继续独占耗时与身体变化。

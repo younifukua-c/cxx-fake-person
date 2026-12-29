@@ -65,7 +65,28 @@ def skin_stats(mesh, garment=None):
     return dict(status="read", vertices=count, blended=mixed, regions=blends)
 
 
-def components(blueprint, sync=None):
+def pigment_slots(component):
+    """List template parameters. Layer and cooked availability require runtime checks."""
+    editor = ue.MaterialEditingLibrary
+    names = list(component.get_material_slot_names())
+    slots = []
+    for i in range(component.get_num_materials()):
+        material = component.get_material(i)
+        row = dict(index=i, slot=str(names[i]) if i < len(names) else None,
+                   material=material.get_path_name() if material else None, scalars=[])
+        slots.append(row)
+        if not material:
+            continue
+        for raw in editor.get_scalar_parameter_names(material):
+            key = str(raw)
+            if not key.casefold().endswith("whiteamount") and key.casefold() not in (
+                    "showbakedgroomtextures", "seed"):
+                continue
+            row["scalars"].append(key)
+    return slots
+
+
+def components(blueprint, sync=None, *, hair_name=None):
     system = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)
     api = ue.SubobjectDataBlueprintFunctionLibrary
     parts, grooms = {}, {}
@@ -89,6 +110,8 @@ def components(blueprint, sync=None):
             grooms[name] = dict(asset=groom.get_path_name(),
                                 binding=anchor.get_path_name() if anchor else None,
                                 target=target.get_path_name() if target else None)
+            if name == hair_name:
+                grooms[name]["pigment_slots"] = pigment_slots(obj)
         if isinstance(obj, ue.SkeletalMeshComponent) and obj.get_skeletal_mesh_asset():
             if name in parts:
                 raise RuntimeError("Ambiguous skeletal component " + name)
@@ -173,7 +196,8 @@ def inspect_actor(role, path, *, measure=False):
     lib = ue.EditorAssetLibrary
     bp = lib.load_asset(path)
     sync = []
-    parts, grooms = components(bp, sync if measure else None)
+    hair_name = CAST[role].get("hair_component", "Hair")
+    parts, grooms = components(bp, sync if measure else None, hair_name=hair_name if measure else None)
     primary = {name.lower(): name for name in parts if name.lower() in ("face", "body")}
     if len(primary) != 2:
         raise RuntimeError(f"Actor must expose Body and Face, got {list(parts)}")
@@ -220,12 +244,17 @@ def inspect_actor(role, path, *, measure=False):
     if measure:
         from subject_lod import component_lods
         record["lod_templates"] = component_lods(ue, parts, rows, sync)
+        # Some distant LODs use a baked groom on Face (e.g. HairWhiteAmount).
+        record["face_pigment_slots"] = pigment_slots(parts[face["name"]])
     record.update(actor=lib.load_blueprint_class(path).get_path_name(), body_mesh=body["mesh"],
                   face_mesh=face["mesh"], parts=rows, scale=1, hand_bones=["hand_l", "hand_r"],
                   grooms=grooms, body_skeleton=body["skeleton"], skin=body["skin"]["status"])
     record["default_garment"] = any(
         "M_DG_bodyShape" in item["slot"] or "DefaultGarment" in item["material"]
         for row in rows.values() for item in row["materials"])
+    if measure:
+        from subject_skin import skin_report
+        record["complexion"] = skin_report(ue, record["asset"], parts, body, face)
     record["review_motion"] = {}
     for phase, clip in PHASES.items():
         candidate = LOCOMOTION + clip

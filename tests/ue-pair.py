@@ -11,6 +11,61 @@ catalog, binding, ue = (env[k] for k in ("catalog", "binding", "ue"))
 
 
 class Pair(unittest.TestCase):
+    def test_contact_measurement_keeps_only_available_hair_hints(self):
+        mat = Obj(get_path_name=lambda: "/Body/Head.M")
+        face = Obj(get_material_slot_names=lambda: ["Hair","Unused"], get_num_materials=lambda: 2,
+                   get_material=lambda i: None if i else mat)
+        editor = Obj(get_scalar_parameter_names=lambda _: ["HairWhiteAmount","Seed","Exposure","ShowBakedGroomTextures"])
+        with patch.object(ue,"MaterialEditingLibrary",editor,create=True):
+            slots = binding.pigment_slots(face)
+        self.assertEqual(slots[0]["scalars"],["HairWhiteAmount","Seed","ShowBakedGroomTextures"])
+        self.assertEqual(slots[1],dict(index=1, slot="Unused", material=None, scalars=[]))
+
+    def test_contact_measurement_keeps_empty_and_unresolved_texture_inputs(self):
+        from subject_skin import surface_inputs, skin_report
+        class Instance:
+            pass
+
+        class Texture:
+            def get_path_name(self):
+                return "/Body/Normal"
+
+        tex = Texture()
+        tex.blueprint_get_size_x = lambda: 2048
+        tex.blueprint_get_size_y = lambda: 1024
+        tex.get_editor_property = {"srgb": False, "compression_settings":"TC_NORMALMAP"}.__getitem__
+        editor = Obj(get_texture_parameter_names=lambda _: ["Normal","MicroNormal","Unrelated"],
+                     get_material_instance_texture_parameter_value=lambda _, k: tex if k=="Normal" else None,
+                     get_static_switch_parameter_names=lambda _: ["Use VT","Extra"],
+                     get_material_instance_static_switch_parameter_value=lambda _, k: False)
+        api = Obj(MaterialInstanceConstant=Instance, Texture2D=Texture, MaterialEditingLibrary=editor,
+                  EditorAssetLibrary=Obj(load_asset=lambda _: Obj(get_path_name=lambda: "/Other.Subject")))
+        record = surface_inputs(api, Instance())
+        self.assertEqual(record["textures"][0]["size"],[2048,1024])
+        self.assertFalse(record["textures"][0]["srgb"])
+        self.assertEqual(record["textures"][1],dict(pin="MicroNormal", path=None))
+        self.assertEqual(record["global_switch_hints"],{"Use VT":False})
+        self.assertEqual(surface_inputs(api,None)["status"],"not_constant_instance")
+        with self.assertRaisesRegex(RuntimeError,"Missing original"):
+            skin_report(api,"/Body",{},None,None)
+
+    def test_face_reference_never_subtracts_two_component_origins(self):
+        from subject_skin import face_reference
+        points = {"neck_01": 110, "head": 123}
+        face = Obj(get_num_bones=lambda: 2,get_bone_name=lambda i: list(points)[i],
+                   get_skeletal_mesh_asset=lambda: "Face")
+        reader = Obj(get_reference_pose_bone_transform=lambda _, bone, world:
+                     Obj(translation=Obj(x=0,y=0,z=points[bone])))
+        api = Obj(get_editor_subsystem=lambda _: reader,SkeletalMeshEditorSubsystem=object)
+        body = {"reference_cm":{"neck_to_head":12}}
+        result = face_reference(api,face,body)
+        self.assertEqual(result["face_spans_cm"],{"neck_to_head":13})
+        self.assertEqual(result["body_neck_to_head_cm"],12)
+        self.assertIn("facial_l_eye",result["missing"])
+        points["head"] = float('nan')
+        with self.assertRaisesRegex(ValueError,"Invalid Face"):
+            face_reference(api,face,body)
+
     def test_equal_joint_origins_do_not_hide_wrong_bind_axes_or_scale(self):
         rotation = Obj(x=0, y=0, z=0, w=-1)
         unity = Obj(x=1, y=1, z=1)
