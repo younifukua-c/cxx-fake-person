@@ -148,5 +148,64 @@ static int ServiceChecks()
     VERIFY(Blocked.Home.Portions==8 && Blocked.Home.Meals==4);
     Service::Advance(Blocked,140,-1);
     VERIFY(Blocked.Day==2 && !Blocked.Home.Meals && Blocked.Home.Portions==8);
+
+    // The same visit spanning 11:59 to 12:02, at two frame rates. The first
+    // minute belongs to the previous task. Only two count toward lunch.
+    Session Last;
+    Last.Playing=true;
+    Last.Minute=Family::Lunch-1;
+    Last.Rest=Service::Duration[0];
+    Last.Home.Portions=1;
+    Session Split=Last;
+    Service::Advance(Last,2,Service::Serve);
+    for (int I=0; I<4; ++I) Service::Advance(Split,.5,Service::Serve);
+    VERIFY(Last.Home.Done==2 && Split.Home.Done==Last.Home.Done && Last.Minute==Split.Minute);
+    VERIFY(Last.Home.Work==0 && Last.Home.Portions==1 && Last.Home.Meals==0);
+    Service::Write(Last,Save);
+    VERIFY(Service::Read(Split,Last.Day,Last.Minute,Save,Service::StateFields));
+    Service::Advance(Split,1,Service::Count);
+    VERIFY(Split.Home.Done==2 && Split.Home.Portions==1);
+    for (int I=0; I<11; ++I) Service::Advance(Split,1,Service::Serve);
+    VERIFY(Split.Home.Meals==2 && !Split.Home.Portions);
+    Service::Write(Split,Save);
+    VERIFY(Service::Read(Last,Split.Day,Split.Minute,Save,Service::StateFields));
+    Service::Advance(Last,2,Service::Serve);
+    VERIFY(Last.Home.Meals==2 && !Last.Home.Portions && !Last.Home.Done);
+
+    // A meal or sip in progress does not reserve stock. Losing the last
+    // serving cancels the task without feeding its claimant or spoiling a save.
+    Session Empty;
+    Empty.Playing=true;
+    Empty.Minute=Family::Lunch;
+    Empty.Home.Portions=1;
+    Empty.Home.Drinks=1;
+    Service::Advance(Empty,1,Service::Serve);
+    VERIFY(Empty.Home.Done==1.5);
+    Empty.Home.Portions=0;
+    Service::Advance(Empty,1,Service::Serve);
+    VERIFY(!Empty.Home.Done && !Empty.Home.Meals && !Empty.Home.Course && !Empty.Home.Resident.FoodLoad);
+    Empty.Home.Resident.Water=30;
+    Service::Advance(Empty,1,Service::Prep);
+    VERIFY(Empty.Home.Done==1.5 && Empty.Home.Drinks==1);
+    Session Thirsty=Empty;
+    Empty.Home.Drinks=0;
+    Service::Advance(Empty,1,Service::Prep);
+    VERIFY(!Empty.Home.Done && !Empty.Home.Resident.LiquidLoad && Empty.Home.Resident.Water<30);
+    Service::Write(Empty,Save);
+    VERIFY(Service::Read(Last,Empty.Day,Empty.Minute,Save,Service::StateFields));
+    Service::Advance(Thirsty,1,Service::Prep);
+    VERIFY(!Thirsty.Home.Drinks && Thirsty.Home.Resident.Water>50);
+    Service::Advance(Thirsty,2,Service::Prep);
+    VERIFY(!Thirsty.Home.Drinks && Thirsty.Home.Resident.Water<54);
+
+    Session Night;
+    Night.Playing=true;
+    Night.Minute=1439;
+    Night.Home.Drinks=1;
+    Night.Home.Task=Occupation::Drink;
+    Night.Home.Done=1;
+    Service::Advance(Night,2,Service::Prep);
+    VERIFY(Night.Day==2 && Night.Minute==2 && Night.Home.ServedDay==2);
+    VERIFY(!Night.Home.Drinks && !Night.Home.Done && Night.Home.Task==Occupation::Sleep);
     return 0;
 }

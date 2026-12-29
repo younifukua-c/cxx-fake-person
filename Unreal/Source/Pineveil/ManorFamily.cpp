@@ -40,13 +40,22 @@ void Needs::Tick(double Minutes,bool Working,bool Resting,bool Asleep)
     Fatigue=Points(Fatigue+Minutes*(Working?.113:Asleep?-.19*Recovery:Resting?-.13*Recovery:-.012*Recovery));
 }
 
+double Family::NextChange(double Minute)
+{
+    constexpr double Times[]={Rise,Breakfast,BreakfastEnd,Lunch,Nap,Wake,LunchEnd,
+        Afternoon,Supper,Evening,SupperEnd,Bedtime};
+    for (double At : Times) if (At>Minute) return At;
+    return 1440;
+}
+
 void Family::Plan(int Day,double Minute,bool ToiletFree)
 {
-    const int Due=Minute>=390 && Minute<520 ? 1 :
-        Minute>=Lunch && Minute<855 ? 2 : Minute>=Supper && Minute<1215 ? 4 : 0;
+    const int Due=Minute>=Breakfast && Minute<BreakfastEnd ? 1 :
+        Minute>=Lunch && Minute<LunchEnd ? 2 : Minute>=Supper && Minute<SupperEnd ? 4 : 0;
     // An unreachable table is not a meal. Allow an actual sitting to finish
     // past the window, but do not charge yesterday's plate to a new day.
-    if (Task==Occupation::Eat && (ServedDay!=Day || (!Done && Course!=Due)))
+    if ((Task==Occupation::Eat && (!Portions || ServedDay!=Day || (!Done && Course!=Due))) ||
+        (Task==Occupation::Drink && !Drinks))
     {
         Task=Occupation::Errand;
         Course=0;
@@ -62,12 +71,12 @@ void Family::Plan(int Day,double Minute,bool ToiletFree)
     // after their window, and no topping up the pantry at midnight.
     if (Task==Occupation::Eat || Task==Occupation::Drink || Task==Occupation::Toilet) return;
     if (ToiletFree && Resident.NeedsToilet()) Task=Occupation::Toilet;
-    else if (Minute>=1320 || Minute<360) Task=Occupation::Sleep;
+    else if (Minute>=Bedtime || Minute<Rise) Task=Occupation::Sleep;
     else if (Drinks>0 && Resident.Water<64) Task=Occupation::Drink;
     else if (Due && !(Meals&Due) && Portions>0) { Task=Occupation::Eat; Course=Due; }
     else if (Resident.Fatigue>=62 || (Task==Occupation::Rest && Resident.Fatigue>34)
-        || Napping(Minute) || Minute>=1200 ||
-        Trips>=(Minute<Lunch?1:Minute<960?2:3)) Task=Occupation::Rest;
+        || Napping(Minute) || Minute>=Evening ||
+        Trips>=(Minute<Lunch?1:Minute<Afternoon?2:3)) Task=Occupation::Rest;
     else Task=Occupation::Errand;
 }
 

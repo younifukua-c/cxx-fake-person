@@ -32,18 +32,34 @@ struct Service
             Distance(S.Player.Feet,S.Father.Feet)<=Session::CareRange;
     }
 
-    // Do not award sleep, hygiene or any work at an inaccessible fixture.
     static void Advance(Session& S,double Seconds,int Contact,bool Clear=false)
     {
-        if (!S.Playing || !(Seconds>0 && Seconds<=1440./Session::MinutesPerSecond)) return;
-        const double Minutes=Seconds*Session::MinutesPerSecond;
-        S.SetMinute(S.Minute+Minutes);
+        if (!S.Playing || !(S.Minute>=0 && S.Minute<1440) ||
+            !(Seconds>0 && Seconds<=1440./Session::MinutesPerSecond)) return;
+        // A frame crossing lunch cannot turn pre-lunch work into eating.
+        // Split at the household's scheduled changes, including midnight.
+        double Left=Seconds*Session::MinutesPerSecond;
+        S.Home.Plan(S.Day,S.Minute,false);
+        while (Left>0)
+        {
+            const double Boundary=Family::NextChange(S.Minute);
+            const double Until=Boundary-S.Minute;
+            const double Slice=Left<Until ? Left : Until;
+            AtStation(S,Slice/Session::MinutesPerSecond,Contact,Clear);
+            S.SetMinute(Left<Until ? S.Minute+Slice : Boundary);
+            Left-=Slice;
+            S.Home.Plan(S.Day,S.Minute,false);
+            if (S.Home.Helping && !CareContact(S,Contact,Clear)) S.Home.CancelCare();
+        }
+    }
+
+private:
+    // Do not award sleep, hygiene or any work at an inaccessible fixture.
+    static void AtStation(Session& S,double Seconds,int Contact,bool Clear)
+    {
         auto& Home=S.Home;
-        Home.Plan(S.Day,S.Minute,false);
-        const auto Before=Home.Task;
         const bool AtGoal=Contact==Goal(S);
         const bool Working=AtGoal && Home.Task==Occupation::Errand;
-        const int PreviousTrips=Home.Trips;
         // Contact with this station cannot count toward the next one.
         const double ActiveSeconds=Working && S.Rest<Seconds ? double(S.Rest) : Seconds;
         if (Working)
@@ -60,12 +76,9 @@ struct Service
         Home.Advance(ActiveSeconds*Session::MinutesPerSecond,Arrived,Working,Helping,S.Player.Moving);
         if (ActiveSeconds<Seconds)
             Home.Advance((Seconds-ActiveSeconds)*Session::MinutesPerSecond,false,false,false,S.Player.Moving);
-        // Resolve the next intent before steering. A second drink should not
-        // send the resident toward the cupboard for a frame between sips.
-        if (Home.Task!=Before || Home.Trips!=PreviousTrips)
-            Home.Plan(S.Day,S.Minute,false);
     }
 
+public:
     static void Write(const Session& S,float* Values)
     {
         S.Home.Store(Values);

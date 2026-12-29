@@ -104,6 +104,22 @@ test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验�
   assert.ok(pc.includes('Supported(Destination)') && pc.includes('Supported(Target)'))
 })
 
+test('N01 家庭一天的作息变化使用同一份有序时刻，三餐与昼夜交界精确到分钟',async()=>{
+  const [family,rules,service]=await Promise.all(['ManorFamily.h','ManorFamily.cpp','ManorService.h']
+    .map(file=>text('Source/Pineveil/'+file)))
+  const times=Object.fromEntries([...family.matchAll(/\b(\w+)=(\d+)\b/g)].map(([,k,v])=>[k,Number(v)]))
+  const changes=rules.match(/double Times\[\]=\{([^}]+)\}/)[1].trim().split(/,\s*/)
+  assert.deepEqual(changes.map(key=>times[key]),[
+    360,390,520,720,780,835,855,960,1080,1200,1215,1320
+  ])
+  for(const key of changes)assert.ok(family.includes('Minute>='+key)||family.includes('Minute<'+key)||
+    rules.includes('Minute>='+key)||rules.includes('Minute<'+key),key)
+  const windows=['Breakfast','Lunch','Supper'].map(key=>[times[key],times[key+'End']])
+  assert.deepEqual(windows,[[390,520],[720,855],[1080,1215]])
+  assert.match(service,/Family::NextChange\(S.Minute\)[^]*?AtStation\(S,Slice\/Session::MinutesPerSecond,Contact,Clear\);[^]*?S.SetMinute\([^]*?S.Home.Plan\(S.Day,S.Minute,false\);/)
+  assert.ok(rules.includes('Task==Occupation::Drink && !Drinks') && rules.includes('!Portions || ServedDay!=Day'))
+})
+
 test('N01 户外结算和原宅共用日历，读图、行走、缺失工位都经过同一时钟',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [play,survey,resident,slots,ecology]=await Promise.all([
