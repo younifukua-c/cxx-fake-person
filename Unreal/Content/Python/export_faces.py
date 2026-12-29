@@ -3,12 +3,15 @@ Intermediate mesh data stays under Saved. No cloud services or autorigging.
 """
 import json
 from pathlib import Path
+import sys
 import unreal as ue
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from subject_catalog import selected, source
+
 folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir()))
-content = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir()))
 system = ue.get_editor_subsystem(ue.MetaHumanCharacterEditorSubsystem)
-cast = json.loads((content / "Python" / "household.json").read_text(encoding="utf8"))
+cast = selected(ue.SystemLibrary.get_command_line(), ue.EditorAssetLibrary.does_asset_exist)
 
 
 def preview_meshes():
@@ -18,7 +21,7 @@ def preview_meshes():
 
 for role, spec in cast.items():
     name = spec["asset"]
-    asset = ue.EditorAssetLibrary.load_asset("/Game/Pineveil/People/" + name)
+    asset = ue.EditorAssetLibrary.load_asset(source(role))
     if not isinstance(asset, ue.MetaHumanCharacter) or ue.EditorAssetLibrary.get_metadata_tag(asset, "PineveilStory") != role:
         raise RuntimeError("Invalid or unverified character " + name)
     before = set(preview_meshes())

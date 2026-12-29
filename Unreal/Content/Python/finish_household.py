@@ -1,25 +1,15 @@
-"""Fit wardrobe and skin locally on the three existing UE studies.
+"""Fit wardrobe and skin locally on the selected UE studies.
 Only applies to the unpublished studies created by build_household.py.
 Does not request cloud rigging or download textures.
 """
-import json
 from pathlib import Path
+import sys
 import unreal as ue
 
-CONTENT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir()))
-CAST = json.loads((CONTENT / "Python/household.json").read_text(encoding="utf8"))
-LOOK = {
-    "ranger": ("Bruce", .324, .64, .85, {
-        "Hair": "S_Messy", "Eyebrows": "M_Thick", "Eyelashes": "S_Fine",
-        "Mustache": "S_Full", "Beard": "M_Stubble", "Peachfuzz": "M_Thin"}),
-    "father": ("Walter", .335, .52, 1.01, {
-        "Hair": "S_RecedeMessy", "Eyebrows": "M_Unruly", "Eyelashes": "S_Sparse",
-        "Mustache": "M_Stubble", "Beard": "S_Stubble", "Peachfuzz": "M_Thin"}),
-    "mother": ("Sook-ja", .272, .31, .99, {
-        "Hair": "S_Updo", "Eyebrows": "M_Natural", "Eyelashes": "S_Fine",
-        "Peachfuzz": "M_Thin"})
-}
-ROOT = "/MetaHumanCharacter/Optional/"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from subject_catalog import CAST, LOOK, preset, selected, source, wardrobe_item
+from subject_wardrobe import prepare_preset
+
 SYSTEM = ue.get_editor_subsystem(ue.MetaHumanCharacterEditorSubsystem)
 LIB = ue.EditorAssetLibrary
 
@@ -27,9 +17,8 @@ LIB = ue.EditorAssetLibrary
 def wardrobe(person, slots):
     collection = person.internal_collection
     for slot, style in {**slots, "Outfits": "DefaultGarment"}.items():
-        folder = {"Mustache": "Mustaches", "Beard": "Beards"}.get(slot, slot)
-        item = "Clothing/WI_DefaultGarment" if slot == "Outfits" else f"Grooms/Bindings/{folder}/WI_{slot}_{style}"
-        garment = ue.load_asset(ROOT + item)
+        item = wardrobe_item(slot, style)
+        garment = ue.load_asset(item)
         if not garment:
             raise RuntimeError(item)
         key = collection.try_add_item_from_wardrobe_item(slot, garment)
@@ -41,23 +30,28 @@ def wardrobe(person, slots):
 
 
 def style(role):
-    asset = CAST[role]["asset"]
-    model = ue.load_asset("/Game/Pineveil/People/" + asset)
-    if LIB.get_metadata_tag(model, "PineveilStory") != role:
+    model = ue.load_asset(source(role))
+    if not model or LIB.get_metadata_tag(model, "PineveilStory") != role:
         raise RuntimeError("Wrong character: " + role)
     if LIB.get_metadata_tag(model, "PineveilWardrobe"):
         ue.log("PINEVEIL existing wardrobe " + role)
         return
-    if len(model.internal_collection.default_instance.get_slot_selection_data()) != 1:
+    derived = CAST[role].get("sculpt_from_preset")
+    if derived and LIB.get_metadata_tag(model, "PineveilSculptBase") != preset(role, sculpt=True):
+        raise RuntimeError("Preserving unverified study " + role)
+    if not derived and len(model.internal_collection.default_instance.get_slot_selection_data()) != 1:
         raise RuntimeError("Preserving custom wardrobe " + role)
-    preset, u, v, roughness, slots = LOOK[role]
-    reference = ue.load_asset(ROOT + "Presets/" + preset)
+    _, u, v, roughness, slots = LOOK[role]
+    reference = ue.load_asset(preset(role))
     settings = reference.skin_settings
     skin = settings.skin
     skin.u, skin.v, skin.roughness = u, v, roughness
     skin.show_top_underwear = True
     settings.skin = skin
-    wardrobe(model, slots)
+    if derived:
+        prepare_preset(model, ue.load_asset(preset(role, sculpt=True)), {**slots, "Outfits": "DefaultGarment"})
+    else:
+        wardrobe(model, slots)
     if not SYSTEM.try_add_object_to_edit(model):
         raise RuntimeError("Could not edit " + role)
     try:
@@ -76,5 +70,5 @@ def style(role):
 
 
 if __name__ == "__main__":
-    for story in LOOK:
+    for story in selected(ue.SystemLibrary.get_command_line()):
         style(story)

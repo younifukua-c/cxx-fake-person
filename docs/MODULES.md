@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `Unreal/Content/Python/subject_catalog.py` 汇合人物配方与剧本身份，供 build、finish、check、export_faces 共用。`subject_wardrobe.py` 调已有定码接口，`assemble_subject.py` 处理单人装配，`subject_binding.py` 结合 `subject_fit.py`、`subject_takes.py` 回读骨架、材质和动作来源。仅制作期使用。
+
 - `tools/native-queue.mjs N01YardParts` 经原家具取件器和 `tools/n01-yard-parts.mjs` 分离现有棚栏、窝、阀、谷仓零件。只输出离线候选，不修改场景库存。
 
 - N01 庭院沿用 `n01_level.py` 与 `n01_check.py`。`n01_yard.json` 和 `n01_yard.py` 从房型派生土面、台阶与服务区，`n01_coop.py` 装配已登记的单栏并核对开口到实物的往返扫掠。动态寻路、库存仍由 `ManorNavigation`、`ManorPenStation` 和既有生态存档负责。
