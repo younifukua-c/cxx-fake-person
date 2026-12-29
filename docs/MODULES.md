@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- [果树与乔木近景](requests/果树与乔木近景.md) 的 tools/n01-tree-fit.mjs 复核枝条、果位和叶图来源，仅作装配前检查。
+
 - [单巢与蛋架](requests/巢蛋存续.md) 由 ManorEcology 保存已产蛋，ManorPen 完成连续拾取，ManorEcologySave 校验户外 v1/v2。
 
 - ManorStride::GroundMotion 保存各人当次实走距离，ManorStage 只采样。ManorCropContact 提供当前身体的手持快照，ManorCropStation 和开发检查共用实际握点与负重。ManorFamily 按生理状态分段恢复。
