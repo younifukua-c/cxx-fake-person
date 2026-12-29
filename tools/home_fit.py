@@ -31,7 +31,7 @@ def furniture(key):
     angle=min(guess+np.arange(-10,11)*.025,key=area)
     lo,hi=bounds(angle)
     centre=(lo+hi)/2
-    if key.startswith('dining_'):
+    if key.startswith('dining_') or key=='pcChair':
         back=xy[mesh[:,2]>mesh[:,2].max()-4].mean(0)@rotation(angle)-centre
         assert abs(back[1])>15 and abs(back[0])<4,(key,back)
         if back[1]<0:turn+=180
@@ -64,11 +64,15 @@ def inspect(data,items,bedding):
     checks.extend((key,np.array(box)) for key,*box in SCENE["keepClear"])
     for key,(rect,_) in items.items():
         extended=rect.copy()
-        if key.startswith('dining_'):
-            extended[1 if rect[1]<LAYOUT['dining'][1] else 3]+=(-DRAW if rect[1]<LAYOUT['dining'][1] else DRAW)
+        if key.startswith('dining_') or key=='pcChair':
+            top=key!='pcChair' and rect[1]<LAYOUT['dining'][1]
+            extended[1 if top else 3]+=(-DRAW if top else DRAW)
         checks.append((key,extended))
-    for i,(rect,_,_) in enumerate(bedding):
-        checks.append((f'bed{i}',rect+[-150,-150,150,150]))
+    for i,(rect,_,turn) in enumerate(bedding):
+        # The fitted frame extends <=57 mm past each mattress end. Include
+        # a further 23 mm for skirting. Quilts extend up to 140 mm sideways.
+        pad=np.abs(rotation(turn)@np.array([150,80])).round().astype(int)
+        checks.append((f'bed{i}',rect+np.r_[-pad,pad]))
     for i,(name,(x,y,u,v)) in enumerate(checks):
         for other,(a,b,c,d) in checks[:i]+[(k,r) for k,*r in data['fixed']]:
             assert u<=a or c<=x or v<=b or d<=y,(name,other)
@@ -84,7 +88,7 @@ def study(data,items,bedding,checks,output=OUT):
     pdf=output/'PV-01-N01-fit.pdf'
     d=Sheet(pdf,data['edition'])
     d.c.setTitle('雾松庄园 · N01 陈设与通行校核')
-    frame(d,data,4,'陈设试排与通行校核','家具来自 Dusk 网格切片，按原比例试排。此页单独供设计复核，不纳入屋内存图。','1 : 80    /    A3')
+    frame(d,data,4,'陈设试排与通行校核','陈设第 3 版，沿用 Dusk 家具实测尺度。此页单独供设计复核，不纳入屋内存图。','1 : 80    /    A3')
     ox,oy,scale=34,74,80
     def pt(p):return np.asarray(p)/scale+[ox,oy]
     def label(x,y,t,c=ink,size=3.1):
@@ -94,14 +98,16 @@ def study(data,items,bedding,checks,output=OUT):
         d.draw([pt(a) for a in ((x,y),(x,v),(u,v),(u,y))],c,.2,fill,dash,True)
     plan(d,data,(ox,oy),scale,True,labels=False)
     for k,role,*r in SCENE['joinery']:
-        if role=='board':continue
+        if role=='board':
+            label((r[0]+r[2])/2,r[1]-116,'推理墙',blue,2.32)
+            continue
         rect(r,white,blue)
-        if k in ('worktop','archive'):label((r[0]+r[2])/2,(r[1]+r[3])/2+60,'电脑桌' if k=='worktop' else '相册柜',blue,2.38)
+        if role in ('desk','wardrobe'):label((r[0]+r[2])/2,(r[1]+r[3])/2+60,'电脑桌' if role=='desk' else '衣柜',blue,2.38)
     for key,*_ in SCENE["keepClear"]:
         rect(checks[key],light,muted)
     for name,(r,lines) in items.items():
-        if name.startswith('dining_'):
-            shift=-DRAW if r[1]<LAYOUT['dining'][1] else DRAW
+        if name.startswith('dining_') or name=='pcChair':
+            shift=-DRAW if name!='pcChair' and r[1]<LAYOUT['dining'][1] else DRAW
             rect(r+[0,shift,0,shift],None,red,[.85,.62])
         rect(r,white,light)
         for line in lines:d.draw([pt(p) for p in line],muted,.115)
@@ -118,7 +124,7 @@ def study(data,items,bedding,checks,output=OUT):
     for x,y,t in [(1050,1710,'主卧'),(910,4900,'主卫'),(3840,6900,'过厅'),(3200,10090,'书房'),
                   (6540,2360,'洗衣'),(5590,4320,'储藏'),(8940,1540,'厨房'),(7990,4680,'餐厅'),
                   (5550,9510,'起居室'),(11160,9480,'玄关'),(13050,11020,'衣帽'),
-                  (16950,2000,'主角卧室'),(15550,6200,'公卫'),(16060,10660,'次卧')]:
+                  (15830,2190,'主角卧室'),(15550,6200,'公卫'),(16060,10660,'次卧')]:
         label(x+400,y,t,ink,2.95)
     for key,y,offset,sz in [('dining',2920,-1.5,2.55),('sofa',10870,1.6,2.55)]:
         x,_,u,_=checks[key]
@@ -138,9 +144,9 @@ def study(data,items,bedding,checks,output=OUT):
         d.txt(291,top,label,3.62,ink,bold=True)
         d.txt(402,top,f'{q[2]-q[0]}   ×   {q[3]-q[1]}',3.58,blue,'end',True)
         d.line(291,top+2.3,403,top+2.3,light,.13)
-    d.txt(291,111,'外包向外取整至毫米。四把餐椅各留 450。',3.05,muted)
+    d.txt(291,111,'外包向外取整至毫米。餐椅和电脑椅各留 450。',3.05,muted)
     d.title(290,119,114,'02    /    卧室复用条件')
-    for i,t in enumerate(['双人床垫 1 400 × 2 000，单人 800 × 2 000。','取高 490 的承托面，四边暂留 150 给床架。','北卧朝窗设电脑桌，深柜上方留推理墙。','两间单人卧室共用从旧宅拆出的床。']):
+    for i,t in enumerate(['双人床垫 1 400 × 2 000，单人 800 × 2 000。','承托高 490，床侧留 150，两端各留 80。','北卧朝窗设电脑桌，南墙留推理板。','两间单人卧室共用从旧宅拆出的床。']):
         d.txt(291,137+7*i,t,3.2,ink if i<2 else muted)
     d.title(290,168,114,'03    /    通行核对')
     for i,(c,t) in enumerate([(teal,'前廊经玄关到公卫'),(blue,'起居室经主卧到主卫洗手台'),(red,'后门经洗衣间到厨房、餐厅'),(muted,'分支到东翼两卧、书房和储藏室')]):

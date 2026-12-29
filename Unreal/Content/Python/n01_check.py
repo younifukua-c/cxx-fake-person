@@ -67,6 +67,58 @@ def check():
     expect("fixture6.packet" in by_id,"missing print")
     for r in fit["joinery"]:
         expect(any(key.startswith(r[0]+".") for key in by_id),"missing "+r[0])
+    mounted = {}
+    footprints = {"fixture"+str(i):row[1:] for i,row in enumerate(plan["fixed"])}
+    footprints.update({k:bounds for k,role,*bounds in fit["joinery"]})
+    for key,parts in fit["mounts"].items():
+        x,y,u,v = footprints[key]
+        for part,mesh,role,dx,dy,z,yaw in parts:
+            tag = key+"."+part
+            placed = mounted[tag] = record(by_id[tag])
+            comp = item(tag)
+            expect(comp.static_mesh.get_name()=="N01_"+mesh and by_id[tag].actor_has_tag("Role."+role),tag+" binding")
+            expect(all(comp.get_material(i) for i in range(comp.get_num_materials())),tag+" missing finish")
+            placed["finishes"] = [comp.get_material(i).get_name() for i in range(comp.get_num_materials())]
+            placed["triangles"] = comp.static_mesh.get_num_triangles(0)
+            expect(placed["triangles"]>1000,tag+" simplified")
+            a,b,c = placed["centre"]
+            w,h,d = placed["extent"]
+            expect(abs(10*(c-d)-z)<.6, tag+" base")
+            expect(x-.5<=(a-w)*10 and (a+w)*10<=u+.5 and y-.5<=(b-h)*10 and (b+h)*10<=v+.5,tag+" bounds")
+            if z and role!="Board":
+                supports(key+".desk",int((x+u)/2+dx),int((y+v)/2+dy),z)
+    expect(same("wardrobe.case","oak.case") and same("wardrobe.case","cedar.case"),"wardrobes")
+    expect(same("fixture0.vessel","fixture15.vessel"),"baths")
+    expect(not any(k.startswith("archive.") for k in by_id),"unexpected cabinet")
+    # Keep the original negative control: the footboard 140 mm further
+    # south occludes the head of this sweep, including after save/reload.
+    bed=by_id["player"]
+    original=bed.get_actor_transform()
+    bed.set_actor_location(bed.get_actor_location()+ue.Vector(0,14,0),False,True)
+    expect(blocked((17150,2600),(17150,3530)),"bed control failed")
+    bed.set_actor_transform(original,False,True)
+    route((17150,2600),(17150,3530),"pinboard")
+    # Sweep the actual mesh along the skirting. The former assembled wall
+    # is excluded so its own trim cannot mask a headboard intersection.
+    nearby = [a for a in by_id.values() if a!=bed]
+    hit = ue.SystemLibrary.box_trace_single(world,vec((17530,248,60)),vec((17530,248,980)),
+            vec((555,8,5)),ue.Rotator(),ue.TraceTypeQuery.TRACE_TYPE_QUERY1,True,nearby,
+            ue.DrawDebugTrace.NONE,False)
+    expect(not hit,"bed and north skirting")
+    service = {}
+    for use,owner,*_ in fit["service"]:
+        node = by_id["use."+use]
+        expect(node.get_attach_parent_actor()==by_id[owner],use+" unbound")
+        service[use] = point(node.get_actor_location())
+    def service_route(a,b):
+        route(tuple(t*10 for t in service[a][:2]),tuple(t*10 for t in service[b][:2]),a+" to "+b)
+    for a,b in (("Store","Prep"),("Prep","Serve"),("Serve","Pause"),("Store","Serve")):
+        service_route(a,b)
+    chair = by_id["pcChair"]
+    origin = chair.get_actor_transform()
+    chair.set_actor_location(chair.get_actor_location()+ue.Vector(0,45,0),False,True)
+    expect(not blocked((15400,2310),(17360,3370)),"desk chair backs onto bed")
+    chair.set_actor_transform(origin,False,True)
     lamp = {}
     for k,a in by_id.items():
         if a.actor_has_tag("Role.Lamp"):
@@ -110,8 +162,9 @@ def check():
     expect(not blocked((12000,8900),(12000,7450)),"chair still blocks after return")
     expect(record(chair)==items["dining_near"],"return failed")
     result = dict(actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
-                  routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact)
-    expect(len(contact)==19,"missing support checks")
+                  routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
+                  mounts=mounted,service=service,furnishing=fit["furnishing"])
+    expect(len(contact)==22,"missing support checks")
     if errors:
         result.update(ok=False,error=str(errors))
     return result

@@ -195,7 +195,7 @@ test('首宅餐具与两间卧室的独立资产和 Cook 根一致',async()=>{
   }
   assert.deepEqual([...expected],[])
 })
-test('N01 西翼加宽，主角北卧有独立的桌椅、档案和推理板，固定图不含陈设',async()=>{
+test('N01 西翼加宽，主角北卧有电脑桌、衣柜和推理板，撤除独立相册柜，固定图不含陈设',async()=>{
   const plan=JSON.parse(await text('Content/Python/homestead_n01.json'))
   const decor=JSON.parse(await text('Content/Python/n01_interiors.json'))
   assert.deepEqual([plan.house,plan.edition,plan.revision],['PV-01','N01',2])
@@ -207,11 +207,15 @@ test('N01 西翼加宽，主角北卧有独立的桌椅、档案和推理板，�
   assert.ok(area(zone('主卧'))>area(room))
   assert.ok(area(zone('书房'))>=4260*3940)
   const inside=([x,y,u,v])=>room[0]<=x && room[1]<=y && u<=room[2] && v<=room[3]
-  for(const name of ['worktop','archive','wardrobe','deductions']){
+  for(const name of ['worktop','wardrobe','deductions']){
     const r=decor.joinery.find(a=>a[0]===name)
     assert.ok(r && inside(r.slice(2)),name)
     assert.ok(!JSON.stringify(plan).includes('"'+name+'"'))
   }
+  assert.doesNotMatch(JSON.stringify(decor),/album|archive/i)
+  assert.deepEqual(decor.mounts.worktop.map(row=>row[1]),['WritingDesk','Monitor','Keyboard','Mouse','Tower'])
+  for(const rows of Object.values(decor.mounts))
+    for(const [,mesh] of rows)await packageHeader('Content/Pineveil/Daily/Furniture/N01_'+mesh+'.uasset')
   const ids=decor.items.map(r=>r[0])
   assert.equal(new Set(ids).size,ids.length)
   const placed=id=>decor.items.find(r=>r[0]===id)
@@ -264,6 +268,28 @@ test('落盘地图的回读记录与 N01 房屋版本、家具局部轴和实际
     if(role==='Bed')assert.equal(log.contacts[id+'@'+[x,y,490].join(',')],true)
   }
   assert.equal(Object.keys(log.lights).length,plan.zones.length)
-  assert.equal(Object.keys(log.contacts).length,19)
+  assert.equal(log.furnishing,fit.furnishing)
+  assert.equal(Object.keys(log.mounts).length,Object.values(fit.mounts).flat().length)
+  for(const [group,parts] of Object.entries(fit.mounts)){
+    for(const [part,stock,,dx,dy,z,turn] of parts){
+      const obj=log.mounts[group+'.'+part]
+      assert.ok(obj.mesh.endsWith('.N01_'+stock))
+      assert.ok(obj.finishes.length && obj.finishes.every(Boolean))
+      assert.ok(obj.triangles>1000)
+      assert.ok(Math.abs((obj.centre[2]-obj.extent[2])*10-z)<.6)
+      assert.ok(Math.abs(Math.cos((obj.yaw-turn)*Math.PI/180)-1)<1e-6)
+    }
+  }
+  assert.equal(log.mounts['worktop.desk'].extent[2],38)
+  assert.ok(log.mounts['worktop.keyboard'].triangles>10000)
+  assert.equal(log.mounts['wardrobe.case'].mesh,log.mounts['cedar.case'].mesh)
+  assert.equal(log.mounts['fixture0.vessel'].mesh,log.mounts['fixture15.vessel'].mesh)
+  for(const [purpose,owner,dx,dy] of fit.service){
+    const [,,,x,y,yaw]=fit.items.find(row=>row[0]===owner)
+    const a=yaw*Math.PI/180
+    const [u,v]=log.service[purpose]
+    assert.ok(Math.hypot(x+dx*Math.cos(a)-dy*Math.sin(a)-10*u,y+dx*Math.sin(a)+dy*Math.cos(a)-10*v)<.1)
+  }
+  assert.equal(Object.keys(log.contacts).length,22)
   assert.ok(Object.values(log.contacts).every(Boolean))
 })

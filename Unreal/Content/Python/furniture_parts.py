@@ -53,6 +53,11 @@ def prepare(name, fingerprint, asset_name, fit):
     if outcome != ue.GeometryScriptOutcomePins.SUCCESS:
         raise ValueError("Cannot read "+path)
     info = fit(name, mesh)
+    return publish_mesh(source, asset_name, mesh, info)
+
+
+def publish_mesh(source, asset_name, mesh, info, materials=None):
+    name = source.get_name()
     if ue.EditorAssetLibrary.does_asset_exist(FOLDER+"/"+asset_name):
         raise ValueError("Preserving existing derivative "+asset_name)
     target = ue.AssetToolsHelpers.get_asset_tools().duplicate_asset(asset_name, FOLDER, source)
@@ -65,7 +70,9 @@ def prepare(name, fingerprint, asset_name, fit):
     target.set_editor_property("nanite_settings", nanite)
     options = ue.GeometryScriptCopyMeshToAssetOptions()
     options.enable_remove_degenerates = True
-    options.enable_recompute_normals = True
+    if materials:
+        target.set_editor_property("static_materials", materials)
+    options.enable_recompute_normals = not materials
     options.enable_recompute_tangents = True
     _, outcome = ASSET.copy_mesh_to_static_mesh(mesh, target, options, ue.GeometryScriptMeshWriteLOD())
     info["originalFallback"] = source.get_num_triangles(0)
@@ -78,17 +85,18 @@ def prepare(name, fingerprint, asset_name, fit):
         raise ValueError(f"Mesh topology changed {name} {outcome}: {source.get_num_triangles(0)} to {target.get_num_triangles(0)}, input={info}")
     def finishes(asset):
         return [(m.material_slot_name, m.material_interface) for m in asset.get_editor_property("static_materials")]
-    if finishes(source) != finishes(target):
+    expected = finishes(source) if not materials else [(m.material_slot_name, m.material_interface) for m in materials]
+    if expected != finishes(target):
         raise ValueError("Finish slots changed "+name)
     return target, info
 
 
-def publish(jobs):
+def publish(jobs, build=prepare):
     report = {}
     try:
         targets = []
         for name, fingerprint, output, transform in jobs:
-            asset, report[output] = prepare(name, fingerprint, output, transform)
+            asset, report[output] = build(name, fingerprint, output, transform)
             targets.append(asset)
         for asset in targets:
             if not ue.EditorAssetLibrary.save_loaded_asset(asset, False):

@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 新宅家具离线导入从 `tools/n01-furniture.mjs`、`n01-equipment.mjs` 和 `n01-desk.mjs` 到 `Unreal/Content/Python/n01_stock.py`，共用 `furniture_parts.py`。N01Stock 在 N01Build 之前运行。`n01_interiors.json` 提供局部摆位，固定结构仍在 `homestead_n01.json`。
+
 - N01 的试走代码在 `ManorSurvey.cpp`、`ManorSurveyActions.cpp` 与 `ManorSurveySave.h`，从 PineveilPlay 分派，复用 ManorStage 的角色采样和 ManorPlan 的翻页。启动、存档隔离和限制见[原生验收](requests/原生PC主线.md)。
 
 - 首宅 N01 独立关卡由 `Unreal/Content/Python/n01_level.py` 组装。n01_assembly 管 UE 实例与墙洞，n01_fittings 管室内陈设，n01_parts 仅拆源床，n01_check 在重新加载的游戏世界查碰撞和资产。固定结构及图纸复验见[首宅动线](requests/庄园房屋动线.md)。

@@ -1,5 +1,11 @@
 # 视觉素材与资产登记
 
+## 首宅陈设 03 · 项目内派生
+
+`tools/n01-furniture.mjs` 读取项目自有 bedroom-furniture.js 与 washroom-fittings.js 的原始局部几何和纹理坐标，沿用项目 0.8 cm 换算。衣柜 1008 × 750.8 × 1880 mm，浴缸本体宽 750、含架宽 766、长 1650 mm。三柜和两缸各共用一种网格。北卧撤掉独立相册柜。桌、显示器、键盘、鼠标、主机、软木板、洗衣机、干衣机和淋浴底盘花洒来自本项目 n01-desk.mjs、n01-equipment.mjs，属新制初版。均无外购或第三方成品。Three 仅是离线几何工具，不进入原生包。
+
+`node tools/native-queue.mjs N01Stock` 在隔离任务目录生成 stock.json，n01_stock.py 通过 UE Geometry Script 和 furniture_parts.py 沿用 Farmhouse_kitchen 的碰撞及构建设置，模板 SHA-256 为 `0778eeb1b4a5da832fbaeadf3b4302a26f254c46faecc0381d7476f29363b31c`。不保留厨房几何，按各件恢复局部坐标、UV、法线与 PineFinish 槽，木面随关卡复用 Masters8K。只发布不存在的 N01_ 派生件，保留原件。两次输出 N01Stock-52e7275343b64b47a54631496b796bb4、N01Stock-5c5f00e2315d443eb9695c84720cf277，见各自 furniture.json。静态网格、独立可操作部件、真实手部接触和昼夜实机验收分开判定。
+
 - N01 R2 采用关卡内的枢轴与旋向标识，首宅图纸运行时依赖仅为 `output/pdf/PV-01-N01-{1,2}.png`。UnrealBuildTool 将两页以 UFS 方式映射到 Plans。纸包位于储藏架，UE 材质、纸页和代理身形沿用主线资产。地图及 28 个摆件实例、15 个灯位详见[已登记实况](../output/pdf/PV-01-N01-scene.json)，当前记录不含人物姿势。
 
 ## PV-01 N01 R2

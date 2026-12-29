@@ -1,7 +1,7 @@
 {
   "source": "UE 5.9 -game -NullRHI, Engine.GameModeBase",
   "rendered": false,
-  "mapSha256": "da9c4bdb4a35b6ab1d7ad6c95f6175365208f594982cb6c1b84aee1aca65b8d7",
+  "mapSha256": "94fdf0eb0edd3f1c827071aeeceb1d1a7e739825e5fd069bed3b7643603cc899",
   "units": {
     "centre": "cm",
     "extent": "cm (AABB half size)",
@@ -12,282 +12,678 @@
   },
   "level": "/Game/Pineveil/Daily/N01",
   "revision": 2,
-  "actors": 791,
+  "actors": 685,
   "openings": 13,
   "windows": 14,
   "routes": 7,
   "errors": [],
   "items": {
     "dining": {
-      "centre": [975,452.553,59.263],
-      "extent": [96.797,81.809,59.263],
-      "origin": [973.044,444.124,0],
+      "centre": [
+        975,
+        452.553,
+        59.263
+      ],
+      "extent": [
+        96.797,
+        81.809,
+        59.263
+      ],
+      "origin": [
+        973.044,
+        444.124,
+        0
+      ],
       "yaw": 20.625,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining.dining"
     },
     "dining_near": {
-      "centre": [934.907,518.626,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [935,516.727,0],
+      "centre": [
+        934.907,
+        518.626,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        935,
+        516.727,
+        0
+      ],
       "yaw": 18.85,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "dining_east": {
-      "centre": [1014.907,518.626,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [1015,516.727,0],
+      "centre": [
+        1014.907,
+        518.626,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        1015,
+        516.727,
+        0
+      ],
       "yaw": 18.85,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "dining_west": {
-      "centre": [935.093,387.374,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [935,389.273,0],
+      "centre": [
+        935.093,
+        387.374,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        935,
+        389.273,
+        0
+      ],
       "yaw": -161.15,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "dining_far": {
-      "centre": [1015.093,387.374,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [1015,389.273,0],
+      "centre": [
+        1015.093,
+        387.374,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        1015,
+        389.273,
+        0
+      ],
       "yaw": -161.15,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "sofa": {
-      "centre": [808.036,993.141,42.979],
-      "extent": [146.212,131.378,42.979],
-      "origin": [806.609,998.61,0],
+      "centre": [
+        808.036,
+        993.141,
+        42.979
+      ],
+      "extent": [
+        146.212,
+        131.378,
+        42.979
+      ],
+      "origin": [
+        806.609,
+        998.61,
+        0
+      ],
       "yaw": 25.775,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/sofa.sofa"
     },
     "tea": {
-      "centre": [808,875,33.184],
-      "extent": [73.009,67.228,33.184],
-      "origin": [803.657,872.956,0],
+      "centre": [
+        808,
+        875,
+        33.184
+      ],
+      "extent": [
+        73.009,
+        67.228,
+        33.184
+      ],
+      "origin": [
+        803.657,
+        872.956,
+        0
+      ],
       "yaw": 25.2,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/tea.tea"
     },
     "desk": {
-      "centre": [179,782,54.632],
-      "extent": [126.302,123.121,54.632],
-      "origin": [176.359,783.807,-0.8],
+      "centre": [
+        179,
+        782,
+        54.632
+      ],
+      "extent": [
+        126.302,
+        123.121,
+        54.632
+      ],
+      "origin": [
+        176.359,
+        783.807,
+        -0.8
+      ],
       "yaw": -34.375,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/desk.desk"
     },
     "parents": {
-      "centre": [360.806,224.691,47.9],
-      "extent": [146.862,135.041,47.9],
-      "origin": [958.541,156.232,0],
+      "centre": [
+        360.806,
+        224.691,
+        47.9
+      ],
+      "extent": [
+        146.862,
+        135.041,
+        47.9
+      ],
+      "origin": [
+        958.541,
+        156.232,
+        0
+      ],
       "yaw": 106.7519,
       "mesh": "/Game/Pineveil/Daily/Furniture/N01_Main_bedroom.N01_Main_bedroom"
     },
     "player": {
-      "centre": [1583.871,273.833,47.9],
-      "extent": [148.46,149.36,47.9],
-      "origin": [2058.947,1233.874,0],
-      "yaw": -140.4691,
+      "centre": [
+        1754.129,
+        133.167,
+        47.9
+      ],
+      "extent": [
+        148.46,
+        149.36,
+        47.9
+      ],
+      "origin": [
+        1279.053,
+        -826.874,
+        0
+      ],
+      "yaw": 39.5309,
       "mesh": "/Game/Pineveil/Daily/Furniture/N01_Second_bedroom.N01_Second_bedroom"
     },
     "guest": {
-      "centre": [1658.129,875.167,47.9],
-      "extent": [148.46,149.36,47.9],
-      "origin": [1183.053,-84.874,0],
+      "centre": [
+        1658.129,
+        875.167,
+        47.9
+      ],
+      "extent": [
+        148.46,
+        149.36,
+        47.9
+      ],
+      "origin": [
+        1183.053,
+        -84.874,
+        0
+      ],
       "yaw": 39.5309,
       "mesh": "/Game/Pineveil/Daily/Furniture/N01_Second_bedroom.N01_Second_bedroom"
     },
     "pcChair": {
-      "centre": [1539.907,129.626,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [1540,127.727,0],
+      "centre": [
+        1539.907,
+        129.626,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        1540,
+        127.727,
+        0
+      ],
       "yaw": 18.85,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "studyChair": {
-      "centre": [178.907,866.626,44.6],
-      "extent": [31.972,32.519,44.6],
-      "origin": [179,864.727,0],
+      "centre": [
+        178.907,
+        866.626,
+        44.6
+      ],
+      "extent": [
+        31.972,
+        32.519,
+        44.6
+      ],
+      "origin": [
+        179,
+        864.727,
+        0
+      ],
       "yaw": 18.85,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/dining_east.dining_east"
     },
     "kitchen": {
-      "centre": [965.863,107.841,73.56],
-      "extent": [189.66,124.852,73.56],
-      "origin": [479.376,-438.558,0],
+      "centre": [
+        965.863,
+        107.841,
+        73.56
+      ],
+      "extent": [
+        189.66,
+        124.852,
+        73.56
+      ],
+      "origin": [
+        479.376,
+        -438.558,
+        0
+      ],
       "yaw": 13.55,
       "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/Farmhouse_kitchen.Farmhouse_kitchen"
     },
     "pantry": {
-      "centre": [1263.956,114.014,70.4],
-      "extent": [18.082,51.925,70.4],
-      "origin": [1264,114,0],
+      "centre": [
+        1263.956,
+        114.014,
+        70.4
+      ],
+      "extent": [
+        18.082,
+        51.925,
+        70.4
+      ],
+      "origin": [
+        1264,
+        114,
+        0
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Dresser.Crockery_Dresser"
     },
     "plate": {
-      "centre": [1263,94,40.85],
-      "extent": [12,12,1.45],
-      "origin": [1263,94,39.4],
+      "centre": [
+        1263,
+        94,
+        40.85
+      ],
+      "extent": [
+        12,
+        12,
+        1.45
+      ],
+      "origin": [
+        1263,
+        94,
+        39.4
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Plate.Crockery_Plate"
     },
     "sticks": {
-      "centre": [1263.001,134,39.79],
-      "extent": [11.502,1.11,0.39],
-      "origin": [1263,134,39.4],
+      "centre": [
+        1263.001,
+        134,
+        39.79
+      ],
+      "extent": [
+        11.502,
+        1.11,
+        0.39
+      ],
+      "origin": [
+        1263,
+        134,
+        39.4
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Chopsticks.Crockery_Chopsticks"
     },
     "rack": {
-      "centre": [610,245.41,58.63],
-      "extent": [34.32,11.89,58.63],
-      "origin": [610,245,0],
+      "centre": [
+        610,
+        245.41,
+        58.63
+      ],
+      "extent": [
+        34.32,
+        11.89,
+        58.63
+      ],
+      "origin": [
+        610,
+        245,
+        0
+      ],
       "yaw": 180,
       "mesh": "/Game/Pineveil/Daily/Furniture/Cleaning_Stand.Cleaning_Stand"
     },
     "broom": {
-      "centre": [631.304,251.131,77.226],
-      "extent": [15.611,3.802,71.226],
-      "origin": [631.3,251,6],
+      "centre": [
+        631.304,
+        251.131,
+        77.226
+      ],
+      "extent": [
+        15.611,
+        3.802,
+        71.226
+      ],
+      "origin": [
+        631.3,
+        251,
+        6
+      ],
       "yaw": 180,
       "mesh": "/Game/Pineveil/Daily/Furniture/Cleaning_Broom.Cleaning_Broom"
     },
     "mop": {
-      "centre": [587.942,250.565,73.855],
-      "extent": [14.83,12.283,67.855],
-      "origin": [588.7,251,6],
+      "centre": [
+        587.942,
+        250.565,
+        73.855
+      ],
+      "extent": [
+        14.83,
+        12.283,
+        67.855
+      ],
+      "origin": [
+        588.7,
+        251,
+        6
+      ],
       "yaw": 180,
       "mesh": "/Game/Pineveil/Daily/Furniture/Cleaning_Mop.Cleaning_Mop"
     },
     "bowl0": {
-      "centre": [1263,82.5,75.416],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,82.5,72],
+      "centre": [
+        1263,
+        82.5,
+        75.416
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        82.5,
+        72
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl1": {
-      "centre": [1263,103.5,75.416],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,103.5,72],
+      "centre": [
+        1263,
+        103.5,
+        75.416
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        103.5,
+        72
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl2": {
-      "centre": [1263,124.5,75.416],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,124.5,72],
+      "centre": [
+        1263,
+        124.5,
+        75.416
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        124.5,
+        72
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl3": {
-      "centre": [1263,145.5,75.416],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,145.5,72],
+      "centre": [
+        1263,
+        145.5,
+        75.416
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        145.5,
+        72
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl4": {
-      "centre": [1263,82.5,108.016],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,82.5,104.6],
+      "centre": [
+        1263,
+        82.5,
+        108.016
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        82.5,
+        104.6
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl5": {
-      "centre": [1263,103.5,108.016],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,103.5,104.6],
+      "centre": [
+        1263,
+        103.5,
+        108.016
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        103.5,
+        104.6
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl6": {
-      "centre": [1263,124.5,108.016],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,124.5,104.6],
+      "centre": [
+        1263,
+        124.5,
+        108.016
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        124.5,
+        104.6
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     },
     "bowl7": {
-      "centre": [1263,145.5,108.016],
-      "extent": [8.8,8.8,3.416],
-      "origin": [1263,145.5,104.6],
+      "centre": [
+        1263,
+        145.5,
+        108.016
+      ],
+      "extent": [
+        8.8,
+        8.8,
+        3.416
+      ],
+      "origin": [
+        1263,
+        145.5,
+        104.6
+      ],
       "yaw": 90,
       "mesh": "/Game/Pineveil/Daily/Furniture/Crockery_Bowl.Crockery_Bowl"
     }
   },
   "lights": {
     "light01": [
-      [257,242,244],
+      [
+        257,
+        242,
+        244
+      ],
       8.93496322631836,
       "Profile.Practical_02"
     ],
     "light02": [
-      [178,596,244],
+      [
+        178,
+        596,
+        244
+      ],
       5.222400188446045,
       "Profile.Practical_03"
     ],
     "light03": [
-      [417,596,244],
+      [
+        417,
+        596,
+        244
+      ],
       8.93496322631836,
       "Profile.Practical_02"
     ],
     "light04": [
-      [257,929,244],
+      [
+        257,
+        929,
+        244
+      ],
       5.222400188446045,
       "Profile.Practical_03"
     ],
     "light05": [
-      [626,144.5,244],
+      [
+        626,
+        144.5,
+        244
+      ],
       8.93496322631836,
       "Profile.Practical_02"
     ],
     "light06": [
-      [626,368.5,244],
+      [
+        626,
+        368.5,
+        244
+      ],
       3.519987106323242,
       "Profile.Practical_14"
     ],
     "light07": [
-      [1025,193.5,244],
+      [
+        1025,
+        193.5,
+        244
+      ],
       8.93496322631836,
       "Profile.Practical_02"
     ],
     "light08": [
-      [975,453,226],
+      [
+        975,
+        453,
+        226
+      ],
       8.800000190734863,
       "Profile.PointLight_25"
     ],
     "light09": [
-      [805,799,244],
+      [
+        805,
+        799,
+        244
+      ],
       15.800000190734863,
       "Profile.Practical_05"
     ],
     "light10": [
-      [1204,888,244],
+      [
+        1204,
+        888,
+        244
+      ],
       7.305920124053955,
       "Profile.Practical_01"
     ],
     "light11": [
-      [1370,1035,244],
+      [
+        1370,
+        1035,
+        244
+      ],
       5.222400188446045,
       "Profile.Practical_03"
     ],
     "light12": [
-      [1370,672.5,244],
+      [
+        1370,
+        672.5,
+        244
+      ],
       7.305920124053955,
       "Profile.Practical_01"
     ],
     "light13": [
-      [1558,212.5,244],
+      [
+        1558,
+        212.5,
+        244
+      ],
       5.222400188446045,
       "Profile.Practical_03"
     ],
     "light14": [
-      [1634,575,244],
+      [
+        1634,
+        575,
+        244
+      ],
       8.93496322631836,
       "Profile.Practical_02"
     ],
     "light15": [
-      [1634,937.5,244],
+      [
+        1634,
+        937.5,
+        244
+      ],
       1.797760009765625,
       "Profile.Practical_09"
     ]
@@ -298,7 +694,7 @@
     "dining_west@9350,3870,460": true,
     "dining_far@10150,3870,460": true,
     "parents@3610,2220,490": true,
-    "player@15850,2740,490": true,
+    "player@17530,1330,490": true,
     "guest@16570,8750,490": true,
     "pcChair@15400,1300,460": true,
     "studyChair@1790,8670,460": true,
@@ -311,7 +707,426 @@
     "pantry@12630,825,1046": true,
     "pantry@12630,1035,1046": true,
     "pantry@12630,1245,1046": true,
-    "pantry@12630,1455,1046": true
+    "pantry@12630,1455,1046": true,
+    "worktop.desk@15400,496,760": true,
+    "worktop.desk@15400,756,760": true,
+    "worktop.desk@15716,780,760": true
   },
+  "mounts": {
+    "wardrobe.case": {
+      "centre": [
+        1341.5,
+        109.5,
+        94
+      ],
+      "extent": [
+        37.54,
+        50.4,
+        94
+      ],
+      "origin": [
+        1341.5,
+        109.5,
+        0
+      ],
+      "yaw": -90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Wardrobe.N01_Wardrobe",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish71",
+        "PineFinish245",
+        "PineFinish247",
+        "PineFinish249",
+        "PineFinish250",
+        "PineFinish255",
+        "M_Wood_302"
+      ],
+      "triangles": 6948
+    },
+    "oak.case": {
+      "centre": [
+        65,
+        376,
+        94
+      ],
+      "extent": [
+        37.54,
+        50.4,
+        94
+      ],
+      "origin": [
+        65,
+        376,
+        0
+      ],
+      "yaw": -90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Wardrobe.N01_Wardrobe",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish71",
+        "PineFinish245",
+        "PineFinish247",
+        "PineFinish249",
+        "PineFinish250",
+        "PineFinish255",
+        "M_Wood_302"
+      ],
+      "triangles": 6948
+    },
+    "cedar.case": {
+      "centre": [
+        1774.5,
+        1068.5,
+        94
+      ],
+      "extent": [
+        37.54,
+        50.4,
+        94
+      ],
+      "origin": [
+        1774.5,
+        1068.5,
+        0
+      ],
+      "yaw": 90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Wardrobe.N01_Wardrobe",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish71",
+        "PineFinish245",
+        "PineFinish247",
+        "PineFinish249",
+        "PineFinish250",
+        "PineFinish255",
+        "M_Wood_302"
+      ],
+      "triangles": 6948
+    },
+    "deductions.frame": {
+      "centre": [
+        1739,
+        396,
+        161
+      ],
+      "extent": [
+        69.5,
+        2.32,
+        48
+      ],
+      "origin": [
+        1739,
+        396,
+        113
+      ],
+      "yaw": 180,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Pinboard.N01_Pinboard",
+      "finishes": [
+        "PineFinish10",
+        "M_Wood_11",
+        "PineFinish247",
+        "PineFinish248",
+        "PineFinish249",
+        "PineFinish255",
+        "M_Wood_302"
+      ],
+      "triangles": 2312
+    },
+    "worktop.desk": {
+      "centre": [
+        1540,
+        62,
+        38
+      ],
+      "extent": [
+        80,
+        35.5,
+        38
+      ],
+      "origin": [
+        1540,
+        62,
+        0
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_WritingDesk.N01_WritingDesk",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish247",
+        "M_Wood_302"
+      ],
+      "triangles": 12944
+    },
+    "worktop.screen": {
+      "centre": [
+        1540,
+        49.6,
+        96.85
+      ],
+      "extent": [
+        26.2,
+        11.039,
+        20.85
+      ],
+      "origin": [
+        1540,
+        49.6,
+        76
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Monitor.N01_Monitor",
+      "finishes": [
+        "PineFinish13",
+        "PineFinish71",
+        "PineFinish252",
+        "PineFinish255",
+        "PineFinish259"
+      ],
+      "triangles": 5956
+    },
+    "worktop.keyboard": {
+      "centre": [
+        1540,
+        75.6,
+        77.308
+      ],
+      "extent": [
+        22.4,
+        8.1,
+        1.308
+      ],
+      "origin": [
+        1540,
+        75.6,
+        76
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Keyboard.N01_Keyboard",
+      "finishes": [
+        "PineFinish13",
+        "PineFinish71",
+        "PineFinish252",
+        "PineFinish255",
+        "PineFinish259"
+      ],
+      "triangles": 23520
+    },
+    "worktop.mouse": {
+      "centre": [
+        1571.6,
+        78,
+        77.972
+      ],
+      "extent": [
+        4.069,
+        5.95,
+        1.972
+      ],
+      "origin": [
+        1571.6,
+        78,
+        76
+      ],
+      "yaw": -8,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Mouse.N01_Mouse",
+      "finishes": [
+        "PineFinish13",
+        "PineFinish71",
+        "PineFinish259"
+      ],
+      "triangles": 3216
+    },
+    "worktop.tower": {
+      "centre": [
+        1484.5,
+        67.5,
+        21.5
+      ],
+      "extent": [
+        9.25,
+        20.95,
+        21.5
+      ],
+      "origin": [
+        1484.5,
+        67.5,
+        0
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Tower.N01_Tower",
+      "finishes": [
+        "PineFinish13",
+        "PineFinish71",
+        "PineFinish252",
+        "PineFinish259"
+      ],
+      "triangles": 5172
+    },
+    "fixture0.vessel": {
+      "centre": [
+        74,
+        590,
+        38.55
+      ],
+      "extent": [
+        38.3,
+        82.5,
+        38.55
+      ],
+      "origin": [
+        74,
+        590,
+        0
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Bath.N01_Bath",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish246",
+        "PineFinish247",
+        "PineFinish249",
+        "PineFinish250",
+        "PineFinish252",
+        "PineFinish259",
+        "M_Wood_302"
+      ],
+      "triangles": 33744
+    },
+    "fixture15.vessel": {
+      "centre": [
+        1728,
+        697,
+        38.55
+      ],
+      "extent": [
+        82.5,
+        38.3,
+        38.55
+      ],
+      "origin": [
+        1728,
+        697,
+        0
+      ],
+      "yaw": 90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Bath.N01_Bath",
+      "finishes": [
+        "M_Wood_11",
+        "PineFinish246",
+        "PineFinish247",
+        "PineFinish249",
+        "PineFinish250",
+        "PineFinish252",
+        "PineFinish259",
+        "M_Wood_302"
+      ],
+      "triangles": 33744
+    },
+    "fixture12.tray": {
+      "centre": [
+        1756,
+        471.2,
+        109.061
+      ],
+      "extent": [
+        58,
+        58,
+        109.061
+      ],
+      "origin": [
+        1756,
+        471.2,
+        0
+      ],
+      "yaw": 0,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_MixerTray.N01_MixerTray",
+      "finishes": [
+        "PineFinish71",
+        "PineFinish246",
+        "PineFinish247",
+        "PineFinish248",
+        "PineFinish249",
+        "PineFinish252"
+      ],
+      "triangles": 9028
+    },
+    "fixture4.washer": {
+      "centre": [
+        534.4,
+        166.1,
+        42.25
+      ],
+      "extent": [
+        29.74,
+        29.6,
+        42.25
+      ],
+      "origin": [
+        534.4,
+        166.1,
+        0
+      ],
+      "yaw": -90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Washer.N01_Washer",
+      "finishes": [
+        "PineFinish71",
+        "PineFinish246",
+        "PineFinish249",
+        "PineFinish252",
+        "PineFinish259"
+      ],
+      "triangles": 11320
+    },
+    "fixture4.dryer": {
+      "centre": [
+        534.4,
+        225.9,
+        42.25
+      ],
+      "extent": [
+        29.74,
+        29.6,
+        42.25
+      ],
+      "origin": [
+        534.4,
+        225.9,
+        0
+      ],
+      "yaw": -90,
+      "mesh": "/Game/Pineveil/Daily/Furniture/N01_Dryer.N01_Dryer",
+      "finishes": [
+        "PineFinish71",
+        "PineFinish246",
+        "PineFinish249",
+        "PineFinish252",
+        "PineFinish259"
+      ],
+      "triangles": 12832
+    }
+  },
+  "service": {
+    "Store": [
+      1213,
+      114,
+      0
+    ],
+    "Prep": [
+      1086,
+      209,
+      0
+    ],
+    "Serve": [
+      1098,
+      453,
+      0
+    ],
+    "Pause": [
+      897,
+      875,
+      0
+    ]
+  },
+  "furnishing": 3,
   "ok": true
 }
