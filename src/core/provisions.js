@@ -4,6 +4,7 @@ import {draw} from './random.js'
 import {digest,exertBody,nightNeeds} from './body-needs.js'
 import {energyLimit,energyReserve} from './stamina.js'
 import {nightSchedule} from './night-schedule.js'
+import {gardenShift,ripeBed} from './garden-stock.js'
 import {seasonOf} from './estate-calendar.js'
 
 export const {goods,plots,jobs,traders,places,pursuits,rooms}=rules
@@ -104,7 +105,7 @@ export function jobIssue(s,id,job){
   if(!j||!members(s).includes(id)||s.ending)return 'absent'
   if(job==='isolate'&&(id==='zhou'||members(s).some(k=>k!==id&&s.people[k].job===job)))return 'cell'
   if(j.plot&&!s.land.includes(j.plot))return 'plot'
-  if(job==='grow'&&s.life&&seasonOf(s)==='winter')return 'winter'
+  if(job==='grow'&&s.life&&seasonOf(s)==='winter'&&ripeBed(s.life.garden)<0)return 'winter'
   if(j.skill&&!qualified(p,{[j.skill]:1}))return 'skill'
   if(!['rest','isolate'].includes(job)&&p.energy<18)return 'tired'
   return ''
@@ -156,7 +157,15 @@ export function overnight(s,order){
     const j=jobs[job]
     for(const id of team.filter(k=>s.people[k].job===job)){
       const p=s.people[id]
-      if(s.life?.bedrooms?.sleepers?.[id]||jobIssue(s,id,job)||!canPay(s,j.cost||{})){lines.push({id,job,missed:true});continue}
+      if(p.awaitingEntry||s.life?.bedrooms?.sleepers?.[id]||jobIssue(s,id,job)||!canPay(s,j.cost||{})){lines.push({id,job,missed:true});continue}
+      if(job==='grow'){
+        const slot=nightSchedule(s,id,morningMinute(s),order)
+        const valid=!order||order.day===s.day&&order.from===s.minute
+        const source=valid&&slot.finish>slot.start&&gardenShift(s,id,slot.finish,seasonOf(s)==='winter')
+        // Picking credits the same basket and stock as the daytime gesture.
+        lines.push(source?{id,job,source,amount:{food:Number(source.action==='harvest')}}:{id,job,missed:true})
+        continue
+      }
       change(s,j.cost||{},-1)
       const amount=Object.fromEntries(Object.entries(j.yield).map(([k,n])=>[k,Math.max(1,Math.round(n*condition(p)))]))
       change(s,amount);lines.push({id,job,amount})

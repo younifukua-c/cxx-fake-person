@@ -5,16 +5,14 @@ import {holdPlant} from './held-plant.js'
 import {witness,remember} from './recollections.js'
 import {adjust,recordChange} from './relationships.js'
 import {sites} from './grounds.js'
-import {rainfallAt} from './rain-cycle.js'
+import {growBeds} from './crop-climate.js'
+import {earth,planted} from './garden-stock.js'
+export {earth,planted,tomatoFruit,seedsPerPacket} from './garden-stock.js'
 
 export const tools=['hoe','greens','tomato','can','tongs']
 export const work=['till','seed','cover','water','weed','pest','harvest']
 const effort={till:2,seed:.25,cover:.5,water:.5,weed:1,pest:.25,harvest:1}
 const now=s=>(s.day-1)*1440+s.minute
-export const earth=()=>({grains:[],trusses:0,tilled:false,seed:'',buried:false,moisture:0,growth:0,weed:false,pest:false,eggs:false,wiped:[]})
-export const planted=(seed,growth,weed=false,pest=false)=>({
-  ...earth(),tilled:true,seed,buried:true,growth,moisture:78,weed,pest,eggs:pest
-})
 export function gardenState(s){
   if(!s.life.garden){
     const beds=[planted('tomato',100),planted('greens',65,true),planted('tomato',73),planted('greens',81,false,true),
@@ -22,10 +20,11 @@ export function gardenState(s){
       earth(),earth(),earth(),earth()]
     if(s.life.plan?.chores?.pick)beds[7]=earth()
     if(s.life.gardenDry)for(const b of beds)b.moisture=0
-    s.life.garden={beds,last:now(s),rack:{},jar:false,caught:0,loose:{tomato:0,greens:0},water:0,harvest:0,
+    s.life.garden={beds,last:now(s),lastSky:s.weather?.id??null,rack:{},jar:false,caught:0,loose:{tomato:0,greens:0},water:0,harvest:0,
       speed:1,delay:45,penalty:3,practice:{},history:[]}
   }
   const g=s.life.garden
+  g.seedSelection??=6
   // Old saves rendered the clutch and caterpillar together.
   g.clutches??=0
   for(const bed of g.beds){
@@ -171,22 +170,7 @@ export function stepGarden(s,w){
   const g=s.life.garden
   if(!g)return
   const t=now(s),dt=t-g.last
-  if(dt>=1){
-    const rain=rainfallAt(s)
-    for(const [index,b] of g.beds.entries()){
-      if(!b.tilled)continue
-      const wet=rain?dt:Math.min(dt,b.moisture*28)
-      b.moisture=rain?Math.min(100,b.moisture+dt*rain):Math.max(0,b.moisture-dt/28)
-      if(!b.buried||b.growth>=100)continue
-      const prior=b.growth
-      const spacing=1/(1+.09*Math.max(0,b.grains.length-3))
-      b.growth=Math.min(100,prior+wet*g.speed*spacing/(b.seed==='tomato'?26:17)*(b.weed?.63:1)*(b.pest?.75:1))
-      // Independent of visitor draws. Thresholds are crossed once per planting.
-      if(prior<25&&b.growth>=25&&index%3===0)b.weed=true
-      if(prior<55&&b.growth>=55&&index%3===1)b.pest=b.eggs=true
-    }
-    g.last=t
-  }
+  if(dt>=1)growBeds(s,g,t)
   for(const item of Object.values(g.rack)){
     if(t-item.at<g.delay)continue
     const [x,y]=sites.garden.at

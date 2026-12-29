@@ -43,7 +43,7 @@ test('an unanswered visitor departs overnight without a fee, refusal or invented
   dawn(s)
   assert.equal(s.journal.filter(r=>r.kind==='leave').length,1)
 })
-test('plots and skills gate the roster, well supplies garden before daybreak',()=>{
+test('plots and skills gate the roster, no crop income without a real bed',()=>{
   const s=go(1,'refuse')
   assert.equal(assign(s,'zhou','grow'),false)
   assert.equal(assign(s,'dad','cook'),false)
@@ -60,10 +60,11 @@ test('plots and skills gate the roster, well supplies garden before daybreak',()
   s.stock.water=0
   const c=dawn(s)
   assert.deepEqual(c.lines.map(r=>r.job),['pump','grow','raise'])
-  assert.equal(c.delta.water,2)
-  assert.equal(c.delta.food,4)
+  assert.equal(c.delta.water,3)
+  assert.equal(c.lines.find(row=>row.job==='grow').missed,true)
+  assert.equal(c.delta.food??0,0)
   assert.ok(s.discoveries.includes('harvest'))
-  assert.ok(s.discoveries.includes('planting'))
+  assert.equal(s.discoveries.includes('planting'),false)
   assert.deepEqual([s.day,s.minute],[2,420])
 })
 test('traders can run out of goods, visits recur and do not mint money',()=>{
