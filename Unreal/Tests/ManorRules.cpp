@@ -258,6 +258,18 @@ int main()
     VERIFY(S.Minute==540 && !S.Watch() && !S.UseDoor() && !S.Take());
     S.Start();
     {
+        FrameReport Report;
+        double Intervals[200];
+        for (double& Span : Intervals) Span=10;
+        Intervals[198]=20;
+        Intervals[199]=80;
+        VERIFY(Report.ReadSorted(Intervals,200));
+        VERIFY(Report.TotalMs==2080 && Report.LowOne==20 && Report.Worst==80);
+        VERIFY(Report.P50==10 && Report.P95==10 && Report.P99==10);
+        VERIFY(Report.Over60==2 && Report.Over30==1);
+        VERIFY(Report.ReadSorted(Intervals+199,1) && Report.LowOne==12.5);
+        Intervals[0]=11;
+        VERIFY(!Report.ReadSorted(Intervals,200) && !Report.ReadSorted(nullptr,0));
         FrameClock Frame;
         auto Run=[&](float Dt,bool Focus=true,bool Paused=false)
         {

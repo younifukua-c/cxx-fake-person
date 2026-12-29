@@ -21,6 +21,13 @@ APineveilMode::APineveilMode()
 void APineveilController::BeginPlay()
 {
     Super::BeginPlay();
+#if !UE_BUILD_SHIPPING
+    FString UserDirectory;
+    ManualQA=!FApp::IsUnattended() && !FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("SaveToUserDir")) &&
+        FParse::Value(FCommandLine::Get(),TEXT("UserDir="),UserDirectory) && !UserDirectory.IsEmpty();
+#endif
     FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&APineveilController::InterruptClock);
     FCoreDelegates::ApplicationHasReactivatedDelegate.AddUObject(this,&APineveilController::InterruptClock);
     bShowMouseCursor=true;
@@ -199,6 +206,14 @@ void APineveilController::Click(FVector2D Pixel,float Size)
 void APineveilController::InterruptClock()
 {
     Pen.Work.Cancel();
+#if !UE_BUILD_SHIPPING
+    if (ManualQA && LastFrameTime>0)
+    {
+        UE_LOG(LogTemp,Warning,TEXT("PINEVEIL sample cancelled on interruption"));
+        LastFrameTime=0;
+        FrameTimes.Reset();
+    }
+#endif
     DragPaper=false;
     Clock.Suspend();
     OnStick=false;
@@ -218,6 +233,9 @@ void APineveilController::PlayerTick(float Dt)
         InterruptClock();
         return;
     }
+#if !UE_BUILD_SHIPPING
+    if (ManualQA) SampleRoute();
+#endif
     if (InSurvey())
     {
         const float Elapsed=GetWorld()->GetTime().GetDeltaRealTimeSeconds();

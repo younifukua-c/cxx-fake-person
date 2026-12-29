@@ -85,6 +85,25 @@ test('原生运行目标禁带原型运行时，计时用未截短帧间隔，�
   assert.ok(check.includes('PINEVEIL saved-state='))
 })
 
+test('手动性能采样仅限隔离 QA 进程，按段计时且不写画质和模拟状态',async()=>{
+  const [play,run,header,rules,automation]=await Promise.all([
+    'Source/Pineveil/PineveilPlay.cpp','Source/Pineveil/ManorRunCheck.cpp','Source/Pineveil/ManorFrame.h',
+    'Tests/ManorRules.cpp','../tools/native-pc.ps1'
+  ].map(text))
+  const gate=play.slice(play.indexOf('ManualQA='),play.indexOf('#endif',play.indexOf('ManualQA=')))
+  for(const term of ['!FApp::IsUnattended()', '!FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"))',
+    'PineveilCheck','SaveToUserDir','UserDir=','!UserDirectory.IsEmpty()']) assert.ok(gate.includes(term),term)
+  assert.ok(play.indexOf('if (ManualQA) SampleRoute();')>play.indexOf('if (!Foreground ||'))
+  assert.ok(play.indexOf('if (ManualQA) SampleRoute();')<play.indexOf('SurveyInput(Elapsed)'))
+  const sample=run.slice(run.indexOf('void APineveilController::SampleRoute()'),run.indexOf('void APineveilController::CheckRun('))
+  for(const term of ['EKeys::F8','FrameTimes.Num()<Limit','FPlatformTime::Seconds()','ResidentRoute.Summary()',
+    'ClickRoute.Summary()','r.ScreenPercentage','r.DynamicRes.OperationMode','TEXT("MANUAL")']) assert.ok(sample.includes(term),term)
+  assert.doesNotMatch(sample,/InputKey\(|RequestExit|\.Set\(|->Set\(|\.Step\(|WriteSlot|TEXT\("PASS"\)/)
+  assert.ok(automation.includes('PINEVEIL PASS frames=') && run.includes('ReportFrames(FrameTimes,TEXT("PASS"))'))
+  assert.ok(header.includes('LowOne=Slow*1000./Tail') && header.includes('P99=Ms[(99LL*Count-1)/100]'))
+  assert.ok(rules.includes('Report.LowOne==20') && rules.includes('Report.Over60==2 && Report.Over30==1'))
+})
+
 test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验证保留独立入口',async()=>{
   const source=async file=>text('Source/Pineveil/'+file)
   const family=await Promise.all(['ManorSession.h','ManorSession.cpp','ManorFamily.h','ManorFamily.cpp',

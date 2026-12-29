@@ -61,6 +61,10 @@ public:
     void InspectScene(AHUD& Hud,float W,float Scale) const;
 #endif
 private:
+#if !UE_BUILD_SHIPPING
+    bool ManualQA=false;
+    void SampleRoute();
+#endif
     UPROPERTY(Transient)
     TObjectPtr<ACameraActor> Lens;
     UPROPERTY(Transient)

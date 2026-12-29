@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 原生 Development 隔离试玩中，`ManorRunCheck.cpp` 复用现有计时缓冲。F8 记录手动段，`ManorFrame.h` 汇总控制器帧时，手动结果与离屏自动 PASS 分开。
+
 - N01 单栏由 `ManorPenStation.h/.cpp` 在装配时绑定实际工作面与蛋架，`ManorPen.h` 处理单项意图和中断，结果交回 `ManorEcology` 与 `ManorSurveyCheckpoint`。测试入口 `ManorPenChecks.h` 随原生生态规则执行。缺场景组件时禁用。
 
 - 新宅找物见 `ManorSurveyNotice.cpp` 和 `ManorRecollection.h`。`DefaultGame.ini` 绑定任务实例，`ManorSurveyResident` 根据个人目击确定接近点，`ManorSurveyCheckpoint` 保存见闻与短时注意。见[仓储对照](requests/原生PC主线.md#新宅仓储任务的三个对照)。

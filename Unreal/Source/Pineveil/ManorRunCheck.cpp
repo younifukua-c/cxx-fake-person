@@ -15,6 +15,17 @@
 #if !UE_BUILD_SHIPPING
 namespace
 {
+bool ReportFrames(TArray<double>& Times,const TCHAR* Label)
+{
+    Times.Sort();
+    Manor::FrameReport Report;
+    if (!Report.ReadSorted(Times.GetData(),Times.Num())) return false;
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL %s frames=%d fps=%.3f p95ms=%.2f p99ms=%.2f worstms=%.2f p50ms=%.2f low1fps=%.3f over16_67=%d over33_33=%d durationms=%.2f"),
+        Label,Times.Num(),Report.Fps,Report.P95,Report.P99,Report.Worst,Report.P50,Report.LowOne,
+        Report.Over60,Report.Over30,Report.TotalMs);
+    return true;
+}
+
 // An existing alternate rig outside Dusk's direct references. Load only after
 // gameplay began. Do not replace either live body or advance their animation.
 bool CheckDeferredRig()
@@ -30,6 +41,60 @@ bool CheckDeferredRig()
     UE_LOG(LogTemp,Display,TEXT("PINEVEIL late-rig=%s slots=%d"),Path,Rig->GetMaterials().Num());
     return true;
 }
+}
+
+// Foreground Development client only. No injected input, rendering changes,
+// saves or additional actor queries. Record longer sessions in Unreal Insights.
+void APineveilController::SampleRoute()
+{
+    constexpr int32 Limit=72000;
+    if (!Game.Playing)
+    {
+        if (LastFrameTime>0)
+        {
+            UE_LOG(LogTemp,Warning,TEXT("PINEVEIL sample cancelled at menu"));
+            LastFrameTime=0;
+            FrameTimes.Reset();
+        }
+        return;
+    }
+    const bool Toggle=WasInputKeyJustPressed(EKeys::F8);
+    const bool Recording=LastFrameTime>0;
+    if (!Recording && !Toggle) return;
+    if (Recording)
+    {
+        const double Now=FPlatformTime::Seconds();
+        FrameTimes.Add((Now-LastFrameTime)*1000);
+        LastFrameTime=Now;
+        if (!Toggle && FrameTimes.Num()<Limit) return;
+        LastFrameTime=0;
+    }
+    int32 W=0,H=0;
+    GetViewportSize(W,H);
+    auto Setting=[](const TCHAR* Name)
+    {
+        auto* Var=IConsoleManager::Get().FindConsoleVariable(Name);
+        return Var ? Var->GetFloat() : -1.f;
+    };
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL route=%s scene=%s size=%dx%d primary=%.2f secondary=%.2f dynamic=%.0f day=%d minute=%.2f"),
+        Recording ? TEXT("end") : TEXT("begin"),*GetWorld()->GetMapName(),W,H,
+        Setting(TEXT("r.ScreenPercentage")),Setting(TEXT("r.SecondaryScreenPercentage.GameViewport")),
+        Setting(TEXT("r.DynamicRes.OperationMode")),Game.Day,Game.Minute);
+    if (InSurvey())
+    {
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL resident %s player %s"),*ResidentRoute.Summary(),*ClickRoute.Summary());
+    }
+    if (Recording)
+    {
+        if (!ReportFrames(FrameTimes,TEXT("MANUAL")))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("PINEVEIL invalid manual intervals"));
+        }
+        FrameTimes.Reset();
+        return;
+    }
+    FrameTimes.Reset(Limit);
+    LastFrameTime=FPlatformTime::Seconds();
 }
 #endif
 
@@ -196,12 +261,12 @@ void APineveilController::CheckRun(float Dt)
     case 10:
         if (!Game.Watching && Game.Playing && StageTime>1 && FrameTimes.Num()>0)
         {
-            double Total=0;
-            for (double Value : FrameTimes) Total+=Value;
-            FrameTimes.Sort();
-            const int N=FrameTimes.Num();
-            UE_LOG(LogTemp,Display,TEXT("PINEVEIL PASS frames=%d fps=%.3f p95ms=%.2f p99ms=%.2f worstms=%.2f"),
-                N,N*1000/Total,FrameTimes[(95*N-1)/100],FrameTimes[(99*N-1)/100],FrameTimes.Last());
+            if (!ReportFrames(FrameTimes,TEXT("PASS")))
+            {
+                UE_LOG(LogTemp,Error,TEXT("PINEVEIL FAIL invalid frame intervals"));
+                FPlatformMisc::RequestExitWithStatus(false,2);
+                return;
+            }
             ++TestStage;
             FPlatformMisc::RequestExit(false);
         }
