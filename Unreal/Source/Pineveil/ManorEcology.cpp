@@ -105,6 +105,10 @@ void Hen::Round(const OutdoorAir& Air,int Day,bool Overnight,double& Litres)
 
 bool Hen::Lays(unsigned Seed,int Day,Quarter Season) const
 {
+    // Arrivals are adults. Apply the same half-year threshold even when
+    // a younger hen is evaluated directly, before any production roll.
+    constexpr int FirstLayAgeDays=(365+1)/2;
+    if (AgeDays<FirstLayAgeDays || AgeDays>=LastLayDays) return false;
     if (Health<65 || Hunger>55 || Thirst>20 || Illness>=25 || LastMeal!=Day) return false;
     const double Years=Field::Positive(AgeDays/365.-2);
 #if defined(__clang__)

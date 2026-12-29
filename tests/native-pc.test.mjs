@@ -389,6 +389,16 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
   assert.match(checkpoint,/Record->bWatching=Game.Watching;[^]*Game.Watching=!Legacy && Record->bWatching;/)
   assert.match(checkpoint,/SurveyPose\(\);[^]*CareContact\([^]*Game.Watching && SurveyVisible/)
 })
+test('户外单栏产蛋受年龄、当日进食与身体状况限制，独立反例必须随规则交付',async()=>{
+  const [code,cases]=await Promise.all([text('Source/Pineveil/ManorEcology.cpp'),text('Tests/ManorEcologyRules.cpp')])
+  const lays=code.slice(code.indexOf('bool Hen::Lays'),code.indexOf('Ecology::Ecology'))
+  for(const bound of ['AgeDays<FirstLayAgeDays','AgeDays>=LastLayDays','LastMeal!=Day','Hunger>55',
+    'Health<65','Thirst>20','Illness>=25']) assert.ok(lays.includes(bound),bound)
+  for(const sample of ['!Unfed.TakeEgg(Seed)','AgeDays=182','AgeDays=183','AgeDays=Check.Bird.LastLayDays',
+    'Thirst=21','Illness=25','Yard.TakeEgg(Seed) && !Yard.TakeEgg(Seed)'])
+    assert.ok(cases.includes(sample),sample)
+})
+
 test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [settings,level,walker,route,layout,fixtures,save]=await Promise.all([

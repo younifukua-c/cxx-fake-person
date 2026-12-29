@@ -101,7 +101,32 @@ static int Rations()
     Ecology Yard(Clock,Seed);
     EXPECT(Yard.Bird.AgeDays==291 && Yard.Bird.LifespanDays==2809);
     EXPECT(!Yard.TakeEgg(Seed) && !Yard.Clear());
+    {
+        Session Next;
+        Ecology Unfed(Next,Seed);
+        for (int I=0; I<2; ++I)
+        {
+            ++Next.Day;
+            EXPECT(Unfed.AdvanceTo(Next,Seed) && !Unfed.TakeEgg(Seed));
+            EXPECT(Unfed.Grain==4 && Unfed.Bird.Generation==1 && Unfed.EggTaken==0);
+        }
+    }
     EXPECT(Yard.Scatter() && !Yard.Scatter() && Yard.Grain==3 && Yard.Bird.Hunger==0);
+    {
+        Ecology Check=Yard;
+        Check.Bird.AgeDays=182;
+        EXPECT(!Check.TakeEgg(Seed));
+        Check.Bird.AgeDays=Check.Bird.LastLayDays;
+        EXPECT(!Check.TakeEgg(Seed));
+        Check.Bird.AgeDays=183;
+        Check.Bird.Thirst=21;
+        EXPECT(!Check.TakeEgg(Seed));
+        Check.Bird.Thirst=0;
+        Check.Bird.Illness=25;
+        EXPECT(!Check.TakeEgg(Seed));
+        Check.Bird.Illness=0;
+        EXPECT(Check.TakeEgg(Seed));
+    }
     EXPECT(Yard.TakeEgg(Seed) && !Yard.TakeEgg(Seed));
     Yard.Cistern=.5;
     Yard.Trough=0;
