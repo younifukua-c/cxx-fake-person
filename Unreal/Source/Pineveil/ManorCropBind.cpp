@@ -3,6 +3,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameters.h"
+#include "Misc/DefaultValueHelper.h"
 
 namespace
 {
@@ -11,8 +12,18 @@ int32 Measure(const UStaticMeshComponent& Part,int32 I)
     if (!Part.ComponentTags.IsValidIndex(I)) return 0;
     const FString S=Part.ComponentTags[I].ToString();
     int32 N=0;
-    if (!LexTryParseString(N,*S) || N<=0 || FString::FromInt(N)!=S) return 0;
+    if (!FDefaultValueHelper::ParseInt(*S,N) || N<=0 || FString::FromInt(N)!=S) return 0;
     return N;
+}
+
+// A single seed may weigh less than a gram. Only water quantities are
+// integer millilitres. Do not round the grip or substitute a default mass.
+float GripMeasure(const UStaticMeshComponent& Part,int32 I)
+{
+    const FString S=Part.ComponentTags[I].ToString();
+    float Value=0;
+    return S.IsNumeric() && FDefaultValueHelper::ParseFloat(S,Value) &&
+        FMath::IsFinite(Value) && Value>0 ? Value : 0.f;
 }
 
 bool Usable(const UStaticMeshComponent* M)
@@ -52,7 +63,7 @@ bool FManorCropStation::Portable::Bind(UStaticMeshComponent* M,USkeletalMeshComp
         M->ComponentTags.Num()<6 || !M->GetComponentScale().Equals(FVector::OneVector,.001)) return false;
     Hand=M->ComponentTags[5];
     if (Hand.IsNone() || !Body.GetSocketByName(Hand)) return false;
-    Grip={Measure(*M,1)/1000.f,Measure(*M,2)/1000.f,float(Measure(*M,3)),Measure(*M,4)/10.f};
+    Grip={GripMeasure(*M,1)/1000.f,GripMeasure(*M,2)/1000.f,GripMeasure(*M,3),GripMeasure(*M,4)/10.f};
     if (!(Grip.MassKg>0 && Grip.Friction>0 && Grip.MaxSqueeze>0 && Grip.Opening>0)) return false;
     Part=M;
     Home=M->GetComponentTransform();

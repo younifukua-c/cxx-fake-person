@@ -26,6 +26,12 @@ test('N01 量尺不生成库存，场景按登记的组合件、稳定组件和�
   has(src('Survey.cpp'),'Plantings.Num()==1','Invalid->SetActorEnableCollision(false)')
 })
 
+test('N01 单粒质量、握距和最大握力可用小数，壶水和畦用量限定为完整毫升',()=>{
+  has(bind,'FDefaultValueHelper::ParseFloat(S,Value)','FMath::IsFinite(Value) && Value>0',
+    'GripMeasure(*M,1)/1000.f','GripMeasure(*M,3)','GripMeasure(*M,4)/10.f',
+    'FString::FromInt(N)!=S','FullDose=Measure(*M,1)','Capacity=Measure(*Can,6)')
+})
+
 test('N01 收取必须用同一只手、同一日、同一接触实例，重按、失焦或离开取消',()=>{
   const input=src('Survey.cpp'), action=src('SurveyActions.cpp')
   has(action,'Crops.Owns(Hit)','Crops.Select(Target,*SurveyPawn','!Held && Game.Holding()')
