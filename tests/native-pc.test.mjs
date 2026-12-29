@@ -438,13 +438,15 @@ test('N01 鸡栏入口从实际点击取得组件，缺件、运动和失焦打�
   assert.ok(survey.includes('!Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet()'))
   assert.ok(survey.indexOf('UpdateResident(Dt)')<survey.indexOf('Pen.Hold('))
   assert.match(play,/InterruptClock\(\)\s*\{\s*Pen.Work.Cancel\(\);/)
-  assert.ok(play.includes('else Pen.Work.Cancel();') && resident.includes('SettleYard();'))
+  assert.ok(play.includes('else { Pen.Work.Cancel(); Crops.Cancel(); }') && resident.includes('SettleYard();'))
   assert.match(survey,/SurveyPose\(\);\s*if [^\n]+Pen.Refresh\(/)
   for(const key of ['Hopper','Tap','Gate','Hen','ReserveHen','Egg','StoredEgg'])
     assert.ok(station.includes('"Pen.'+key+'"'))
+  const point=await text('Source/Pineveil/ManorWorkPoint.h')
+  assert.ok(station.includes('Point.Contact(Player,Game)'))
   for(const check of ['LastMinute==Yard->Through','IsMovingOnGround()','GetVelocity()',
     'Fit.CanReach(','Hit.GetComponent()==Target','!AtControl(Eye)','!AtControl(Shoulder)',
-    'Rack.IsValidIndex(Stock.Eggs)','InReach(Slot)']) assert.ok(station.includes(check),check)
+    'Rack.IsValidIndex(Stock.Eggs)','InReach(Slot)']) assert.ok((station+point).includes(check),check)
   assert.doesNotMatch(station,/SpawnActor|TActorIterator|GetAllActors|SetActorLocation|TakeEgg\(/)
 })
 

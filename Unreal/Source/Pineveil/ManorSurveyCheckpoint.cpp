@@ -80,6 +80,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->bHeld=Game.CanReadPlan();
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
+        if (!Crops.Store(Game,Record->CropLayout,Record->CropData)) return;
         if (Yard.IsSet() && !Garden.Store(Yard.GetValue(),Record->SoilLayout,Record->SoilFilm)) return;
         Record->FamilyVersion=Yard.IsSet() ? FamilyWithYard : FamilyOnly;
         if (Yard.IsSet() && !Pen.Id.IsNone())
@@ -144,6 +145,10 @@ void APineveilController::SurveyCheckpoint(bool Read)
     else if (!Record->PenId.IsNone() || Stored.Eggs!=0 || Stored.Occupied()) return;
     if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
         !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
+    Manor::Cultivation Planting;
+    const bool WithCrops=!Record->CropLayout.IsEmpty();
+    if ((WithCrops && !WithYard) || !Crops.Read(Record->CropLayout,Record->CropData,Saved,Planting) ||
+        (Saved.Holding() && (Record->bHeld || Saved.Home.Helping))) return;
     Manor::Recollection Recall;
     auto* Store=ServicePoints[Routine::Store].Get();
     if (!Store || !Store->GetAttachParentActor()) return;
@@ -202,6 +207,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    Crops.Restore(WithCrops,Planting,Game);
     Garden.Restore(Yard.IsSet() ? &Yard.GetValue() : nullptr,Record->SoilFilm);
     Pen.Work.Cancel();
     Pen.Stock=Stored;
@@ -220,6 +226,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
     if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
     SurveyPose();
+    if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
     if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(),SurveyVisible && SurveySight(0)))
         Game.Home.CancelCare();
     if (Game.Watching && SurveyVisible)

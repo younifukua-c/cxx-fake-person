@@ -206,6 +206,7 @@ void APineveilController::Click(FVector2D Pixel,float Size)
 void APineveilController::InterruptClock()
 {
     Pen.Work.Cancel();
+    Crops.Cancel();
 #if !UE_BUILD_SHIPPING
     if (ManualQA && LastFrameTime>0)
     {
@@ -240,7 +241,7 @@ void APineveilController::PlayerTick(float Dt)
     {
         const float Elapsed=GetWorld()->GetTime().GetDeltaRealTimeSeconds();
         if (Clock.Accept(Foreground,false,Elapsed)) SurveyInput(Elapsed);
-        else Pen.Work.Cancel();
+        else { Pen.Work.Cancel(); Crops.Cancel(); }
         return;
     }
     int32 W=0,H=0;

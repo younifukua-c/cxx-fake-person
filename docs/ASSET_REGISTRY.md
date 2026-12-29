@@ -1,5 +1,16 @@
 # 视觉素材与资产登记
 
+## N01 可操作菜畦待交付
+
+[原件来源、用量与缺口](requests/菜畦操作件核查.md)。保留旧合批和原土材，未导入资产。新组合登记在 `n01_yard.json` 的 cropKit，需 id、已授权 prefab、相对土面左上角 offsetMm 和 yaw。角色和物件相互独立，组件名固定，首标签只给一个 Crop 角色。装配及回读分别由 n01_level 和 n01_check 负责。
+
+| 组件 | 必需的局部事实 |
+| --- | --- |
+| Crop.Soil | 第二标签为从干到足量的实测毫升，Base 落在 Role.Soil 承托上，Sow 为覆土点。直接子件 Crop.GreenShoot、Crop.TomatoShoot 和带 Fruit0 至 Fruit2 的 Crop.Vine |
+| Crop.Tray | 一粒 Crop.Tomato 或 Crop.Greens。可归位子件 Crop.Harvest0，番茄另有 1、2。各自 Stem，番茄材质含 Ripeness。初始归位变换须容纳各份已采物 |
+| Crop.Cradle | 子件 Crop.Can 具 Spout、Fill、FillEdge 和第七标签实测容量 ml。Crop.CisternTap 供水件带 Outlet，另一端 Inlet 与已绑定 Pen.Cistern 的 GardenOutlet 在 1 mm 内重合，否则禁止接水 |
+| 可拿物 | 一比一网格、Movable、可见性查询碰撞、Grip。第 2 至 6 标签为质量 g、摩擦系数千分数、最大握力 N、握距 mm、身体上实测的握持插槽名。未校准的动作或旧 HUD 倍率不能填值 |
+
 - N01 土面复用 `Unreal/Content/Python/outdoor_assets.py` 从既有 `Masters8K/M_Earth_0` 派生的 `/Game/Pineveil/Outdoors/M_Litter`。材质来源及授权沿用原地材，无新增下载。地图构建时检查 `SurfaceWetness`，由 `n01_level.py` 建无碰撞显示面并保存硬引用。原土面和 Dusk 干材质保留。未交付新二进制包，打包依赖、8K 实际驻留和受光待验。
 
 ## 家庭装配接口接收记录

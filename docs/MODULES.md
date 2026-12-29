@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 菜畦由 `ManorCrops` 和 `ManorCropSave` 处理实物、按畦成长和存档。`ManorCropBind` 读实体，`ManorCropContact` 接交互，`ManorCropStation` 同步表现。`ManorWorkPoint` 共用鸡栏和菜畦的接触核验。轻量检查 `tests/n01-crops.test.mjs`，原生待跑 `Unreal/Tests/ManorCropChecks.h`。
+
 - `tools/n01-garden-fit.mjs` 与 `tools/n01_coop_fit.py` 仅从原件提取尺寸，配套 `tests/n01-garden-fit.test.mjs`、`tests/n01-coop-fit.py`。`n01_coop.py` 和 `ManorPenStation` 共同检查主槽、管路和两个闩点。
 
 - `n01_yard.soil_finishes` 从承托尺寸裁出显示面，`n01_level`、`n01_check` 装配与复核。`ManorGround` 把 UE 静态遮挡、真实脚下承托与独立材质绑定至 `ManorWeather::GroundCell` 的同钟水膜，`ManorSurveyCheckpoint` 恢复同布局局部值。

@@ -39,6 +39,10 @@ public:
     FString SoilLayout;
     UPROPERTY(SaveGame)
     TArray<double> SoilFilm;
+    UPROPERTY(SaveGame)
+    FString CropLayout;
+    UPROPERTY(SaveGame)
+    TArray<double> CropData;
     // Family version 3 introduced the pen. ReserveHens is read only for v3.
     UPROPERTY(SaveGame)
     FName PenId;

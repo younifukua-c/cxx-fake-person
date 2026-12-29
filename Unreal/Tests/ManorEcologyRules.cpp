@@ -10,6 +10,7 @@ static constexpr unsigned Seed=19;
 static bool Close(double A,double B) { return A-B<1.e-7 && B-A<1.e-7; }
 
 #include "ManorGroundChecks.h"
+#include "ManorCropChecks.h"
 
 static int Weather()
 {
@@ -264,6 +265,7 @@ int main()
     if (int Line=PenChecks()) return Line;
     if (int Line=Weather()) return Line;
     if (int Line=GroundChecks()) return Line;
+    if (int Line=CropChecks()) return Line;
     if (int Line=FrontAndFrost()) return Line;
     if (int Line=Rations()) return Line;
     if (int Line=Archive()) return Line;

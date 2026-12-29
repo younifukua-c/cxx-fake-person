@@ -27,7 +27,8 @@ void APineveilController::SettleYard()
     // consumes whole minutes exactly once, including any midnight crossing.
     const bool Other=InSurvey() && !Pen.Id.IsNone() && Pen.Stock.Occupied();
     if (Yard.IsSet() && !Yard->AdvanceTo(Game,WorldSeed,
-        Other ? &Pen.Stock.Reserve : nullptr,Other ? &Pen.Stock.Bowl : nullptr))
+        Other ? &Pen.Stock.Reserve : nullptr,Other ? &Pen.Stock.Bowl : nullptr,
+        InSurvey() ? Crops.Active() : nullptr))
         UE_LOG(LogTemp,Error,TEXT("Outdoor time mismatch at day %d minute %.3f"),Game.Day,Game.Minute);
     else if (InSurvey() && Yard.IsSet()) Garden.Advance(Yard.GetValue(),WorldSeed);
 }

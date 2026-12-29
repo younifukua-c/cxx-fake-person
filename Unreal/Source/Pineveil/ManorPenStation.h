@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ManorPen.h"
+#include "ManorWorkPoint.h"
 
 class ACharacter;
 class AActor;
@@ -25,11 +26,10 @@ struct FManorPenStation
     void Hold(ACharacter& Player,const Manor::Session& Game,Manor::Ecology& Yard,unsigned Seed);
 private:
     using Part=TWeakObjectPtr<UStaticMeshComponent>;
-    Part Hopper,Tap,Egg,Gate,Selected;
+    Part Hopper,Tap,Egg,Gate;
     TWeakObjectPtr<USkeletalMeshComponent> Bird,Spare;
     TArray<Part> Rack;
-    FVector Start,Touch;
-    FTransform Fixture;
+    FManorWorkPoint Point;
     int64 LastMinute=-1;
     bool Contact(ACharacter& Player,const Manor::Session& Game,Manor::PenUse Request) const;
 };

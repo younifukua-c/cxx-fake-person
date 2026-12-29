@@ -96,27 +96,14 @@ void FManorPenStation::Refresh(const Manor::Ecology* Yard,unsigned Seed,bool For
 
 bool FManorPenStation::Contact(ACharacter& Player,const Manor::Session& Game,Manor::PenUse Request) const
 {
-    auto* Target=Selected.Get();
-    if (!Target || !Installed() || !Target->GetStaticMesh() || !Target->IsQueryCollisionEnabled() || !Target->IsVisible() ||
-        Target->bHiddenInGame || !Target->GetOwner() || Target->GetOwner()->IsHidden() ||
-        !Target->GetComponentTransform().Equals(Fixture,.01) ||
-        !Player.GetCharacterMovement()->IsMovingOnGround() ||
-        !Player.GetVelocity().IsNearlyZero(1.) || !Player.GetActorLocation().Equals(Start,1.)) return false;
-    const auto& Fit=Game.PlayerFit;
-    const FVector Shoulder=Player.GetNavAgentLocation()+FVector(0,0,Fit.ShoulderZ);
-    const FVector Eye=Player.GetActorLocation()+FVector(0,0,70);
+    if (!Installed() || !Point.Contact(Player,Game)) return false;
+    auto* Target=Point.Selected.Get();
+    const auto Shoulder=Point.ShoulderOf(Player,Game);
     FCollisionQueryParams Ray(SCENE_QUERY_STAT(PenContact),true,&Player);
-    auto AtControl=[&](const FVector& From)
-    {
-        FHitResult Hit;
-        return Player.GetWorld()->LineTraceSingleByChannel(Hit,From,Touch+(Touch-From).GetSafeNormal()*2,
-            ECC_Visibility,Ray) && Hit.GetComponent()==Target;
-    };
     auto InReach=[&](const FVector& To)
     {
-        return Fit.CanReach(float(FVector::Dist(Shoulder,To)),Game.Day,Game.Home.Player.Fatigue);
+        return Game.PlayerFit.CanReach(float(FVector::Dist(Shoulder,To)),Game.Day,Game.Home.Player.Fatigue);
     };
-    if (!InReach(Touch) || !AtControl(Eye) || !AtControl(Shoulder)) return false;
     if ((Request==Manor::PenUse::Transfer || Request==Manor::PenUse::TendReserve ||
         Request==Manor::PenUse::ClearReserve) &&
         (Spare->bHiddenInGame || !Spare->GetSkeletalMeshAsset() || !Spare->IsVisible())) return false;
@@ -154,10 +141,7 @@ void FManorPenStation::Select(const FHitResult& Hit,ACharacter& Player,const Man
         else Request=Use::Clear;
     }
     else return;
-    Selected=Target;
-    Touch=Hit.ImpactPoint;
-    Start=Player.GetActorLocation();
-    Fixture=Target->GetComponentTransform();
+    Point.Select(Player,*Target,Hit.ImpactPoint);
     Work.Begin(Request,Game,Yard,Seed,Stock,Capacity(),Contact(Player,Game,Request));
 }
 

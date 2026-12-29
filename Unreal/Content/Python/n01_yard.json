@@ -8,5 +8,6 @@
   "exit": "M02",
   "station": "yard.poultry.1",
   "prefab": null,
+  "cropKit": null,
   "hen": "/Game/Pineveil/Outdoors/Poultry/FarmHen/SkeletalMeshes/FarmHen"
 }

@@ -7,6 +7,7 @@
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -31,6 +32,7 @@ bool APineveilController::BindSurvey()
     TArray<UStaticMeshComponent*> Faces;
     bool DuplicateSoil=false;
     AActor* Coop=nullptr;
+    TArray<AActor*> Plantings;
     bool DuplicateCoop=false;
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
@@ -53,6 +55,11 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (A->ActorHasTag(TEXT("Role.Crops")))
+        {
+            Plantings.Add(A);
+            continue;
+        }
         if (A->ActorHasTag(TEXT("Role.Coop")))
         {
             if (Coop) DuplicateCoop=true;
@@ -140,6 +147,17 @@ bool APineveilController::BindSurvey()
         UE_LOG(LogTemp,Warning,TEXT("N01 poultry interaction unavailable: missing, duplicate or incomplete station"));
     }
     else Pen.Refresh(&Yard.GetValue(),WorldSeed,true);
+    if (Plantings.Num()==1 && Crops.Bind(*Plantings[0],Son->GetSkeletalMeshComponent(),Pen.Installed()?Coop:nullptr))
+        Crops.Update(Game,Yard.GetValue());
+    else if (!Plantings.IsEmpty())
+    {
+        UE_LOG(LogTemp,Error,TEXT("N01 rejected incomplete or duplicate crop equipment"));
+        for (AActor* Invalid : Plantings)
+        {
+            Invalid->SetActorEnableCollision(false);
+            Invalid->SetActorHiddenInGame(true);
+        }
+    }
     ResetLens();
     Aim(0);
     UpdateResident(0);
@@ -158,6 +176,7 @@ void APineveilController::SurveyInput(float Dt)
     if (Yard.IsSet()) Garden.SampleFeet(*SurveyPawn,*SurveyResident,Yard.GetValue(),WorldSeed);
     SurveyPose();
     if (!Pen.Id.IsNone() && Yard.IsSet()) Pen.Refresh(&Yard.GetValue(),WorldSeed);
+    if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
     if (Game.CanReadPlan()) ShowPlan();
     float X=0,Y=0;
     int32 W=0,H=0;
@@ -167,13 +186,14 @@ void APineveilController::SurveyInput(float Dt)
     if (ReadPaper({X,Y},Cursor,W,H,Scale))
     {
         Pen.Work.Cancel();
+        Crops.Cancel();
         WalkTo.Reset();
         return;
     }
     auto Press=[this](FKey Key){ return WasInputKeyJustPressed(Key); };
     if (!IsInputKeyDown(EKeys::LeftMouseButton) || Press(EKeys::Escape) ||
         Press(EKeys::F9) || Press(EKeys::C) || Press(EKeys::T) || Press(EKeys::E) ||
-        Press(EKeys::LeftMouseButton)) Pen.Work.Cancel();
+        Press(EKeys::LeftMouseButton)) { Pen.Work.Cancel(); Crops.Cancel(); }
     if (Press(EKeys::Escape))
     {
         if (Game.Watching) { Game.Watching=false; return; }
@@ -224,9 +244,10 @@ void APineveilController::SurveyInput(float Dt)
     if (!WalkTo.IsSet()) ClickRoute.Cancel();
     if (Game.Home.Helping && (!Step.IsNearlyZero() || Game.Holding() || !SurveyVisible))
         Game.Home.CancelCare();
-    if (OnStick || !Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet() ||
-        !IsInputKeyDown(EKeys::LeftMouseButton)) Pen.Work.Cancel();
+    if (!Cursor || OverStats || OnStick || !Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet() ||
+        !IsInputKeyDown(EKeys::LeftMouseButton)) { Pen.Work.Cancel(); Crops.Cancel(); }
     else if (Pen.Work.Intent!=Manor::PenUse::None) Pen.Hold(*SurveyPawn,Game,Yard.GetValue(),WorldSeed);
+    else Crops.Hold(*SurveyPawn,Game,Yard.GetValue());
     const float Pace=WalkTo.IsSet() ? FMath::Min(1.f,float(Step.Size2D())/
         (SurveyPawn->GetCharacterMovement()->MaxWalkSpeed*FMath::Max(.01f,Dt))) : 1.f;
     SurveyPawn->AddMovementInput(Step.GetSafeNormal(),Pace);

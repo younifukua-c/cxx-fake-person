@@ -11,6 +11,7 @@ class UMaterialInstanceDynamic;
 struct FManorGround
 {
     bool Bind(UStaticMeshComponent* Soil,const TArray<UStaticMeshComponent*>& Faces);
+    static double OpenSky(const UStaticMeshComponent& Soil,const FBox& Face);
     void Advance(const Manor::Ecology& Yard,unsigned Seed);
     void SampleFeet(const ACharacter& Player,const ACharacter& Resident,const Manor::Ecology& Yard,unsigned Seed);
     TOptional<double> PlayerFilm,ResidentFilm;

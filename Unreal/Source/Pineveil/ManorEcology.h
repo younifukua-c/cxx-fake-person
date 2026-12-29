@@ -4,11 +4,13 @@
 namespace Manor
 {
 class Session;
+struct Cultivation;
 enum class Plant { Tomato, Greens };
 struct OutdoorBed
 {
     // One planted, weeded bed at normal density. No passive watering.
     double Moisture=0, Growth=0, Chill=0;
+    void Soak(const OutdoorAir& Air);
     void Grow(Plant Seed,const OutdoorAir& Air);
 };
 
@@ -42,7 +44,8 @@ struct Ecology
     // Last settled whole minute, for skipping time and idempotent resume.
     long long Through;
     Ecology(const Session& Clock,unsigned Seed);
-    bool AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other=nullptr,double* Bowl=nullptr);
+    bool AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other=nullptr,double* Bowl=nullptr,
+        Cultivation* Garden=nullptr);
     bool SetValve(bool Open);
     bool Scatter();
     bool EggAvailable(unsigned Seed) const;
@@ -51,6 +54,7 @@ struct Ecology
     bool Replace(unsigned Seed,int& StockHens);
     bool HarvestMargin(unsigned Seed,double CompletedFood);
     bool Irrigate(Plant Crop,int& Water);
+    static bool Irrigate(OutdoorBed& Plot,int& Millilitres,int FullDose);
     // The same settled cursor for contact, terrain responses and inspection.
     bool SurfaceAt(GroundCell& Cell,unsigned Seed,double X,double Y,unsigned Material,double& Wet) const
     {

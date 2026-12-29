@@ -12,13 +12,15 @@ namespace
 {
 const FName FilmParameter(TEXT("SurfaceWetness"));
 constexpr int32 MaxSoilFaces=128;
+}
 
 // Static N01 architecture only. Never infer shelter from camera cutaways.
 // Sample inside the clipped edge panel, ignoring the solid below it.
-double OpenSky(const UStaticMeshComponent& Soil,const FBox& Face)
+double FManorGround::OpenSky(const UStaticMeshComponent& Soil,const FBox& Face)
 {
     const FCollisionObjectQueryParams Static(ECC_WorldStatic);
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(SoilShelter),false,Soil.GetOwner());
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(SoilShelter),false);
+    Query.AddIgnoredComponent(&Soil);
     int32 Open=0;
     constexpr int32 Samples=3;
     constexpr double RainColumnCm=3000; // Above the highest static N01 shelter.
@@ -31,7 +33,6 @@ double OpenSky(const UStaticMeshComponent& Soil,const FBox& Face)
                 ++Open;
         }
     return double(Open)/(Samples*Samples);
-}
 }
 
 bool FManorGround::Bind(UStaticMeshComponent* Soil,const TArray<UStaticMeshComponent*>& Faces)

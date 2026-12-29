@@ -12,6 +12,7 @@
 #include "ManorRecollection.h"
 #include "ManorPenStation.h"
 #include "ManorGround.h"
+#include "ManorCropStation.h"
 #include "PineveilPlay.generated.h"
 
 class ACharacter;
@@ -137,6 +138,7 @@ private:
     FManorNavigation ResidentRoute, ClickRoute;
     FManorPenStation Pen;
     FManorGround Garden;
+    FManorCropStation Crops;
     FName ErrandItemId;
     TWeakObjectPtr<AActor> ErrandItem;
     Manor::Recollection ResidentRecall;

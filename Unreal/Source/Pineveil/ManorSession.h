@@ -6,6 +6,14 @@ namespace Manor
 {
 enum class Action { None, Walk, Take, Put, Open, Close, Follow, Toilet, Wash, SlideMain, SlideSecond, SlideBath, Dish, Clean };
 enum class Place : unsigned { Tabletop, Hand, Ground, Kitchen };
+// An N01 carry references a scene instance, never another copy of the item.
+struct FieldItem
+{
+    enum class Kind { Empty, Seed, Can, Produce };
+    Kind Type=Kind::Empty;
+    int Index=0, Slot=0;
+    bool Matches(FieldItem B) const { return Type==B.Type && Index==B.Index && Slot==B.Slot; }
+};
 struct Walker
 {
     Point Feet;
@@ -84,7 +92,8 @@ public:
     int Needed() const { return Soil==2 ? Storage::Broom : Soil==1 ? Storage::Mop : -1; }
     bool CanClean() const { return HasRack && Soil>0 && Dishes.Held()==Needed() && !Outside(Player.Feet) && Sees(Mat); }
     bool Clean();
-    bool Holding() const { return Location==Place::Hand || Dishes.Held()>=0; }
+    FieldItem FieldHand;
+    bool Holding() const { return Location==Place::Hand || Dishes.Held()>=0 || FieldHand.Type!=FieldItem::Kind::Empty; }
     bool CanReadPlan() const { return Playing && Dishes.Held()==Storage::Plan; }
     bool Dish(int I,BowlPlace Destination,Point At={});
     bool Playing=false, Watching=false, Door=false;

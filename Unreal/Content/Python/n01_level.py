@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import (ue, api, editor, plan, fit, STANDARD, LEVEL, DAILY, asset,
                           spawn, vec, frame, block, report)
 from n01_fittings import furnish
-from n01_yard import hardscape, soil_finishes
+from n01_yard import SITE, hardscape, soil_finishes, surfaces
 from n01_coop import install
 from daily_fixtures import settings
 
@@ -103,6 +103,27 @@ def rain_finish():
     return count
 
 
+def install_crops():
+    kit = SITE.get("cropKit")
+    if not kit:
+        return None
+    path = kit["prefab"]
+    if not path.startswith("/Game/Pineveil/") or not kit["id"]:
+        raise ValueError("Expected an approved native garden assembly")
+    kind = ue.EditorAssetLibrary.load_blueprint_class(path)
+    if not kind:
+        raise LookupError(path)
+    l,t,r,b,z = surfaces(plan)["garden"]
+    x,y = kit["offsetMm"]
+    actor = spawn(kind,kit["id"],"Crops",(l+x,t+y,z),kit["yaw"])
+    actor.set_editor_property("tags",[*actor.tags,kind.get_path_name()])
+    centre,extent = actor.get_actor_bounds(False)
+    a,c = centre-extent,centre+extent
+    if not (l<=a.x*10<c.x*10<=r and t<=a.y*10<c.y*10<=b):
+        raise ValueError("Garden assembly outside yard")
+    return kit["id"]
+
+
 def build():
     sources = profiles()
     world = api.new_blank_map(False)
@@ -124,12 +145,13 @@ def build():
         frame(*row)
     furnish()
     coop = install()
+    crops = install_crops()
     lighting(sources)
     camera()
     count = len(editor.get_all_level_actors())
     if not api.save_map(world,LEVEL):
         raise RuntimeError("Save failed")
-    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop,soilFinishes=finishes)
+    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop,soilFinishes=finishes,crops=crops)
 
 
 report(build)

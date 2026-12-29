@@ -16,7 +16,7 @@ if ($Mode -in @('Assets','Check')) {
     return
 }
 $parts=@($modules | Where-Object { $_ -notlike '*/ManorRules.bc' })
-foreach ($name in @('ManorWeather','ManorEcology','ManorEcologySave','ManorEcologyRules')) {
+foreach ($name in @('ManorWeather','ManorEcology','ManorEcologySave','ManorCrops','ManorCropSave','ManorEcologyRules')) {
     $source=if ($name -eq 'ManorEcologyRules') { "$root/Unreal/Tests/$name.cpp" } else { "$src/$name.cpp" }
     & "$Llvm/clang++.exe" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -fno-math-errno -O2 -I $src -emit-llvm -c $source -o "$run/$name.bc"
     if ($LASTEXITCODE) { throw "$name compile failed" }

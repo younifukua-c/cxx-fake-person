@@ -1,5 +1,6 @@
 #include "ManorEcology.h"
 #include "ManorSession.h"
+#include "ManorCrops.h"
 #if !defined(__clang__)
 #include <cmath>
 #endif
@@ -25,13 +26,18 @@ double Loss(const Hen& H)
 }
 }
 
+void OutdoorBed::Soak(const OutdoorAir& Air)
+{
+    Moisture=Field::Score(Moisture+(Air.Rain>0 ? Air.Rain : -1./28));
+}
+
 void OutdoorBed::Grow(Plant Seed,const OutdoorAir& Air)
 {
     using namespace Field;
     const bool Tomato=Seed==Plant::Tomato;
     const double Base=Tomato?10:4, Full=Tomato?22:14, Cool=Tomato?5:0, Freeze=Tomato?0:-4;
     const double Wet=Air.Rain>0 ? 1 : Lesser(1,Moisture*28);
-    Moisture=Score(Moisture+(Air.Rain>0 ? Air.Rain : -1./28));
+    Soak(Air);
     const double Warm=Unit((Air.Degrees-Base)/(Full-Base));
     if (Air.Degrees<Cool && Growth>0)
     {
@@ -141,7 +147,7 @@ void Ecology::RainAndDrain(const OutdoorAir& Air)
     Bird.Drink(Trough);
 }
 
-bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bowl)
+bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bowl,Cultivation* Garden)
 {
     if ((Other==nullptr)!=(Bowl==nullptr) ||
         (Other && (Other->Generation==Bird.Generation || Bowl==&Trough))) return false;
@@ -159,8 +165,12 @@ bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bo
         {
             RainAndDrain(Sky.At(Minute+.5));
             const auto BedAir=Sky.At((Minute/15)*15+7.5);
-            Tomatoes.Grow(Plant::Tomato,BedAir);
-            Greens.Grow(Plant::Greens,BedAir);
+            if (Garden) Garden->Grow(BedAir);
+            else
+            {
+                Tomatoes.Grow(Plant::Tomato,BedAir);
+                Greens.Grow(Plant::Greens,BedAir);
+            }
             ++Minute;
             ++Through;
             if (Minute==450 || Minute==735 || Minute==1050 || Minute==1440)
@@ -233,6 +243,19 @@ bool Ecology::HarvestMargin(unsigned Seed,double CompletedFood)
     return true;
 }
 
+bool Ecology::Irrigate(OutdoorBed& Plot,int& Millilitres,int FullDose)
+{
+    if (Millilitres<=0 || FullDose<=0 || !(Plot.Moisture>=0 && Plot.Moisture<100)) return false;
+    const double Missing=FullDose*((100-Plot.Moisture)/100);
+    const int Whole=int(Missing);
+    const int Needed=Whole+(!Whole || Missing-Whole>1.e-9);
+    const int Pour=Millilitres<Needed ? Millilitres : Needed;
+    if (!Pour) return false;
+    Millilitres-=Pour;
+    Plot.Moisture=Pour==Needed ? 100 : Field::Score(Plot.Moisture+100.*Pour/FullDose);
+    return true;
+}
+
 bool Ecology::Irrigate(Plant Crop,int& Water)
 {
     if (Crop!=Plant::Tomato && Crop!=Plant::Greens) return false;
@@ -244,8 +267,7 @@ bool Ecology::Irrigate(Plant Crop,int& Water)
         --Water;
         CanCharges=4;
     }
-    --CanCharges;
-    Bed.Moisture=100;
-    return true;
+    // The unbound legacy exercise measures full charges, never real litres.
+    return Irrigate(Bed,CanCharges,1);
 }
 }

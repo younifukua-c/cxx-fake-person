@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import ue, LEVEL, plan, fit, vec, report, line
 from n01_coop import check_yard
-from n01_yard import soil_finishes
+from n01_yard import SITE, soil_finishes
 
 
 def check():
@@ -200,6 +200,15 @@ def check():
     visitor.set_actor_location(vec((-2000,-2000,550)),False,True)
     pawn.get_component_by_class(ue.CharacterMovementComponent).set_editor_property("max_step_height",20)
     coop = check_yard(by_id,pawn,ray,spawn)
+    kit = SITE.get("cropKit")
+    crops = [k for k,a in by_id.items() if a.actor_has_tag("Role.Crops")]
+    expect(crops==([kit["id"]] if kit else []),"unexpected, duplicate or missing crop assembly")
+    if kit and kit["id"] in by_id:
+        owner = by_id[kit["id"]]
+        blueprint = kit["prefab"].split(".")[0]
+        expected = blueprint+"."+blueprint.rsplit("/",1)[-1]+"_C"
+        expect(len(owner.tags)==4 and str(owner.tags[3])==owner.get_class().get_path_name()==expected,
+               "crop actor differs from registered assembly")
     for i,trip in enumerate(fit["trips"]):
         for p,q in zip(trip,trip[1:]):
             route(p,q,"route"+str(i+1))
@@ -240,7 +249,7 @@ def check():
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
                   soilFinishes=len(panels),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
-                  mounts=mounted,service=service,furnishing=fit["furnishing"],coop=coop)
+                  mounts=mounted,service=service,furnishing=fit["furnishing"],coop=coop,crops=crops)
     expect(len(contact)==22,"missing support checks")
     if errors:
         result.update(ok=False,error=str(errors))

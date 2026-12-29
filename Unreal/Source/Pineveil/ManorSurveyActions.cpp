@@ -108,6 +108,12 @@ void APineveilController::SurveyInteract(bool Mouse)
             !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
             !Target.GetActor()) return;
         auto* Hit=Target.GetActor();
+        if (Crops.Owns(Hit))
+        {
+            WalkTo.Reset();
+            if (Yard.IsSet()) Crops.Select(Target,*SurveyPawn,Game,Yard.GetValue());
+            return;
+        }
         if (Hit->ActorHasTag(TEXT("Role.Coop")))
         {
             WalkTo.Reset();
@@ -183,6 +189,7 @@ void APineveilController::SurveyInteract(bool Mouse)
     if (Paper->GetOwner()==A)
     {
         const bool Held=Game.CanReadPlan();
+        if (!Held && Game.Holding()) return;
         Game.Dishes.Items[Manor::Storage::Plan].Place=Held?Manor::BowlPlace::Shelf:Manor::BowlPlace::Held;
         Paper->SetCollisionEnabled(Held?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
         if (Held) A->SetActorTransform(Home);
