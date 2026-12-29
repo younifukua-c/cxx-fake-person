@@ -88,6 +88,7 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
     if (!Restore)
     {
         ResidentRoute.ObstacleChanged();
+        if (Housemate.IsValid()) HousemateRoute.ObstacleChanged();
         ClickRoute.ObstacleChanged();
     }
     return true;

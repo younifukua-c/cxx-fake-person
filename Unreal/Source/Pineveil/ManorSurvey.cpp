@@ -37,7 +37,13 @@ bool APineveilController::BindSurvey()
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         auto* A=*It;
-        if (!A->ActorHasTag(TEXT("N01")) || A->Tags.Num()<3) continue;
+        if (!A->ActorHasTag(TEXT("N01"))) continue;
+        if (A->ActorHasTag(TEXT("Role.Resident")))
+        {
+            if (!BindHousemate(*A)) return false;
+            continue;
+        }
+        if (A->Tags.Num()<3) continue;
         if (A->ActorHasTag(TEXT("Role.SoilFinish")))
         {
             Faces.Add(A->FindComponentByClass<UStaticMeshComponent>());
@@ -100,6 +106,7 @@ bool APineveilController::BindSurvey()
     AmbientScale=Sky->Intensity;
     bAutoManageActiveCameraTarget=false;
     SurveyPawn=GetWorld()->SpawnActor<ACharacter>(Start->GetActorLocation(),Start->GetActorRotation());
+    if (!SurveyPawn) return false;
     Son=GetWorld()->SpawnActor<ASkeletalMeshActor>();
     const auto* Pantry=ServicePoints[Manor::Service::Store].Get();
     FActorSpawnParameters Params;
@@ -108,6 +115,9 @@ bool APineveilController::BindSurvey()
     const auto Origin=Pantry->GetActorLocation()+FVector(0,0,90);
     const auto Look=Pantry->GetActorForwardVector();
     ResidentRecall.Site={{float(Origin.X),float(Origin.Y)},{float(Look.X),float(Look.Y)}};
+    HousemateRecall.Site=ResidentRecall.Site;
+    if (Housemate.IsValid() && (FVector::Dist2D(HousemateStart.GetLocation(),Origin)<40 ||
+        FVector::Dist2D(HousemateStart.GetLocation(),SurveyPawn->GetActorLocation())<40)) return false;
     SurveyResident=GetWorld()->SpawnActor<ACharacter>(Origin,Pantry->GetActorRotation(),Params);
     Father=GetWorld()->SpawnActor<ASkeletalMeshActor>();
     if (!SurveyPawn || !SurveyResident || !Son || !Father) return false;

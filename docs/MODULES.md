@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 的第二位场景家人由 ManorSurveyResident 绑定，ManorSurveyNotice 复用目击和接触，ManorResidentShift 保管个人工作进度，ManorSurveyCheckpoint 按身份和实物站位恢复。人物资产交由造型组正式装配。
+
 - `ManorFamily` 内的 `ResidentDay` 仅保存本人的需要和进度，`Family` 管唯一餐水与照护。`ManorService` 按 N01 当前接触整组推进。`Unreal/Tests/ManorServiceChecks.h` 含分帧、同工位和末份争用反例。
 
 - `subject_binding.py` 按角色读取 `subject_fit.py` 关节和接触面，以及 `subject_lod.py` 的模板映射。`daily_motion.py` 复用 `table_carry.py` 中 Table 导入来源。运行时试走遮罩在 `ManorStage.cpp` 绑定一次。短检查为 `tests/ue-pair.py`、`tests/ue-subject-lod.py` 与 `tests/native-pc.test.mjs` 的 Table 项。

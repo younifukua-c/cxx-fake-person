@@ -42,6 +42,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Query.bTraceComplex=true;
     Query.AddIgnoredActor(SurveyPawn);
     Query.AddIgnoredActor(SurveyResident);
+    auto* Companion=Housemate.Get();
+    if (Companion) Query.AddIgnoredActor(Companion);
+    else if (!HousemateId.IsNone()) return; // never overwrite a missing resident
     const auto SupportedHere=[&](const FVector& At)
     {
         FHitResult Hit;
@@ -77,6 +80,24 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->Witnessed=ResidentRecall.Witnessed;
         Record->AttendUntil=ResidentRecall.AttendUntil;
         Record->QuietUntil=ResidentRecall.QuietUntil;
+        Record->HouseholdVersion=Companion ? 2 : 1;
+        Record->PlayerSoiled=Game.Home.Player.HandsSoiled;
+        Record->ResidentSoiled=Game.Home.Resident.HandsSoiled;
+        if (Companion)
+        {
+            const auto At=Companion->GetActorLocation();
+            Record->OtherFacing={HousemateBody.Facing.X,HousemateBody.Facing.Y};
+            if (!Companion->GetCharacterMovement()->IsMovingOnGround() || !SupportedHere(At) ||
+                FVector::Dist2D(Record->Position,At)<40 || FVector::Dist2D(Record->ResidentPosition,At)<40 ||
+                !ValidFacing(Record->OtherFacing) || !HousemateRecall.Valid(SurveyTime())) return;
+            Record->OtherId=HousemateId;
+            Record->OtherPosition=At;
+            Record->OtherData.SetNumUninitialized(Manor::ResidentShift::Fields);
+            HousemateShift.Write(Record->OtherData.GetData());
+            Record->OtherWitnessed=HousemateRecall.Witnessed;
+            Record->OtherSeen={HousemateRecall.Seen.X,HousemateRecall.Seen.Y};
+            Record->OtherStand={HousemateRecall.Site.Stop.X,HousemateRecall.Site.Stop.Y};
+        }
         Record->bHeld=Game.CanReadPlan();
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
@@ -155,6 +176,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     const auto Shelf=Store->GetActorLocation();
     const auto Front=Store->GetActorForwardVector();
     Recall.Site={{float(Shelf.X),float(Shelf.Y)},{float(Front.X),float(Front.Y)}};
+    Manor::Recollection SecondMemory;
+    SecondMemory.Site=Recall.Site; // usual cupboard, never another resident's sighting
     if (!Record->Requested.IsNone())
     {
         if (Record->Requested!=ErrandItemId || Record->LastSeen.ContainsNaN() ||
@@ -165,6 +188,39 @@ void APineveilController::SurveyCheckpoint(bool Read)
             {float(Record->LastSeen.X),float(Record->LastSeen.Y)},
             {float(Record->LastStand.X),float(Record->LastStand.Y)},Record->Witnessed,true)) return;
         if (!Recall.Valid((Saved.Day-1)*1440.+Saved.Minute)) return;
+    }
+    const bool Two=Record->HouseholdVersion==2;
+    if (Record->HouseholdVersion<0 || Record->HouseholdVersion>2 ||
+        (Legacy && Record->HouseholdVersion!=0)) return;
+    Saved.Home.Player.HandsSoiled=Record->PlayerSoiled;
+    Saved.Home.Resident.HandsSoiled=Record->ResidentSoiled;
+    Manor::ResidentShift Second;
+    Second.ServedDay=Saved.Day;
+    FVector Start=FVector::ZeroVector;
+    FVector2D Facing(0,-1);
+    if (Two)
+    {
+        if (!Companion || Record->OtherId!=HousemateId || Record->Requested!=ErrandItemId ||
+            !ValidFacing(Record->OtherFacing) || Record->OtherPosition.ContainsNaN() ||
+            Record->OtherSeen.ContainsNaN() || Record->OtherStand.ContainsNaN() ||
+            !Second.Read(Record->OtherData.GetData(),Record->OtherData.Num(),Saved)) return;
+        Start=Record->OtherPosition;
+        Facing=Record->OtherFacing;
+        if (Record->OtherWitnessed!=-1 && !SecondMemory.Witness(
+            {float(Record->OtherSeen.X),float(Record->OtherSeen.Y)},
+            {float(Record->OtherStand.X),float(Record->OtherStand.Y)},Record->OtherWitnessed,true)) return;
+        if (!SecondMemory.Valid((Saved.Day-1)*1440.+Saved.Minute)) return;
+    }
+    else
+    {
+        if (!Record->OtherData.IsEmpty() || !Record->OtherId.IsNone() || Record->OtherWitnessed!=-1) return;
+        if (Companion)
+        {
+            Start=HousemateStart.GetLocation();
+            const auto Initial=HousemateStart.GetRotation().GetForwardVector().GetSafeNormal2D();
+            Facing={Initial.X,Initial.Y};
+            if (!ValidFacing(Facing)) return;
+        }
     }
     // Validate against the recorded furniture positions. A failed load must not
     // move the current occupants or leave an opened door behind.
@@ -192,10 +248,12 @@ void APineveilController::SurveyCheckpoint(bool Read)
         {
             if (!Station.IsValid()) continue;
             Other=Station->GetActorLocation()+FVector(0,0,90);
-            if (FVector::Dist2D(Other,At)>=40 && SupportedHere(Other)) break;
+            if (FVector::Dist2D(Other,At)>=40 && (!Companion || FVector::Dist2D(Other,Start)>=40)
+                && SupportedHere(Other)) break;
         }
     }
-    if (FVector::Dist2D(Other,At)<40 || !SupportedHere(At) || !SupportedHere(Other))
+    if (FVector::Dist2D(Other,At)<40 || !SupportedHere(At) || !SupportedHere(Other) ||
+        (Companion && (FVector::Dist2D(Other,Start)<40 || FVector::Dist2D(At,Start)<40 || !SupportedHere(Start))))
     {
         Rollback();
         return;
@@ -221,13 +279,23 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Obscured=0;
     PlaceWalker(*SurveyPawn,Game.Player,At,Record->Facing);
     PlaceWalker(*SurveyResident,Game.Father,Other,Record->ResidentFacing);
+    if (Companion)
+    {
+        HousemateShift=Second;
+        HousemateRecall=SecondMemory;
+        HousemateRoute.Cancel();
+        HousemateDelay=0;
+        CheckingOther=false;
+        PlaceWalker(*Companion,HousemateBody,Start,Facing);
+        Companion->SetActorRotation(FVector(Facing.X,Facing.Y,0).Rotation());
+    }
     Focus={At.X,At.Y};
     Game.Dishes.Items[Manor::Storage::Plan].Place=Record->bHeld?Manor::BowlPlace::Held:Manor::BowlPlace::Shelf;
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
     if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
     SurveyPose();
     if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
-    if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(),SurveyVisible && SurveySight(0)))
+    if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(*SurveyResident),SurveyVisible && SurveySight(0)))
         Game.Home.CancelCare();
     if (Game.Watching && SurveyVisible)
         Focus={Other.X,Other.Y};

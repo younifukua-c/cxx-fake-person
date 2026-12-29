@@ -1,5 +1,6 @@
 #pragma once
 #include "ManorService.h"
+#include "ManorResidentShift.h"
 #include "ManorRecollection.h"
 
 static int ServiceChecks()
@@ -305,5 +306,27 @@ static int ServiceChecks()
     VERIFY(Break.Home.Resident.Sleepiness==BeforeBreak);
     Service::Advance(Break,1,Service::Count);
     VERIFY(Break.Home.Resident.Sleepiness>BeforeBreak);
+    // A second occupant resumes only personal progress and needs. Never
+    // import someone else's meals or a second copy of household stock.
+    ResidentShift Pending;
+    Pending.Resident.HandsSoiled=true;
+    Pending.Resident.LiquidLoad=8;
+    Pending.Stop=1;
+    Pending.Rest=4.5f;
+    Pending.Trips=2;
+    Pending.Meals=1;
+    float Personal[ResidentShift::Fields];
+    Pending.Write(Personal);
+    ResidentShift Loaded;
+    VERIFY(Loaded.Read(Personal,ResidentShift::Fields,Break));
+    VERIFY(Loaded.Stop==1 && Loaded.Rest==4.5f && Loaded.Trips==2 && Loaded.Meals==1);
+    VERIFY(Loaded.Resident.HandsSoiled && Loaded.Resident.LiquidLoad==8);
+    VERIFY(!Break.Home.Resident.HandsSoiled && Break.Home.Meals==0 && Break.Home.Portions==9);
+    VERIFY(!Loaded.Read(Personal,ResidentShift::Fields-1,Break));
+    Personal[ResidentShift::Fields-1]=Service::Duration[1]+1;
+    VERIFY(!Loaded.Read(Personal,ResidentShift::Fields,Break) && Loaded.Rest==4.5f);
+    Pending.Write(Personal);
+    Personal[ResidentShift::Fields-3]=2;
+    VERIFY(!Loaded.Read(Personal,ResidentShift::Fields,Break) && Loaded.Resident.HandsSoiled);
     return 0;
 }

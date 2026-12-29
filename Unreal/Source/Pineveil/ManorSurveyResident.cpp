@@ -1,13 +1,50 @@
 #include "PineveilPlay.h"
 #include "ManorService.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Misc/ConfigCacheIni.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
-int APineveilController::SurveyStation() const
+bool APineveilController::BindHousemate(AActor& Actor)
+{
+    auto* Person=Cast<ACharacter>(&Actor);
+    FString Key,ClassPath;
+    if (!Person || !HousemateId.IsNone() || Actor.Tags.Num()<3 || Person->GetController() ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateId"),Key,GGameIni) || Key.IsEmpty() ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateClass"),ClassPath,GGameIni) ||
+        Person->GetClass()->GetPathName()!=ClassPath || Actor.Tags[1]!=FName(*Key) ||
+        !Actor.GetActorScale3D().Equals(FVector::OneVector) || Actor.IsHidden() ||
+        !Actor.GetActorEnableCollision()) return false;
+    auto* Mesh=Person->GetMesh();
+    auto* Shape=Person->GetCapsuleComponent();
+    auto* Walk=Person->GetCharacterMovement();
+    // The current Recast data and save support queries cover this profile only.
+    // Never stretch a body or shrink its collision to admit a different rig.
+    if (!Walk || !Mesh || !Mesh->IsVisible() || !Mesh->GetSkeletalMeshAsset() ||
+        !Mesh->GetAnimInstance() || !Shape || !Shape->IsQueryCollisionEnabled() ||
+        !FMath::IsNearlyEqual(Shape->GetScaledCapsuleRadius(),20.f) ||
+        !FMath::IsNearlyEqual(Shape->GetScaledCapsuleHalfHeight(),88.f) ||
+        Shape->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block) return false;
+    Shape->bTraceComplexOnMove=true;
+    Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Walk->bRunPhysicsWithNoController=true;
+    Walk->bCanWalkOffLedges=false;
+    Walk->MaxStepHeight=20;
+    Walk->SetMovementMode(MOVE_Walking);
+    Housemate=Person;
+    HousemateId=Actor.Tags[1];
+    HousemateStart=Actor.GetActorTransform();
+    const FVector At=Actor.GetActorLocation(), Face=Actor.GetActorForwardVector();
+    HousemateBody={{float(At.X),float(At.Y)},Manor::Point{float(Face.X),float(Face.Y)}.Unit()};
+    return true;
+}
+
+int APineveilController::SurveyStation(const ACharacter& Person) const
 {
     using Routine=Manor::Service;
-    const auto* Walk=SurveyResident->GetCharacterMovement();
-    const FVector Now=SurveyResident->GetActorLocation();
+    const auto* Walk=Person.GetCharacterMovement();
+    const FVector Now=Person.GetActorLocation();
     int Contact=Routine::Count;
     for (int I=0; I<ServicePoints.Num(); ++I)
     {
@@ -23,66 +60,101 @@ int APineveilController::SurveyStation() const
 bool APineveilController::SurveyCanCare() const
 {
     return SurveyVisible && Game.Home.CanHelp() && SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
-        Manor::Service::CareContact(Game,SurveyStation(),true) && SurveySight(0);
+        Manor::Service::CareContact(Game,SurveyStation(*SurveyResident),true) && SurveySight(0);
+}
+
+int APineveilController::CheckStation(ACharacter& Person,float Seconds,bool Listening)
+{
+    using Routine=Manor::Service;
+    const bool Other=&Person==Housemate.Get();
+    auto& Body=Other ? HousemateBody : Game.Father;
+    Body.Moving=false;
+    const FVector Now=Person.GetActorLocation();
+    Body.Move({float(Now.X)-Body.Feet.X,float(Now.Y)-Body.Feet.Y});
+    int Contact=SurveyStation(Person);
+    if (Contact!=INDEX_NONE)
+    {
+        const int Goal=Other ? Routine::Goal(HousemateShift,HousemateShift.Stop) : Routine::Goal(Game);
+        const bool Checking=Goal==Routine::Store && AtSupplySite(Person);
+        const bool Found=NoticeSupply(Person,Seconds,Checking && !Listening);
+        if (Contact==Routine::Store || Listening) Contact=Routine::Count;
+        if (Found) Contact=Routine::Store;
+    }
+    return Contact;
 }
 
 void APineveilController::UpdateResident(float Seconds)
 {
     using Routine=Manor::Service;
-    auto& Body=Game.Father;
-    auto* Walk=SurveyResident->GetCharacterMovement();
-    Body.Moving=false;
-    const FVector Now=SurveyResident->GetActorLocation();
-    Body.Move({float(Now.X)-Body.Feet.X,float(Now.Y)-Body.Feet.Y});
-    int Contact=SurveyStation();
+    if (Seconds<=0) return;
     const bool Listening=ResidentRecall.Listening(SurveyTime(),
         ResidentRecall.AttendUntil>SurveyTime() && CanCallResident());
-    if (Contact!=INDEX_NONE)
-    {
-        const bool Checking=Routine::Goal(Game)==Routine::Store && AtSupplySite();
-        const bool Found=NoticeSupply(Seconds,Checking && !Listening);
-        if (Contact==Routine::Store || Listening) Contact=Routine::Count;
-        if (Found) Contact=Routine::Store;
-    }
-
-    // A blocked capsule never arrives by timeout. Reading a page or watching
-    // changes the player's view only, not the resident's opportunity to work.
+    const int Contact=CheckStation(*SurveyResident,Seconds,Listening);
+    auto* Other=Housemate.Get();
+    const int Second=Other ? CheckStation(*Other,Seconds,false) : INDEX_NONE;
     const bool Together=Game.Home.Helping && SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
         SurveySight(70) && SurveySight(0);
-    Routine::Advance(Game,Seconds,Contact,Together);
+    Routine::Attendance People[]={{Game.Home,Game.Stop,Game.Rest,Contact},{HousemateShift,HousemateShift.Stop,HousemateShift.Rest,Second}};
+    if (!Routine::AdvanceGroup(Game,Seconds,People,Other ? 2 : 1,Together)) return;
     SettleYard();
+    WalkResident(*SurveyResident,Seconds,Contact,Listening);
+    if (Other)
+    {
+        WalkResident(*Other,Seconds,Second,false);
+        const auto Facing=HousemateBody.Facing;
+        const auto Turn=FVector(Facing.X,Facing.Y,0).Rotation();
+        if (!Other->GetActorRotation().Equals(Turn,.05)) Other->SetActorRotation(Turn);
+    }
+}
+
+void APineveilController::WalkResident(ACharacter& Person,float Seconds,int Contact,bool Listening)
+{
+    using Routine=Manor::Service;
+    const bool Other=&Person==Housemate.Get();
+    auto& Body=Other ? HousemateBody : Game.Father;
+    auto& Route=Other ? HousemateRoute : ResidentRoute;
+    auto* Walk=Person.GetCharacterMovement();
     if (Contact==INDEX_NONE)
     {
-        ResidentRoute.Cancel();
+        Route.Cancel();
         Walk->StopMovementImmediately();
         return;
     }
-    const int Goal=Routine::Goal(Game);
+    const int Goal=Other ? Routine::Goal(HousemateShift,HousemateShift.Stop) : Routine::Goal(Game);
     if (Listening && Game.Home.Task==Manor::Occupation::Errand)
     {
         Walk->StopMovementImmediately();
         Body.Facing=(Game.Player.Feet-Body.Feet).Unit();
         return;
     }
-    if (Goal==Routine::Store && AtSupplySite())
+    if (Goal==Routine::Store && AtSupplySite(Person))
     {
-        ResidentRoute.Cancel();
+        Route.Cancel();
         Walk->StopMovementImmediately();
-        Body.Facing=ResidentRecall.Site.Look;
+        Body.Facing=(Other ? HousemateRecall : ResidentRecall).Site.Look;
         return;
     }
     if (Contact==Goal)
     {
-        ResidentRoute.Cancel();
+        Route.Cancel();
         Walk->StopMovementImmediately();
         const auto Look=ServicePoints[Goal]->GetActorForwardVector();
         Body.Facing={float(Look.X),float(Look.Y)};
         return;
     }
 
-    const auto Destination=Goal==Routine::Store ? SupplySite() : ServicePoints[Goal]->GetActorLocation();
-    const auto Gap=ResidentRoute.Direction(*SurveyResident,Destination,Seconds);
+    const auto Destination=Goal==Routine::Store ? SupplySite(Person) : ServicePoints[Goal]->GetActorLocation();
+    // Yield a single occupied workstation. Retry only when the occupant moves.
+    auto* Peer=Other ? SurveyResident.Get() : Housemate.Get();
+    if (Peer && Goal==(Other ? Routine::Goal(Game) : Routine::Goal(HousemateShift,HousemateShift.Stop)) &&
+        FVector::Dist2D(Peer->GetActorLocation(),Destination)<=Routine::Reach)
+    {
+        Route.Cancel();
+        Walk->StopMovementImmediately();
+        return;
+    }
+    const auto Gap=Route.Direction(Person,Destination,Seconds);
     if (Gap.IsNearlyZero()) { Walk->StopMovementImmediately(); return; }
     Walk->MaxWalkSpeed=FMath::Min(Manor::Session::ResidentPace,float(Gap.Size2D())/FMath::Max(.1f,Seconds));
-    SurveyResident->AddMovementInput(Gap.GetSafeNormal2D(),1.f,true);
+    Person.AddMovementInput(Gap.GetSafeNormal2D(),1.f,true);
 }

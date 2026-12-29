@@ -10,6 +10,7 @@
 #include "ManorFrame.h"
 #include "ManorNavigation.h"
 #include "ManorRecollection.h"
+#include "ManorResidentShift.h"
 #include "ManorPenStation.h"
 #include "ManorGround.h"
 #include "ManorCropStation.h"
@@ -134,6 +135,17 @@ private:
     TObjectPtr<ACharacter> SurveyPawn;
     UPROPERTY(Transient)
     TObjectPtr<ACharacter> SurveyResident;
+    // Optional authored character, never a second instance of the Table preview.
+    TWeakObjectPtr<ACharacter> Housemate;
+    FName HousemateId;
+    FTransform HousemateStart;
+    Manor::ResidentShift HousemateShift;
+    Manor::Walker HousemateBody{};
+    Manor::Recollection HousemateRecall;
+    FManorNavigation HousemateRoute;
+    float HousemateDelay=0;
+    bool CheckingOther=false;
+    bool BindHousemate(AActor& Actor);
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     FManorNavigation ResidentRoute, ClickRoute;
     FManorPenStation Pen;
@@ -145,12 +157,14 @@ private:
     float NoticeDelay=0;
     bool CheckingSupply=false;
     double SurveyTime() const;
-    bool NoticeSupply(float Seconds,bool AtShelf);
+    bool NoticeSupply(ACharacter& Person,float Seconds,bool AtShelf);
     bool CanCallResident() const;
-    bool AtSupplySite() const;
-    FVector SupplySite() const;
+    bool AtSupplySite(const ACharacter& Person) const;
+    FVector SupplySite(const ACharacter& Person) const;
     bool SurveyVisible=false;
-    int SurveyStation() const;
+    int SurveyStation(const ACharacter& Person) const;
+    int CheckStation(ACharacter& Person,float Seconds,bool Listening);
+    void WalkResident(ACharacter& Person,float Seconds,int Contact,bool Listening);
     bool SurveyCanCare() const;
     bool SurveySight(double Height) const;
     void UpdateResident(float Seconds);

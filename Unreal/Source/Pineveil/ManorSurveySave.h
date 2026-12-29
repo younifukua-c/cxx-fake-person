@@ -76,4 +76,27 @@ public:
     double AttendUntil=0;
     UPROPERTY(SaveGame)
     double QuietUntil=0;
+
+    // Independent of the yard format. 0 predates this section, 1 is a
+    // single resident, 2 requires the other resident's complete record.
+    UPROPERTY(SaveGame)
+    int32 HouseholdVersion=0;
+    UPROPERTY(SaveGame)
+    bool PlayerSoiled=false;
+    UPROPERTY(SaveGame)
+    bool ResidentSoiled=false;
+    UPROPERTY(SaveGame)
+    FName OtherId;
+    UPROPERTY(SaveGame)
+    TArray<float> OtherData;
+    UPROPERTY(SaveGame)
+    FVector OtherPosition=FVector::ZeroVector;
+    UPROPERTY(SaveGame)
+    FVector2D OtherFacing=FVector2D(0,-1);
+    UPROPERTY(SaveGame)
+    FVector2D OtherSeen=FVector2D::ZeroVector;
+    UPROPERTY(SaveGame)
+    FVector2D OtherStand=FVector2D::ZeroVector;
+    UPROPERTY(SaveGame)
+    double OtherWitnessed=-1;
 };

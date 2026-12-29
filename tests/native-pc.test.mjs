@@ -427,7 +427,8 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
     assert.ok(Math.min(x-left,y-top,right-x,bottom-y)>=radius,key+' '+room)
   }
   const resident=await source('ManorSurveyResident.cpp')
-  assert.match(resident,/Routine::Advance\(Game,Seconds,Contact,Together\);\s*SettleYard\(\);\s*if \(Contact==INDEX_NONE\)/)
+  assert.match(resident,/Routine::AdvanceGroup\(Game,Seconds,People,Other \? 2 : 1,Together\)\) return;\s*SettleYard\(\);\s*WalkResident\(/)
+  assert.match(resident,/if \(Contact==INDEX_NONE\)\s*\{\s*Route.Cancel\(\);\s*Walk->StopMovementImmediately/)
   assert.match(input,/UpdateResident\(Dt\);\s*if \(Yard.IsSet\(\)\) Garden.SampleFeet\([^;]+;\s*SurveyPose\(\);/)
   assert.ok(input.includes('Game.Home.BeginCare(SurveyCanCare())') && input.includes('CareAt(At,Scale)'))
   const stage=await source('ManorStage.cpp')
@@ -544,8 +545,8 @@ test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致
   assert.ok(route.includes('if (!Path && !Direct)') && route.includes('[Answer=Pending]'))
   assert.doesNotMatch(route,/SetActorLocation|Teleport|Service::|GetAllActors|TActorIterator/)
   assert.doesNotMatch(walker,/GuestSide|Position\(Routine::Serve\)|const bool Transfer/)
-  assert.ok(walker.includes('ResidentRoute.Direction(') && level.includes('ClickRoute.Direction('))
-  for(const who of ['ResidentRoute','ClickRoute']){
+  assert.ok(walker.includes('Other ? HousemateRoute : ResidentRoute') && walker.includes('Route.Direction(Person,') && level.includes('ClickRoute.Direction('))
+  for(const who of ['ResidentRoute','HousemateRoute','ClickRoute']){
     assert.ok(fixtures.includes(who+'.ObstacleChanged()'))
     assert.ok(save.includes(who+'.Cancel()'))
   }
@@ -568,14 +569,42 @@ test('N01 见闻只接受亲眼确认，柜内实物按稳定编号关联，临�
   assert.ok(record.contacts['pantry@'+[x,y,z].join(',')])
   const [sx,sy]=record.service.Store
   assert.ok(Math.hypot(item.centre[0]-sx,item.centre[1]-sy)<55)
-  const accept=look.indexOf('ResidentRecall.Witness(')
+  assert.ok(look.includes('Other ? HousemateRecall : ResidentRecall'))
+  const accept=look.indexOf('Memory.Witness(')
   for(const guard of ['Range>600','Offset.X*Facing.X','LineTraceSingleByChannel','Hit.GetComponent()==Mesh','!HitsItem(Centre)'])
     assert.ok(look.indexOf(guard)>=0 && look.indexOf(guard)<accept,guard)
   assert.doesNotMatch(look,/TActorIterator|GetAllActors|SetActorLocation|SetActorTransform|FindPath/)
   assert.ok(rule.includes('!Visible || At<Witnessed') && rule.includes('At<QuietUntil'))
   assert.ok(action.includes('Listening) Contact=Routine::Count') && action.includes('if (Found) Contact=Routine::Store'))
-  assert.ok(action.includes('Goal==Routine::Store ? SupplySite()'))
+  assert.ok(action.includes('Goal==Routine::Store ? SupplySite(Person)'))
   assert.doesNotMatch(action,/ErrandItem->|\.Random|FMath::Rand/)
   assert.ok(save.includes('Record->LastSeen=') && save.includes('ResidentRecall=Recall;'))
   assert.ok(save.indexOf('Recall.Valid(')<save.indexOf('Before.Add('))
+})
+test('N01 家庭一天按真实第二角色绑定，个人进度、视线和读档不借用首位居民',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [cfg,people,level,walk,look,save,shift,checks]=await Promise.all([
+    text('Config/DefaultGame.ini'),text('Content/Python/household.json'),source('ManorSurvey.cpp'),
+    source('ManorSurveyResident.cpp'),source('ManorSurveyNotice.cpp'),source('ManorSurveyCheckpoint.cpp'),
+    source('ManorResidentShift.h'),text('Tests/ManorServiceChecks.h')])
+  assert.equal(cfg.match(/^HousemateId=(\w+)/m)[1],JSON.parse(people).mother.asset)
+  assert.ok(level.includes('Role.Resident') && level.includes('!BindHousemate(*A)'))
+  const bind=walk.slice(0,walk.indexOf('Housemate=Person;'))
+  for(const term of ['GetClass()->GetPathName()!=ClassPath','Actor.Tags[1]!=FName(*Key)',
+    '!Mesh->GetSkeletalMeshAsset()','!Mesh->GetAnimInstance()','GetScaledCapsuleRadius()','GetScaledCapsuleHalfHeight()'])
+    assert.ok(bind.includes(term),term)
+  assert.doesNotMatch(walk,/SpawnActor|SetActorLocation|SetActorScale/)
+  assert.equal(walk.match(/Routine::AdvanceGroup\(/g).length,1)
+  assert.equal(walk.match(/SettleYard\(\)/g).length,1)
+  assert.match(walk,/Other \? CheckStation\(\*Other,Seconds,false\) : INDEX_NONE/)
+  assert.match(walk,/HousemateShift,HousemateShift.Stop,HousemateShift.Rest,Second/)
+  for(const term of ['Other ? Manor::SecondFit : Game.ResidentFit','Other ? HousemateShift.Resident : Game.Home.Resident',
+    'Person.GetActorLocation()','Other ? HousemateDelay : NoticeDelay']) assert.ok(look.includes(term))
+  const before=save.slice(0,save.indexOf('Game=Saved;'))
+  for(const term of ['Record->OtherId!=HousemateId','!Second.Read(','!SecondMemory.Valid(','!SupportedHere(Start)',
+    'Record->PlayerSoiled','Record->ResidentSoiled','Second.ServedDay=Saved.Day','!Record->OtherData.IsEmpty()'])
+    assert.ok(before.includes(term),term)
+  assert.match(save,/Game=Saved;[^]*HousemateShift=Second;[^]*HousemateRecall=SecondMemory;[^]*PlaceWalker\(\*Companion,HousemateBody/)
+  assert.doesNotMatch(shift,/Portions|Drinks|SetMinute|Player\./)
+  assert.ok(checks.includes('ResidentShift::Fields-1,Break') && checks.includes('Loaded.Resident.HandsSoiled'))
 })
