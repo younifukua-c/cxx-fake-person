@@ -1,0 +1,28 @@
+{
+  "mesh": "/Game/Pineveil/Manor/Geometry/Estate/StaticMeshes/Washstand",
+  "space": "mesh_local_cm",
+  "status": "candidate_requires_socket_and_collision_validation",
+  "points": {
+    "water": [
+      1085.40792,
+      615.36794,
+      78.4
+    ],
+    "tap": [
+      1089.2231,
+      601.4595,
+      72.32
+    ]
+  },
+  "source": {
+    "report": ".work/s2-service-current-report.json",
+    "sha256": "165ecb26e0ac255d007c423181bcc2d896974c5f7665c9999ac1707589b22652",
+    "sceneSha256": "460d4cc176f2a6cbd84b6b84eedca565b6e3cb5b66a97393204d5c0a422605ce",
+    "pivotCm": [
+      0,
+      0,
+      0
+    ],
+    "extractor": "tools/ue-wash-motion.mjs#fittings"
+  }
+}

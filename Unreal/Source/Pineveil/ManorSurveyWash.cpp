@@ -1,5 +1,6 @@
 #include "PineveilPlay.h"
 #include "ManorService.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -42,6 +43,28 @@ bool APineveilController::RoomClear(const ACharacter& Person) const
             !Parent->ActorHasTag(Key==ToiletMark ? TEXT("Role.WC") : TEXT("Role.Basin"))) return false;
     }
     return true;
+}
+
+// Door input and the wall cutaway can change visibility after UseWash.
+// Derive the mask from the same visit, without blocking movement or traces.
+const ACharacter* APineveilController::PrivateWashUser() const
+{
+    const auto& Visit=Game.Bath;
+    if (!InSurvey() || !Visit.OnSite || !Visit.InUse() || Visit.AtSink()) return nullptr;
+    const auto* Visitor=WashUser.Get();
+    return Visitor!=SurveyPawn.Get() ? Visitor : nullptr;
+}
+
+void APineveilController::UpdateHiddenComponents(const FVector& ViewLocation,TSet<FPrimitiveComponentId>& HiddenPrimitives)
+{
+    Super::UpdateHiddenComponents(ViewLocation,HiddenPrimitives);
+    const auto* Visitor=PrivateWashUser();
+    if (!Visitor) return;
+    // Authored residents own their components. SurveyPose also masks the
+    // separate body used by the first resident on the current map.
+    const TInlineComponentArray<UPrimitiveComponent*> Parts(Visitor,true);
+    for (const auto* Part : Parts)
+        if (Part && Part->IsRegistered()) HiddenPrimitives.Add(Part->GetPrimitiveSceneId());
 }
 
 void APineveilController::EndWash(bool Blocked)
@@ -186,6 +209,8 @@ void APineveilController::UseWash(ACharacter& Person,float Seconds)
     // control the whole approach. Never run the Dusk positional walker here.
     if (!Visit.InUse())
     {
+        if (Rinse)
+            Visit.RinseMinutes=Manor::Washroom::StationaryRinseSeconds*Manor::Session::MinutesPerSecond;
         Visit.OnSite=true;
         Visit.Phase=Rinse ? Phase::Rinse : N.LongVisit() ? Phase::Extended : Phase::Using;
         return;

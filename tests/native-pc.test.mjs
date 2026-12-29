@@ -696,4 +696,35 @@ test('N01 公卫从住宅分区绑定一对实体洁具，脱离占用与视线�
   }
   assert.doesNotMatch(access,/SetActorLocation|SetMinute\(|\.Bladder\s*=|\.Bowel\s*=|\.HandsSoiled\s*=/)
   assert.ok(checks.includes('Visit.Duration()-.1')&&checks.includes('Still.Feet.X==21'))
+  const stage=await source('ManorStage.cpp')
+  assert.ok(stage.includes('PrivateWashUser()!=SurveyResident.Get() && SurveySight(70)'))
+  assert.ok(access.includes('!InSurvey() || !Visit.OnSite || !Visit.InUse() || Visit.AtSink()'))
+  assert.ok(access.includes('Visitor!=SurveyPawn.Get()') && access.includes('Parts(Visitor,true)'))
+  assert.ok(access.includes('Super::UpdateHiddenComponents(')&&access.includes('HiddenPrimitives.Add(Part->GetPrimitiveSceneId())'))
+  const session=await source('ManorSession.h')
+  assert.ok(session.includes('RinseMinutes=1;')&&session.includes('StationaryRinseSeconds=(328.-47.)/60.'))
+  assert.ok(access.includes('Visit.RinseMinutes=Manor::Washroom::StationaryRinseSeconds*Manor::Session::MinutesPerSecond'))
+  assert.ok(checks.includes('Guest.HandsSoiled && !Visit.Occupied() && Visit.Elapsed==0'))
+})
+
+test('N01 台盆前缘可达不等于能拧到旋钮，候选点随实际原件变换只供回读',async()=>{
+  const [sample,fit,plan]=await Promise.all(['n01-wash-contacts.json','n01_interiors.json','homestead_n01.json']
+    .map(file=>text('Content/Python/'+file).then(JSON.parse)))
+  assert.equal(sample.space,'mesh_local_cm')
+  assert.equal(sample.status,'candidate_requires_socket_and_collision_validation')
+  assert.ok(sample.mesh.endsWith('/Washstand'))
+  const [angle,x,y,z]=fit.axesCm.Washstand
+  const [, ,x0,y0,x1,y1]=plan.zones.find(z=>z[0]===fit.sharedWashZone)
+  const [,a,b,c,d]=plan.fixed.find(([name,i,j,k,l])=>name==='basin'&&i>=x0&&j>=y0&&k<=x1&&l<=y1)
+  const turn=(180-angle)*Math.PI/180
+  for(const [name,[u,v,w]] of Object.entries(sample.points)){
+    const X=(a+c)/20+x+Math.cos(turn)*u-Math.sin(turn)*v
+    const Y=(d-233)/10+y+Math.sin(turn)*u+Math.cos(turn)*v
+    const range=Math.hypot(X-(a+c)/20,Y-(b-290)/10)
+    const [expected,height]=name==='water'?[62.24,77.60]:[76.13,71.52]
+    assert.ok(Math.abs(range-expected)<.05&&Math.abs(w-z-height)<.01,name+' '+range)
+  }
+  const report=await text('Content/Python/n01_check.py')
+  assert.ok(report.includes('path != sample["mesh"]') && report.includes('part.get_world_transform()'))
+  assert.ok(report.includes('wash_candidates(parent,wash[key])'))
 })

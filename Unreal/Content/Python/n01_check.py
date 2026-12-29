@@ -1,10 +1,27 @@
 """Reopen the persisted N01 package and sweep the real UE query scene. No PIE or render."""
+import json
+import math
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import ue, LEVEL, plan, fit, vec, report, line
 from n01_coop import check_yard
 from n01_yard import SITE, soil_finishes
+
+
+def wash_candidates(basin, foot):
+    """Report the sampled points only on the original mesh, never infer a successful reach."""
+    sample = json.loads(Path(__file__).with_name("n01-wash-contacts.json").read_text(encoding="utf8"))
+    part = basin.static_mesh_component
+    path = part.static_mesh.get_path_name().split(".")[0]
+    if path != sample["mesh"] or sample["space"] != "mesh_local_cm":
+        return dict(status="needs_resampling",mesh=path)
+    result = dict(status=sample["status"],mesh=path)
+    transform = part.get_world_transform()
+    for name in ("tap","water"):
+        p = ue.MathLibrary.transform_location(transform,ue.Vector(*sample["points"][name]))
+        result[name] = dict(worldCm=[p.x,p.y,p.z],horizontalCm=math.hypot(p.x-foot[0],p.y-foot[1]))
+    return result
 
 
 def check():
@@ -123,6 +140,8 @@ def check():
         parent = spot.get_attach_parent_actor()
         expect(parent and parent.actor_has_tag("Role."+role),key+" missing owner")
         wash[key] = point(spot.get_actor_location())
+        if key=="basin" and parent and parent.actor_has_tag("Role.Basin"):
+            wash["candidates"] = wash_candidates(parent,wash[key])
     door = str(by_id["wash.min"].tags[3])
     expect(by_id[door].actor_has_tag("Role.Leaf"),"missing privacy leaf")
     route(tuple(t*10 for t in wash["wc"][:2]),tuple(t*10 for t in wash["basin"][:2]),"WC and washstand")

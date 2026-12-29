@@ -51,6 +51,20 @@ static int DigestionChecks()
         VERIFY(Guest.HandsSoiled && Visit.InUse());
         Visit.Advance(Still,Guest,0,.5);
         VERIFY(!Guest.HandsSoiled && !Visit.Occupied() && Still.Feet.X==21 && Still.Feet.Y==37);
+        Guest.HandsSoiled=true;
+        Visit.OnSite=true;
+        Visit.Phase=VisitPhase::Rinse;
+        Visit.RinseMinutes=Washroom::StationaryRinseSeconds*Session::MinutesPerSecond;
+        Visit.Advance(Still,Guest,0,1);
+        VERIFY(Guest.HandsSoiled && Visit.InUse());
+        Visit.Interrupt();
+        VERIFY(Guest.HandsSoiled && !Visit.Occupied() && Visit.Elapsed==0);
+        Visit.OnSite=true;
+        Visit.Phase=VisitPhase::Rinse;
+        Visit.Advance(Still,Guest,0,4.6*Session::MinutesPerSecond);
+        VERIFY(Guest.HandsSoiled && Visit.InUse());
+        Visit.Advance(Still,Guest,0,.1*Session::MinutesPerSecond);
+        VERIFY(!Guest.HandsSoiled && !Visit.Occupied());
     }
 
     Session Day,Copy;

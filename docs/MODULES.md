@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 公卫沿用 ManorSurveyWash 与 ManorWash.inl。n01_check.py 按 n01-wash-contacts.json 的原网格局部候选点核对旋钮和出水口，仅供装配回读。
+
 - [果树与乔木近景](requests/果树与乔木近景.md) 的 tools/n01-tree-fit.mjs 复核枝条、果位和叶图来源，仅作装配前检查。
 
 - [单巢与蛋架](requests/巢蛋存续.md) 由 ManorEcology 保存已产蛋，ManorPen 完成连续拾取，ManorEcologySave 校验户外 v1/v2。

@@ -29,7 +29,7 @@ struct Washroom
 {
     static constexpr float Radius=18, HalfHeight=82, CenterHeight=90;
     static constexpr int Intervals=24;
-    double Duration() const { return Phase==VisitPhase::Rinse ? 1 : Phase==VisitPhase::Extended ? 14 : 8; }
+    double Duration() const { return Phase==VisitPhase::Rinse ? RinseMinutes : Phase==VisitPhase::Extended ? 14 : 8; }
     bool InUse() const { return Phase==VisitPhase::Using || Phase==VisitPhase::Extended || Phase==VisitPhase::Rinse; }
     Point Stand;
     bool Available=false;
@@ -40,6 +40,10 @@ struct Washroom
     bool HasBasin=false;
     bool OnSite=false;
     Point Junction=DiningAisle;
+    // Dusk retains its original visit duration, including in-progress saves.
+    // N01 budgets the stationary interval of the reference motion once on arrival.
+    double RinseMinutes=1;
+    static constexpr double StationaryRinseSeconds=(328.-47.)/60.;
     bool AtSink() const { return Phase>=VisitPhase::ToBasin; }
     Point Fixture() const { return AtSink() ? Basin : Stand; }
     bool Private(Point P) const;

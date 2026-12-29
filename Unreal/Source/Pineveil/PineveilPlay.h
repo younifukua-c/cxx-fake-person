@@ -152,6 +152,8 @@ private:
     // Only a failed approach is suspended. Other household members keep their own route.
     bool ResidentWashBlocked=false, HousemateWashBlocked=false;
     double RetryWashAt=0;
+    const ACharacter* PrivateWashUser() const;
+    virtual void UpdateHiddenComponents(const FVector& ViewLocation,TSet<FPrimitiveComponentId>& HiddenPrimitives) override;
     void PlanWash();
     bool SelectWash(AActor& Selected);
     void EndWash(bool Blocked);

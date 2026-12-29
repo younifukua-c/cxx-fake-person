@@ -143,7 +143,7 @@ void APineveilController::SurveyPose()
         return Who->GetActorLocation().Z-Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     };
     PoseActor(Son,PlayerMotion.ForPose(Game.Player),false,TOptional<double>(Foot(SurveyPawn)));
-    SurveyVisible=SurveySight(70);
+    SurveyVisible=PrivateWashUser()!=SurveyResident.Get() && SurveySight(70);
     Father->SetActorHiddenInGame(!SurveyVisible);
     if (SurveyVisible)
         PoseActor(Father,ResidentMotion.ForPose(Game.Father),false,TOptional<double>(Foot(SurveyResident)));
