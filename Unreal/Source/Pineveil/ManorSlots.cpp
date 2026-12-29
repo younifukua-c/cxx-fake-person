@@ -29,6 +29,7 @@ void APineveilController::SettleYard()
     if (Yard.IsSet() && !Yard->AdvanceTo(Game,WorldSeed,
         Other ? &Pen.Stock.Reserve : nullptr,Other ? &Pen.Stock.Bowl : nullptr))
         UE_LOG(LogTemp,Error,TEXT("Outdoor time mismatch at day %d minute %.3f"),Game.Day,Game.Minute);
+    else if (InSurvey() && Yard.IsSet()) Garden.Advance(Yard.GetValue(),WorldSeed);
 }
 
 bool APineveilController::StoreYard(TArray<double>& Values) const

@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `n01_yard.soil_finishes` 从承托尺寸裁出显示面，`n01_level`、`n01_check` 装配与复核。`ManorGround` 把 UE 静态遮挡、真实脚下承托与独立材质绑定至 `ManorWeather::GroundCell` 的同钟水膜，`ManorSurveyCheckpoint` 恢复同布局局部值。
+
 - 首宅鸡栏由 `ManorPenStation` 校验持续接触，`ManorPen.h` 负责隔栏用水、照料、清栏与整只转移。`ManorEcologySave` 统一校验主鸡与隔栏个体，`ManorSurveyCheckpoint` 仅在检查完成后替换旧档余额。
 
 - `Unreal/Content/Python/subject_catalog.py` 汇合人物配方与剧本身份，供 build、finish、check、export_faces 共用。`subject_wardrobe.py` 调已有定码接口，`assemble_subject.py` 处理单人装配，`subject_binding.py` 结合 `subject_fit.py`、`subject_takes.py` 回读骨架、材质和动作来源。仅制作期使用。

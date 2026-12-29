@@ -1,11 +1,12 @@
 """Assemble an independent UE level, leaving the approved Dusk package untouched."""
+import os
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import (ue, api, editor, plan, fit, STANDARD, LEVEL, DAILY, asset,
                           spawn, vec, frame, block, report)
 from n01_fittings import furnish
-from n01_yard import hardscape
+from n01_yard import hardscape, soil_finishes
 from n01_coop import install
 from daily_fixtures import settings
 
@@ -82,6 +83,26 @@ def camera():
     spawn(ue.PlayerStart,"arrival","Entry",((x+u)/2,(y+v)/2,1000),-90)
 
 
+def rain_finish():
+    path = "/Game/Pineveil/Outdoors/M_Litter"
+    if not ue.EditorAssetLibrary.does_asset_exist(path):
+        if os.environ.get("PINEVEIL_REQUIRE_SOIL")=="1":
+            raise RuntimeError("N01 requires verified M_Litter before saving")
+        ue.log_warning("N01 remains dry. Build and verify the outdoor material before N01Build.")
+        return 0
+    wet = asset(path)
+    if "SurfaceWetness" not in map(str,ue.MaterialEditingLibrary.get_scalar_parameter_names(wet)):
+        raise ValueError("N01 soil material missing SurfaceWetness")
+    count = 0
+    for face in soil_finishes(plan):
+        part = block(*face,solid=False).static_mesh_component
+        part.set_material(0,wet)
+        # The controller swaps visibility only after validating the entire footprint.
+        part.set_visibility(False)
+        count += 1
+    return count
+
+
 def build():
     sources = profiles()
     world = api.new_blank_map(False)
@@ -92,6 +113,7 @@ def build():
     block("floor","Floor",(X/2,Y/2,ground/2),(X,Y,-ground),200)
     for surface in hardscape(plan):
         block(*surface)
+    finishes = rain_finish()
     # The porch post axes are also the dimension references on S-01.
     x,y,u,v = plan["porch"]
     for i,a in enumerate(plan["posts"]):
@@ -107,7 +129,7 @@ def build():
     count = len(editor.get_all_level_actors())
     if not api.save_map(world,LEVEL):
         raise RuntimeError("Save failed")
-    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop)
+    return dict(actors=count,source=STANDARD["approved"]["map"],coop=coop,soilFinishes=finishes)
 
 
 report(build)

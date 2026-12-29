@@ -128,8 +128,7 @@ void Ecology::RainAndDrain(const OutdoorAir& Air)
     using namespace Field;
     // Thin surface film responds faster than the root zone. No new material
     // or texture allocation at a weather change.
-    const double Drying=(.002+.004*Unit(Air.Degrees/30))*(1-.65*Air.Humidity);
-    SurfaceWetness=Unit(SurfaceWetness+.24*Air.Rain*(1-SurfaceWetness)-Drying*SurfaceWetness);
+    SurfaceWetness=Air.WetSurface(SurfaceWetness);
     Cistern+=Air.Rain*1.18/Session::MinutesPerSecond;
     if (Valve)
     {

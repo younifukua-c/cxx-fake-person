@@ -9,7 +9,7 @@ UE = Path(__file__).resolve().parents[1]/"Unreal"
 PY = UE/"Content/Python"
 NATIVE = UE/"Source/Pineveil"
 sys.path.insert(0,str(PY))
-from n01_yard import SITE, hardscape, placement, site, surfaces, survey, trial_reach, aisle
+from n01_yard import SITE, hardscape, placement, site, surfaces, survey, trial_reach, aisle, soil_finishes
 
 
 def read(path):
@@ -21,6 +21,27 @@ FIT = json.loads(read(PY/"n01_interiors.json"))
 
 
 class YardSchedule(unittest.TestCase):
+    def test_soil_faces_cover_the_real_slab_once(self):
+        expanded = dict(PLAN,shell=[PLAN["shell"][0]+900,*PLAN["shell"][1:]])
+        for layout in (PLAN,expanded):
+            left,top,right,bottom,soil = surfaces(layout)["garden"]
+            tiles = list(soil_finishes(layout))
+            self.assertEqual(len(tiles),len({face[0] for face in tiles}))
+            self.assertEqual(len(list(hardscape(layout))),7)
+            rects = []
+            for key,role,(x,y,z),(w,d,h),slot in tiles:
+                self.assertEqual((role,z+h/2,slot),("SoilFinish",soil,0))
+                a,b,c,e = x-w/2,y-d/2,x+w/2,y+d/2
+                self.assertTrue(left<=a<c<=right and top<=b<e<=bottom)
+                self.assertFalse(any(u<c and a<r and v<e and b<s for u,v,r,s in rects),key)
+                rects.append((a,b,c,e))
+            self.assertEqual(sum((c-a)*(e-b) for a,b,c,e in rects),(right-left)*(bottom-top))
+            for x,y in [(left,top),(left+4000,top+4000),(right-1,bottom-1),survey(PLAN,FIT)[-1][1:3]]:
+                self.assertEqual(sum(a<=x<c and b<=y<e for a,b,c,e in rects),1)
+        self.assertEqual(len(list(soil_finishes(PLAN))),63)
+        with self.assertRaises(ValueError):
+            list(soil_finishes(PLAN,4001))
+
     def test_old_surfaces_and_open_approach(self):
         self.assertEqual(len(list(hardscape(PLAN))),7)
         box = surfaces(PLAN)

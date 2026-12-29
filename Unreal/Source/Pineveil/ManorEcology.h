@@ -51,6 +51,11 @@ struct Ecology
     bool Replace(unsigned Seed,int& StockHens);
     bool HarvestMargin(unsigned Seed,double CompletedFood);
     bool Irrigate(Plant Crop,int& Water);
+    // The same settled cursor for contact, terrain responses and inspection.
+    bool SurfaceAt(GroundCell& Cell,unsigned Seed,double X,double Y,unsigned Material,double& Wet) const
+    {
+        return Cell.Sample(Seed,Through,X,Y,Material,Wet);
+    }
 private:
     int Today() const { return int(Through/1440)+1; }
     void RainAndDrain(const OutdoorAir& Air);

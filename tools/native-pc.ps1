@@ -4,7 +4,8 @@ param(
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package='',
-    [switch]$RequireCoop
+    [switch]$RequireCoop,
+    [switch]$RequireSoilFilm
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
@@ -13,6 +14,12 @@ if ((Test-Path -LiteralPath "$root/.work/office.lock") -or
     throw 'Local native jobs disabled during office hours or while a remote result is unresolved.'
 }
 $project = "$root/Unreal/Pineveil.uproject"
+if ($RequireSoilFilm) {
+    if ($Action -notin @('N01Build','N01Check')) { throw 'RequireSoilFilm is only for N01Build or N01Check' }
+    if (!(Test-Path -LiteralPath "$root/Unreal/Content/Pineveil/Outdoors/M_Litter.uasset")) {
+        throw 'Outdoor rain finish is missing. Existing map unchanged.'
+    }
+}
 if ($RequireCoop) {
     if ($Action -notin @('N01Build','N01Check')) { throw 'RequireCoop is for N01Build or N01Check only' }
     $yard = Get-Content "$root/Unreal/Content/Python/n01_yard.json" -Raw | ConvertFrom-Json
@@ -128,6 +135,7 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
         'Survey' { 'survey_house.py' }
     }
     $env:PINEVEIL_CHECK_DIR = $run
+    $env:PINEVEIL_REQUIRE_SOIL = [int]$RequireSoilFilm.IsPresent
     $options = @($project, '-run=pythonscript', "-script=$root/Unreal/Content/Python/$script",
         '-EnablePlugins=GeometryScripting','-DisablePlugins=MetaHumanCharacter','-NullRHI','-NoShaderCompile')
     if ($Action -eq 'N01Check') {
@@ -138,6 +146,7 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
     if ($Action -in @('N01Build','N01Check')) {
         $report = Get-Content "$run/n01.json" -Raw | ConvertFrom-Json
         if (!$report.ok) { throw $report.error }
+        if ($RequireSoilFilm -and !($report.soilFinishes -gt 0)) { throw 'Missing N01 rain finish coverage' }
         if ($RequireCoop -and $report.coop.station -ne $yard.station) { throw 'No matching station in map report' }
         Write-Output $report
         return

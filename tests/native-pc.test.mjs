@@ -479,6 +479,32 @@ test('N01 鸡栏库存按槽位和代次验收，旧档不补发，结算只在�
     assert.ok(checks.includes(check),check)
 })
 
+test('N01 分区水膜只读真实承托，着色、时钟和读档各有单一入口',async()=>{
+  const [grid,save,level,slots,inspect,assemble,air,run]=await Promise.all([
+    'Source/Pineveil/ManorGround.cpp','Source/Pineveil/ManorSurveyCheckpoint.cpp',
+    'Source/Pineveil/ManorSurvey.cpp','Source/Pineveil/ManorSlots.cpp',
+    'Source/Pineveil/ManorInspector.cpp','Content/Python/n01_level.py',
+    'Source/Pineveil/ManorWeather.cpp','Tests/ManorEcologyRules.cpp'
+  ].map(text))
+  assert.match(assemble,/M_Litter[\s\S]*block\(\*face,solid=False\)/)
+  const runner=await text('../tools/native-pc.ps1')
+  assert.match(runner,/office\.lock[\s\S]*if \(\$RequireSoilFilm\)[\s\S]*M_Litter\.uasset[\s\S]*PINEVEIL_REQUIRE_SOIL[\s\S]*report\.soilFinishes/)
+  assert.match(assemble,/PINEVEIL_REQUIRE_SOIL[\s\S]*raise RuntimeError[\s\S]*api\.save_map/)
+  assert.match(grid,/Cell\.Face\.IsValid\(\)[\s\S]*CreateDynamicMaterialInstance\(0\)[\s\S]*Soil->SetVisibility\(false\)/)
+  assert.ok(grid.includes('Hit.GetComponent()!=Support.Get()') && grid.includes('Move->CurrentFloor.IsWalkableFloor()'))
+  assert.match(level,/UpdateResident\(Dt\);\s*if .*Garden.SampleFeet\(\*SurveyPawn,\*SurveyResident/)
+  assert.match(slots,/AdvanceTo\(Game,WorldSeed,[\s\S]*Garden.Advance\(Yard.GetValue\(\),WorldSeed\)/)
+  assert.ok(grid.includes('Cursor==Yard.Through') && grid.includes('Yard.SurfaceAt(Sample,Seed'))
+  assert.ok(grid.includes('Cell.Film.Wetness==Other.Wetness') && grid.includes('Cell.Film.Throughfall==Other.Throughfall'))
+  assert.doesNotMatch(grid,/TActorIterator|GetAllActors|Preview|IsHidden\(/)
+  assert.doesNotMatch(inspect,/\.Advance\(|\.Settle\(|\.SampleFeet\(|SetScalarParameterValue/)
+  assert.match(air,/End<Through \|\| End-Through>1440/)
+  assert.match(save,/Garden.Store\([\s\S]*Garden.Accepts\([\s\S]*Before.Add\([\s\S]*!RestoreYard\([\s\S]*Garden.Restore\(/)
+  for (const guard of ['Id!=Layout','Values.Num()!=1+Plots.Num()','Values[0]!=Through',
+    'Values[I]>=0 && Values[I]<=1','Values.IsEmpty() ? Yard->SurfaceWetness']) assert.ok(grid.includes(guard),guard)
+  assert.ok(run.includes('if (int Line=GroundChecks()) return Line;'))
+})
+
 test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [settings,level,walker,route,layout,fixtures,save]=await Promise.all([

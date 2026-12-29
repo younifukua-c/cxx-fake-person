@@ -27,6 +27,18 @@ def surfaces(plan):
             for k,_,(x,y,z),(w,d,h),_ in hardscape(plan)}
 
 
+def soil_finishes(plan, pitch=4000):
+    """Visible faces only. Navigation and support keep the continuous solid."""
+    _,_,(cx,cy,cz),(width,depth,height),slot = next(row for row in hardscape(plan) if row[1]=="Soil")
+    left,top,right,bottom = cx-width/2,cy-depth/2,cx+width/2,cy+depth/2
+    if pitch<=0 or any(edge%10 for edge in (left,top,right,bottom,pitch)):
+        raise ValueError("Soil grid requires whole centimetres")
+    for y in range(int(top),int(bottom),pitch):
+        for x in range(int(left),int(right),pitch):
+            w,d = min(pitch,right-x),min(pitch,bottom-y)
+            yield f"garden.{x}.{y}", "SoilFinish", (x+w/2,y+d/2,cz), (w,d,height), slot
+
+
 def site(plan):
     """Service wing east of the rear stairs. Keep a clear path in front and along both sides."""
     if (plan["house"],plan["edition"],plan["units"]) != (SITE["house"],SITE["edition"],"mm"):

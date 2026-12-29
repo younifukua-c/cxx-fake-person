@@ -27,12 +27,25 @@ bool APineveilController::BindSurvey()
     if (!GConfig->GetString(TEXT("Pineveil.N01"),TEXT("ServiceItem"),ItemKey,GGameIni)) return false;
     ErrandItemId=FName(*ItemKey);
     FBox Floor(ForceInit);
+    UStaticMeshComponent* Soil=nullptr;
+    TArray<UStaticMeshComponent*> Faces;
+    bool DuplicateSoil=false;
     AActor* Coop=nullptr;
     bool DuplicateCoop=false;
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         auto* A=*It;
         if (!A->ActorHasTag(TEXT("N01")) || A->Tags.Num()<3) continue;
+        if (A->ActorHasTag(TEXT("Role.SoilFinish")))
+        {
+            Faces.Add(A->FindComponentByClass<UStaticMeshComponent>());
+            continue;
+        }
+        if (A->ActorHasTag(TEXT("Role.Soil")))
+        {
+            if (Soil) DuplicateSoil=true;
+            Soil=A->FindComponentByClass<UStaticMeshComponent>();
+        }
         if (A->ActorHasTag(TEXT("Role.Floor")) || A->ActorHasTag(TEXT("Role.Soil")) ||
             A->ActorHasTag(TEXT("Role.Stair")) ||
             A->ActorHasTag(TEXT("Role.Deck")))
@@ -119,6 +132,9 @@ bool APineveilController::BindSurvey()
     Game.Player.Feet={float(Entry.X),float(Entry.Y)};
     Game.Playing=true;
     BeginYard();
+    if (DuplicateSoil || !Garden.Bind(Soil,Faces))
+        UE_LOG(LogTemp,Warning,TEXT("N01 local film unavailable: using original continuous dry ground"));
+    else Garden.Restore(&Yard.GetValue(),{});
     if (!Coop || DuplicateCoop || !Pen.Bind(*Coop))
     {
         UE_LOG(LogTemp,Warning,TEXT("N01 poultry interaction unavailable: missing, duplicate or incomplete station"));
@@ -139,6 +155,7 @@ void APineveilController::SurveyInput(float Dt)
     Actor.Moving=false;
     Actor.Move({float(P.X)-Actor.Feet.X,float(P.Y)-Actor.Feet.Y});
     UpdateResident(Dt);
+    if (Yard.IsSet()) Garden.SampleFeet(*SurveyPawn,*SurveyResident,Yard.GetValue(),WorldSeed);
     SurveyPose();
     if (!Pen.Id.IsNone() && Yard.IsSet()) Pen.Refresh(&Yard.GetValue(),WorldSeed);
     if (Game.CanReadPlan()) ShowPlan();

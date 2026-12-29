@@ -45,6 +45,13 @@ void APineveilController::InspectScene(AHUD& Hud,float W,float Scale) const
             Air.Degrees,100*Air.Humidity,Air.Rain));
         Rows.Add(FString::Printf(TEXT("地表 %.3f    水箱 %.1f L    水槽 %.1f L"),
             Yard->SurfaceWetness,Yard->Cistern,Yard->Trough));
+        if (SurveyPawn && SurveyResident)
+        {
+            auto Foot=[](const TOptional<double>& Amount) {
+                return Amount.IsSet() ? FString::Printf(TEXT("%.3f"),Amount.GetValue()) : FString(TEXT("—"));
+            };
+            Rows.Add(FString::Printf(TEXT("承托土面水膜    主角 %s    住户 %s"),*Foot(Garden.PlayerFilm),*Foot(Garden.ResidentFilm)));
+        }
         Rows.Add(FString::Printf(TEXT("结算分钟 %lld    鸡龄 %d 天    栏粮 %.2f"),
             Yard->Through,Yard->Bird.AgeDays,Yard->Grain));
     }

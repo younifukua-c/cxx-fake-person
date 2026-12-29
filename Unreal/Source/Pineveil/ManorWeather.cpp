@@ -103,4 +103,44 @@ OutdoorAir OutdoorDay::At(double Minute) const
     const double Cooling=Weather==Front::Frost ? 9 : Rain>.3 ? 3 : Rain*10;
     return {Mean+Range*Sun-Cooling,Humidity+(Rain*.33>.1?.1:Rain*.33)-.055*Sun,Rain};
 }
+
+double OutdoorAir::WetSurface(double Before,double Throughfall,double Drainage) const
+{
+    const double Warmth=Degrees<=0 ? 0 : Degrees>=30 ? 1 : Degrees/30;
+    const double Drying=(.002+.004*Warmth)*(1-.65*Humidity)*Drainage;
+    const double Next=Before+.24*Rain*Throughfall*(1-Before)-Drying*Before;
+    return Next<0 ? 0 : Next>1 ? 1 : Next;
+}
+
+bool GroundCell::Contains(double X,double Y,unsigned Surface) const
+{
+    return Material==Surface && X>=Xcm && X<double(Xcm)+WidthCm &&
+        Y>=Ycm && Y<double(Ycm)+WidthCm;
+}
+
+bool GroundCell::Settle(unsigned Seed,long long End)
+{
+    if (Through<0 || End<Through || End-Through>1440 || End/1440>=2147483647 ||
+        WidthCm<=0 || !(Throughfall>=0 && Throughfall<=1) || !(Drainage>0 && Drainage<=4) ||
+        !(Wetness>=0 && Wetness<=1)) return false;
+    while (Through<End)
+    {
+        const OutdoorDay Sky=Outdoors(Seed,int(Through/1440)+1);
+        int Minute=int(Through%1440);
+        while (Through<End && Minute<1440)
+        {
+            Wetness=Sky.At(Minute+.5).WetSurface(Wetness,Throughfall,Drainage);
+            ++Minute;
+            ++Through;
+        }
+    }
+    return true;
+}
+
+bool GroundCell::Sample(unsigned Seed,long long End,double X,double Y,unsigned Surface,double& Value)
+{
+    if (!Contains(X,Y,Surface) || !Settle(Seed,End)) return false;
+    Value=Wetness;
+    return true;
+}
 }

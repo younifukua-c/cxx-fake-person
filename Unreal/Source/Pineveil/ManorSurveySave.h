@@ -33,6 +33,12 @@ public:
     // FamilyVersion 2 requires this section. Empty on earlier saves.
     UPROPERTY(SaveGame)
     TArray<double> OutdoorData;
+    // Optional independently of poultry. Layout identifies material, bounds,
+    // grid pitch and encoding. Row-major water amounts follow the settled minute.
+    UPROPERTY(SaveGame)
+    FString SoilLayout;
+    UPROPERTY(SaveGame)
+    TArray<double> SoilFilm;
     // Family version 3 introduced the pen. ReserveHens is read only for v3.
     UPROPERTY(SaveGame)
     FName PenId;

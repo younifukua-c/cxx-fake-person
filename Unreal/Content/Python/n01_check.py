@@ -4,6 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from n01_assembly import ue, LEVEL, plan, fit, vec, report, line
 from n01_coop import check_yard
+from n01_yard import soil_finishes
 
 
 def check():
@@ -223,7 +224,21 @@ def check():
     sweep((12000,8900),(12000,7450),"seat")
     visitor.set_actor_transform(original_pawn,False,True)
     pawn.destroy_actor()
+    panels = {k for k,a in by_id.items() if a.actor_has_tag("Role.SoilFinish")}
+    expected = list(soil_finishes(plan))
+    if panels:
+        expect(panels=={k for k,*_ in expected},"incomplete ground cover")
+        for k,_,centre,size,_ in expected:
+            if k not in panels:
+                continue
+            a = by_id[k]
+            p = a.static_mesh_component
+            expect(p.get_collision_enabled()==ue.CollisionEnabled.NO_COLLISION,k+" extra collision")
+            expect(p.get_material(0).get_path_name()=="/Game/Pineveil/Outdoors/M_Litter.M_Litter",k+" surface")
+            expect((a.get_actor_location()-vec(centre)).length()<.01,k+" misplaced")
+            expect((a.get_actor_scale3d()-vec(size)/100).length()<.0001,k+" wrong size")
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
+                  soilFinishes=len(panels),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
                   mounts=mounted,service=service,furnishing=fit["furnishing"],coop=coop)
     expect(len(contact)==22,"missing support checks")

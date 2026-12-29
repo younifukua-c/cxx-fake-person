@@ -80,6 +80,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->bHeld=Game.CanReadPlan();
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
+        if (Yard.IsSet() && !Garden.Store(Yard.GetValue(),Record->SoilLayout,Record->SoilFilm)) return;
         Record->FamilyVersion=Yard.IsSet() ? FamilyWithYard : FamilyOnly;
         if (Yard.IsSet() && !Pen.Id.IsNone())
         {
@@ -123,6 +124,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     if (Legacy ? !Record->FamilyData.IsEmpty() : (!WithYard && Record->FamilyVersion!=FamilyOnly)) return;
     const int32 YardCount=WithYard ? int32(Manor::EcologySave::Fields) : 0;
     if (Record->OutdoorData.Num()!=YardCount) return;
+    if (!Garden.Accepts(Record->SoilLayout,Record->SoilFilm,
+        WithYard ? Record->OutdoorData[Manor::EcologySave::Through] : -1.)) return;
     Manor::PenStock Stored;
     Stored.Eggs=Record->RackEggs;
     if (!WithReserve && !Record->ReserveData.IsEmpty()) return;
@@ -199,6 +202,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    Garden.Restore(Yard.IsSet() ? &Yard.GetValue() : nullptr,Record->SoilFilm);
     Pen.Work.Cancel();
     Pen.Stock=Stored;
     if (!Pen.Id.IsNone()) Pen.Refresh(Yard.IsSet() ? &Yard.GetValue() : nullptr,WorldSeed,true);
