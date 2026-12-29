@@ -104,6 +104,41 @@ test('家庭规则不反向依赖引擎，场景绑定、加载与双进程验�
   assert.ok(pc.includes('Supported(Destination)') && pc.includes('Supported(Target)'))
 })
 
+test('N01 户外结算和原宅共用日历，读图、行走、缺失工位都经过同一时钟',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [play,survey,resident,slots,ecology]=await Promise.all([
+    'PineveilPlay.cpp','ManorSurvey.cpp','ManorSurveyResident.cpp','ManorSlots.cpp','ManorEcology.cpp'
+  ].map(source))
+  assert.match(play,/if \(Suspended\) Game\.Playing=true;\s*else\s*\{\s*Game\.Start\(\);\s*BeginYard\(\);/)
+  assert.match(survey,/Game\.Playing=true;\s*BeginYard\(\);/)
+  assert.equal(play.match(/Game\.Step\(/g)?.length,2)
+  assert.equal(play.match(/Game\.Step\([^;]*;\s*SettleYard\(\);/g)?.length,2)
+  assert.equal(resident.match(/SettleYard\(\);/g)?.length,1)
+  assert.ok(slots.includes('Yard->AdvanceTo(Game,WorldSeed)'))
+  assert.ok(ecology.includes('Through>End || End-Through>1440') && ecology.includes('while (Through<End)'))
+})
+
+test('N01 户外段按版本验长，原宅保留旧档入口，重启比对覆盖完整载荷',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [fields,slots,record,checkpoint,check]=await Promise.all([
+    'ManorEcologySave.h','ManorSlots.cpp','ManorSurveySave.h','ManorSurveyCheckpoint.cpp','ManorRunCheck.cpp'
+  ].map(source))
+  const schema=fields.match(/enum Field : int\s*\{([^}]+)\}/)[1].trim().split(/,\s*/)
+  assert.deepEqual(schema,('Schema Seed Through Surface Tank Tub Grain Valve Cut Egg Charges '+
+    'TomatoWater TomatoGrowth TomatoChill GreensWater GreensGrowth GreensChill '+
+    'Generation Age Hunger Thirst Health Illness Cold Heat Damage Meal Death Cleared Cause Fields').split(' '))
+  assert.match(record,/UPROPERTY\(SaveGame\)\s*TArray<double> OutdoorData;/)
+  assert.match(checkpoint,/FamilyWithYard=2;/)
+  assert.match(checkpoint,/WithYard \? int32\(Manor::EcologySave::Fields\) : 0;\s*if \(Record->OutdoorData.Num\(\)!=YardCount\) return;/)
+  assert.match(checkpoint,/!RestoreYard\(Saved,Record->OutdoorData\)\)\s*\{\s*Rollback\(\);\s*return;\s*\}\s*WalkTo.Reset\(\);\s*Game=Saved;/)
+  assert.match(slots,/if \(Values.IsEmpty\(\)\)\s*\{\s*Yard.Reset\(\);\s*WorldSeed=0;/)
+  assert.ok(slots.includes('Payload!=HeaderBytes+int32(sizeof(Fields))+YardBytes'))
+  for(const name of ['Legacy','Family','Hygiene','Room','Crockery','Setting','Plan','Digest'])
+    assert.ok(slots.includes('Size!=Manor::Session::'+name+'Fields*'),name)
+  assert.match(slots,/Crc!=FCrc::MemCrc32\(Bytes.GetData\(\),Payload\)[^]*?Saved.Restore\([^]*?!RestoreYard\(Saved,Values\)\) return false;\s*Game=Saved;/)
+  assert.match(check,/!Yard.IsSet\(\) \|\| !SlotPayload\(Bytes\)[^]*?FCrc::MemCrc32\(Bytes.GetData\(\),Bytes.Num\(\)\)/)
+})
+
 test('Dusk 卫生间由真实场景支撑与扫掠结果启用，动作与规则共用同一条通路',async()=>{
   const source=async file=>text('Source/Pineveil/'+file)
   const [stage,input,hud,verify,session]=await Promise.all([
@@ -116,7 +151,8 @@ test('Dusk 卫生间由真实场景支撑与扫掠结果启用，动作与规则
   assert.ok(input.includes('Game.UseToilet()') && hud.includes('PC->ToiletAt('))
   assert.ok(stage.includes('ActorHasTag(TEXT("Washstand"))') && stage.includes('Basin->GetActorBounds'))
   assert.ok(input.includes('Game.WashHands()') && hud.includes('PC->BasinAt('))
-  assert.ok(input.includes('Session::DigestFields') && verify.includes('!Game.Bath.HasBasin'))
+  const slots=await source('ManorSlots.cpp')
+  assert.ok(slots.includes('Session::DigestFields') && verify.includes('!Game.Bath.HasBasin'))
   assert.ok(verify.includes('!Game.Bath.Available'))
   assert.ok(session.includes('#include "ManorWash.inl"') && session.includes('#include "ManorRoutine.inl"'))
 })
@@ -327,7 +363,7 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
     assert.ok(Math.min(x-left,y-top,right-x,bottom-y)>=radius,key+' '+room)
   }
   const resident=await source('ManorSurveyResident.cpp')
-  assert.match(resident,/Routine::Advance\(Game,Seconds,Contact,Together\);\s*if \(Contact==INDEX_NONE\)/)
+  assert.match(resident,/Routine::Advance\(Game,Seconds,Contact,Together\);\s*SettleYard\(\);\s*if \(Contact==INDEX_NONE\)/)
   assert.match(input,/UpdateResident\(Dt\);\s*SurveyPose\(\);/)
   assert.ok(input.includes('Game.Home.BeginCare(SurveyCanCare())') && input.includes('CareAt(At,Scale)'))
   const stage=await source('ManorStage.cpp')

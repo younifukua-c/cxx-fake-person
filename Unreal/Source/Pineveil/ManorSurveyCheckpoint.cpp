@@ -1,6 +1,7 @@
 #include "PineveilPlay.h"
 #include "ManorSurveySave.h"
 #include "ManorService.h"
+#include "ManorEcologySave.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -12,7 +13,8 @@
 
 namespace
 {
-constexpr int32 CurrentFamilyVersion=1;
+constexpr int32 FamilyOnly=1;
+constexpr int32 FamilyWithYard=2;
 const FName SurveyEdition(TEXT("PV-01.N01.R2"));
 
 bool ValidFacing(const FVector2D& Facing)
@@ -68,7 +70,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->ResidentFacing={Game.Father.Facing.X,Game.Father.Facing.Y};
         Record->bHeld=Game.CanReadPlan();
         Record->bWatching=Game.Watching;
-        Record->FamilyVersion=CurrentFamilyVersion;
+        if (!StoreYard(Record->OutdoorData)) return;
+        Record->FamilyVersion=Yard.IsSet() ? FamilyWithYard : FamilyOnly;
         Record->Day=Game.Day;
         Record->Minute=Game.Minute;
         Record->FamilyData.SetNumUninitialized(Routine::StateFields);
@@ -90,7 +93,10 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Saved.Rest=Routine::Duration[0];
     Saved.Playing=true;
     const bool Legacy=Record->FamilyVersion==0;
-    if (Legacy ? !Record->FamilyData.IsEmpty() : Record->FamilyVersion!=CurrentFamilyVersion) return;
+    const bool WithYard=Record->FamilyVersion==FamilyWithYard;
+    if (Legacy ? !Record->FamilyData.IsEmpty() : (!WithYard && Record->FamilyVersion!=FamilyOnly)) return;
+    const int32 YardCount=WithYard ? int32(Manor::EcologySave::Fields) : 0;
+    if (Record->OutdoorData.Num()!=YardCount) return;
     if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
         !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
     // Validate against the recorded furniture positions. A failed load must not
@@ -123,6 +129,11 @@ void APineveilController::SurveyCheckpoint(bool Read)
         }
     }
     if (FVector::Dist2D(Other,At)<40 || !SupportedHere(At) || !SupportedHere(Other))
+    {
+        Rollback();
+        return;
+    }
+    if (!RestoreYard(Saved,Record->OutdoorData))
     {
         Rollback();
         return;

@@ -4,7 +4,7 @@
 #include "GameFramework/SaveGame.h"
 #include "ManorSurveySave.generated.h"
 
-// Only the opt-in N01 walkthrough. Dusk sessions retain their existing wire format.
+// N01 only. Dusk uses its own byte archive and slot in ManorSlots.cpp.
 UCLASS()
 class UManorSurveySave : public USaveGame
 {
@@ -30,6 +30,9 @@ public:
     int32 FamilyVersion=0;
     UPROPERTY(SaveGame)
     TArray<float> FamilyData;
+    // FamilyVersion 2 requires this section. Empty on earlier saves.
+    UPROPERTY(SaveGame)
+    TArray<double> OutdoorData;
     UPROPERTY(SaveGame)
     int32 Day=1;
     UPROPERTY(SaveGame)

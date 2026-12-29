@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "ManorSession.h"
+#include "ManorEcology.h"
 #include "ManorFrame.h"
 #include "PineveilPlay.generated.h"
 
@@ -153,6 +154,13 @@ private:
     void Click(FVector2D Pixel, float Size);
     void Report(const FString& Text);
     FString Slot() const;
+    TOptional<Manor::Ecology> Yard;
+    unsigned WorldSeed=0;
+    void BeginYard();
+    void SettleYard();
+    bool StoreYard(TArray<double>& Values) const;
+    bool RestoreYard(const Manor::Session& Saved,const TArray<double>& Values);
+    bool SlotPayload(TArray<uint8>& Bytes) const;
     bool WriteSlot();
     bool ReadSlot();
     void ResetLens();

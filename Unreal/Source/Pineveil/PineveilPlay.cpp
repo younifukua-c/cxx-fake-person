@@ -6,7 +6,6 @@
 #include "InputCoreTypes.h"
 #include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/Crc.h"
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/CommandLine.h"
@@ -51,44 +50,6 @@ FString APineveilController::Slot() const
 {
     return FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck")) ?
         TEXT("Pineveil_QA_01") : TEXT("Pineveil_PC_01");
-}
-
-bool APineveilController::WriteSlot()
-{
-    if (!Game.Playing) return false;
-    float Fields[Manor::Session::Fields];
-    Game.Store(Fields);
-    TArray<uint8> Bytes;
-    Bytes.Append(reinterpret_cast<const uint8*>(Fields),sizeof(Fields));
-    const uint32 Crc=FCrc::MemCrc32(Fields,sizeof(Fields));
-    Bytes.Append(reinterpret_cast<const uint8*>(&Crc),sizeof(Crc));
-    if (!UGameplayStatics::SaveDataToSlot(Bytes,Slot(),0)) return false;
-    CanResume=true;
-    return true;
-}
-
-bool APineveilController::ReadSlot()
-{
-    TArray<uint8> Bytes;
-    float Fields[Manor::Session::Fields];
-    uint32 Crc;
-    if (!UGameplayStatics::LoadDataFromSlot(Bytes,Slot(),0)) return false;
-    const int32 Size=Bytes.Num()-int32(sizeof(Crc));
-    if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::PlanFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::SettingFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::CrockeryFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::RoomFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::HygieneFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::FamilyFields*int32(sizeof(float)) &&
-        Size!=Manor::Session::LegacyFields*int32(sizeof(float))) return false;
-    FMemory::Memcpy(Fields,Bytes.GetData(),Size);
-    FMemory::Memcpy(&Crc,Bytes.GetData()+Size,sizeof(Crc));
-    if (Crc!=FCrc::MemCrc32(Fields,Size) || !Game.Restore(Fields,Size/int32(sizeof(float)))) return false;
-    ResetLens();
-    Focus={Game.Player.Feet.X,Game.Player.Feet.Y};
-    OnStick=false;
-    return true;
 }
 
 void APineveilController::Report(const FString& Text)
@@ -275,7 +236,10 @@ void APineveilController::PlayerTick(float Dt)
     if (ReadPaper(Pixel,Cursor,W,H,Size))
     {
         if (Clock.Accept(Foreground,false,GetWorld()->GetTime().GetDeltaRealTimeSeconds()))
+        {
             Game.Step(GetWorld()->GetTime().GetDeltaRealTimeSeconds());
+            SettleYard();
+        }
         SyncStage();
         Aim(Dt);
         return;
@@ -291,7 +255,11 @@ void APineveilController::PlayerTick(float Dt)
         if (Press(EKeys::Enter) || (Menu && FMath::Abs(Y-H*.5f)<26*Size))
         {
             if (Suspended) Game.Playing=true;
-            else Game.Start();
+            else
+            {
+                Game.Start();
+                BeginYard();
+            }
             Suspended=false;
             ResetLens();
         }
@@ -366,7 +334,10 @@ void APineveilController::PlayerTick(float Dt)
         // The world clamps physics delta to 400 ms by default. Use the
         // undilated frame duration before that clamp, never wall clock time.
         if (Clock.Accept(Foreground,!Game.Playing,GetWorld()->GetTime().GetDeltaRealTimeSeconds()))
+        {
             Game.Step(GetWorld()->GetTime().GetDeltaRealTimeSeconds(),{float(Direction.X),float(Direction.Y)});
+            SettleYard();
+        }
     }
     SyncStage();
     Aim(Dt);

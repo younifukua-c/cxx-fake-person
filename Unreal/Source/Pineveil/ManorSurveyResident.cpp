@@ -41,6 +41,7 @@ void APineveilController::UpdateResident(float Seconds)
     const bool Together=Game.Home.Helping && SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
         SurveySight(70) && SurveySight(0);
     Routine::Advance(Game,Seconds,Contact,Together);
+    SettleYard();
     if (Contact==INDEX_NONE)
     {
         Walk->StopMovementImmediately();

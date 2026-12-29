@@ -148,7 +148,7 @@
 
 ## 家庭作息与户外照料
 
-- [UE 原生户外生态切片](requests/原生户外生态.md)由 `ManorWeather`、`ManorEcology`、`ManorEcologySave` 和 `Unreal/Tests/ManorEcologyRules.cpp` 组成。主组队列复测用 `node tools/native-ecology.mjs Rules`。资产导出见 `tools/estate-hen-bind.mjs`，UE 检查见 `outdoor_assets.py`、`outdoor_world.py`。尚未接正式入口。原型[十年合账](requests/户外经营试算.md)由 `tests/estate-supply.mjs` 和 `estate-yard-ledger.mjs` 联合核算，短测入口为 `tests/estate-supply.test.mjs`。
+- [UE 原生户外生态](requests/原生户外生态.md)由 `ManorWeather`、`ManorEcology` 和 `ManorEcologySave` 提供。Dusk 的 `PineveilPlay.cpp` 和 N01 的 `ManorSurveyResident.cpp` 按会话时钟推进。`ManorSlots.cpp` 管共享户外快照与 Dusk 读写，`ManorSurveyCheckpoint.cpp` 管 N01 恢复。隔离机器授权后用 `node tools/native-ecology.mjs Rules` 验证 `Unreal/Tests/ManorEcologyRules.cpp`。`tools/estate-hen-bind.mjs`、`outdoor_assets.py` 和 `outdoor_world.py` 属于独立资产探针。原型[十年合账](requests/户外经营试算.md)仍需补齐未交接依赖。
 
 - `src/core/leisure.js` 记录到达后的闲时活动、时长和当日历史，`estate-controls.js` 在参数板显示最近三项。家庭行动由 `daily-life.js` 排程，忙碌和生理需要优先。
 - `src/core/animal-needs.js` 定义个体、摄食、供水份额和健康，`livestock.js` 维护饲料、咬合时间和位置，`pen-sips.js` 维护饮水路径、吞咽时刻和分次扣水。`pen-visit.js` 用同一位置判断点击，`src/ui/farm-use.js` 负责查看或携饲料前往。规则见 `tests/animal-needs.test.mjs` 和 `tests/pen-sips.test.mjs`。实机运行 `node tests/farmstead.mjs sip-check --pen-drink`，另用 `--sweep --valve --channel --areas=pen` 核对两槽供水。取图时换用空闲的输出目录名。

@@ -97,9 +97,14 @@ void APineveilController::CheckRun(float Dt)
     };
     auto StateId=[&]()
     {
-        float Fields[Manor::Session::Fields];
-        Game.Store(Fields);
-        return FCrc::MemCrc32(Fields,sizeof(Fields));
+        TArray<uint8> Bytes;
+        if (!Yard.IsSet() || !SlotPayload(Bytes))
+        {
+            UE_LOG(LogTemp,Error,TEXT("PINEVEIL invalid outdoor checkpoint"));
+            FPlatformMisc::RequestExitWithStatus(false,2);
+            return uint32(0);
+        }
+        return FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
     };
     const bool Restart=FParse::Param(FCommandLine::Get(),TEXT("PineveilRestart"));
     if (!TestStage && !Game.Playing && StageTime>.5)

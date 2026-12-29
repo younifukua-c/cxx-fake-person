@@ -103,6 +103,7 @@ bool APineveilController::BindSurvey()
     Focus=FVector2D(Entry.X,Entry.Y);
     Game.Player.Feet={float(Entry.X),float(Entry.Y)};
     Game.Playing=true;
+    BeginYard();
     ResetLens();
     Aim(0);
     UpdateResident(0);

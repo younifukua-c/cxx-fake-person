@@ -30,6 +30,16 @@ void APineveilController::InspectScene(AHUD& Hud,float W,float Scale) const
     Rows.Add(TEXT("落点   ")+At.ToString());
     Rows.Add(TEXT("世界包围盒   ")+(Target->Bounds.BoxExtent*2).ToString());
     Rows.Add(TEXT("法线   ")+Hit.ImpactNormal.ToString());
+    if (Yard.IsSet())
+    {
+        const auto Air=Manor::Outdoors(WorldSeed,Game.Day).At(Game.Minute);
+        Rows.Add(FString::Printf(TEXT("室外  %.1f °C    湿度 %.0f%%    雨 %.2f"),
+            Air.Degrees,100*Air.Humidity,Air.Rain));
+        Rows.Add(FString::Printf(TEXT("地表 %.3f    水箱 %.1f L    水槽 %.1f L"),
+            Yard->SurfaceWetness,Yard->Cistern,Yard->Trough));
+        Rows.Add(FString::Printf(TEXT("结算分钟 %lld    鸡龄 %d 天    栏粮 %.2f"),
+            Yard->Through,Yard->Bird.AgeDays,Yard->Grain));
+    }
     Rows.Add(FString::Printf(TEXT("偏航  %.1f°    查询碰撞  %d"),Target->GetComponentRotation().Yaw,
         int32(Target->IsQueryCollisionEnabled())));
     auto Body=[&](const TCHAR* Who,ASkeletalMeshActor* Subject,const Manor::Walker& Actor)
