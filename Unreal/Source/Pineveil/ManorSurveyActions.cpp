@@ -84,7 +84,13 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
                 FCollisionShape::MakeCapsule(19,H.Z-2),Query)) return false;
         }
     }
-    return A->SetActorTransform(Goal,false,nullptr,ETeleportType::TeleportPhysics);
+    if (!A->SetActorTransform(Goal,false,nullptr,ETeleportType::TeleportPhysics)) return false;
+    if (!Restore)
+    {
+        ResidentRoute.ObstacleChanged();
+        ClickRoute.ObstacleChanged();
+    }
+    return true;
 }
 
 void APineveilController::SurveyInteract(bool Mouse)
@@ -111,6 +117,7 @@ void APineveilController::SurveyInteract(bool Mouse)
         if (Hit->ActorHasTag(TEXT("Role.Floor")) || Hit->ActorHasTag(TEXT("Role.Deck")) ||
             Hit->ActorHasTag(TEXT("Role.Soil")) || Hit->ActorHasTag(TEXT("Role.Stair")))
         {
+            ClickRoute.Cancel();
             WalkTo=Target.ImpactPoint;
             return;
         }

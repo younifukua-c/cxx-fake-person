@@ -140,6 +140,8 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    ResidentRoute.Cancel();
+    ClickRoute.Cancel();
     Game.Watching=!Legacy && Record->bWatching;
     Obscured=0;
     PlaceWalker(*SurveyPawn,Game.Player,At,Record->Facing);

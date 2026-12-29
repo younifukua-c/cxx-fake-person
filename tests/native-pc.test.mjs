@@ -389,3 +389,28 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
   assert.match(checkpoint,/Record->bWatching=Game.Watching;[^]*Game.Watching=!Legacy && Record->bWatching;/)
   assert.match(checkpoint,/SurveyPose\(\);[^]*CareContact\([^]*Game.Watching && SurveyVisible/)
 })
+test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [settings,level,walker,route,layout,fixtures,save]=await Promise.all([
+    text('Config/DefaultEngine.ini'),source('ManorSurvey.cpp'),source('ManorSurveyResident.cpp'),
+    source('ManorNavigation.cpp'),text('Content/Python/n01_level.py'),
+    source('ManorSurveyActions.cpp'),source('ManorSurveyCheckpoint.cpp')
+  ])
+  const [,radius,half]=level.match(/SetCapsuleSize\((\d+),(\d+)\)/)
+  const step=Number(level.match(/MaxStepHeight=(\d+)/)[1])
+  assert.ok(settings.includes('RuntimeGeneration=Dynamic') && settings.includes('bWholeWorldNavigable=False'))
+  const [,r,h,s]=settings.match(/AgentRadius=(\d+\.?\d*),AgentHeight=(\d+\.?\d*),AgentStepHeight=(\d+\.?\d*)/)
+  assert.deepEqual([+r,+h,+s],[+radius,2*half,step])
+  assert.ok(layout.includes('"floor","Floor"') && level.includes('FManorNavigation::BindFloor(GetWorld(),Floor)'))
+  assert.ok(route.includes('OnNavigationBoundsUpdated') && route.includes('FindPathAsync('))
+  assert.ok(route.includes('SetAllowPartialPaths(false)') && route.includes('!Found->IsPartial()'))
+  assert.ok(route.includes('EnableRecalculationOnInvalidation(false)') && route.includes('if (Waiting())'))
+  assert.ok(route.includes('if (!Path && !Direct)') && route.includes('[Answer=Pending]'))
+  assert.doesNotMatch(route,/SetActorLocation|Teleport|Service::|GetAllActors|TActorIterator/)
+  assert.doesNotMatch(walker,/GuestSide|Position\(Routine::Serve\)|const bool Transfer/)
+  assert.ok(walker.includes('ResidentRoute.Direction(') && level.includes('ClickRoute.Direction('))
+  for(const who of ['ResidentRoute','ClickRoute']){
+    assert.ok(fixtures.includes(who+'.ObstacleChanged()'))
+    assert.ok(save.includes(who+'.Cancel()'))
+  }
+})

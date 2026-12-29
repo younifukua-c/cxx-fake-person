@@ -8,6 +8,7 @@
 #include "ManorSession.h"
 #include "ManorEcology.h"
 #include "ManorFrame.h"
+#include "ManorNavigation.h"
 #include "PineveilPlay.generated.h"
 
 class UAnimSequence;
@@ -127,6 +128,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<ACharacter> SurveyResident;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
+    FManorNavigation ResidentRoute, ClickRoute;
     bool SurveyVisible=false;
     int SurveyStation() const;
     bool SurveyCanCare() const;

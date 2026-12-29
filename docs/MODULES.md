@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 新宅的 `ManorNavigation` 在 UE Recast 上保留每名行走者的路径与少量统计。`ManorSurveyResident` 只给目的地，`ManorSurvey` 处理点地和手动接管，门椅与读档在原入口通知缓存失效。见[动态通行复验](requests/原生PC主线.md#n01-动态通行复验)。
+
 - 新宅 `ManorSurveyResident.cpp` 读取已挂接的实际工位，`ManorService.h` 按抵达结果调用共享家庭规则。照护和视线读取现场，`PineveilHUD.cpp` 复用体感、移动和照护提示。跨场景规则由 `ManorFamily.cpp` 处理。
 
 - 衣物试穿复用 `Unreal/Content/Python/subject_sizing.py` 与 `garments.json`。传本人尺寸和版型、固定码给 `check_fit`，`review_worn` 只读已穿实例。每件以 id 区分，表湿、里湿、耐久、最后结算的绝对游戏分钟独立保存。通风无雨才用 `air_dry_until`。地面积水不能代替衣物湿度，派生重量和保暖不另存。属于编辑期合同，尚无原生物权存档。

@@ -25,10 +25,15 @@ bool APineveilController::BindSurvey()
     const FName Stations[]={TEXT("use.Store"),TEXT("use.Prep"),TEXT("use.Serve"),TEXT("use.Pause")};
     static_assert(UE_ARRAY_COUNT(Stations)==Manor::Service::Count);
     ServicePoints.SetNum(Manor::Service::Count);
+    FBox Floor(ForceInit);
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         auto* A=*It;
         if (!A->ActorHasTag(TEXT("N01")) || A->Tags.Num()<3) continue;
+        if (A->ActorHasTag(TEXT("Role.Floor")) || A->ActorHasTag(TEXT("Role.Soil")) ||
+            A->ActorHasTag(TEXT("Role.Stair")) ||
+            A->ActorHasTag(TEXT("Role.Deck")))
+            Floor+=A->GetComponentsBoundingBox();
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
@@ -48,12 +53,15 @@ bool APineveilController::BindSurvey()
             Paper->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
         }
         else if (!A->ActorHasTag(TEXT("Role.Leaf")) && !A->ActorHasTag(TEXT("Role.Seat"))) continue;
+        else if (auto* Mesh=A->FindComponentByClass<UStaticMeshComponent>())
+            Mesh->SetCanEverAffectNavigation(true);
         if (Fixtures.Contains(Id)) return false;
         Fixtures.Add(Id,A);
         AtRest.Add(Id,A->GetActorTransform());
     }
     for (const auto& Point : ServicePoints) if (!Point.IsValid()) return false;
     if (!Start || !Lens || !Sky || !Sun || !Paper || PrintId.IsNone()) return false;
+    FManorNavigation::BindFloor(GetWorld(),Floor);
     MorningYaw=Sun->GetComponentRotation().Yaw;
     KeyLux=Sun->Intensity;
     AmbientScale=Sky->Intensity;
@@ -82,6 +90,7 @@ bool APineveilController::BindSurvey()
         Capsule->bTraceComplexOnMove=true;
         Capsule->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
         Person->GetCharacterMovement()->MaxStepHeight=20;
+        Person->GetCharacterMovement()->bCanWalkOffLedges=false;
     }
     auto* Walk=SurveyResident->GetCharacterMovement();
     Walk->bRunPhysicsWithNoController=true;
@@ -175,13 +184,15 @@ void APineveilController::SurveyInput(float Dt)
     if (!Step.IsNearlyZero()) WalkTo.Reset();
     if (WalkTo.IsSet())
     {
-        Step=WalkTo.GetValue()-P;
-        Step.Z=0;
-        if (Step.Size()<12) { WalkTo.Reset(); Step=FVector::ZeroVector; }
+        if (FVector::Dist2D(WalkTo.GetValue(),P)<12) WalkTo.Reset();
+        else Step=ClickRoute.Direction(*SurveyPawn,WalkTo.GetValue(),Dt);
     }
+    if (!WalkTo.IsSet()) ClickRoute.Cancel();
     if (Game.Home.Helping && (!Step.IsNearlyZero() || Game.Holding() || !SurveyVisible))
         Game.Home.CancelCare();
-    SurveyPawn->AddMovementInput(Step.GetSafeNormal());
+    const float Pace=WalkTo.IsSet() ? FMath::Min(1.f,float(Step.Size2D())/
+        (SurveyPawn->GetCharacterMovement()->MaxWalkSpeed*FMath::Max(.01f,Dt))) : 1.f;
+    SurveyPawn->AddMovementInput(Step.GetSafeNormal(),Pace);
     Aim(Dt);
     SurveyView();
 }
