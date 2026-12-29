@@ -1,5 +1,7 @@
 # 视觉素材与资产登记
 
+- [农土原件与绑定](requests/农土原件与绑定.md)和[草穗原件与绑定](requests/草穗原件与绑定.md)沿用 estate-scan-index.json 中的 Poly Haven CC0 原件。草穗另需 [同源 8K 灰度遮罩](https://dl.polyhaven.org/file/ph-assets/Models/png/8k/grass_medium_01/grass_medium_01_alpha_8k.png)，授权缓存挂在 public/art/estate/detail/grass-alpha.png，5,333,669 字节，登记 SHA-256 为 `6c661131e4cbea2ff7309937b67a380df3f3cc3fa55be3c99d1247f24b6916f9`。仅交接脚本和登记，二进制另需核准。
+
 ## 试走原件与正式量体分界
 
 沿用 Preview/Table_9106952c0a25 现有网格与骨架。daily_map.py 核对的四个搪瓷杯材质名由原生端逐档定位。daily_motion.py 与 table_carry.py 是原试走动作的编辑器脚本，保留显式生成开关和已存在目标保护。未执行生成或上传新资源。正式人物由 subject_catalog 逐人登记，subject_binding 复核本人已装配组件。subject_lod 读取真实层级，仅独立试验命令可试减未绑定研究件，保留现有层级、共享设置和布料，未将试算值当作实机统计。

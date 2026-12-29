@@ -1,6 +1,7 @@
 """Isolated UE commandlet. Never open a level or change the approved dry finish."""
 import json
 import os
+import sys
 from pathlib import Path
 import traceback
 
@@ -197,8 +198,15 @@ if "-run=pythonscript" not in ue.SystemLibrary.get_command_line().lower().split(
     raise RuntimeError("Only the isolated Python commandlet may access outdoor assets")
 report = {"ok": False, "createdIfAbsent": CREATE, "rendered": False}
 try:
+    if os.environ.get("PINEVEIL_GRASS_SOURCES") == "1":
+        sys.path.insert(0,str(Path(__file__).resolve().parents[3] / "tools"))
+        from n01_grass_fit import verified_sources
+        report["grass"] = verified_sources()
     report["hen"] = birds()
     report["soil"] = soil()
+    if os.environ.get("PINEVEIL_CULTIVATED_SOIL") == "1":
+        from n01_soil_master import cultivated_soil
+        report["cultivatedSoil"] = cultivated_soil(film_graph, verify_maps)
     report["ok"] = True
 except Exception:
     report["error"] = traceback.format_exc()

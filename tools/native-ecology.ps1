@@ -1,5 +1,9 @@
-param([ValidateSet('Rules','Assets','Check','Map')][string]$Mode='Rules')
+param([ValidateSet('Rules','Assets','Check','Map')][string]$Mode='Rules',
+      [switch]$CultivatedSoil, [switch]$GrassSources)
 $ErrorActionPreference='Stop'
+if (($CultivatedSoil -or $GrassSources) -and $Mode -notin @('Assets','Check')) {
+    throw 'Outdoor source checks require Assets or Check.'
+}
 # Keep the existing guards, E: run directory, compiler settings and calendar objects.
 . "$PSScriptRoot/native-pc.ps1" -Action Rules
 if ($Mode -in @('Assets','Check')) {
@@ -7,11 +11,15 @@ if ($Mode -in @('Assets','Check')) {
     if ($LASTEXITCODE) { throw 'Hen clip export failed' }
     $env:PINEVEIL_CHECK_DIR=$run
     $env:PINEVEIL_OUTDOOR_MODE=$Mode
+    $env:PINEVEIL_CULTIVATED_SOIL=[int]$CultivatedSoil.IsPresent
+    $env:PINEVEIL_GRASS_SOURCES=[int]$GrassSources.IsPresent
     $options=@($project,'-run=pythonscript',"-script=$root/Unreal/Content/Python/outdoor_assets.py",
         '-DisablePlugins=MetaHumanCharacter','-NullRHI','-NoShaderCompile')
     Invoke-GameCheck "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $options 4400 420
     $report=Get-Content "$run/outdoor.json" -Raw | ConvertFrom-Json
     if (!$report.ok) { throw $report.error }
+    if ($CultivatedSoil -and !$report.cultivatedSoil.material) { throw 'Missing cultivated material report' }
+    if ($GrassSources -and !$report.grass.contentVerified) { throw 'Missing grass source report' }
     Get-Content "$run/outdoor.json" -Raw
     return
 }
