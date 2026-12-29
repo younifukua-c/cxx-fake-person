@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 试走版本核对沿用 `tools/native-queue.mjs` 和 `tools/native-pc.ps1`。提供 `-Trial` 与 `-Revision` 后调用 `tools/native-receipt.ps1` 复核双地图和整包摘要。`tests/native-receipt.ps1` 只测文本回执。
+
 - 人物动作导入见 `Unreal/Content/Python/subject_motion.py`、`subject_reach.py`、`daily_motion.py`。正式审核入口 `subject_release.py` 读取既有装配与尺码，检查见 `tests/ue-release.py` 和 [来源登记](ASSET_REGISTRY.md#n01-动作来源与上线条件)。
 
 - N01 隔离试玩沿用 tools/native-queue.mjs。ManorSurveyCheckpoint.cpp 记录手动 QA 读写结果，ManorRunCheck.cpp 在 F8 起止记录视点、日光和帧间隔。Verify 的自动操作只覆盖 Dusk。

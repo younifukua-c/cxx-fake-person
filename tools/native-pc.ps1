@@ -4,6 +4,8 @@ param(
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package='',
+    [string]$Revision='',
+    [string]$Trial='',
     [switch]$RequireCoop,
     [switch]$RequireSoilFilm
 )
@@ -14,6 +16,25 @@ if ((Test-Path -LiteralPath "$root/.work/office.lock") -or
     throw 'Local native jobs disabled during office hours or while a remote result is unresolved.'
 }
 $project = "$root/Unreal/Pineveil.uproject"
+. "$PSScriptRoot/native-receipt.ps1"
+if ($Trial -or $Revision) {
+    if ($Trial -cnotmatch '^[0-9a-f]{32}\z') { throw 'Use a fresh 32-hex N01 trial ID and full revision' }
+    Assert-PineveilRevision $root $Revision
+    $proof = "E:/temp/Pineveil/NativePC/N01-$Trial"
+    if ($Action -eq 'N01Build') {
+        $dusk = Get-PineveilMapDigest $root Dusk
+        $asset = "${Revision}:Unreal/Content/Pineveil/Daily/Dusk.umap"
+        if ([long](git -C $root cat-file -s $asset) -gt 1024 -or $LASTEXITCODE) { throw 'Expected Dusk LFS pointer' }
+        $pointer = git -C $root show $asset
+        if ($LASTEXITCODE -or $pointer -notcontains "oid sha256:$dusk") { throw 'Different Dusk map' }
+        New-Item -ItemType Directory -Path $proof -ErrorAction Stop | Out-Null
+    } elseif ($Action -in 'N01Check','Build','Package','Verify') {
+        $phase = if ($Action -eq 'N01Check') { 'built' } else { 'checked' }
+        $map = Get-Content -LiteralPath "$proof/$phase.json" -Raw | ConvertFrom-Json -AsHashtable
+        Assert-PineveilMap $root $Revision $Trial $map
+        if ($phase -eq 'checked' -and !$map.mapCheck) { throw 'Missing map check' }
+    }
+}
 if ($RequireSoilFilm) {
     if ($Action -notin @('N01Build','N01Check')) { throw 'RequireSoilFilm is only for N01Build or N01Check' }
     if (!(Test-Path -LiteralPath "$root/Unreal/Content/Pineveil/Outdoors/M_Litter.uasset")) {
@@ -153,6 +174,23 @@ if ($Action -in @('Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle
         if ($RequireSoilFilm -and (!($report.soilFinishes -gt 0) -or
             $report.soilFinishes -ne $report.expectedSoilFinishes)) { throw 'Missing N01 rain finish coverage' }
         if ($RequireCoop -and $report.coop.station -ne $yard.station) { throw 'No matching station in map report' }
+        if ($Trial) {
+            Assert-PineveilRevision $root $Revision
+            if ($Action -eq 'N01Build') {
+                $map = @{ revision=$Revision; trial=$Trial; dusk=$dusk; n01=(Get-PineveilMapDigest $root N01)
+                    mapBuild=$run; soil=[int]$report.soilFinishes; requireFilm=[bool]$RequireSoilFilm }
+                $phase = 'built'
+            } else {
+                if (($report.porchCutaway -join ',') -cne 'porchBeam,porchRoof' -or
+                    $map.soil -ne $report.soilFinishes -or $map.requireFilm -ne [bool]$RequireSoilFilm) {
+                    throw 'Different porch or ground-cover assembly'
+                }
+                $map.mapCheck = $run
+                $phase = 'checked'
+            }
+            Assert-PineveilMap $root $Revision $Trial $map
+            $map | ConvertTo-Json | Out-File -LiteralPath "$proof/$phase.json" -NoClobber
+        }
         Write-Output $report
         return
     }
@@ -262,6 +300,12 @@ if ($Action -eq 'Verify') {
     }
     $exe = Join-Path $folder 'Pineveil/Binaries/Win64/Pineveil.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing Development executable' }
+    if ($Trial) {
+        $entry = Get-Content -LiteralPath "$proof/package.json" -Raw | ConvertFrom-Json -AsHashtable
+        Assert-PineveilMap $root $Revision $Trial $entry
+        if ($entry.mapCheck -cne $map.mapCheck -or $entry.folder -ne $folder) { throw 'Different archive run' }
+        Assert-PineveilPayload $folder $entry
+    }
     Assert-NativePayload $folder
     $options = @('-PineveilCheck','-RenderOffscreen','-windowed','-ForceRes','-ResX=7680','-ResY=4320','-NoTextureStreaming',
         "-ScreenshotSaveDirectory=$run/Frames",'-SaveToUserDir')
@@ -295,6 +339,11 @@ if ($Action -eq 'Verify') {
         $header = Get-Content -LiteralPath $image.FullName -AsByteStream -TotalCount 24
         if ([BitConverter]::ToString([byte[]]$header[16..23]) -ne '00-00-1E-00-00-00-10-E0') { throw "Wrong size for $shot" }
     }
+    if ($Trial) {
+        $entry.duskVerified = $run
+        $entry | ConvertTo-Json -Depth 4 | Out-File -LiteralPath "$proof/verified.json" -NoClobber
+        Get-FileHash -LiteralPath "$proof/verified.json" -Algorithm SHA256
+    }
     return
 }
 Assert-Win64Sdk
@@ -308,4 +357,11 @@ if ($Action -eq 'Package') {
     if ([int](& node -p 'Math.floor(require("os").freemem()/1048576)') -lt 11500) { throw 'Insufficient memory for cooking Dusk' }
     & "$Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -nop4 -unattended -utf8output -NoCompileEditor -map=/Game/Pineveil/Daily/Dusk+/Game/Pineveil/Daily/N01 "-archivedirectory=$run/Archive" "-stagingdirectory=$run/Stage" "-cookoutputdir=$run/Cook" "-additionalcookeroptions=-PackageListFile=$run/packages.txt -unattended -NullRHI -NoZenAutoLaunch -ddc=(Local) -UserDir=$run/User/ -ShaderWorkingDir=$run/Shaders/"
     if ($LASTEXITCODE) { throw 'Win64 packaging failed' }
+    if ($Trial) {
+        Assert-PineveilRevision $root $Revision
+        Assert-PineveilMap $root $Revision $Trial $map
+        $map.folder = (Resolve-Path -LiteralPath "$run/Archive/Windows").Path
+        $map.payload = Get-PineveilPayload $map.folder
+        $map | ConvertTo-Json -Depth 4 | Out-File -LiteralPath "$proof/package.json" -NoClobber
+    }
 }
