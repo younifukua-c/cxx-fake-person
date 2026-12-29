@@ -33,13 +33,16 @@ public:
     // FamilyVersion 2 requires this section. Empty on earlier saves.
     UPROPERTY(SaveGame)
     TArray<double> OutdoorData;
-    // Family version 3 only. Older saves never receive an extra hen or eggs.
+    // Family version 3 introduced the pen. ReserveHens is read only for v3.
     UPROPERTY(SaveGame)
     FName PenId;
     UPROPERTY(SaveGame)
     int32 RackEggs=0;
     UPROPERTY(SaveGame)
     int32 ReserveHens=0;
+    // Family v4: bowl litres followed, if present, by the bird or its cleared record.
+    UPROPERTY(SaveGame)
+    TArray<double> ReserveData;
     UPROPERTY(SaveGame)
     int32 Day=1;
     UPROPERTY(SaveGame)

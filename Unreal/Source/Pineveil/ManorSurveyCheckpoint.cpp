@@ -16,6 +16,7 @@ namespace
 constexpr int32 FamilyOnly=1;
 constexpr int32 FamilyWithYard=2;
 constexpr int32 FamilyWithPen=3;
+constexpr int32 FamilyWithReserve=4;
 const FName SurveyEdition(TEXT("PV-01.N01.R2"));
 
 bool ValidFacing(const FVector2D& Facing)
@@ -83,10 +84,17 @@ void APineveilController::SurveyCheckpoint(bool Read)
         if (Yard.IsSet() && !Pen.Id.IsNone())
         {
             if (!Pen.Installed() || !Pen.Stock.Fits(Pen.Capacity(),Yard->Bird.Generation,Yard->EggTaken)) return;
-            Record->FamilyVersion=FamilyWithPen;
+            Record->FamilyVersion=FamilyWithReserve;
             Record->PenId=Pen.Id;
             Record->RackEggs=Pen.Stock.Eggs;
-            Record->ReserveHens=Pen.Stock.Reserve;
+            using Fields=Manor::EcologySave;
+            Record->ReserveData.Add(Pen.Stock.Bowl);
+            if (Pen.Stock.Reserve.Generation)
+            {
+                Record->ReserveData.AddUninitialized(Fields::HenFields);
+                if (!Fields::WriteHen(Record->ReserveData.GetData()+1,Fields::HenFields,
+                    WorldSeed,Game.Day,2,Pen.Stock.Reserve)) return;
+            }
         }
         Record->Day=Game.Day;
         Record->Minute=Game.Minute;
@@ -109,20 +117,28 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Saved.Rest=Routine::Duration[0];
     Saved.Playing=true;
     const bool Legacy=Record->FamilyVersion==0;
-    const bool WithPen=Record->FamilyVersion==FamilyWithPen;
+    const bool WithReserve=Record->FamilyVersion==FamilyWithReserve;
+    const bool WithPen=WithReserve || Record->FamilyVersion==FamilyWithPen;
     const bool WithYard=WithPen || Record->FamilyVersion==FamilyWithYard;
     if (Legacy ? !Record->FamilyData.IsEmpty() : (!WithYard && Record->FamilyVersion!=FamilyOnly)) return;
     const int32 YardCount=WithYard ? int32(Manor::EcologySave::Fields) : 0;
     if (Record->OutdoorData.Num()!=YardCount) return;
-    const Manor::PenStock Stored{Record->RackEggs,Record->ReserveHens};
+    Manor::PenStock Stored;
+    Stored.Eggs=Record->RackEggs;
+    if (!WithReserve && !Record->ReserveData.IsEmpty()) return;
+    if (Record->FamilyVersion!=FamilyWithPen && Record->ReserveHens!=0) return;
     if (WithPen)
     {
         using Fields=Manor::EcologySave;
+        const double Key=Record->OutdoorData[Fields::Seed];
+        if (!(Key>=0 && Key<=4294967295.) || Key!=unsigned(Key)) return;
         if (!Pen.Installed() || Record->PenId!=Pen.Id ||
+            !Fields::ReadReserve(Record->ReserveData.GetData(),Record->ReserveData.Num(),!WithReserve,
+                Record->ReserveHens,unsigned(Key),Record->Day,Stored) ||
             !Stored.Fits(Pen.Capacity(),Record->OutdoorData[Fields::Generation],
                 Record->OutdoorData[Fields::Egg])) return;
     }
-    else if (!Record->PenId.IsNone() || Stored.Eggs!=0 || Stored.Reserve!=0) return;
+    else if (!Record->PenId.IsNone() || Stored.Eggs!=0 || Stored.Occupied()) return;
     if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
         !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
     Manor::Recollection Recall;

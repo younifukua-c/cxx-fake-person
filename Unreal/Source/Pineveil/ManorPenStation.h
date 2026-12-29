@@ -31,5 +31,5 @@ private:
     FVector Start,Touch;
     FTransform Fixture;
     int64 LastMinute=-1;
-    bool Contact(ACharacter& Player,const Manor::Session& Game,bool Collecting) const;
+    bool Contact(ACharacter& Player,const Manor::Session& Game,Manor::PenUse Request) const;
 };

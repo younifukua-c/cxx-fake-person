@@ -142,8 +142,10 @@ void Ecology::RainAndDrain(const OutdoorAir& Air)
     Bird.Drink(Trough);
 }
 
-bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed)
+bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bowl)
 {
+    if ((Other==nullptr)!=(Bowl==nullptr) ||
+        (Other && (Other->Generation==Bird.Generation || Bowl==&Trough))) return false;
     if (Clock.Day<1 || !(Clock.Minute>=0 && Clock.Minute<1440)) return false;
     const long long End=Field::Boundary(Clock);
     // Session::Step accepts at most one day. A mismatched save should not
@@ -163,7 +165,11 @@ bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed)
             ++Minute;
             ++Through;
             if (Minute==450 || Minute==735 || Minute==1050 || Minute==1440)
-                Bird.Round(Sky.At(Minute==1440?1320:Minute),Day,Minute==1440,Trough);
+            {
+                const OutdoorAir Air=Sky.At(Minute==1440?1320:Minute);
+                Bird.Round(Air,Day,Minute==1440,Trough);
+                if (Other) Other->Round(Air,Day,Minute==1440,*Bowl);
+            }
         }
     }
     return true;
@@ -176,13 +182,18 @@ bool Ecology::SetValve(bool Open)
     return true;
 }
 
+bool Hen::Feed(int Day,double& Grain)
+{
+    if (!Alive() || LastMeal==Day || Grain<1) return false;
+    Grain-=1;
+    LastMeal=Day;
+    Hunger=Field::Positive(Hunger-40);
+    return true;
+}
+
 bool Ecology::Scatter()
 {
-    if (!Bird.Alive() || Bird.LastMeal==Today() || Grain<1) return false;
-    Grain-=1;
-    Bird.LastMeal=Today();
-    Bird.Hunger=Field::Positive(Bird.Hunger-40);
-    return true;
+    return Bird.Feed(Today(),Grain);
 }
 
 bool Ecology::EggAvailable(unsigned Seed) const

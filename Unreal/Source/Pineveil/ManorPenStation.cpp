@@ -55,8 +55,9 @@ bool FManorPenStation::Bind(AActor& Owner)
     for (const Part& Slot : Rack)
         if (Slot->GetStaticMesh()!=Egg->GetStaticMesh()) return false;
     Rack.Sort([](const Part& A,const Part& B){ return A->GetFName().LexicalLess(B->GetFName()); });
+    // The authored spare mesh is a hidden display slot, never stock.
+    if (!Spare->bHiddenInGame) return false;
     Id=Owner.Tags[1];
-    Stock.Reserve=Spare->bHiddenInGame ? 0 : 1; // new session only
     return true;
 }
 
@@ -72,12 +73,12 @@ void FManorPenStation::Refresh(const Manor::Ecology* Yard,unsigned Seed,bool For
         if (Mesh.GetCollisionEnabled()!=Query) Mesh.SetCollisionEnabled(Query);
     };
     Show(*Bird.Get(),Yard && !Yard->Bird.Cleared);
-    Show(*Spare.Get(),Yard && Stock.Reserve>0);
+    Show(*Spare.Get(),Yard && Stock.Occupied());
     Show(*Egg.Get(),Yard && Yard->EggAvailable(Seed));
     for (int I=0; I<Rack.Num(); ++I) Show(*Rack[I].Get(),Yard && I<Stock.Eggs);
 }
 
-bool FManorPenStation::Contact(ACharacter& Player,const Manor::Session& Game,bool Collecting) const
+bool FManorPenStation::Contact(ACharacter& Player,const Manor::Session& Game,Manor::PenUse Request) const
 {
     auto* Target=Selected.Get();
     if (!Target || !Installed() || !Target->GetStaticMesh() || !Target->IsQueryCollisionEnabled() || !Target->IsVisible() ||
@@ -100,9 +101,10 @@ bool FManorPenStation::Contact(ACharacter& Player,const Manor::Session& Game,boo
         return Fit.CanReach(float(FVector::Dist(Shoulder,To)),Game.Day,Game.Home.Player.Fatigue);
     };
     if (!InReach(Touch) || !AtControl(Eye) || !AtControl(Shoulder)) return false;
-    if (Target==Gate.Get() && Bird->bHiddenInGame &&
+    if ((Request==Manor::PenUse::Transfer || Request==Manor::PenUse::TendReserve ||
+        Request==Manor::PenUse::ClearReserve) &&
         (Spare->bHiddenInGame || !Spare->GetSkeletalMeshAsset() || !Spare->IsVisible())) return false;
-    if (!Collecting) return true;
+    if (Request!=Manor::PenUse::Collect) return true;
     if (!Rack.IsValidIndex(Stock.Eggs) || !Rack[Stock.Eggs]->bHiddenInGame ||
         Rack[Stock.Eggs]->GetStaticMesh()!=Target->GetStaticMesh()) return false;
     const auto Slot=Rack[Stock.Eggs]->Bounds.Origin;
@@ -121,17 +123,27 @@ void FManorPenStation::Select(const FHitResult& Hit,ACharacter& Player,const Man
     if (Target==Hopper.Get()) Request=Use::Scatter;
     else if (Target==Tap.Get()) Request=Yard.Valve ? Use::Shut : Use::Open;
     else if (Target==Egg.Get()) Request=Use::Collect;
-    else if (Target==Gate.Get()) Request=Yard.Bird.Cleared ? Use::Transfer : Use::Clear;
+    else if (Target==Gate.Get())
+    {
+        // The side nearest the spare serves its bowl, even after the main hen dies.
+        // Keep the other half available for clearing and transfer.
+        const auto TowardSpare=Spare->Bounds.Origin-Gate->Bounds.Origin;
+        const bool SpareSide=FVector::DotProduct(Hit.ImpactPoint-Gate->Bounds.Origin,TowardSpare)>0;
+        if (Stock.Occupied() && (SpareSide || Yard.Bird.Alive()))
+            Request=Stock.Reserve.Alive() ? Use::TendReserve : Use::ClearReserve;
+        else if (Yard.Bird.Cleared) Request=Use::Transfer;
+        else Request=Use::Clear;
+    }
     else return;
     Selected=Target;
     Touch=Hit.ImpactPoint;
     Start=Player.GetActorLocation();
     Fixture=Target->GetComponentTransform();
-    Work.Begin(Request,Game,Yard,Seed,Stock,Capacity(),Contact(Player,Game,Request==Use::Collect));
+    Work.Begin(Request,Game,Yard,Seed,Stock,Capacity(),Contact(Player,Game,Request));
 }
 
 void FManorPenStation::Hold(ACharacter& Player,const Manor::Session& Game,Manor::Ecology& Yard,unsigned Seed)
 {
     if (Work.Continue(Game,Yard,Seed,Stock,Capacity(),
-        Contact(Player,Game,Work.Intent==Manor::PenUse::Collect))) Refresh(&Yard,Seed,true);
+        Contact(Player,Game,Work.Intent))) Refresh(&Yard,Seed,true);
 }

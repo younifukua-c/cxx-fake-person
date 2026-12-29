@@ -20,8 +20,9 @@ struct Hen
     double Cold=0, Heat=0, Damage=0;
     int LastMeal=0, Died=0, Cleared=0;
     HenLoss Cause=HenLoss::None;
-    bool Alive() const { return Health>0; }
+    bool Alive() const { return Generation>0 && Health>0; }
     static Hen Arrive(unsigned Seed,int Generation);
+    bool Feed(int Day,double& Grain);
     void Drink(double& Litres);
     void Round(const OutdoorAir& Air,int Day,bool Overnight,double& Litres);
     bool Lays(unsigned Seed,int Day,Quarter Season) const;
@@ -41,7 +42,7 @@ struct Ecology
     // Last settled whole minute, for skipping time and idempotent resume.
     long long Through;
     Ecology(const Session& Clock,unsigned Seed);
-    bool AdvanceTo(const Session& Clock,unsigned Seed);
+    bool AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other=nullptr,double* Bowl=nullptr);
     bool SetValve(bool Open);
     bool Scatter();
     bool EggAvailable(unsigned Seed) const;

@@ -25,7 +25,9 @@ void APineveilController::SettleYard()
 {
     // Both adapters have already advanced the one session clock. The yard
     // consumes whole minutes exactly once, including any midnight crossing.
-    if (Yard.IsSet() && !Yard->AdvanceTo(Game,WorldSeed))
+    const bool Other=InSurvey() && !Pen.Id.IsNone() && Pen.Stock.Occupied();
+    if (Yard.IsSet() && !Yard->AdvanceTo(Game,WorldSeed,
+        Other ? &Pen.Stock.Reserve : nullptr,Other ? &Pen.Stock.Bowl : nullptr))
         UE_LOG(LogTemp,Error,TEXT("Outdoor time mismatch at day %d minute %.3f"),Game.Day,Game.Minute);
 }
 

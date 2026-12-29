@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 首宅鸡栏由 `ManorPenStation` 校验持续接触，`ManorPen.h` 负责隔栏用水、照料、清栏与整只转移。`ManorEcologySave` 统一校验主鸡与隔栏个体，`ManorSurveyCheckpoint` 仅在检查完成后替换旧档余额。
+
 - `Unreal/Content/Python/subject_catalog.py` 汇合人物配方与剧本身份，供 build、finish、check、export_faces 共用。`subject_wardrobe.py` 调已有定码接口，`assemble_subject.py` 处理单人装配，`subject_binding.py` 结合 `subject_fit.py`、`subject_takes.py` 回读骨架、材质和动作来源。仅制作期使用。
 
 - `tools/native-queue.mjs N01YardParts` 经原家具取件器和 `tools/n01-yard-parts.mjs` 分离现有棚栏、窝、阀、谷仓零件。只输出离线候选，不修改场景库存。

@@ -8,16 +8,49 @@ namespace Manor
 // hen and daily receipts remain exclusively in Ecology.
 struct PenStock
 {
-    int Eggs=0, Reserve=0;
+    int Eggs=0;
+    // Generation zero is the empty slot. The persisted owner is PenId.
+    Hen Reserve{};
+    double Bowl=0;
+    static constexpr double CapacityLitres=1;
+    bool Occupied() const { return Reserve.Generation!=0 && !Reserve.Cleared; }
+
+    bool Tend(Ecology& Y)
+    {
+        if (!Occupied() || !Reserve.Alive()) return false;
+        const bool Fed=Reserve.Feed(int(Y.Through/1440)+1,Y.Grain);
+        const double Space=CapacityLitres-Bowl;
+        const double Fill=Space<Y.Cistern ? Space : Y.Cistern;
+        if (Fill>0)
+        {
+            Y.Cistern-=Fill;
+            if (Y.Cistern<=0) Y.Valve=false;
+            Bowl+=Fill;
+            Reserve.Drink(Bowl);
+        }
+        return Fed || Fill>0;
+    }
+
+    bool Transfer(Ecology& Y)
+    {
+        if (Y.Bird.Alive() || !Y.Bird.Cleared || !Occupied() || !Reserve.Alive() ||
+            Reserve.Generation!=Y.Bird.Generation+1) return false;
+        Y.Bird=Reserve;
+        Reserve={};
+        // Water belongs to the bowl, not the animal.
+        return true;
+    }
 
     bool Fits(int Places,double Generation,double LastEgg) const
     {
-        return Eggs>=0 && Eggs<=Places && Eggs<=LastEgg &&
-            (Reserve==0 || (Reserve==1 && Generation==1));
+        return (Generation==1 || Generation==2) && Eggs>=0 && Eggs<=Places && Eggs<=LastEgg &&
+            Bowl>=0 && Bowl<=CapacityLitres && (Reserve.Generation || Generation==2 || Bowl==0) &&
+            (!Reserve.Generation || (Reserve.Generation==2 && Generation==1 &&
+            (!Reserve.Cleared || (!Reserve.Alive() && Reserve.Died>0 && Reserve.Cleared>=Reserve.Died))));
     }
 };
 
-enum class PenUse { None, Scatter, Open, Shut, Collect, Clear, Transfer };
+enum class PenUse { None, Scatter, Open, Shut, Collect, Clear, Transfer, TendReserve, ClearReserve };
 
 // A short, continuous interaction. Only the completed result is persistent.
 // The scene owns the selected fixture and confirms uninterrupted contact.
@@ -62,7 +95,8 @@ struct PenWork
             return false;
         }
         // Provisional game minutes, measured only by the household clock.
-        const double Minutes=Intent==PenUse::Clear ? 3. : Intent==PenUse::Transfer ? 2. :
+        const double Minutes=(Intent==PenUse::Clear || Intent==PenUse::ClearReserve) ? 3. :
+            (Intent==PenUse::Transfer || Intent==PenUse::TendReserve) ? 2. :
             Intent==PenUse::Scatter ? 1.5 : Intent==PenUse::Collect ? 1. : .5;
         if (S.Minute-Started<Minutes) return false;
         const PenUse Due=Intent;
@@ -83,7 +117,12 @@ private:
             ++Stock.Eggs;
             return true;
         case PenUse::Clear: return Y.Clear();
-        case PenUse::Transfer: return Y.Replace(Seed,Stock.Reserve);
+        case PenUse::Transfer: return Stock.Transfer(Y);
+        case PenUse::TendReserve: return Stock.Tend(Y);
+        case PenUse::ClearReserve:
+            if (!Stock.Occupied() || Stock.Reserve.Alive()) return false;
+            Stock.Reserve.Cleared=int(Y.Through/1440)+1;
+            return true;
         default: return false;
         }
     }
