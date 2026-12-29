@@ -399,6 +399,46 @@ test('户外单栏产蛋受年龄、当日进食与身体状况限制，独立�
     assert.ok(cases.includes(sample),sample)
 })
 
+test('N01 鸡栏入口从实际点击取得组件，缺件、运动和失焦打断，不扫描全场',async()=>{
+  const [survey,action,play,station,resident]=await Promise.all([
+    'ManorSurvey.cpp','ManorSurveyActions.cpp','PineveilPlay.cpp','ManorPenStation.cpp','ManorSurveyResident.cpp'
+  ].map(file=>text('Source/Pineveil/'+file)))
+  assert.match(survey,/!Coop \|\| DuplicateCoop \|\| !Pen.Bind\(\*Coop\)/)
+  assert.ok(action.includes('Pen.Select(Target,*SurveyPawn,Game,Yard.GetValue(),WorldSeed)'))
+  assert.ok(survey.includes('!Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet()'))
+  assert.ok(survey.indexOf('UpdateResident(Dt)')<survey.indexOf('Pen.Hold('))
+  assert.match(play,/InterruptClock\(\)\s*\{\s*Pen.Work.Cancel\(\);/)
+  assert.ok(play.includes('else Pen.Work.Cancel();') && resident.includes('SettleYard();'))
+  assert.match(survey,/SurveyPose\(\);\s*if [^\n]+Pen.Refresh\(/)
+  for(const key of ['Hopper','Tap','Gate','Hen','ReserveHen','Egg','StoredEgg'])
+    assert.ok(station.includes('"Pen.'+key+'"'))
+  for(const check of ['LastMinute==Yard->Through','IsMovingOnGround()','GetVelocity()',
+    'Fit.CanReach(','Hit.GetComponent()==Target','!AtControl(Eye)','!AtControl(Shoulder)',
+    'Rack.IsValidIndex(Stock.Eggs)','InReach(Slot)']) assert.ok(station.includes(check),check)
+  assert.doesNotMatch(station,/SpawnActor|TActorIterator|GetAllActors|SetActorLocation|TakeEgg\(/)
+})
+
+test('N01 鸡栏库存按槽位和代次验收，旧档不补发，结算只在连续接触后发生',async()=>{
+  const [save,rule,eco,header,checks,run]=await Promise.all([
+    'Source/Pineveil/ManorSurveyCheckpoint.cpp','Source/Pineveil/ManorPen.h','Source/Pineveil/ManorEcology.cpp',
+    'Source/Pineveil/ManorSurveySave.h','Tests/ManorPenChecks.h','Tests/ManorEcologyRules.cpp'
+  ].map(text))
+  for(const key of ['PenId','ReserveHens','RackEggs']) assert.ok(header.includes(key))
+  assert.doesNotMatch(header,/PenWork|PenUse|Started/)
+  assert.ok(save.includes('FamilyWithPen=3') && save.includes('Record->PenId!=Pen.Id'))
+  assert.ok(save.includes('Stored.Eggs!=0 || Stored.Reserve!=0'))
+  assert.ok(save.indexOf('Stored.Fits(')>0 && save.indexOf('Stored.Fits(')<save.indexOf('Before.Add('))
+  assert.ok(save.indexOf('Pen.Stock=Stored;')>save.indexOf('!RestoreYard('))
+  for(const clause of ['!S.Holding()','!S.Home.Helping','!S.Player.Moving','Y.Through==','S.Day!=Day',
+    'Generation!=Y.Bird.Generation','Stock.Eggs>=Places || !Y.TakeEgg(Seed)','Y.Replace(Seed,Stock.Reserve)'])
+    assert.ok(rule.includes(clause),clause)
+  assert.match(rule,/S.Minute-Started<Minutes[\s\S]*Cancel\(\);\s*return Apply\(Due,Y/)
+  assert.ok(eco.includes('Trough>0 && EggTaken!=Today() && Bird.Lays(') && eco.includes('!EggAvailable(Seed)'))
+  assert.ok(run.includes('if (int Line=PenChecks()) return Line;'))
+  for(const check of ['!Hold(1,false)','!Box.Fits(0,1,1)','!Hold(.5) && !Y.Valve','Y.Bird.Generation==2','EcologySave::Store('])
+    assert.ok(checks.includes(check),check)
+})
+
 test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [settings,level,walker,route,layout,fixtures,save]=await Promise.all([

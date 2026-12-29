@@ -5,6 +5,7 @@ using namespace Manor;
 extern "C" int printf(const char*,...);
 
 #define EXPECT(Cond) do { if (!(Cond)) return __LINE__; } while (false)
+#include "ManorPenChecks.h"
 static constexpr unsigned Seed=19;
 static bool Close(double A,double B) { return A-B<1.e-7 && B-A<1.e-7; }
 
@@ -258,6 +259,7 @@ static int LongRun()
 
 int main()
 {
+    if (int Line=PenChecks()) return Line;
     if (int Line=Weather()) return Line;
     if (int Line=FrontAndFrost()) return Line;
     if (int Line=Rations()) return Line;

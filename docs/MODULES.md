@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 单栏由 `ManorPenStation.h/.cpp` 在装配时绑定实际工作面与蛋架，`ManorPen.h` 处理单项意图和中断，结果交回 `ManorEcology` 与 `ManorSurveyCheckpoint`。测试入口 `ManorPenChecks.h` 随原生生态规则执行。缺场景组件时禁用。
+
 - 新宅找物见 `ManorSurveyNotice.cpp` 和 `ManorRecollection.h`。`DefaultGame.ini` 绑定任务实例，`ManorSurveyResident` 根据个人目击确定接近点，`ManorSurveyCheckpoint` 保存见闻与短时注意。见[仓储对照](requests/原生PC主线.md#新宅仓储任务的三个对照)。
 
 - 新宅的 `ManorNavigation` 在 UE Recast 上保留每名行走者的路径与少量统计。`ManorSurveyResident` 只给目的地，`ManorSurvey` 处理点地和手动接管，门椅与读档在原入口通知缓存失效。见[动态通行复验](requests/原生PC主线.md#n01-动态通行复验)。

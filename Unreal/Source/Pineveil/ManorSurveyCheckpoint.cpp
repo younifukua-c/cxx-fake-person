@@ -15,6 +15,7 @@ namespace
 {
 constexpr int32 FamilyOnly=1;
 constexpr int32 FamilyWithYard=2;
+constexpr int32 FamilyWithPen=3;
 const FName SurveyEdition(TEXT("PV-01.N01.R2"));
 
 bool ValidFacing(const FVector2D& Facing)
@@ -79,6 +80,14 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
         Record->FamilyVersion=Yard.IsSet() ? FamilyWithYard : FamilyOnly;
+        if (Yard.IsSet() && !Pen.Id.IsNone())
+        {
+            if (!Pen.Installed() || !Pen.Stock.Fits(Pen.Capacity(),Yard->Bird.Generation,Yard->EggTaken)) return;
+            Record->FamilyVersion=FamilyWithPen;
+            Record->PenId=Pen.Id;
+            Record->RackEggs=Pen.Stock.Eggs;
+            Record->ReserveHens=Pen.Stock.Reserve;
+        }
         Record->Day=Game.Day;
         Record->Minute=Game.Minute;
         Record->FamilyData.SetNumUninitialized(Routine::StateFields);
@@ -100,10 +109,20 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Saved.Rest=Routine::Duration[0];
     Saved.Playing=true;
     const bool Legacy=Record->FamilyVersion==0;
-    const bool WithYard=Record->FamilyVersion==FamilyWithYard;
+    const bool WithPen=Record->FamilyVersion==FamilyWithPen;
+    const bool WithYard=WithPen || Record->FamilyVersion==FamilyWithYard;
     if (Legacy ? !Record->FamilyData.IsEmpty() : (!WithYard && Record->FamilyVersion!=FamilyOnly)) return;
     const int32 YardCount=WithYard ? int32(Manor::EcologySave::Fields) : 0;
     if (Record->OutdoorData.Num()!=YardCount) return;
+    const Manor::PenStock Stored{Record->RackEggs,Record->ReserveHens};
+    if (WithPen)
+    {
+        using Fields=Manor::EcologySave;
+        if (!Pen.Installed() || Record->PenId!=Pen.Id ||
+            !Stored.Fits(Pen.Capacity(),Record->OutdoorData[Fields::Generation],
+                Record->OutdoorData[Fields::Egg])) return;
+    }
+    else if (!Record->PenId.IsNone() || Stored.Eggs!=0 || Stored.Reserve!=0) return;
     if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
         !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
     Manor::Recollection Recall;
@@ -164,6 +183,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    Pen.Work.Cancel();
+    Pen.Stock=Stored;
+    if (!Pen.Id.IsNone()) Pen.Refresh(Yard.IsSet() ? &Yard.GetValue() : nullptr,WorldSeed,true);
     ResidentRecall=Recall;
     NoticeDelay=0;
     CheckingSupply=false;

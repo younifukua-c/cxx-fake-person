@@ -10,6 +10,7 @@
 #include "ManorFrame.h"
 #include "ManorNavigation.h"
 #include "ManorRecollection.h"
+#include "ManorPenStation.h"
 #include "PineveilPlay.generated.h"
 
 class UAnimSequence;
@@ -130,6 +131,7 @@ private:
     TObjectPtr<ACharacter> SurveyResident;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     FManorNavigation ResidentRoute, ClickRoute;
+    FManorPenStation Pen;
     FName ErrandItemId;
     TWeakObjectPtr<AActor> ErrandItem;
     Manor::Recollection ResidentRecall;

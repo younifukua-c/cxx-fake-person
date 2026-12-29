@@ -44,6 +44,7 @@ struct Ecology
     bool AdvanceTo(const Session& Clock,unsigned Seed);
     bool SetValve(bool Open);
     bool Scatter();
+    bool EggAvailable(unsigned Seed) const;
     bool TakeEgg(unsigned Seed);
     bool Clear();
     bool Replace(unsigned Seed,int& StockHens);

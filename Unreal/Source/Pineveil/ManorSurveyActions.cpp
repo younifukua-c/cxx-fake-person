@@ -108,6 +108,17 @@ void APineveilController::SurveyInteract(bool Mouse)
             !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
             !Target.GetActor()) return;
         auto* Hit=Target.GetActor();
+        if (Hit->ActorHasTag(TEXT("Role.Coop")))
+        {
+            WalkTo.Reset();
+            if (Yard.IsSet()) Pen.Select(Target,*SurveyPawn,Game,Yard.GetValue(),WorldSeed);
+            if (Pen.Work.Intent!=Manor::PenUse::None)
+            {
+                const auto To=(Target.ImpactPoint-SurveyPawn->GetActorLocation()).GetSafeNormal2D();
+                if (!To.IsNearlyZero()) Game.Player.Facing={float(To.X),float(To.Y)};
+            }
+            return;
+        }
         if (Hit==SurveyResident && SurveyVisible)
         {
             Game.Watching=!Game.Watching;

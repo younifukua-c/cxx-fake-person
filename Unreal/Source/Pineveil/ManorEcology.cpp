@@ -185,9 +185,14 @@ bool Ecology::Scatter()
     return true;
 }
 
+bool Ecology::EggAvailable(unsigned Seed) const
+{
+    return Trough>0 && EggTaken!=Today() && Bird.Lays(Seed,Today(),Outdoors(Seed,Today()).Season);
+}
+
 bool Ecology::TakeEgg(unsigned Seed)
 {
-    if (EggTaken==Today() || !Bird.Lays(Seed,Today(),Outdoors(Seed,Today()).Season)) return false;
+    if (!EggAvailable(Seed)) return false;
     EggTaken=Today();
     return true;
 }

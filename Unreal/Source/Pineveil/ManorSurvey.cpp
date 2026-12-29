@@ -30,6 +30,8 @@ bool APineveilController::BindSurvey()
     if (!GConfig->GetString(TEXT("Pineveil.N01"),TEXT("ServiceItem"),ItemKey,GGameIni)) return false;
     ErrandItemId=FName(*ItemKey);
     FBox Floor(ForceInit);
+    AActor* Coop=nullptr;
+    bool DuplicateCoop=false;
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         auto* A=*It;
@@ -41,6 +43,11 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (A->ActorHasTag(TEXT("Role.Coop")))
+        {
+            if (Coop) DuplicateCoop=true;
+            Coop=A;
+        }
         if (Id==ErrandItemId && A->ActorHasTag(TEXT("Role.Dish")))
         {
             if (ErrandItem.IsValid()) return false;
@@ -124,6 +131,11 @@ bool APineveilController::BindSurvey()
     Game.Player.Feet={float(Entry.X),float(Entry.Y)};
     Game.Playing=true;
     BeginYard();
+    if (!Coop || DuplicateCoop || !Pen.Bind(*Coop))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("N01 poultry interaction unavailable: missing, duplicate or incomplete station"));
+    }
+    else Pen.Refresh(&Yard.GetValue(),WorldSeed,true);
     ResetLens();
     Aim(0);
     UpdateResident(0);
@@ -140,6 +152,7 @@ void APineveilController::SurveyInput(float Dt)
     Actor.Move({float(P.X)-Actor.Feet.X,float(P.Y)-Actor.Feet.Y});
     UpdateResident(Dt);
     SurveyPose();
+    if (!Pen.Id.IsNone() && Yard.IsSet()) Pen.Refresh(&Yard.GetValue(),WorldSeed);
     if (Game.CanReadPlan()) ShowPlan();
     float X=0,Y=0;
     int32 W=0,H=0;
@@ -148,10 +161,14 @@ void APineveilController::SurveyInput(float Dt)
     const float Scale=FMath::Max(.5f,FMath::Min(W/1600.f,H/900.f));
     if (ReadPaper({X,Y},Cursor,W,H,Scale))
     {
+        Pen.Work.Cancel();
         WalkTo.Reset();
         return;
     }
     auto Press=[this](FKey Key){ return WasInputKeyJustPressed(Key); };
+    if (!IsInputKeyDown(EKeys::LeftMouseButton) || Press(EKeys::Escape) ||
+        Press(EKeys::F9) || Press(EKeys::C) || Press(EKeys::T) || Press(EKeys::E) ||
+        Press(EKeys::LeftMouseButton)) Pen.Work.Cancel();
     if (Press(EKeys::Escape))
     {
         if (Game.Watching) { Game.Watching=false; return; }
@@ -202,6 +219,9 @@ void APineveilController::SurveyInput(float Dt)
     if (!WalkTo.IsSet()) ClickRoute.Cancel();
     if (Game.Home.Helping && (!Step.IsNearlyZero() || Game.Holding() || !SurveyVisible))
         Game.Home.CancelCare();
+    if (OnStick || !Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet() ||
+        !IsInputKeyDown(EKeys::LeftMouseButton)) Pen.Work.Cancel();
+    else if (Pen.Work.Intent!=Manor::PenUse::None) Pen.Hold(*SurveyPawn,Game,Yard.GetValue(),WorldSeed);
     const float Pace=WalkTo.IsSet() ? FMath::Min(1.f,float(Step.Size2D())/
         (SurveyPawn->GetCharacterMovement()->MaxWalkSpeed*FMath::Max(.01f,Dt))) : 1.f;
     SurveyPawn->AddMovementInput(Step.GetSafeNormal(),Pace);

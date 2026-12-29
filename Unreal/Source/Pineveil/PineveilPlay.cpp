@@ -198,6 +198,7 @@ void APineveilController::Click(FVector2D Pixel,float Size)
 
 void APineveilController::InterruptClock()
 {
+    Pen.Work.Cancel();
     DragPaper=false;
     Clock.Suspend();
     OnStick=false;
@@ -221,6 +222,7 @@ void APineveilController::PlayerTick(float Dt)
     {
         const float Elapsed=GetWorld()->GetTime().GetDeltaRealTimeSeconds();
         if (Clock.Accept(Foreground,false,Elapsed)) SurveyInput(Elapsed);
+        else Pen.Work.Cancel();
         return;
     }
     int32 W=0,H=0;

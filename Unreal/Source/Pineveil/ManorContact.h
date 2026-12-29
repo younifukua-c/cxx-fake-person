@@ -25,12 +25,16 @@ struct ArmFit
         return Max(0,1-.12f*Age*Age)*(1-.0036f*Min(100,Max(0,float(Fatigue))));
     }
 
+    bool CanReach(float DistanceCm,int Day,double Fatigue) const
+    {
+        const float Extension=1-.25f*(1-Reserve(Day,Fatigue));
+        return DistanceCm>=0 && DistanceCm<=(Arm+Hand)*Extension;
+    }
     Access Test(const GripSpec& Grip,float DistanceCm,int Day,double Fatigue) const
     {
-        const float Strength=Reserve(Day,Fatigue);
-        const float Extension=1-.25f*(1-Strength);
-        if (!(DistanceCm>=0 && DistanceCm<=(Arm+Hand)*Extension)) return Access::OutOfReach;
+        if (!CanReach(DistanceCm,Day,Fatigue)) return Access::OutOfReach;
         if (!(Grip.Opening>0 && Grip.Opening<=Palm)) return Access::TooWide;
+        const float Strength=Reserve(Day,Fatigue);
         // Same 9 cm ease-in lift as the fitted 56–91 contact interval.
         constexpr float LiftSeconds=35.f/60, Peak=9.81f+6*.09f/(LiftSeconds*LiftSeconds);
         const float Squeeze=Min(Grip.MaxSqueeze,Palm*3*Strength);
