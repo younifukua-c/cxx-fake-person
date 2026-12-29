@@ -17,7 +17,7 @@ function assembly(p,name,x=0,y=0,z=0){
 
 // All climbing positions are relative to the front of the deck. Leave
 // the central landing open, including a handrail on either side of it.
-function gallery(a,p){
+export function gallery(a,p){
   const {beam,rod}=a
   const {edge,height,span,ladder,rungs}=hayloft
   const {length,width}=hayBarn
@@ -118,7 +118,7 @@ function axeStand(a,p){
   return tool
 }
 
-function grainBin(a,p){
+export function grainBin(a,p){
   const bin=assembly(p,'Feed bin',282,0,-154)
   const {beam,rod}=a
   for(const k of [-1,1]){

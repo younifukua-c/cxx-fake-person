@@ -4,23 +4,22 @@ import {writeFileSync} from 'node:fs'
 import * as T from 'three'
 import {equipment} from './n01-equipment.mjs'
 
-const links={'/three/three.module.js':'three','/three/utils/BufferGeometryUtils.js':'three/addons/utils/BufferGeometryUtils.js'}
+const yard=process.argv[3]==='--yard-parts'
+const links={'/three/three.module.js':'three','/three/utils/BufferGeometryUtils.js':'three/addons/utils/BufferGeometryUtils.js',
+  '/three/loaders/GLTFLoader.js':'three/addons/loaders/GLTFLoader.js'}
 const hooks=registerHooks({resolve:(id,ctx,next)=>next(links[id]??id,ctx)})
 const {estateCraft}=await import('../src/render/estate-craft.js')
-const {kitchenAndBath}=await import('../src/render/estate-kitchen.js')
-const {wardrobe}=await import('../src/render/bedroom-furniture.js')
+const {kitchenAndBath}=yard?{}:await import('../src/render/estate-kitchen.js')
+const {wardrobe}=yard?{}:await import('../src/render/bedroom-furniture.js')
+const {yardParts}=yard?await import('./n01-yard-parts.mjs'):{}
 hooks.deregister()
 const canvas={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
 globalThis.document={createElement:()=>({getContext:()=>canvas})}
 T.TextureLoader.prototype.load=()=>new T.Texture()
 const scene=new T.Scene(),craft=estateCraft(scene)
-craft.surfaces.linen=craft.surfaces.matte.clone()
-kitchenAndBath(craft)
-wardrobe(craft,scene,'North',0)
-craft.flush()
 
 const stock={}
-function save(name,root,scale=1){
+function save(name,root,scale=1,source){
   root.removeFromParent()
   root.position.setScalar(0)
   root.rotation.set(0,0,0)
@@ -41,9 +40,11 @@ function save(name,root,scale=1){
       }
       matrix.premultiply(mesh.matrixWorld)
       const n=new T.Matrix3().getNormalMatrix(matrix)
-      const slot=mesh.userData.slot??surface(finish,tint)
+      if(source&&(!finish||!mesh.instanceColor))throw Error('Unregistered stock finish '+name)
+      const slot=source?finish:mesh.userData.slot??surface(finish,tint)
       const data=parts[slot]??={vertices:[],normals:[],uv0:[],triangles:[]}
       const first=data.vertices.length
+      if(source)(data.instances??=[]).push({first,count:position.count,linearTint:tint.toArray()})
       for(let i=0;i<position.count;i++){
         v.fromBufferAttribute(position,i).applyMatrix4(matrix).multiplyScalar(scale)
         box.expandByPoint(v)
@@ -62,12 +63,13 @@ function save(name,root,scale=1){
     }
   })
   const center=box.getCenter(v)
+  if(source)source.baseCm=[center.x,center.z,box.min.y]
   for(const batch of Object.values(parts))for(const p of batch.vertices){
     p[0]-=center.x;p[1]-=center.z;p[2]-=box.min.y
   }
   const {x,y,z}=box.getSize(v),size=[x,z,y]
   if(!size.every(n=>n>0))throw Error(name)
-  stock[name]={size,parts}
+  stock[name]={size,parts,source}
   console.log(name,size.map(n=>+n.toFixed(3)),Object.values(parts).reduce((s,b)=>s+b.triangles.length,0),Object.keys(parts).join('/'))
 }
 function surface(f,t){
@@ -81,10 +83,18 @@ function surface(f,t){
   if(t.r>t.g*3)return 250
   return t.r>.69?246:245
 }
-for(const [key,path] of [['Wardrobe','North wardrobe'],['Bath','Bathtub']]){
-  const root=scene.getObjectByName(path)
-  root.getObjectByName('Bath water')?.removeFromParent()
-  save(key,root,.8)
+if(yard){
+  yardParts(craft,save)
+}else{
+  craft.surfaces.linen=craft.surfaces.matte.clone()
+  kitchenAndBath(craft)
+  wardrobe(craft,scene,'North',0)
+  craft.flush()
+  for(const [key,path] of [['Wardrobe','North wardrobe'],['Bath','Bathtub']]){
+    const root=scene.getObjectByName(path)
+    root.getObjectByName('Bath water')?.removeFromParent()
+    save(key,root,.8)
+  }
+  equipment(save)
 }
-equipment(save)
 if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(stock,(_,n)=>typeof n==='number'?+n.toFixed(6):n))

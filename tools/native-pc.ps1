@@ -1,6 +1,6 @@
 # Isolated Win64 checks. No editor window, installer, network service or live profile.
 param(
-    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','N01Parts','N01Stock','N01Build','N01Check','Survey','Build','Package','Verify')][string]$Action='Sdk',
+    [ValidateSet('Roots','Sdk','Rules','Map','Contract','Furniture','Crockery','PlaceSetting','Cleaning','ServiceAisle','N01Parts','N01Stock','N01YardParts','N01Build','N01Check','Survey','Build','Package','Verify')][string]$Action='Sdk',
     [string]$Engine='E:/Epic Games/UE_5.9/Engine',
     [string]$Llvm='D:/dev/llvm/bin',
     [string]$Package='',
@@ -71,6 +71,13 @@ function Write-CookRoots {
 }
 if ($Action -eq 'Roots') { Write-CookRoots; return }
 if ($Action -eq 'Sdk') { Assert-Win64Sdk; return }
+if ($Action -eq 'N01YardParts') {
+    # Keep the unapproved source geometry outside Content and the furniture importer.
+    & node "$root/tools/n01-furniture.mjs" "$run/yard-parts.json" --yard-parts
+    if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$run/yard-parts.json")) { throw 'Incomplete yard source export' }
+    Get-FileHash -LiteralPath "$run/yard-parts.json" -Algorithm SHA256
+    return
+}
 
 $isolated = @('-NoP4','-NoSplash','-NoSound','-NoLiveCoding','-NoAutoSave','-NoZenAutoLaunch',
     '-NoPythonPipInstall','-ddc=(Local)',"-LocalDataCachePath=$ddc","-UserDir=$run/User/",

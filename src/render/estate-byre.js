@@ -33,7 +33,7 @@ function bedding(a,p){
 
 // The shade roof sits over the rear bays. The open front rail and the
 // feed wicket are entirely in front of the drip line.
-function shelter(a,p){
+export function shelter(a,p){
   const {beam,rod}=a
   for(const k of [-1,1]){
     const x=k*side
@@ -94,7 +94,7 @@ function feedRack(a,p){
   for(let i=-4;i<=4;i++)rod(basket,'iron',dark,[i*13,54,23],[i*13,108,41],4)
 }
 
-function frontRails(a,p){
+export function frontRails(a,p,leaf=p,latch=leaf){
   const {beam,rod}=a
   for(const k of [-1,1]){
     beam(p,'wood',oak,k*side,61,front,14,127,14)
@@ -110,14 +110,16 @@ function frontRails(a,p){
   for(const h of [20,36,52])rod(p,'iron',dark,[-6,h,front+4],[265,h,front+4],1.3)
   for(let x=8;x<260;x+=16)rod(p,'iron',dark,[x,8,front+4],[x,71,front+4],.96)
   // A hinged section above the feed pile faces the actual service spot.
+  const pin=-133,axis=front+7
   for(const h of [23,79]){
-    beam(p,'wood',0xb1976d,-72,h,front,117,9,8)
-    beam(p,'iron',dark,-121,h,front+6,39,7,4)
-    rod(p,'iron',dark,[-133,h-7,front+7],[-133,h+7,front+7],5)
+    beam(leaf,'wood',0xb1976d,-72,h,front,117,9,8)
+    beam(leaf,'iron',dark,-121,h,front+6,39,7,4)
+    rod(p,'iron',dark,[pin,h-7,axis],[pin,h+7,axis],5)
   }
-  for(const x of [-125,-19])beam(p,'wood',oak,x,51,front-3,9,66,8)
-  beam(p,'wood',0x927458,-72,51,front-5,119,8,6,0,0,.46)
-  beam(p,'iron',dark,-14,80,front+6,29,6,5)
+  for(const x of [-125,-19])beam(leaf,'wood',oak,x,51,front-3,9,66,8)
+  beam(leaf,'wood',0x927458,-72,51,front-5,119,8,6,0,0,.46)
+  beam(latch,'iron',dark,-14,80,front+6,29,6,5)
+  return [pin,0,axis]
 }
 
 export function pen(a,yard){
