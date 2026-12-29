@@ -104,8 +104,12 @@ bool APineveilController::BindTablePreview()
     // This scale belongs to the measured stride in ManorStride.h, never a
     // production subject. A missing independent subject is not a family match.
     constexpr double TableScale=.88;
-    Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
-    Son->SetActorScale3D(FVector(TableScale));
+    const bool Keeper=InSurvey() && SurveyPawn->ActorHasTag(TEXT("Role.Keeper"));
+    if (!Keeper)
+    {
+        Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
+        Son->SetActorScale3D(FVector(TableScale));
+    }
     if (InSurvey())
     {
         Father->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
@@ -121,9 +125,22 @@ bool APineveilController::BindTablePreview()
             !Cup->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("EnamelCup"))) return false;
         if (!PrepareBody(Cup,Clip,true,CupSlots)) return false;
     }
-    if (!PrepareBody(Son,Clip,false,CupSlots) || !PrepareBody(Father,Clip,false,CupSlots)) return false;
+    if (!PrepareBody(Father,Clip,false,CupSlots)) return false;
+    if (Keeper)
+    {
+        Son->SetActorHiddenInGame(true);
+        Son->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        return true;
+    }
+    if (!PrepareBody(Son,Clip,false,CupSlots)) return false;
     UE_LOG(LogTemp,Display,TEXT("PINEVEIL player rig=Table preview only"));
     return true;
+}
+
+USkeletalMeshComponent* APineveilController::PlayerBody() const
+{
+    if (InSurvey() && SurveyPawn->ActorHasTag(TEXT("Role.Keeper"))) return SurveyPawn->GetMesh();
+    return Son->GetSkeletalMeshComponent();
 }
 
 bool APineveilController::SurveySight(double Height) const
@@ -154,7 +171,9 @@ void APineveilController::SurveyPose()
     };
     // Match the carried state, never the current camera. The Table stance
     // remains a preview and does not establish hand or finger contact.
-    PoseActor(Son,PlayerMotion.ForPose(Game.Player),Game.Holding(),TOptional<double>(Foot(SurveyPawn)));
+    if (SurveyPawn->ActorHasTag(TEXT("Role.Keeper")))
+        SurveyPawn->SetActorRotation(FVector(Game.Player.Facing.X,Game.Player.Facing.Y,0).Rotation());
+    else PoseActor(Son,PlayerMotion.ForPose(Game.Player),Game.Holding(),TOptional<double>(Foot(SurveyPawn)));
     if (Game.CanReadPlan()) ShowPlan();
     SurveyVisible=PrivateWashUser()!=SurveyResident.Get() && SurveySight(70);
     if (Game.Watching && !WatchTarget.IsValid()) WatchResident(nullptr);

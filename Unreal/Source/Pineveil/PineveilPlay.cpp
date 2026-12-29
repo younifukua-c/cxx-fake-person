@@ -215,6 +215,8 @@ void APineveilController::InterruptClock()
 {
     Pen.Work.Cancel();
     Crops.Cancel();
+    Carry.Cancel();
+    PendingSlot=nullptr;
 #if !UE_BUILD_SHIPPING
     if (ManualQA && LastFrameTime>0)
     {
@@ -249,7 +251,7 @@ void APineveilController::PlayerTick(float Dt)
     {
         const float Elapsed=GetWorld()->GetTime().GetDeltaRealTimeSeconds();
         if (Clock.Accept(Foreground,false,Elapsed)) SurveyInput(Elapsed);
-        else { Pen.Work.Cancel(); Crops.Cancel(); }
+        else { Pen.Work.Cancel(); Crops.Cancel(); Carry.Cancel(); PendingSlot=nullptr; }
         return;
     }
     int32 W=0,H=0;

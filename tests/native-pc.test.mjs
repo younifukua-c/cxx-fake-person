@@ -554,7 +554,7 @@ test('N01 鸡栏入口从实际点击取得组件，缺件、运动和失焦打�
   assert.ok(survey.includes('!Step.IsNearlyZero() || WalkTo.IsSet() || !Yard.IsSet()'))
   assert.ok(survey.indexOf('UpdateResident(Dt)')<survey.indexOf('Pen.Hold('))
   assert.match(play,/InterruptClock\(\)\s*\{\s*Pen.Work.Cancel\(\);/)
-  assert.ok(play.includes('else { Pen.Work.Cancel(); Crops.Cancel(); }') && resident.includes('SettleYard();'))
+  assert.ok(play.includes('else { Pen.Work.Cancel(); Crops.Cancel(); Carry.Cancel(); PendingSlot=nullptr; }') && resident.includes('SettleYard();'))
   assert.match(survey,/SurveyPose\(\);\s*if [^\n]+Pen.Refresh\(/)
   for(const key of ['Hopper','Tap','Gate','Hen','ReserveHen','Egg','StoredEgg'])
     assert.ok(station.includes('"Pen.'+key+'"'))
@@ -655,6 +655,78 @@ test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致
     assert.ok(save.includes(who+'.Cancel()'))
   }
 })
+test('N01 小物按现有独立组件和槽位绑定，两个重叠高度的物件不能按平面中心选取',async()=>{
+  const [cfg,layout,data,bind,view,people]=await Promise.all([
+    text('Config/DefaultGame.ini'),text('Content/Python/n01_interiors.json').then(JSON.parse),
+    text('../output/pdf/PV-01-N01-scene.json').then(JSON.parse),text('Source/Pineveil/ManorCarry.cpp'),
+    text('Source/Pineveil/ManorSurveyActions.cpp'),text('Content/Python/household.json').then(JSON.parse)
+  ])
+  const rows=[...cfg.matchAll(/^\+Portable=(\w+),(\d+),(\w+)\s*$/gm)].map(([,id,n,base])=>[id,+n,base])
+  const articles=layout.items.filter(row=>row[2]==='Dish')
+  assert.deepEqual(rows.map(row=>row[0]).sort(),articles.map(row=>row[0]).sort())
+  assert.equal(new Set(rows.map(row=>row[1])).size,10)
+  for(const [id,slot,base] of rows){
+    const [,,role,x,y,,z]=articles.find(([key])=>key===id)
+    assert.equal(role,'Dish')
+    assert.equal(slot,id==='plate'?32:id==='sticks'?33:Number(id.slice(4)))
+    assert.ok(data.contacts[base+'@'+[x,y,z].join(',')])
+    const {centre,extent}=data.items[id]
+    assert.ok(Math.abs(centre[2]-extent[2]-z/10)<.01 && extent[2]>.05)
+    assert.ok(data.items[base] && layout.items.some(row=>row[0]===base && row[2]==='Storage'))
+  }
+  const {bowl1:a,bowl5:b}=data.items
+  assert.equal(a.mesh,b.mesh)
+  assert.deepEqual(a.centre.slice(0,2),b.centre.slice(0,2))
+  assert.ok(a.centre[2]+a.extent[2]<b.centre[2]-b.extent[2])
+  assert.equal(cfg.match(/^KeeperId=(\w+)/m)[1],people.keeper.asset)
+  if(!people.keeper.motion_approvals?.reach) assert.doesNotMatch(cfg,/^\+CarryTake=/m)
+  assert.match(bind,/Bound\.Contains\(Entry.Id\)[^]*Items.Num\(\)!=Articles.Num\(\)\) return false/)
+  assert.match(bind,/Articles.FindRef\(Id\).Get\(\)==Mesh[^]*Pair.Value.Object.Get\(\)==Mesh/)
+  assert.match(view,/if \(!PickSurvey\(Target\)\) return;[^]*Carry.Select\(Target,\*SurveyPawn,Game\)/)
+  assert.doesNotMatch(bind,/bowl\d|pantry|Storage::Dining|Storage::Shelf|\.Top\(/)
+})
+
+test('N01 小物先核在场本人和双腕，再交接唯一实物，放下与携行遇阻都不能穿越',async()=>{
+  const [motion,geom,level,use,actor,work,tests,clock,read]=await Promise.all([
+    'ManorCarryMotion.cpp','ManorCarrySurface.cpp','ManorSurvey.cpp','ManorSurveyActions.cpp',
+    'ManorSurveyResident.cpp','ManorWorkPoint.h','../../Tests/ManorServiceChecks.h','PineveilPlay.cpp',
+    'ManorSurveyNotice.cpp'
+  ].map(name=>text('Source/Pineveil/'+name)))
+  assert.match(actor,/Pineveil\/Optimized\/[^]*!BodyPath.StartsWith\(Folder\)/)
+  assert.match(motion,/Role.Keeper[^]*GetCurrentActiveMontage\(\)[^]*GetSegmentAtTime[^]*GetFName\(\)!=Item.Take/)
+  assert.match(motion,/Attached=Link>=\.999f && Grip>=\.999f[^]*Released=Link<=\.001f && Grip<\.99f/)
+  for(const side of ['l','r']) for(const field of ['X','Y','Z','QX','QY','QZ','QW'])
+    assert.ok(motion.includes('PV_objectInHand_'+side+'_'+field+'"'))
+  assert.match(motion,/GetCurveValue\(Key,Extra\)[^]*!Rotation.IsNormalized\(\)[^]*!Aligned\(Pose,World\)/)
+  assert.match(motion,/!Valid \|\| !Attached[^]*Aligned\(Pose,Origin\)[^]*Rest\(Item,Item.Base,Origin\)[^]*Transfer\(Slot,true/)
+  assert.match(motion,/Landing && Released[^]*Clear\(Item,Next,true\)[^]*SetActorTransform\(Next\)[^]*Transfer\(Held,false/)
+  assert.match(motion,/StopMovementImmediately\(\)[^]*SetActorTransform\(SafePlayer,true\)/)
+  assert.match(work,/Hit.GetComponent\(\)==Target[^]*Dist\(Hit.ImpactPoint,Touch\)/)
+  for(const term of ['Hit.GetComponent()!=Surface','Hit.ImpactNormal.Z<.995','Box.GetExtent()',
+    'GetBoundingBox()','SweepTestByChannel','OverlapBlockingTestByChannel','FQuat::Slerp']) assert.ok(geom.includes(term))
+  assert.doesNotMatch(geom,/Role.Floor|GetActorBounds|GetAllActors/)
+  assert.match(use,/Carry.Blocks\([^]*if \(!Carry.FreeHand\(Game\)\)/)
+  assert.match(level,/Interrupted && Carry.Busy\(\)[^]*Carry.Cancel\(\)[^]*Carry.Advance[^]*if \(ClearPath\) SurveyPawn->AddMovementInput/)
+  assert.match(clock,/InterruptClock\(\)\s*\{[^]*Carry.Cancel\(\);[^]*PendingSlot=nullptr;/)
+  assert.match(read,/Item==Carry.HeldActor\(Game\)[^]*Memory.Witness/)
+  assert.ok(tests.includes('!Rack.Transfer(Slot,false,false,true,false) && Rack.Held()==Slot'))
+})
+
+test('N01 小物换桌、持有重启和旧档复位用同一套编号，失败与门椅共同回滚',async()=>{
+  const [store,checkpoint]=await Promise.all(['ManorCarrySave','ManorSurveyCheckpoint']
+    .map(name=>text('Source/Pineveil/'+name+'.cpp')))
+  assert.ok(store.includes('!Record.PlacementVersion) return Record.Placements.IsEmpty()'))
+  for(const term of ['Record.Placements.Num()!=Items.Num()','Item->Id!=Row.Item','Item->Mesh!=Row.Mesh',
+    'Used.Contains(Row.Slot)','Row.Take!=Item->Take','Full=Record.bHeld','Saved.Holding()',
+    'GetRelativeTransform(Base->GetComponentTransform())','At=Item.Initial',
+    'At=Row->Local*Supports.FindChecked(Base)->GetComponentTransform()','!Aligned(Pose,Row->Local*Player.GetActorTransform())'])
+    assert.ok(store.includes(term),term)
+  assert.match(store,/Before.Add\(Old\)[^]*SetActorTransform\(At\)[^]*Rest\(Item,Item.Base,At,&Ignore\)/)
+  assert.match(checkpoint,/Carry.Store\([^]*!CompatibleHousehold\([^]*SaveGameToSlot/)
+  assert.match(checkpoint,/Carry.BeginRegrip\([^]*Carry.Rollback\(Prior\)[^]*!Carry.Restore\([^]*!RestoreYard\([^]*Rollback\(\);[^]*Game=Saved;/)
+  assert.doesNotMatch(store,/SpawnActor|\.Dish\(|Storage::Dining|SetActorHiddenInGame/)
+})
+
 test('N01 见闻只接受亲眼确认，柜内实物按稳定编号关联，临时招呼不消耗劳动',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [config,data,room,look,rule,action,save]=await Promise.all([
@@ -746,8 +818,11 @@ test('N01 身份缺失、版本不兼容时阻止覆盖，旧单人观察不会�
   const keys=['HousemateClass','HousemateBodyMesh','HousemateAnimClass']
   const entries=keys.map(k=>cfg.match(new RegExp('^'+k+'=(.+)$','m'))?.[1])
   assert.ok(entries.every(x=>!x) || entries.every(x=>x?.startsWith('/Game/') && !/\/(Developers|Preview)\//i.test(x)))
-  for(const key of keys){
-    assert.ok(load.includes('TEXT("'+key+'")') && walk.includes('TEXT("'+key+'")'))
+  for(const role of ['Housemate','Keeper']){
+    assert.ok((load+walk).includes('SurveyCharacter('+(role==='Housemate'?'Actor':'*A')+',TEXT("'+role+'"))'))
+    for(const suffix of ['Class','BodyMesh','AnimClass']){
+      assert.ok(load.includes('TEXT("'+role+suffix+'")') && walk.includes('*(Role+TEXT("'+suffix+'"))'))
+    }
   }
   assert.match(load,/if \(!Housemate.IsValid\(\)\)[^]*N01 missing configured Role.Resident[^]*return false;/)
   assert.match(walk,/!ProjectAsset\(BodyPath\) \|\| !ProjectAsset\(AnimationPath\)/)
@@ -756,8 +831,8 @@ test('N01 身份缺失、版本不兼容时阻止覆盖，旧单人观察不会�
   assert.match(guard,/HouseholdVersion<WithFocus && \(Record->bWatchingOther[^]*OtherQuietUntil!=0/)
   assert.match(guard,/HouseholdVersion<2\)\s*return Record->OtherId.IsNone\(\) && Record->OtherData.IsEmpty\(\)/)
   assert.match(guard,/!HousemateId.IsNone\(\) && Record->OtherId==HousemateId/)
-  assert.match(save,/DoesSaveGameExist\(Name,0\)[^]*!CompatibleHousehold\(Cast<UManorSurveySave>\(UGameplayStatics::LoadGameFromSlot\(Name,0\)\),HousemateId\)[^]*return;[^]*SaveGameToSlot\(Record,Name,0\)/)
-  assert.match(save,/!CompatibleHousehold\(Record,HousemateId\)[^]*Game=Saved;[^]*Record->bWatchingOther \? Companion : SurveyResident.Get\(\)/)
+  assert.match(save,/DoesSaveGameExist\(Name,0\)[^]*!CompatibleHousehold\(Cast<UManorSurveySave>\(UGameplayStatics::LoadGameFromSlot\(Name,0\)\),HousemateId,Carry\)[^]*return;[^]*SaveGameToSlot\(Record,Name,0\)/)
+  assert.match(save,/!CompatibleHousehold\(Record,HousemateId,Carry\)[^]*Game=Saved;[^]*Record->bWatchingOther \? Companion : SurveyResident.Get\(\)/)
 })
 
 test('N01 公卫从住宅分区绑定一对实体洁具，脱离占用与视线条件不结算',async()=>{

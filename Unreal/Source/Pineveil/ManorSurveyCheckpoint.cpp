@@ -22,9 +22,9 @@ const FName SurveyEdition(TEXT("PV-01.N01.R2"));
 
 // Also check the previous slot on an explicit save. A fresh single-resident
 // session has no in-memory HousemateId to warn that a second identity is missing.
-bool CompatibleHousehold(const UManorSurveySave* Record,FName HousemateId)
+bool CompatibleHousehold(const UManorSurveySave* Record,FName HousemateId,const FManorCarry& Carry)
 {
-    if (!Record || Record->Edition!=SurveyEdition || Record->FamilyVersion<0 ||
+    if (!Record || Record->Edition!=SurveyEdition || !Carry.Compatible(*Record) || Record->FamilyVersion<0 ||
         Record->FamilyVersion>FamilyWithReserve || Record->HouseholdVersion<0 ||
         Record->HouseholdVersion>WithFocus || (!Record->FamilyVersion && Record->HouseholdVersion) ||
         (Record->bWatchingOther && !Record->bWatching)) return false;
@@ -59,6 +59,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Query.bTraceComplex=true;
     Query.AddIgnoredActor(SurveyPawn);
     Query.AddIgnoredActor(SurveyResident);
+    if (Read) Carry.IgnoreCurrent(Query);
     auto* Companion=Housemate.Get();
     if (Companion) Query.AddIgnoredActor(Companion);
     else if (!HousemateId.IsNone()) return; // never overwrite a missing resident
@@ -90,6 +91,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
             if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
                 Adjusted.Add(Pair.Key.ToString());
         Adjusted.Sort();
+        if (const auto* Held=Carry.HeldActor(Game))
+            UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 hand=%s slot=%d at=(%s)"),
+                *Held->Tags[1].ToString(),Game.Dishes.Held(),*Held->GetActorLocation().ToString());
         UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 checkpoint=%s edition=%s day=%d minute=%.6f player=(%s) resident=(%s) sheet=%d adjusted=[%s]"),
             Read?TEXT("restored"):TEXT("saved"),*SurveyEdition.ToString(),Game.Day,Game.Minute,
             *SurveyPawn->GetNavAgentLocation().ToString(),*SurveyResident->GetNavAgentLocation().ToString(),
@@ -146,6 +150,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
             Record->OtherStand={HousemateRecall.Site.Stop.X,HousemateRecall.Site.Stop.Y};
         }
         Record->bHeld=Game.CanReadPlan();
+        if (!Carry.Store(Game,*SurveyPawn,*Record)) return;
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
         if (!Crops.Store(Game,Record->CropLayout,Record->CropData)) return;
@@ -174,7 +179,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
             if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
                 Record->Adjusted.Add(Pair.Key);
         if (UGameplayStatics::DoesSaveGameExist(Name,0) &&
-            !CompatibleHousehold(Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0)),HousemateId))
+            !CompatibleHousehold(Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0)),HousemateId,Carry))
         {
             UE_LOG(LogTemp,Warning,TEXT("N01 preserved incompatible household slot"));
             return;
@@ -189,8 +194,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
 #endif
         return;
     }
-    auto* Record=Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
-    if (!CompatibleHousehold(Record,HousemateId) || Record->Position.ContainsNaN() ||
+    const bool Returning=PendingSlot!=nullptr;
+    auto* Record=Returning ? PendingSlot.Get() : Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
+    if (!CompatibleHousehold(Record,HousemateId,Carry) || Record->Position.ContainsNaN() ||
         !ValidFacing(Record->Facing)) return;
     for (FName Id : Record->Adjusted)
         if (Id==PrintId || !Fixtures.Contains(Id)) return;
@@ -282,11 +288,19 @@ void APineveilController::SurveyCheckpoint(bool Read)
             if (!ValidFacing(Facing)) return;
         }
     }
+    if (!Returning && Carry.BeginRegrip(*Record,*SurveyPawn,Game))
+    {
+        PendingSlot=Record;
+        WalkTo.Reset();
+        return;
+    }
     // Validate against the recorded furniture positions. A failed load must not
     // move the current occupants or leave an opened door behind.
     TMap<FName,FTransform> Before;
+    TArray<FManorPlacement> Prior;
     const auto Rollback=[&]()
     {
+        Carry.Rollback(Prior);
         for (const auto& Pair : Before)
             Fixtures.FindChecked(Pair.Key)->SetActorTransform(Pair.Value);
     };
@@ -318,7 +332,11 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Rollback();
         return;
     }
-    if (!RestoreYard(Saved,Record->OutdoorData))
+    TArray<ACharacter*> Occupants={SurveyPawn.Get(),SurveyResident.Get()};
+    TArray<FVector> People={At,Other};
+    if (Companion) { Occupants.Add(Companion); People.Add(Start); }
+    if (!Carry.Restore(*Record,Saved,*SurveyPawn,Occupants,People,Prior) ||
+        !RestoreYard(Saved,Record->OutdoorData))
     {
         Rollback();
         return;
@@ -362,6 +380,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
     if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
     SurveyPose();
+    Carry.Resume(*SurveyPawn);
     if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
     if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(*SurveyResident),SurveyVisible && SurveySight(0)))
         Game.Home.CancelCare();

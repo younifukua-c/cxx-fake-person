@@ -4,6 +4,25 @@
 #include "GameFramework/SaveGame.h"
 #include "ManorSurveySave.generated.h"
 
+USTRUCT()
+struct FManorPlacement
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FName Item;
+    UPROPERTY(SaveGame)
+    int32 Slot=INDEX_NONE;
+    UPROPERTY(SaveGame)
+    FName Mesh;
+    // Empty only for the player's held instance. Local then uses the player frame.
+    UPROPERTY(SaveGame)
+    FName Support;
+    UPROPERTY(SaveGame)
+    FTransform Local=FTransform::Identity;
+    UPROPERTY(SaveGame)
+    FName Take;
+};
+
 // N01 only. Dusk uses its own byte archive and slot in ManorSlots.cpp.
 UCLASS()
 class UManorSurveySave : public USaveGame
@@ -20,6 +39,11 @@ public:
     TArray<FName> Adjusted;
     UPROPERTY(SaveGame)
     bool bHeld=false;
+    // bHeld belongs exclusively to the paper. Version zero predates loose objects.
+    UPROPERTY(SaveGame)
+    int32 PlacementVersion=0;
+    UPROPERTY(SaveGame)
+    TArray<FManorPlacement> Placements;
     // Save the player's intent only. Visibility comes from the restored world.
     UPROPERTY(SaveGame)
     bool bWatching=false;

@@ -5,6 +5,27 @@
 
 static int ServiceChecks()
 {
+    // No fixed Dusk stack or shared dining spot in the split-wing scene.
+    Session Portable;
+    auto& Rack=Portable.Dishes;
+    const int LooseSlots[]={5,Storage::Plate,Storage::Chopsticks};
+    for (const int Slot : LooseSlots)
+    {
+        VERIFY(!Rack.Transfer(Slot,true,true,false,true));
+        VERIFY(!Rack.Transfer(Slot,true,true,true,false));
+        VERIFY(!Portable.Holding() && Rack.Transfer(Slot,true,true,true,true));
+        VERIFY(Portable.Holding() && Rack.Held()==Slot && !Rack.Transfer(1,true,true,true,true));
+        VERIFY(!Rack.Transfer(Slot,false,false,true,false) && Rack.Held()==Slot);
+        VERIFY(!Rack.Transfer(Slot,false,false,false,true) && Rack.Held()==Slot);
+        VERIFY(Rack.Transfer(Slot,false,false,true,true) && !Portable.Holding());
+        VERIFY(!Rack.Transfer(Slot,false,false,true,true) && !Rack.Transfer(Slot,true,true,true,true));
+        VERIFY(Rack.Transfer(Slot,true,false,true,true) && Rack.Transfer(Slot,false,true,true,true));
+        VERIFY(Rack.Items[Slot].Place==BowlPlace::Shelf && Rack.Items[1].Place==BowlPlace::Shelf);
+    }
+    VERIFY(!Rack.Transfer(Storage::Plan,true,true,true,true));
+    VERIFY(!Rack.Transfer(Storage::Broom,true,true,true,true));
+    Rack.Items[Storage::Plan].Place=BowlPlace::Held;
+    VERIFY(!Rack.Transfer(5,true,true,true,true) && Rack.Held()==Storage::Plan);
     // A changed world or a temporary conversation isn't a new observation.
     Recollection Recall;
     const Point First{20,0},Other{180,90};

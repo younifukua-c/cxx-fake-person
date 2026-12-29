@@ -15,6 +15,7 @@
 #include "ManorPenStation.h"
 #include "ManorGround.h"
 #include "ManorCropStation.h"
+#include "ManorCarry.h"
 #include "PineveilPlay.generated.h"
 
 class ACharacter;
@@ -45,6 +46,11 @@ public:
     bool Ready=false;
     bool CanResume=false;
     bool InSurvey() const { return SurveyPawn!=nullptr; }
+    // The approved player's AnimBP reads the intent. Only sampled physical
+    // contact can change ownership, never a request or an animation notify.
+    UFUNCTION(BlueprintPure,Category="Pineveil")
+    bool CarryTarget(FName& Item,FName& Take,FTransform& Goal,float& MassKg,
+        bool& Held,bool& Placing) const;
     FString Message;
     float Feedback=0;
     bool ScreenAt(Manor::Point Where,float Z,FVector2D& Pixel) const;
@@ -147,6 +153,11 @@ private:
     float HousemateDelay=0;
     bool CheckingOther=false;
     bool BindHousemate(AActor& Actor);
+    ACharacter* SurveyCharacter(AActor& Actor,const FString& Role) const;
+    USkeletalMeshComponent* PlayerBody() const;
+    FManorCarry Carry;
+    UPROPERTY(Transient)
+    TObjectPtr<UManorSurveySave> PendingSlot;
     TMap<FName,TWeakObjectPtr<AActor>> WashMarks;
     TWeakObjectPtr<ACharacter> WashUser;
     // Only a failed approach is suspended. Other household members keep their own route.

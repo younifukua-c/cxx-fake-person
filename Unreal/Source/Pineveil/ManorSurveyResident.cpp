@@ -8,7 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
-bool APineveilController::BindHousemate(AActor& Actor)
+ACharacter* APineveilController::SurveyCharacter(AActor& Actor,const FString& Role) const
 {
     auto* Person=Cast<ACharacter>(&Actor);
     FString Key,ClassPath,BodyPath,AnimationPath;
@@ -17,16 +17,21 @@ bool APineveilController::BindHousemate(AActor& Actor)
         return Path.StartsWith(TEXT("/Game/")) && !Path.Contains(TEXT("/Developers/")) &&
             !Path.Contains(TEXT("/Preview/"));
     };
-    if (!Person || !HousemateId.IsNone() || Actor.Tags.Num()<3 || Person->GetController() ||
-        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateId"),Key,GGameIni) || Key.IsEmpty() ||
-        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateClass"),ClassPath,GGameIni) ||
-        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateBodyMesh"),BodyPath,GGameIni) ||
-        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateAnimClass"),AnimationPath,GGameIni) ||
+    if (!Person || Actor.Tags.Num()<3 || Person->GetController() ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),*(Role+TEXT("Id")),Key,GGameIni) || Key.IsEmpty() ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),*(Role+TEXT("Class")),ClassPath,GGameIni) ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),*(Role+TEXT("BodyMesh")),BodyPath,GGameIni) ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),*(Role+TEXT("AnimClass")),AnimationPath,GGameIni) ||
         ClassPath.IsEmpty() || !ProjectAsset(ClassPath) || !ProjectAsset(BodyPath) || !ProjectAsset(AnimationPath) ||
         Person->GetClass()==ACharacter::StaticClass() || Actor.Tags[1].IsNone() ||
         Person->GetClass()->GetPathName()!=ClassPath || Actor.Tags[1]!=FName(*Key) ||
         !Actor.GetActorScale3D().Equals(FVector::OneVector) || Actor.IsHidden() ||
-        !Actor.GetActorEnableCollision()) return false;
+        !Actor.GetActorEnableCollision()) return nullptr;
+    if (Role==TEXT("Keeper"))
+    {
+        const auto Folder=TEXT("/Game/Pineveil/Optimized/")+Key+TEXT("/");
+        if (!ClassPath.StartsWith(Folder) || !BodyPath.StartsWith(Folder)) return nullptr;
+    }
     auto* Mesh=Person->GetMesh();
     auto* Shape=Person->GetCapsuleComponent();
     auto* Walk=Person->GetCharacterMovement();
@@ -38,13 +43,21 @@ bool APineveilController::BindHousemate(AActor& Actor)
         !Shape || !Shape->IsQueryCollisionEnabled() ||
         !FMath::IsNearlyEqual(Shape->GetScaledCapsuleRadius(),20.f) ||
         !FMath::IsNearlyEqual(Shape->GetScaledCapsuleHalfHeight(),88.f) ||
-        Shape->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block) return false;
+        Shape->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block) return nullptr;
     Shape->bTraceComplexOnMove=true;
     Shape->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
     Walk->bRunPhysicsWithNoController=true;
     Walk->bCanWalkOffLedges=false;
     Walk->MaxStepHeight=20;
     Walk->SetMovementMode(MOVE_Walking);
+    return Person;
+}
+
+bool APineveilController::BindHousemate(AActor& Actor)
+{
+    if (!HousemateId.IsNone()) return false;
+    auto* Person=SurveyCharacter(Actor,TEXT("Housemate"));
+    if (!Person) return false;
     Housemate=Person;
     HousemateMotion={};
     HousemateId=Actor.Tags[1];

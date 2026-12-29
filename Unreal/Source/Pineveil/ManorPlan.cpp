@@ -71,7 +71,7 @@ void APineveilController::ShowPlan()
     if (!InSurvey()) Packet->SetActorHiddenInGame(!Held && (Outside(P)!=Outside(Game.Player.Feet) || !Game.Sees(P)));
     if (Held)
     {
-        const auto Hand=Son->GetSkeletalMeshComponent()->GetSocketLocation(TEXT("Hand_R"));
+        const auto Hand=PlayerBody()->GetSocketLocation(TEXT("Hand_R"));
         const FVector Dir(Game.Player.Facing.X,Game.Player.Facing.Y,0);
         Packet->SetActorLocationAndRotation(Hand+Dir*7-FVector(0,0,1.4),Dir.Rotation()+FRotator(-16,0,8));
         return;

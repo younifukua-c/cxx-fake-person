@@ -49,7 +49,7 @@ bool APineveilController::NoticeSupply(ACharacter& Person,float Seconds,bool AtS
     Checking=false;
     auto* Item=ErrandItem.Get();
     Delay=1.f;
-    if (!Item || Item->IsHidden()) return false;
+    if (!Item || Item->IsHidden() || Item==Carry.HeldActor(Game)) return false;
     auto* Mesh=Item->FindComponentByClass<UStaticMeshComponent>();
     if (!Mesh || !Mesh->IsVisible() || !Mesh->IsQueryCollisionEnabled()) return false;
     const auto Eye=Person.GetActorLocation()+FVector(0,0,70);

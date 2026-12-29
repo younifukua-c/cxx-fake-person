@@ -38,6 +38,13 @@ bool APineveilController::BindSurvey()
     {
         auto* A=*It;
         if (!A->ActorHasTag(TEXT("N01"))) continue;
+        if (A->ActorHasTag(TEXT("Role.Keeper")))
+        {
+            if (SurveyPawn || A->ActorHasTag(TEXT("Role.Resident"))) return false;
+            SurveyPawn=SurveyCharacter(*A,TEXT("Keeper"));
+            if (!SurveyPawn) return false;
+            continue;
+        }
         if (A->ActorHasTag(TEXT("Role.Resident")))
         {
             if (!BindHousemate(*A))
@@ -65,6 +72,7 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (!Carry.Register(*A,Id)) return false;
         if (A->ActorHasTag(TEXT("Role.Wash")))
         {
             if (WashMarks.Contains(Id)) return false;
@@ -128,8 +136,20 @@ bool APineveilController::BindSurvey()
     KeyLux=Sun->Intensity;
     AmbientScale=Sky->Intensity;
     bAutoManageActiveCameraTarget=false;
-    SurveyPawn=GetWorld()->SpawnActor<ACharacter>(Start->GetActorLocation(),Start->GetActorRotation());
-    if (!SurveyPawn) return false;
+    if (!SurveyPawn)
+    {
+        for (const auto* Setting : {TEXT("KeeperClass"),TEXT("KeeperBodyMesh"),TEXT("KeeperAnimClass")})
+        {
+            FString Expected;
+            if (GConfig->GetString(TEXT("Pineveil.N01"),Setting,Expected,GGameIni) && !Expected.IsEmpty())
+                return false;
+        }
+        SurveyPawn=GetWorld()->SpawnActor<ACharacter>(Start->GetActorLocation(),Start->GetActorRotation());
+    }
+    if (!SurveyPawn || (Housemate.IsValid() && SurveyPawn->ActorHasTag(TEXT("Role.Keeper")) &&
+        (SurveyPawn->Tags[1]==HousemateId ||
+         SurveyPawn->GetMesh()->GetSkeletalMeshAsset()==Housemate->GetMesh()->GetSkeletalMeshAsset()))) return false;
+    if (!Carry.Bind(*SurveyPawn)) return false;
     Son=GetWorld()->SpawnActor<ASkeletalMeshActor>();
     const auto* Pantry=ServicePoints[Manor::Service::Store].Get();
     FActorSpawnParameters Params;
@@ -180,7 +200,7 @@ bool APineveilController::BindSurvey()
         UE_LOG(LogTemp,Warning,TEXT("N01 poultry interaction unavailable: missing, duplicate or incomplete station"));
     }
     else Pen.Refresh(&Yard.GetValue(),WorldSeed,true);
-    if (Plantings.Num()==1 && Crops.Bind(*Plantings[0],Son->GetSkeletalMeshComponent(),Pen.Installed()?Coop:nullptr))
+    if (Plantings.Num()==1 && Crops.Bind(*Plantings[0],PlayerBody(),Pen.Installed()?Coop:nullptr))
         Crops.Update(Game,Yard.GetValue());
     else if (!Plantings.IsEmpty())
     {
@@ -201,8 +221,41 @@ bool APineveilController::BindSurvey()
 
 void APineveilController::SurveyInput(float Dt)
 {
+    auto Press=[this](FKey Key){ return WasInputKeyJustPressed(Key); };
+    const bool Interrupted=Press(EKeys::Escape) || Press(EKeys::F9) || Press(EKeys::C) ||
+        Press(EKeys::E) || Press(EKeys::LeftMouseButton) || IsInputKeyDown(EKeys::W) ||
+        IsInputKeyDown(EKeys::A) || IsInputKeyDown(EKeys::S) || IsInputKeyDown(EKeys::D);
+    if (Interrupted && Carry.Busy())
+    {
+        Carry.Cancel();
+        PendingSlot=nullptr;
+        if (Press(EKeys::Escape)) return;
+    }
+    if (PendingSlot)
+    {
+        if (Carry.Regripped(*SurveyPawn,Dt)) SurveyCheckpoint(true);
+        if (!Carry.Busy()) PendingSlot=nullptr;
+        return;
+    }
     const FVector P=SurveyPawn->GetActorLocation();
+    const auto Previous=Game.Player.Facing;
     PlayerMotion.Track(Game.Player,{float(P.X),float(P.Y)},SurveyPawn->GetVelocity().IsNearlyZero(),Dt);
+    if (SurveyPawn->ActorHasTag(TEXT("Role.Keeper")))
+    {
+        // A direction key can reverse instantly. Keep the wrists on the
+        // character's turning arc rather than sweeping straight through its chest.
+        if (Carry.HeldActor(Game))
+        {
+            const auto From=FVector(Previous.X,Previous.Y,0).Rotation();
+            const auto To=FVector(Game.Player.Facing.X,Game.Player.Facing.Y,0).Rotation();
+            const auto Speed=SurveyPawn->GetCharacterMovement()->RotationRate.Yaw;
+            const auto Face=FMath::RInterpConstantTo(From,To,Dt,Speed>0 ? float(Speed) : 360.f).Vector();
+            Game.Player.Facing={float(Face.X),float(Face.Y)};
+        }
+        SurveyPawn->SetActorRotation(FVector(Game.Player.Facing.X,Game.Player.Facing.Y,0).Rotation());
+    }
+    const bool ClearPath=Carry.Advance(*SurveyPawn,Game,Dt);
+    if (!ClearPath) PlayerMotion={};
     UpdateResident(Dt);
     if (Yard.IsSet()) Garden.SampleFeet(*SurveyPawn,*SurveyResident,Yard.GetValue(),WorldSeed);
     SurveyPose();
@@ -220,7 +273,6 @@ void APineveilController::SurveyInput(float Dt)
         WalkTo.Reset();
         return;
     }
-    auto Press=[this](FKey Key){ return WasInputKeyJustPressed(Key); };
     if (!IsInputKeyDown(EKeys::LeftMouseButton) || Press(EKeys::Escape) ||
         Press(EKeys::F9) || Press(EKeys::C) || Press(EKeys::T) || Press(EKeys::E) ||
         Press(EKeys::LeftMouseButton)) { Pen.Work.Cancel(); Crops.Cancel(); }
@@ -299,7 +351,9 @@ void APineveilController::SurveyInput(float Dt)
     else Crops.Hold(*SurveyPawn,Game,Yard.GetValue());
     const float Pace=WalkTo.IsSet() ? FMath::Min(1.f,float(Step.Size2D())/
         (SurveyPawn->GetCharacterMovement()->MaxWalkSpeed*FMath::Max(.01f,Dt))) : 1.f;
-    SurveyPawn->AddMovementInput(Step.GetSafeNormal(),Pace);
+    if (!Step.IsNearlyZero()) Carry.Cancel();
+    if (ClearPath) SurveyPawn->AddMovementInput(Step.GetSafeNormal(),Pace);
+    else WalkTo.Reset();
     Aim(Dt);
     SurveyView();
 }

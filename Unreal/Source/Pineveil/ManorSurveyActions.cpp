@@ -71,7 +71,8 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
             for (int I=0; I<=30; ++I)
             {
                 const auto T=Swing(A,Home,I/30.);
-                if (GetWorld()->OverlapAnyTestByObjectType(T.GetLocation(),T.GetRotation(),
+                if (Carry.Blocks(T.GetLocation(),Home.GetScale3D()*50,T.GetRotation()) ||
+                    GetWorld()->OverlapAnyTestByObjectType(T.GetLocation(),T.GetRotation(),
                     FCollisionObjectQueryParams(ECC_Pawn),Box,Query)) return false;
             }
         }
@@ -80,6 +81,7 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
             FVector C,H;
             A->GetActorBounds(true,C,H);
             const FVector End=C+Goal.GetLocation()-A->GetActorLocation();
+            if (Carry.Blocks((C+End)*.5,H+(End-C).GetAbs()*.5,FQuat::Identity)) return false;
             if (GetWorld()->SweepTestByChannel(C,End,FQuat::Identity,ECC_Pawn,
                 FCollisionShape::MakeCapsule(19,H.Z-2),Query)) return false;
         }
@@ -102,6 +104,7 @@ bool APineveilController::PickSurvey(FHitResult& Target) const
     FCollisionQueryParams Pick;
     Pick.bTraceComplex=true;
     Pick.AddIgnoredActor(SurveyPawn);
+    if (const auto* Held=Carry.HeldActor(Game)) Pick.AddIgnoredActor(Held);
     for (const auto& Weak : Cutaway)
         if (Weak.IsValid()) Pick.AddIgnoredActor(Weak.Get());
     return GetMousePosition(X,Y) &&
@@ -143,6 +146,12 @@ void APineveilController::SurveyInteract(bool Mouse)
     {
         if (!PickSurvey(Target)) return;
         auto* Hit=Target.GetActor();
+        if (Carry.Select(Target,*SurveyPawn,Game))
+        {
+            WalkTo.Reset();
+            ClickRoute.Cancel();
+            return;
+        }
         if (SelectWash(*Hit)) return;
         if (Crops.Owns(Hit))
         {
@@ -186,6 +195,11 @@ void APineveilController::SurveyInteract(bool Mouse)
         FVector Where=Print ? AtRest.FindChecked(Pair.Key).GetLocation() : A->GetActorLocation();
         if (Leaf)
         {
+            if (!Carry.FreeHand(Game))
+            {
+                const auto Grip=Crops.HandContact(*PlayerBody(),Game);
+                if (!Grip.IsSet() || !Grip->Held) continue;
+            }
             TArray<AActor*> Children;
             A->GetAttachedActors(Children);
             double Nearest=TNumericLimits<double>::Max();

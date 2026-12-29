@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- N01 可搬物由 `DefaultGame.ini` 的 `Portable` 绑定实物、原支撑和 `ManorDishes.h` 物权槽。`ManorCarry.cpp` 处理点击，`ManorCarryMotion.cpp` 读本人腕部曲线，`ManorCarrySurface.cpp` 检查承托和扫掠，`ManorCarrySave.cpp` 随 `ManorSurveyCheckpoint.cpp` 整批还原。`CarryTarget` 仅供正式人物动画读取。
+
 - N01 住户选择沿用 `ManorSurveyActions.cpp` 的 `ResidentTarget` 和 `VisibleWatch`。`ManorStage.cpp` 从物理视线决定可见目标，`ManorSurveyResident.cpp` 和 `ManorSurveyNotice.cpp` 按人处理活动和回应，`ManorSurveyCheckpoint.cpp` 在存读前核对同一户成员。
 
 - N01 试走版本核对沿用 `tools/native-queue.mjs` 和 `tools/native-pc.ps1`。提供 `-Trial` 与 `-Revision` 后调用 `tools/native-receipt.ps1` 复核双地图和整包摘要。`tests/native-receipt.ps1` 只测文本回执。

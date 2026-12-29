@@ -92,6 +92,28 @@ struct ShelfItem
 struct DishRack
 {
     ShelfItem Items[Storage::Count];
+    // A bound, loose scene instance has its own support. It is not an
+    // element of the Dusk stack and has no fixed position at the table.
+    static constexpr bool Portable(int I)
+    {
+        return I>=0 && (I<Crockery::Count || I==Storage::Plate || I==Storage::Chopsticks);
+    }
+    bool Transfer(int I,bool PickUp,bool Home,bool Contact,bool Supported)
+    {
+        if (!Portable(I) || !Contact || !Supported) return false;
+        auto& Item=Items[I];
+        if (PickUp)
+        {
+            if (Held()>=0 || Item.Place!=(Home?BowlPlace::Shelf:BowlPlace::Table)) return false;
+            Item.Place=BowlPlace::Held;
+        }
+        else
+        {
+            if (Held()!=I) return false;
+            Item.Place=Home?BowlPlace::Shelf:BowlPlace::Table;
+        }
+        return true;
+    }
     int Loan() const
     {
         for (int I=Storage::Broom; I<Storage::Count; ++I)

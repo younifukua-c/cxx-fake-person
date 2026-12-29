@@ -60,7 +60,7 @@ void APineveilController::InspectScene(AHUD& Hud,float W,float Scale) const
     auto Body=[&](const TCHAR* Who,ASkeletalMeshActor* Subject,const Manor::Walker& Actor)
     {
         if (!Subject) return;
-        auto* Mesh=Subject->GetSkeletalMeshComponent();
+        auto* Mesh=Subject==Son.Get() ? PlayerBody() : Subject->GetSkeletalMeshComponent();
         if (!Mesh) return;
         Rows.Add(FString::Printf(TEXT("%s    脚点  %.1f, %.1f    朝向  %.2f, %.2f    %s"),
             Who,Actor.Feet.X,Actor.Feet.Y,Actor.Facing.X,Actor.Facing.Y,Actor.Moving?TEXT("移动"):TEXT("停步")));
