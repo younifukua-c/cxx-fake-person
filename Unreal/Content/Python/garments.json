@@ -1,0 +1,40 @@
+{
+  "rib_cardigan": {
+    "category": "outerwear",
+    "layer": 2,
+    "coverage": ["Chest", "Waist", "Hip", "Bicep", "Forearm"],
+    "material": {
+      "construction": "rib_knit",
+      "basis": "design_estimate",
+      "thickness_mm": 3,
+      "insulation_clo": 0.35,
+      "saturated_insulation_ratio": 0.5,
+      "air_dry_half_life_min_at_50pct_rh": {"surface": 25, "lining": 100},
+      "air_permeability_l_m2_s_at_100pa": 380
+    },
+    "sizes": {
+      "104": {
+        "surface_cm": {"underarm": 103.50, "waist": 108.26, "hem": 123.15},
+        "fit_cm": {
+          "Height": [157, 168], "Across Shoulder": [32, 36],
+          "Chest": [89, 97], "Waist": [73, 89], "Hip": [89, 105], "Neck": [31, 37]
+        },
+        "dry_mass_g": 465,
+        "water_capacity_g": {"surface": 40, "lining": 160},
+        "status": "fitting_only",
+        "bindings": {}
+      },
+      "114": {
+        "surface_cm": {"underarm": 113.83, "waist": 112.18, "hem": 124.60},
+        "fit_cm": {
+          "Height": [169, 182], "Across Shoulder": [38, 42],
+          "Chest": [100, 108], "Waist": [82, 96], "Hip": [93, 107], "Neck": [36, 42]
+        },
+        "dry_mass_g": 540,
+        "water_capacity_g": {"surface": 48, "lining": 192},
+        "status": "fitting_only",
+        "bindings": {}
+      }
+    }
+  }
+}
