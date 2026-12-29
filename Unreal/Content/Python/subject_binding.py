@@ -2,6 +2,7 @@
 
 Use -PineveilRole=<story> for one study, no flags for all studies, or
 -PineveilPair or -PineveilFamily for complete, independent actors.
+Add -PineveilMeasureContacts to read LOD0 skin and soles plus template LOD mappings.
 """
 import json
 import math
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble_subject import assemble
 from subject_catalog import CAST, FAMILY, PAIR, authoring_record, distinct_subjects, folder, require_family, role_arg
 from subject_takes import LOCOMOTION, PHASES
-from subject_fit import joint_fit
+from subject_fit import contact_surfaces, joint_fit, reference_rotation
 
 
 CORE = ("pelvis", "spine_03", "neck_01", "head")
@@ -64,7 +65,7 @@ def skin_stats(mesh, garment=None):
     return dict(status="read", vertices=count, blended=mixed, regions=blends)
 
 
-def components(blueprint):
+def components(blueprint, sync=None):
     system = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)
     api = ue.SubobjectDataBlueprintFunctionLibrary
     parts, grooms = {}, {}
@@ -72,6 +73,9 @@ def components(blueprint):
         data = api.get_data(handle)
         obj = api.get_object_for_blueprint(data, blueprint)
         name = str(api.get_variable_name(data))
+        if sync is not None and isinstance(obj, getattr(ue, "LODSyncComponent", ())):
+            from subject_lod import sync_record
+            sync.append(sync_record(name, obj))
         if isinstance(obj, ue.GroomComponent):
             groom = obj.get_editor_property("groom_asset")
             anchor = obj.get_editor_property("binding_asset")
@@ -156,17 +160,20 @@ def proportions(points):
 
 def reference_pose(mesh):
     reader = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-    points = {}
+    points, rotations = {}, {}
     for name in sorted(BODY):
-        p = reader.get_reference_pose_bone_transform(mesh, name, True).translation
+        transform = reader.get_reference_pose_bone_transform(mesh, name, True)
+        p = transform.translation
         points[name] = [p.x, p.y, p.z]
-    return proportions(points)
+        rotations[name] = reference_rotation(transform)
+    return dict(proportions(points), rotations_xyzw=rotations)
 
 
-def inspect_actor(role, path):
+def inspect_actor(role, path, *, measure=False):
     lib = ue.EditorAssetLibrary
     bp = lib.load_asset(path)
-    parts, grooms = components(bp)
+    sync = []
+    parts, grooms = components(bp, sync if measure else None)
     primary = {name.lower(): name for name in parts if name.lower() in ("face", "body")}
     if len(primary) != 2:
         raise RuntimeError(f"Actor must expose Body and Face, got {list(parts)}")
@@ -187,15 +194,32 @@ def inspect_actor(role, path):
     mesh = parts[body["name"]].get_skeletal_mesh_asset()
     body["skin"] = skin_stats(mesh)
     body["reference_cm"] = reference_pose(mesh)
+    ref = body["reference_cm"]
+    if measure:
+        body["surface_cm"] = contact_surfaces(ue, mesh, ref["joints"])
+    assigned = set()
     for garment, names in CAST[role].get("outfit_components", {}).items():
         for name in names if isinstance(names, list) else [names]:
+            if name in assigned:
+                raise RuntimeError("Repeated clothing component " + name)
+            assigned.add(name)
             if name in parts and name not in primary.values():
                 cloth = parts[name].get_skeletal_mesh_asset()
                 rows[name]["skin"] = skin_stats(cloth, garment)
-                rows[name]["fit"] = joint_fit(ue, cloth, garment, rows[name]["skin"], body["reference_cm"]["joints"])
+                rows[name]["fit"] = joint_fit(ue, cloth, garment, rows[name]["skin"],
+                                              ref["joints"], ref["rotations_xyzw"])
+                if measure and garment == "footwear" and rows[name]["fit"]["status"] == "aligned":
+                    surface = contact_surfaces(ue, cloth, ref["joints"], footwear=True)
+                    regions = rows[name]["skin"]["regions"]
+                    if set(surface["feet"]) != {side for side, count in regions.items() if count}:
+                        raise RuntimeError("Footwear surface does not match weighted sides on " + name)
+                    rows[name]["surface_cm"] = surface
     # Keep the actor (face, groom, clothing and post-process rig), not a
     # stand-alone body mesh. Native assets use cm; the old 0.88 scale was for Table.
     record = authoring_record(role)
+    if measure:
+        from subject_lod import component_lods
+        record["lod_templates"] = component_lods(ue, parts, rows, sync)
     record.update(actor=lib.load_blueprint_class(path).get_path_name(), body_mesh=body["mesh"],
                   face_mesh=face["mesh"], parts=rows, scale=1, hand_bones=["hand_l", "hand_r"],
                   grooms=grooms, body_skeleton=body["skeleton"], skin=body["skin"]["status"])
@@ -215,6 +239,15 @@ def inspect_actor(role, path):
     return record
 
 
+def verified_fit(part, row):
+    """Only accept current, registered skin with a reference origin and axis for each joint."""
+    if not part or not part["materials"] or part["skeleton"] != row["body_skeleton"]:
+        return False
+    fit = part.get("fit", {})
+    return (part.get("skin", {}).get("status") == "read" and fit.get("status") == "aligned"
+            and bool(fit.get("delta_cm")) and fit["delta_cm"].keys() == fit.get("delta_deg", {}).keys())
+
+
 def game_parts(row):
     """Resolve configured components and project sequences. Cooking is verified separately."""
     role = row["role"]
@@ -227,16 +260,12 @@ def game_parts(row):
         problems.append("missing Hair binding to this Face")
     if row["default_garment"]:
         problems.append("default study garment")
-    for name, part in row["parts"].items():
-        if "fit" in part and part["fit"]["status"] != "aligned":
-            problems.append("unregistered garment joints " + name)
     clothes, motions = {}, {}
     for item in ("outerwear", "trousers"):
         name = spec.get("outfit_components", {}).get(item)
         part = row["parts"].get(name)
-        if (not part or part["mesh"] in (row["body_mesh"], row["face_mesh"])
-                or not part["materials"] or part["skeleton"] != row["body_skeleton"]
-                or part.get("MaxBoneInfluences", 0) < 2 or part.get("skin", {}).get("status") != "read"):
+        if (not verified_fit(part, row) or part["mesh"] in (row["body_mesh"], row["face_mesh"])
+                or part.get("MaxBoneInfluences", 0) < 2):
             problems.append("unverified " + item)
         else:
             clothes[item] = name
@@ -247,15 +276,18 @@ def game_parts(row):
     shoes = spec.get("outfit_components", {}).get("footwear", [])
     shoes = [shoes] if isinstance(shoes, str) else shoes
     feet = set()
-    used = {row["parts"][name]["mesh"] for name in clothes.values()}
+    used = {row["body_mesh"], row["face_mesh"], *(row["parts"][name]["mesh"] for name in clothes.values())}
     for name in shoes:
         part = row["parts"].get(name)
-        if (not part or part["mesh"] in used or not part["materials"]
-                or part["skeleton"] != row["body_skeleton"]):
+        if not verified_fit(part, row) or part["mesh"] in used:
             feet.clear()
             break
         used.add(part["mesh"])
-        feet.update(k for k, n in part.get("skin", {}).get("regions", {}).items() if n)
+        covered = {k for k, n in part.get("skin", {}).get("regions", {}).items() if n}
+        if not covered or covered & feet:
+            feet.clear()
+            break
+        feet.update(covered)
     if feet != {"l", "r"}:
         problems.append("unverified footwear")
     else:
@@ -282,7 +314,7 @@ def project_clip(path):
     return path.startswith("/game/") and "/preview/" not in path and "/developers/" not in path
 
 
-def bindings(roles, strict=False):
+def bindings(roles, strict=False, *, measure=False):
     records = {}
     if strict and tuple(roles) not in (PAIR, FAMILY):
         raise ValueError("Expected the pair or the whole family")
@@ -290,7 +322,7 @@ def bindings(roles, strict=False):
         assembly = assemble(role, "Optimized", True)
         if not assembly["existing"] or len(assembly["actors"]) != 1:
             raise RuntimeError("Need a single assembled Actor in " + folder(role))
-        row = inspect_actor(role, assembly["actors"][0])
+        row = inspect_actor(role, assembly["actors"][0], measure=measure)
         if not row["actor"].startswith(folder(role) + "/") or not row["actor"].endswith("_C"):
             raise RuntimeError("Actor outside character assembly " + row["actor"])
         row.update(measurements=assembly["body"], shape=assembly["shape"],
@@ -315,5 +347,7 @@ def selection(command):
 
 
 if __name__ == "__main__":
-    report = bindings(*selection(ue.SystemLibrary.get_command_line()))
+    command = ue.SystemLibrary.get_command_line()
+    flags = [a.strip('"') for a in shlex.split(command, posix=False)]
+    report = bindings(*selection(command), measure="-PineveilMeasureContacts" in flags)
     ue.log("PINEVEIL subject bindings " + json.dumps(report))

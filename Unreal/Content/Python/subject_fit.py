@@ -1,4 +1,4 @@
-"""Character-specific fitting curves from UE's own editable LOD0 head export.
+"""Reference-pose fit, hand/foot surfaces and editable head LOD0 fitting curves.
 
 The OBJ contains measurement polylines only. It has no faces, skin data or
 materials and is not a replacement mesh. Retain project-local authoring use.
@@ -11,7 +11,123 @@ from pathlib import Path
 from subject_catalog import CAST
 
 
-def joint_fit(ue, mesh, garment, skin, joints):
+def _vertex_groups(ue, mesh):
+    """Read vertex positions and dominant bones from the same editable LOD0 copy."""
+    if not hasattr(ue, "GeometryScript_BoneWeights"):
+        raise RuntimeError("Contact measurements require the editor GeometryScripting bone weight API")
+    dynamic = ue.DynamicMesh()
+    _, result = ue.GeometryScript_AssetUtils.copy_mesh_from_skeletal_mesh(
+        mesh, dynamic, ue.GeometryScriptCopyMeshFromAssetOptions(), ue.GeometryScriptMeshReadLOD())
+    queries, weights = ue.GeometryScript_MeshQueries, ue.GeometryScript_BoneWeights
+    if result != ue.GeometryScriptOutcomePins.SUCCESS or queries.get_has_vertex_id_gaps(dynamic):
+        raise RuntimeError("Need a readable contiguous skeletal LOD0")
+    _, bones = weights.get_all_bones_info(dynamic)
+    names = {bone.index: str(bone.name).lower() for bone in bones}
+    if not names:
+        raise RuntimeError("No bone table on the extracted LOD0")
+    for index in range(queries.get_vertex_count(dynamic)):
+        _, influence, valid = weights.get_largest_vertex_bone_weight(dynamic, index)
+        if not valid or influence.bone_index not in names or not 0 < influence.weight <= 1:
+            raise RuntimeError("Missing vertex binding on " + mesh.get_path_name())
+        name = names[influence.bone_index]
+        if not name.startswith(("hand_", "thumb_", "index_", "middle_", "ring_", "pinky_",
+                                "foot_", "ball_", "toe_")):
+            continue
+        p, valid = queries.get_vertex_position(dynamic, index)
+        if not valid or not all(map(math.isfinite, (p.x,p.y,p.z))):
+            raise RuntimeError("Missing contact vertex on " + mesh.get_path_name())
+        yield name, (p.x,p.y,p.z)
+
+
+def _axis(a, b):
+    length = math.dist(a,b)
+    if length < .001 or not math.isfinite(length):
+        raise ValueError("Degenerate contact axis")
+    return tuple((y-x)/length for x,y in zip(a,b))
+
+
+def _dot(a,b):
+    return math.fsum(x*y for x,y in zip(a,b))
+
+
+def _bounds(values):
+    if not values or not all(map(math.isfinite, values)):
+        raise ValueError("Missing surface samples")
+    return [min(values), max(values)]
+
+
+def contact_surfaces(ue, mesh, joints, *, footwear=False):
+    """Independent L/R reference surfaces in cm. Never substitute joint span for skin."""
+    groups = defaultdict(list)
+    for bone, point in _vertex_groups(ue,mesh):
+        part, _, side = bone.rpartition("_")
+        if side in ("l","r"):
+            region = "foot" if part.startswith(("foot","ball","toe")) else "hand"
+            groups[region,side].append((part,point))
+    result = dict(mesh=mesh.get_path_name(), source_lod=0, hands={}, feet={})
+    for side in ("l","r"):
+        def joint(name):
+            return joints[name+"_"+side]
+        if not footwear:
+            wrist, middle = joint("hand"), joint("middle_01")
+            along = _axis(wrist,middle)
+            palm_length = math.dist(wrist,middle)
+            across = _axis(joint("pinky_01"),joint("index_01"))
+            skew = _dot(across,along)
+            lateral = _axis((0,0,0), [x-y*skew for x,y in zip(across,along)])
+            palm, fingers = [], []
+            for name,p in groups["hand",side]:
+                delta = [x-y for x,y in zip(p,wrist)]
+                depth = _dot(delta,along)
+                if 0 <= depth <= palm_length and not name.startswith("thumb"):
+                    palm.append(_dot(delta,lateral))
+                if name.startswith(("index","middle","ring","pinky")):
+                    fingers.append(depth)
+            lo,hi = _bounds(palm)
+            if hi-lo < .001 or not fingers or max(fingers) <= palm_length:
+                raise ValueError("Missing finger surface on "+side)
+            result["hands"][side] = dict(wrist_to_tip=max(fingers), palm_width=hi-lo,
+                knuckle_span=math.dist(joint("pinky_01"),joint("index_01")), palm_bounds=[lo,hi])
+        points = [p for _,p in groups["foot",side]]
+        if not points and footwear:
+            continue  # A separate left or right shoe is valid.
+        if not points:
+            raise ValueError("Missing foot surface on "+side)
+        ankle = joint("foot")
+        forward = _axis(ankle[:2],joint("ball")[:2])
+        lateral = (-forward[1],forward[0])
+        floor = min(p[2] for p in points)
+        # Keep the same 0.08 cm ground band as ue-foot-contact.mjs. This
+        # patch is not the full outsole and does not imply a load or friction.
+        if floor >= ankle[2]:
+            raise ValueError("Missing underside on "+side)
+        surface = [(x-ankle[0], y-ankle[1]) for x,y,z in points]
+        patch = [p for p, xyz in zip(surface, points) if xyz[2]-floor <= .08]
+        # Separately record the full projected envelope. A single lowest
+        # vertex does not establish the length or width of the entire shoe.
+        result["feet"][side] = dict(ankle_to_floor=ankle[2]-floor, floor_z=floor,
+            surface_along=_bounds([_dot(p,forward) for p in surface]),
+            surface_across=_bounds([_dot(p,lateral) for p in surface]),
+            patch_samples=len(patch), patch_along=_bounds([_dot(p,forward) for p in patch]),
+            patch_across=_bounds([_dot(p,lateral) for p in patch]))
+    if not result["feet"]:
+        raise ValueError("No reference sole")
+    return result
+
+
+def reference_rotation(transform):
+    scale = transform.scale3d
+    if not math.dist((scale.x, scale.y, scale.z), (1,1,1)) < .001:
+        raise ValueError("Expected unscaled reference joints")
+    rotation = transform.rotation
+    xyzw = (rotation.x, rotation.y, rotation.z, rotation.w)
+    norm = math.hypot(*xyzw)
+    if not math.isfinite(norm) or abs(norm-1) > .001:
+        raise ValueError("Invalid reference rotation")
+    return tuple(x/norm for x in xyzw)
+
+
+def joint_fit(ue, mesh, garment, skin, joints, rotations=None):
     """A matching skeleton name alone does not establish a matching bind pose."""
     if skin["status"] != "read":
         return {"status": "no_weights"}
@@ -27,16 +143,26 @@ def joint_fit(ue, mesh, garment, skin, joints):
         raise ValueError("Unexpected garment " + garment)
     bones = core + [part+"_"+side for side in sides for part in limb]
     reader = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-    distances = {}
+    distances, angles = {}, {}
     for bone in bones:
-        pos = reader.get_reference_pose_bone_transform(mesh, bone, True).translation
+        transform = reader.get_reference_pose_bone_transform(mesh, bone, True)
+        pos = transform.translation
         delta = math.dist(joints[bone], (pos.x, pos.y, pos.z))
         if not math.isfinite(delta):
             raise ValueError("Invalid bind position for " + bone)
         distances[bone] = delta
-    # Registration tolerance for supposedly identical joints, not cloth ease.
-    aligned = distances and max(distances.values()) <= .1
-    return dict(status="aligned" if aligned else "check_fit", delta_cm=distances)
+        if rotations is not None:
+            # q and -q describe the same frame. Use component-space axes on both meshes.
+            actual = reference_rotation(transform)
+            expected = rotations[bone]
+            if not math.isclose(math.hypot(*expected), 1, abs_tol=1e-6):
+                raise ValueError("Invalid body rotation for " + bone)
+            dot = math.fsum(x*y for x,y in zip(actual, expected, strict=True))
+            angles[bone] = math.degrees(2*math.acos(min(1, abs(dot))))
+    # Match the bind registration tolerances in subject_motion.check_bind.
+    angular_limit = math.degrees(2*math.acos(1-1e-6))
+    aligned = distances and max(distances.values()) < .1 and angles and max(angles.values()) <= angular_limit
+    return dict(status="aligned" if aligned else "check_fit", delta_cm=distances, delta_deg=angles)
 
 
 def loop(edges, start):

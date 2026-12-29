@@ -1,5 +1,9 @@
 # 视觉素材与资产登记
 
+## 试走原件与正式量体分界
+
+沿用 Preview/Table_9106952c0a25 现有网格与骨架。daily_map.py 核对的四个搪瓷杯材质名由原生端逐档定位。daily_motion.py 与 table_carry.py 是原试走动作的编辑器脚本，保留显式生成开关和已存在目标保护。未执行生成或上传新资源。正式人物由 subject_catalog 逐人登记，subject_binding 复核本人已装配组件。subject_lod 读取真实层级，仅独立试验命令可试减未绑定研究件，保留现有层级、共享设置和布料，未将试算值当作实机统计。
+
 ## N01 可操作菜畦待交付
 
 [原件来源、用量与缺口](requests/菜畦操作件核查.md)。保留旧合批和原土材，未导入资产。新组合登记在 `n01_yard.json` 的 cropKit，需 id、已授权 prefab、相对土面左上角 offsetMm 和 yaw。角色和物件相互独立，组件名固定，首标签只给一个 Crop 角色。装配及回读分别由 n01_level 和 n01_check 负责。

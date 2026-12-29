@@ -18,6 +18,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
 
 namespace
 {
@@ -35,7 +37,7 @@ void PoseActor(ASkeletalMeshActor* Actor, const Manor::Walker& Who, bool Carry, 
     Mesh->RefreshBoneTransforms();
 }
 
-void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
+bool PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly,const TArray<bool>& CupSlots)
 {
     auto* Mesh=Body->GetSkeletalMeshComponent();
     Mesh->SetMobility(EComponentMobility::Movable);
@@ -45,9 +47,22 @@ void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
     Mesh->Stop();
     Mesh->SetPosition(2.4f,false);
     Mesh->RefreshBoneTransforms();
-    for (int32 I=0; I<Mesh->GetNumMaterials(); ++I)
-        Mesh->ShowMaterialSection(I,I,CupOnly==(I>=8 && I<12),0);
+    // The proxy reads the resolved material ID per LOD. INDEX_NONE skips
+    // a second SectionIndex -> LODMaterialMap lookup for this final slot.
+    const int32 Levels=Mesh->GetNumLODs();
+    if (!Levels && FApp::CanEverRender()) return false;
+    for (int32 Lod=0; Lod<Levels; ++Lod)
+        for (int32 Slot=0; Slot<CupSlots.Num(); ++Slot)
+        {
+            const bool Show=CupSlots[Slot]==CupOnly;
+            if (Mesh->IsMaterialSectionShown(Slot,Lod)==Show) continue;
+            Mesh->ShowMaterialSection(Slot,INDEX_NONE,Show,Lod);
+            if (Mesh->IsMaterialSectionShown(Slot,Lod)!=Show) return false;
+        }
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL Table mask actor=%s cupOnly=%d lods=%d"),
+        *Body->GetName(),int32(CupOnly),Levels);
     Body->SetActorHiddenInGame(false);
+    return true;
 }
 }
 
@@ -60,6 +75,30 @@ bool APineveilController::BindTablePreview()
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
         TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
     if (!Body || !Clip || !Son || !Father) return false;
+    // Only the verified Table import combines a person and enamel cup.
+    // Use the source materials checked by daily_map.py, independent of
+    // component overrides, section order and additional LOD slots.
+    const auto& Materials=Body->GetMaterials();
+    TArray<bool> CupSlots;
+    CupSlots.Init(false,Materials.Num());
+    for (const TCHAR* Surface : {TEXT("DadSurface8"),TEXT("DadSurface9"),TEXT("DadSurface10"),TEXT("DadSurface11")})
+    {
+        const FName Name(Surface);
+        bool Found=false;
+        for (int32 Slot=0; Slot<Materials.Num(); ++Slot)
+        {
+            const auto* Material=Materials[Slot].MaterialInterface.Get();
+            if (!Material || Material->GetFName()!=Name) continue;
+            CupSlots[Slot]=true;
+            Found=true;
+        }
+        if (!Found)
+        {
+            UE_LOG(LogTemp,Error,TEXT("PINEVEIL Table missing material %s"),Surface);
+            return false;
+        }
+    }
+    if (!CupSlots.Contains(false)) return false;
     // This scale belongs to the measured stride in ManorStride.h, never a
     // production subject. A missing independent subject is not a family match.
     constexpr double TableScale=.88;
@@ -74,12 +113,13 @@ bool APineveilController::BindTablePreview()
     {
         // The imported right-hand take belongs only to Table. The grip and
         // the cup section are on separate instances, so validate both.
-        if (!Cup || !Son->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("Hand_R")) ||
+        if (!Cup || Cup==Father || Cup->GetSkeletalMeshComponent()->GetSkeletalMeshAsset()!=Body ||
+            Father->GetSkeletalMeshComponent()->GetSkeletalMeshAsset()!=Body ||
+            !Son->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("Hand_R")) ||
             !Cup->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("EnamelCup"))) return false;
-        PrepareBody(Cup,Clip,true);
+        if (!PrepareBody(Cup,Clip,true,CupSlots)) return false;
     }
-    PrepareBody(Son,Clip,false);
-    PrepareBody(Father,Clip,false);
+    if (!PrepareBody(Son,Clip,false,CupSlots) || !PrepareBody(Father,Clip,false,CupSlots)) return false;
     UE_LOG(LogTemp,Display,TEXT("PINEVEIL player rig=Table preview only"));
     return true;
 }

@@ -96,6 +96,20 @@ test('住宅试走模型共用显式来源，主角不复制父亲身体和缩�
   assert.ok(stage.includes('Cup->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("EnamelCup"))'))
 })
 
+test('Table 预览在绑定时逐档分离搪瓷杯，沿用源材质且不强制细节级别',async()=>{
+  const stage=await text('Source/Pineveil/ManorStage.cpp')
+  const source=await text('Content/Python/daily_map.py')
+  const [,first,end]=source.match(/CUP_SLOTS = range\((\d+), (\d+)\)/)
+  assert.deepEqual([...stage.matchAll(/TEXT\("(DadSurface\d+)"\)/g)].map(m=>m[1]),
+    Array.from({length:end-first},(_,i)=>'DadSurface'+(+first+i)))
+  assert.match(stage,/for \(int32 Lod=0; Lod<Levels; \+\+Lod\)[^]*CupSlots\[Slot\]==CupOnly[^]*ShowMaterialSection\(Slot,INDEX_NONE,Show,Lod\)/)
+  assert.ok(stage.includes('const auto& Materials=Body->GetMaterials()'))
+  assert.ok(stage.includes('Mesh->IsMaterialSectionShown(Slot,Lod)!=Show'))
+  assert.ok(stage.includes('Cup==Father') && stage.includes('PrepareBody(Cup,Clip,true,CupSlots)'))
+  for(const body of ['Son','Father']) assert.ok(stage.includes('PrepareBody('+body+',Clip,false,CupSlots)'))
+  assert.doesNotMatch(stage,/SetForcedLOD|ShowMaterialSection\(I,I,/)
+})
+
 test('手动性能采样仅限隔离 QA 进程，按段计时且不写画质和模拟状态',async()=>{
   const [play,run,header,rules,automation]=await Promise.all([
     'Source/Pineveil/PineveilPlay.cpp','Source/Pineveil/ManorRunCheck.cpp','Source/Pineveil/ManorFrame.h',

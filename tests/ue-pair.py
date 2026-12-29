@@ -11,6 +11,70 @@ catalog, binding, ue = (env[k] for k in ("catalog", "binding", "ue"))
 
 
 class Pair(unittest.TestCase):
+    def test_equal_joint_origins_do_not_hide_wrong_bind_axes_or_scale(self):
+        rotation = Obj(x=0, y=0, z=0, w=-1)
+        unity = Obj(x=1, y=1, z=1)
+        transform = Obj(translation=Obj(x=0, y=0, z=0), rotation=rotation, scale3d=unity)
+        calf = Obj(**vars(transform))
+        reader = Obj(get_reference_pose_bone_transform=lambda _, name, component:
+                     calf if name == "calf_l" and component else transform)
+        api = Obj(SkeletalMeshEditorSubsystem=object, get_editor_subsystem=lambda _: reader)
+        origins = dict.fromkeys(binding.BODY, (0,0,0))
+        axes = dict.fromkeys(binding.BODY, (0,0,0,1))
+        def check():
+            return binding.joint_fit(api, None, "trousers", {"status":"read"}, origins, axes)
+
+        self.assertEqual(check()["status"], "aligned")  # q == -q
+        calf.rotation = Obj(x=0, y=0, z=.5**.5, w=.5**.5)
+        report = check()
+        self.assertEqual(report["status"], "check_fit")
+        self.assertAlmostEqual(report["delta_deg"]["calf_l"], 90)
+        self.assertEqual(report["delta_deg"]["calf_r"], 0)
+        calf.rotation = rotation
+        with patch.dict(axes, calf_l=(0,0,0,float("nan"))), self.assertRaisesRegex(ValueError, "body rotation"):
+            check()
+        calf.scale3d = Obj(x=1, y=1, z=1.06)
+        with self.assertRaisesRegex(ValueError, "unscaled"):
+            check()
+
+    def test_separate_hand_skin_and_footwear_surfaces(self):
+        vertices, joints = [], {}
+        for side, x, width, depth, floor in (("l",20,8,17,0), ("r",-20,9,16,.5)):
+            for part, offset in {"hand":(0,0,100), "middle_01":(0,7,100), "index_01":(3,7,100),
+                                 "pinky_01":(-3,7,100), "foot":(0,0,8), "ball":(0,10,3)}.items():
+                joints[part+"_"+side] = (x+offset[0], *offset[1:])
+            for part, dx, y, z in (("hand",-width/2,3,100), ("hand",width/2,3,100),
+                                   ("thumb_03",10,4,100), ("middle_03",0,depth,100),
+                                   ("foot",0,-4,floor), ("ball",1,11,floor+.04), ("ball",0,12,floor+1)):
+                vertices.append((part+"_"+side, Obj(x=x+dx,y=y,z=z)))
+        mesh = Obj(get_path_name=lambda: "/Game/Study")
+        queries = Obj(get_has_vertex_id_gaps=lambda _: False, get_vertex_count=lambda _: len(vertices),
+                      get_vertex_position=lambda _,i: (vertices[i][1], True))
+        weights = Obj(get_all_bones_info=lambda _: (None, [Obj(index=i, name=v[0]) for i,v in enumerate(vertices)]),
+                      get_largest_vertex_bone_weight=lambda _,i: (None, Obj(bone_index=i, weight=1), True))
+        api = Obj(DynamicMesh=Obj, GeometryScriptCopyMeshFromAssetOptions=Obj, GeometryScriptMeshReadLOD=Obj,
+                  GeometryScript_AssetUtils=Obj(copy_mesh_from_skeletal_mesh=lambda *args: (args[1],True)),
+                  GeometryScriptOutcomePins=Obj(SUCCESS=True), GeometryScript_MeshQueries=queries,
+                  GeometryScript_BoneWeights=weights)
+        result = binding.contact_surfaces(api, mesh, joints)
+        for side, width, length in (("l",8,17), ("r",9,16)):
+            hand = result["hands"][side]
+            self.assertEqual((hand["palm_width"], hand["knuckle_span"], hand["wrist_to_tip"]), (width,6,length))
+            self.assertEqual(result["feet"][side]["patch_along"], [-4,11])
+            self.assertEqual(result["feet"][side]["surface_along"], [-4,12])
+            self.assertEqual(result["feet"][side]["patch_samples"], 2)
+        self.assertEqual(result["feet"]["r"]["ankle_to_floor"], 7.5)
+        vertices[:] = [v for v in vertices if v[0] != "middle_03_r"]
+        with self.assertRaisesRegex(ValueError, "finger surface on r"):
+            binding.contact_surfaces(api, mesh, joints)
+        vertices[:] = [(name, Obj(x=p.x,y=p.y,z=p.z-2)) for name,p in vertices if name in ("foot_l","ball_l")]
+        shoe = binding.contact_surfaces(api, mesh, joints, footwear=True)
+        self.assertEqual(set(shoe["feet"]), {"l"})
+        self.assertEqual(shoe["feet"]["l"]["ankle_to_floor"], 10)
+        self.assertEqual(result["feet"]["l"]["ankle_to_floor"], 8)
+        with self.assertRaisesRegex(RuntimeError, "GeometryScripting"):
+            binding.contact_surfaces(Obj(), mesh, joints)
+
     def test_renamed_parent_body_is_not_a_new_person(self):
         parent = catalog.authoring_record("father")
         child = catalog.authoring_record("keeper")
@@ -82,9 +146,10 @@ class Pair(unittest.TestCase):
                 binding.components(None)
 
     def test_only_real_separate_components_and_project_sequences_can_bind(self):
-        def actor(role, path):
+        def actor(role, path, *, measure=False):
             root = catalog.folder(role)
-            part = dict(skeleton="base", materials=["fitted"], MaxBoneInfluences=8, skin=dict(status="read"))
+            part = dict(skeleton="base", materials=["fitted"], MaxBoneInfluences=8, skin=dict(status="read"),
+                        fit=dict(status="aligned", delta_cm={"joint":0}, delta_deg={"joint":0}))
             return dict(**catalog.authoring_record(role), actor=root+"/BP.BP_C",
                         body_mesh=root+"/Body", face_mesh=root+"/Face",
                         default_garment=False, skin="read", body_skeleton="base",
@@ -128,9 +193,19 @@ class Pair(unittest.TestCase):
             with patch.dict(catalog.CAST["keeper"]["game_motion"], start="/Game/Developers/Test/Start"):
                 self.assertIn("missing project motion start", binding.game_parts(row)["issues"])
             self.assertEqual(row["game"]["clothing"]["footwear"], ["Boots"])
+            with patch.dict(row["parts"]["Boots"]["fit"], delta_deg={}):
+                self.assertIn("unverified footwear", binding.game_parts(row)["issues"])
+            with patch.dict(row["parts"], Extra=dict(row["parts"]["Boots"],mesh="Extra")), \
+                    patch.dict(catalog.CAST["keeper"]["outfit_components"], footwear=["Boots", "Extra"]):
+                self.assertIn("unverified footwear", binding.game_parts(row)["issues"])
+                with patch.dict(row["parts"]["Boots"], skin=dict(status="read", regions={"l": 2})), \
+                        patch.dict(row["parts"]["Extra"], skin=dict(status="read", regions={"r": 2})):
+                    self.assertEqual(binding.game_parts(row)["issues"], [])
             with patch.dict(row["parts"]["Boots"]["skin"], regions={"l": 9}):
                 self.assertIn("unverified footwear", binding.game_parts(row)["issues"])
             denim = row["parts"]["Denim"]
+            with patch.dict(denim, fit={}):
+                self.assertIn("unverified trousers", binding.game_parts(row)["issues"])
             with patch.dict(denim, mesh=row["parts"]["Jacket"]["mesh"]):
                 self.assertIn("outerwear and trousers share one mesh", binding.game_parts(row)["issues"])
             with patch.dict(denim, skin=dict(status="source_unavailable")):
