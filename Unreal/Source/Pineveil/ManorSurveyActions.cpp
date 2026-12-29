@@ -203,12 +203,18 @@ void APineveilController::SurveyInteract(bool Mouse)
 
 void APineveilController::SurveyView()
 {
-    for (const auto& Weak : Cutaway)
-        if (Weak.IsValid()) Weak->SetActorHiddenInGame(false);
-    Cutaway.Reset();
+    TArray<TWeakObjectPtr<AActor>,TInlineAllocator<16>> Next;
+    TArray<AActor*> Children;
     FCollisionQueryParams Query;
     Query.bTraceComplex=true;
     Query.AddIgnoredActor(SurveyPawn);
+    const auto Include=[&](AActor* Part)
+    {
+        Query.AddIgnoredActor(Part);
+        const TWeakObjectPtr<AActor> Weak(Part);
+        // Never claim a piece already hidden by another system.
+        if (!Part->IsHidden() || Cutaway.Contains(Weak)) Next.AddUnique(Weak);
+    };
     const FVector Player=SurveyPawn->GetActorLocation();
     const FVector View=Lens->GetActorLocation()-FVector(Focus.X,Focus.Y,0);
     const int Subjects=Game.Watching && SurveyVisible ? 2 : 1;
@@ -223,13 +229,26 @@ void APineveilController::SurveyView()
             if (!GetWorld()->LineTraceSingleByChannel(Hit,Target,Target+View,ECC_Visibility,Query)) break;
             AActor* Piece=Hit.GetActor();
             if (!Piece) break;
-            Query.AddIgnoredActor(Piece);
-            if (Piece->ActorHasTag(TEXT("Role.Wall")) || Piece->ActorHasTag(TEXT("Role.Canopy")) ||
-                Piece->ActorHasTag(TEXT("Role.Sash")) || Piece->ActorHasTag(TEXT("Role.Post")))
+            if (Piece->ActorHasTag(TEXT("Role.Canopy")))
             {
-                Piece->SetActorHiddenInGame(true);
-                Cutaway.Add(Piece);
+                // A canopy and its own tagged trim form one visual obstruction.
+                // Sibling lamps, physical visibility and shelter queries stay independent.
+                AActor* Root=Piece->GetAttachParentActor();
+                if (!Root || !Root->ActorHasTag(TEXT("Role.Canopy"))) Root=Piece;
+                Include(Root);
+                Root->GetAttachedActors(Children,true,false);
+                for (AActor* Child : Children)
+                    if (IsValid(Child) && Child->ActorHasTag(TEXT("Role.Canopy"))) Include(Child);
             }
+            else if (Piece->ActorHasTag(TEXT("Role.Wall")) || Piece->ActorHasTag(TEXT("Role.Sash")) ||
+                     Piece->ActorHasTag(TEXT("Role.Post"))) Include(Piece);
+            else Query.AddIgnoredActor(Piece);
         }
     }
+    for (const auto& Weak : Cutaway)
+        if (Weak.IsValid() && !Next.Contains(Weak)) Weak->SetActorHiddenInGame(false);
+    for (const auto& Weak : Next)
+        if (Weak.IsValid() && !Cutaway.Contains(Weak)) Weak->SetActorHiddenInGame(true);
+    Cutaway.Reset(Next.Num());
+    Cutaway.Append(Next);
 }

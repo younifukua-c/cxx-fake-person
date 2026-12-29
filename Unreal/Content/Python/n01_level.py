@@ -139,8 +139,14 @@ def build():
     x,y,u,v = plan["porch"]
     for i,a in enumerate(plan["posts"]):
         block("porchPost"+str(i),"Post",(a,v-165,1350),(170,170,2760),302)
-    block("porchBeam","Joinery",((x+u)/2,v-165,2720),(u-x,210,245),302)
-    block("porchRoof","Canopy",((x+u)/2,(v+y)/2,2900),(u-x+340,v-y+190,128),14)
+    beam = block("porchBeam","Joinery",((x+u)/2,v-165,2720),(u-x,210,245),302)
+    # Use the actual roof as the shared cutaway root. Keep both world transforms.
+    beam.set_editor_property("tags",[*beam.tags,"Role.Canopy"])
+    roof = block("porchRoof","Canopy",((x+u)/2,(v+y)/2,2900),(u-x+340,v-y+190,128),14)
+    keep = ue.AttachmentRule.KEEP_WORLD
+    beam.attach_to_actor(roof,"",keep,keep,keep,False)
+    for actor in (beam, roof):
+        actor.static_mesh_component.set_cast_hidden_shadow(True)
     for row in plan["walls"]:
         frame(*row)
     furnish()

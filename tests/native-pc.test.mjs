@@ -129,6 +129,35 @@ test('手动性能采样仅限隔离 QA 进程，按段计时且不写画质和�
   assert.ok(rules.includes('Report.LowOne==20') && rules.includes('Report.Over60==2 && Report.Over30==1'))
 })
 
+test('N01 门廊上缘命中横梁时按棚组剖切，角色隐私和遮雨仍走物理查询',async()=>{
+  const [level,check,view,stage,ground,house,fit]=await Promise.all([
+    'Content/Python/n01_level.py','Content/Python/n01_check.py','Source/Pineveil/ManorSurveyActions.cpp',
+    'Source/Pineveil/ManorStage.cpp','Source/Pineveil/ManorGround.cpp',
+    'Content/Python/homestead_n01.json','Content/Python/n01_interiors.json'
+  ].map(text))
+  const [x,,u,v]=JSON.parse(house).porch
+  const [[routeX,from],[,to]]=JSON.parse(fit).trips[0]
+  const [,offset,h,width,height]=level.match(/block\("porchBeam","Joinery",.*?v-(\d+),(\d+)\),\(u-x,(\d+),(\d+)\),302\)/).map(Number)
+  const [,depth,rise]=stage.match(/RotateVector\(\{0,([\d.]+),([\d.]+)\}/).map(Number)
+  const slice=Number(view.match(/Slice\*(\d+)/)[1])*10
+  const hits=y=>[880-slice,880,880+slice].map(z=>
+    z+(v-offset+width/2-y)*rise/depth>=h-height/2 && z+(v-offset-width/2-y)*rise/depth<=h+height/2)
+  assert.ok(x<routeX && routeX<u && to<10980 && from>12550)
+  assert.deepEqual(hits(10980),[false,false,true])
+  for(const y of [11780,12550]) assert.deepEqual(hits(y),[false,false,false])
+  assert.match(level,/beam\.set_editor_property\("tags",.*Role\.Canopy[^]*beam\.attach_to_actor\(roof,"",keep,keep,keep,False\)/)
+  assert.match(level,/set_cast_hidden_shadow\(True\)/)
+  assert.match(check,/ComponentMobility\.STATIC[^]*BlockAll[^]*set_actor_hidden_in_game\(True\)[^]*expect\(ray\([^]*unbound porch beam/)
+  const cut=view.slice(view.indexOf('void APineveilController::SurveyView()'))
+  assert.match(cut,/Game.Watching && SurveyVisible/)
+  assert.match(cut,/GetAttachParentActor\(\)[^]*Include\(Root\)[^]*GetAttachedActors\(Children,true,false\)[^]*Child->ActorHasTag\(TEXT\("Role.Canopy"\)\)\) Include\(Child\)/)
+  assert.match(cut,/!Next\.Contains\(Weak\)[^]*!Cutaway\.Contains\(Weak\)/)
+  assert.doesNotMatch(cut,/SetActorEnableCollision|SetCollision|Role.Joinery|Role.Leaf/)
+  assert.match(stage,/SurveyVisible=PrivateWashUser\(\)!=SurveyResident.Get\(\) && SurveySight\(70\)/)
+  assert.doesNotMatch(stage.split('::SurveySight(double Height) const')[1].split('\n}')[0],/Cutaway/)
+  assert.match(ground,/OpenSky[^]*ECC_WorldStatic/)
+})
+
 test('N01 关卡生成和复查按同版房屋核对雨膜，打包必须包含新旧住宅的四张固定图纸',async()=>{
   const [script,build,draw,level,check]=await Promise.all([
     '../tools/native-pc.ps1','Source/Pineveil/Pineveil.Build.cs','Source/Pineveil/ManorPlan.cpp',

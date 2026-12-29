@@ -228,6 +228,25 @@ def check():
     visitor.set_actor_location(vec((-2000,-2000,550)),False,True)
     pawn.get_component_by_class(ue.CharacterMovementComponent).set_editor_property("max_step_height",20)
     coop = check_yard(by_id,pawn,ray,spawn)
+    for key in ("porchBeam","porchRoof"):
+        expect(by_id[key].actor_has_tag("Role.Canopy"),key+" excluded from view cutaway")
+        piece = by_id[key].static_mesh_component
+        expect(piece.get_editor_property("mobility")==ue.ComponentMobility.STATIC,key+" must shelter ground")
+        expect(str(piece.get_collision_profile_name())=="BlockAll",key+" missing physical collision")
+        expect(piece.get_editor_property("cast_hidden_shadow"),key+" missing hidden shadow")
+        # An upward probe at the underside must still hit while the view is cut away.
+        center,half = by_id[key].get_actor_bounds(False)
+        x,y,z = center.x*10,center.y*10,(center.z-half.z)*10
+        by_id[key].set_actor_hidden_in_game(True)
+        try:
+            expect(ray((x,y,z-20),(x,y,z+20)),key+" hidden piece lost underside")
+        finally:
+            by_id[key].set_actor_hidden_in_game(False)
+    expect(by_id["porchBeam"].actor_has_tag("Role.Joinery"),"porch beam lost joinery role")
+    expect(by_id["porchBeam"].get_attach_parent_actor()==by_id["porchRoof"],"unbound porch beam")
+    canopy = sorted(k for k,a in by_id.items() if a.actor_has_tag("Role.Canopy")
+                    and (a==by_id["porchRoof"] or a.get_attach_parent_actor()==by_id["porchRoof"]))
+    expect(canopy==["porchBeam","porchRoof"],"unexpected porch cutaway group")
     kit = SITE.get("cropKit")
     crops = [k for k,a in by_id.items() if a.actor_has_tag("Role.Crops")]
     expect(crops==([kit["id"]] if kit else []),"unexpected, duplicate or missing crop assembly")
@@ -275,7 +294,7 @@ def check():
             expect((a.get_actor_location()-vec(centre)).length()<.01,k+" misplaced")
             expect((a.get_actor_scale3d()-vec(size)/100).length()<.0001,k+" wrong size")
     result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
-                  soilFinishes=len(panels),expectedSoilFinishes=len(expected),
+                  porchCutaway=canopy,soilFinishes=len(panels),expectedSoilFinishes=len(expected),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
                   mounts=mounted,service=service,wash=wash,furnishing=fit["furnishing"],coop=coop,crops=crops)
     expect(len(contact)==22,"missing support checks")
