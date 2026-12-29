@@ -9,6 +9,16 @@
     "runtimePngSha256": "bf0d08f14a6200a71bc4dd88522aea3401e3ef838ad18023d69065fb00509e84",
     "rgb24Sha256": "eff62bbc9941ac95ce6f99d17aa3f65e4e6d8ef47286ead4c547c3f2fca1e35a"
   },
+  "lightingReference": {
+    "scope": "lighting-materials-only",
+    "run": "check-1798276489510",
+    "preset": "resident",
+    "sha256": {
+      "daily.png": "8b1636f60275ab5458371b52ba5904e6de3365db9515a2466173340f65c99cd1",
+      "yard.png": "d845c7344dac6c4e3a280b09e1a878a4f79a8b4f6c60c30f441f73e12f3dab69",
+      "porch.png": "e8a1920323bc37f9e414f0f1c78f6ebb291e3a22f87e0603cd81f7eac73f734f"
+    }
+  },
   "viewport": [7680, 4320],
   "camera": {
     "projection": "orthographic",

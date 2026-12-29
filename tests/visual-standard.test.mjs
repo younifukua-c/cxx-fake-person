@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import {open,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {renderParameters} from '../tools/ue-daily-profiles.mjs'
 import {dailyRoute} from '../tools/ue-daily-route.mjs'
@@ -12,6 +12,37 @@ const json = async name => JSON.parse(await readFile(path(name),'utf8'))
 const standard = await json('Unreal/Content/Python/daily_standard.json')
 const measured = await json('docs/visual-daily-ue.json')
 const sources = await json('docs/visual-8k-sources.json')
+
+test('三处 Dusk 光影参考与早期起居室原图分开登记',()=>{
+  const ref=standard.lightingReference
+  assert.equal(ref.scope,'lighting-materials-only')
+  assert.notEqual(ref.run,standard.approved.source.split('/')[0])
+  assert.deepEqual(Object.keys(ref.sha256).sort(),['daily.png','porch.png','yard.png'])
+  assert.equal(new Set(Object.values(ref.sha256)).size,3)
+  for(const id of Object.values(ref.sha256))assert.match(id,/^[a-f0-9]{64}$/)
+})
+
+test('三处 Dusk 光影参考仅核本地收据及 PNG 头，不解码或核整图',async t=>{
+  const ref=standard.lightingReference, base='E:/temp/Pineveil/VisualSystem/UE/'+ref.run
+  let row
+  try { row=JSON.parse(await readFile(base+'/measurements.json','utf8')) }
+  catch(e){ if(e.code==='ENOENT')return t.skip('未挂载历史测量目录'); throw e }
+  assert.equal(row.map,standard.approved.map)
+  assert.equal(row.run,ref.run)
+  assert.equal(row.preset,ref.preset)
+  assert.deepEqual(row.viewport,standard.viewport)
+  assert.deepEqual(row.screen,{'r.ScreenPercentage':100,'r.SecondaryScreenPercentage.GameViewport':100,'r.DynamicRes.OperationMode':0})
+  for(const [file,digest] of Object.entries(ref.sha256)){
+    assert.equal(row.sha256[file],digest)
+    const f=await open(base+'/Exports/'+file,'r')
+    try {
+      const header=Buffer.alloc(24)
+      assert.equal((await f.read(header,0,24,0)).bytesRead,24)
+      assert.equal(header.subarray(0,16).toString('hex'),'89504e470d0a1a0a0000000d49484452')
+      assert.deepEqual([header.readUInt32BE(16),header.readUInt32BE(20)],standard.viewport)
+    } finally { await f.close() }
+  }
+})
 
 test('默认日常按留边后的物理尺寸识别 8K，较小窗口仍用普通画布',()=>{
   const stage={width:7675.765625,height:4319.90625}
