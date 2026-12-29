@@ -414,3 +414,32 @@ test('N01 走路复用 UE 异步完整路径，导航尺寸与两人胶囊一致
     assert.ok(save.includes(who+'.Cancel()'))
   }
 })
+test('N01 见闻只接受亲眼确认，柜内实物按稳定编号关联，临时招呼不消耗劳动',async()=>{
+  const source=file=>text('Source/Pineveil/'+file)
+  const [config,data,room,look,rule,action,save]=await Promise.all([
+    text('Config/DefaultGame.ini'),text('../output/pdf/PV-01-N01-scene.json'),
+    text('Content/Python/n01_interiors.json'),source('ManorSurveyNotice.cpp'),source('ManorRecollection.h'),
+    source('ManorSurveyResident.cpp'),source('ManorSurveyCheckpoint.cpp')
+  ])
+  const id=config.match(/^ServiceItem=(\w+)/m)[1]
+  const record=JSON.parse(data),layout=JSON.parse(room)
+  const rows=layout.items.filter(([key])=>key===id)
+  assert.equal(rows.length,1)
+  const [,type,role,x,y,,z]=rows[0]
+  assert.equal(role,'Dish')
+  const item=record.items[id]
+  assert.ok(item.mesh.endsWith('.'+type))
+  assert.ok(record.contacts['pantry@'+[x,y,z].join(',')])
+  const [sx,sy]=record.service.Store
+  assert.ok(Math.hypot(item.centre[0]-sx,item.centre[1]-sy)<55)
+  const accept=look.indexOf('ResidentRecall.Witness(')
+  for(const guard of ['Range>600','Offset.X*Facing.X','LineTraceSingleByChannel','Hit.GetComponent()==Mesh','!HitsItem(Centre)'])
+    assert.ok(look.indexOf(guard)>=0 && look.indexOf(guard)<accept,guard)
+  assert.doesNotMatch(look,/TActorIterator|GetAllActors|SetActorLocation|SetActorTransform|FindPath/)
+  assert.ok(rule.includes('!Visible || At<Witnessed') && rule.includes('At<QuietUntil'))
+  assert.ok(action.includes('Listening) Contact=Routine::Count') && action.includes('if (Found) Contact=Routine::Store'))
+  assert.ok(action.includes('Goal==Routine::Store ? SupplySite()'))
+  assert.doesNotMatch(action,/ErrandItem->|\.Random|FMath::Rand/)
+  assert.ok(save.includes('Record->LastSeen=') && save.includes('ResidentRecall=Recall;'))
+  assert.ok(save.indexOf('Recall.Valid(')<save.indexOf('Before.Add('))
+})

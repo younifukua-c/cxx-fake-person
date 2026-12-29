@@ -23,6 +23,8 @@ private:
     struct FAnswer { FNavPathSharedPtr Path; bool Ready=false; };
     TSharedPtr<FAnswer> Pending;
     uint32 Queries=0, Changes=0, Invalidated=0, Stalls=0, Rejected=0;
+    uint32 Goals=0, Replans=0, Reused=0;
+    bool Attempted=false;
     float Retry=0, Elapsed=0;
     double Best=0;
     bool Direct=false, AwaitingBuild=false;

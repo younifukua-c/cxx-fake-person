@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "CollisionQueryParams.h"
 #include "Components/SceneComponent.h"
+#include "Misc/ConfigCacheIni.h"
 
 bool APineveilController::BindSurvey()
 {
@@ -25,6 +26,9 @@ bool APineveilController::BindSurvey()
     const FName Stations[]={TEXT("use.Store"),TEXT("use.Prep"),TEXT("use.Serve"),TEXT("use.Pause")};
     static_assert(UE_ARRAY_COUNT(Stations)==Manor::Service::Count);
     ServicePoints.SetNum(Manor::Service::Count);
+    FString ItemKey;
+    if (!GConfig->GetString(TEXT("Pineveil.N01"),TEXT("ServiceItem"),ItemKey,GGameIni)) return false;
+    ErrandItemId=FName(*ItemKey);
     FBox Floor(ForceInit);
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
@@ -37,6 +41,11 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (Id==ErrandItemId && A->ActorHasTag(TEXT("Role.Dish")))
+        {
+            if (ErrandItem.IsValid()) return false;
+            ErrandItem=A;
+        }
         if (A->ActorHasTag(TEXT("Role.Sun"))) Sun=A->FindComponentByClass<UDirectionalLightComponent>();
         if (A->ActorHasTag(TEXT("Role.Sky"))) Sky=A->FindComponentByClass<USkyLightComponent>();
         if (A->ActorHasTag(TEXT("Role.Service")) && A->GetAttachParentActor())
@@ -78,6 +87,8 @@ bool APineveilController::BindSurvey()
     // Spawn at the swept anchor, then apply the same capsule used in the clearance test.
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     const auto Origin=Pantry->GetActorLocation()+FVector(0,0,90);
+    const auto Look=Pantry->GetActorForwardVector();
+    ResidentRecall.Site={{float(Origin.X),float(Origin.Y)},{float(Look.X),float(Look.Y)}};
     SurveyResident=GetWorld()->SpawnActor<ACharacter>(Origin,Pantry->GetActorRotation(),Params);
     Father=GetWorld()->SpawnActor<ASkeletalMeshActor>();
     if (!SurveyPawn || !SurveyResident || !Son || !Father) return false;
@@ -154,6 +165,7 @@ void APineveilController::SurveyInput(float Dt)
     }
     if (Press(EKeys::F5)) SurveyCheckpoint(false);
     if (Press(EKeys::F9)) { SurveyCheckpoint(true); return; }
+    if (Press(EKeys::T)) ResidentRecall.Call(SurveyTime(),CanCallResident());
     if (Press(EKeys::Q)) DesiredOrbit-=45;
     if (Press(EKeys::R)) DesiredOrbit+=45;
     if (Press(EKeys::Home)) ResetLens();

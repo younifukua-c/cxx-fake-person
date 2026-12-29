@@ -34,7 +34,16 @@ void APineveilController::UpdateResident(float Seconds)
     Body.Moving=false;
     const FVector Now=SurveyResident->GetActorLocation();
     Body.Move({float(Now.X)-Body.Feet.X,float(Now.Y)-Body.Feet.Y});
-    const int Contact=SurveyStation();
+    int Contact=SurveyStation();
+    const bool Listening=ResidentRecall.Listening(SurveyTime(),
+        ResidentRecall.AttendUntil>SurveyTime() && CanCallResident());
+    if (Contact!=INDEX_NONE)
+    {
+        const bool Checking=Routine::Goal(Game)==Routine::Store && AtSupplySite();
+        const bool Found=NoticeSupply(Seconds,Checking && !Listening);
+        if (Contact==Routine::Store || Listening) Contact=Routine::Count;
+        if (Found) Contact=Routine::Store;
+    }
 
     // A blocked capsule never arrives by timeout. Reading a page or watching
     // changes the player's view only, not the resident's opportunity to work.
@@ -49,6 +58,19 @@ void APineveilController::UpdateResident(float Seconds)
         return;
     }
     const int Goal=Routine::Goal(Game);
+    if (Listening && Game.Home.Task==Manor::Occupation::Errand)
+    {
+        Walk->StopMovementImmediately();
+        Body.Facing=(Game.Player.Feet-Body.Feet).Unit();
+        return;
+    }
+    if (Goal==Routine::Store && AtSupplySite())
+    {
+        ResidentRoute.Cancel();
+        Walk->StopMovementImmediately();
+        Body.Facing=ResidentRecall.Site.Look;
+        return;
+    }
     if (Contact==Goal)
     {
         ResidentRoute.Cancel();
@@ -58,7 +80,8 @@ void APineveilController::UpdateResident(float Seconds)
         return;
     }
 
-    const auto Gap=ResidentRoute.Direction(*SurveyResident,ServicePoints[Goal]->GetActorLocation(),Seconds);
+    const auto Destination=Goal==Routine::Store ? SupplySite() : ServicePoints[Goal]->GetActorLocation();
+    const auto Gap=ResidentRoute.Direction(*SurveyResident,Destination,Seconds);
     if (Gap.IsNearlyZero()) { Walk->StopMovementImmediately(); return; }
     Walk->MaxWalkSpeed=FMath::Min(Manor::Session::ResidentPace,float(Gap.Size2D())/FMath::Max(.1f,Seconds));
     SurveyResident->AddMovementInput(Gap.GetSafeNormal2D(),1.f,true);

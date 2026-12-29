@@ -1,8 +1,23 @@
 #pragma once
 #include "ManorService.h"
+#include "ManorRecollection.h"
 
 static int ServiceChecks()
 {
+    // A changed world or a temporary conversation isn't a new observation.
+    Recollection Recall;
+    const Point First{20,0},Other{180,90};
+    VERIFY(Recall.Witness(First,{-30,0},540,true));
+    VERIFY(!Recall.Witness(Other,{130,90},541,false));
+    VERIFY(Recall.Site.Stop.X==-30 && Recall.Witnessed==540);
+    VERIFY(!Recall.Call(541,false) && Recall.Call(542,true));
+    VERIFY(Recall.Listening(543,true) && !Recall.Call(543,true));
+    VERIFY(!Recall.Listening(545,true) && Recall.Site.Stop.X==-30);
+    VERIFY(Recall.Witness(Other,{130,90},546,true));
+    VERIFY(!Recall.Witness(First,{-30,0},544,true));
+    VERIFY(Recall.Site.Stop.X==130 && Recall.Valid(546) && !Recall.Valid(545));
+    VERIFY(Recall.Call(558,true) && !Recall.Listening(559,false));
+    VERIFY(!Recall.Listening(560,true) && !Recall.Call(560,true));
     Session S;
     S.Playing=true;
     S.Rest=Service::Duration[0];

@@ -9,6 +9,7 @@
 #include "ManorEcology.h"
 #include "ManorFrame.h"
 #include "ManorNavigation.h"
+#include "ManorRecollection.h"
 #include "PineveilPlay.generated.h"
 
 class UAnimSequence;
@@ -129,6 +130,16 @@ private:
     TObjectPtr<ACharacter> SurveyResident;
     TArray<TWeakObjectPtr<AActor>> ServicePoints;
     FManorNavigation ResidentRoute, ClickRoute;
+    FName ErrandItemId;
+    TWeakObjectPtr<AActor> ErrandItem;
+    Manor::Recollection ResidentRecall;
+    float NoticeDelay=0;
+    bool CheckingSupply=false;
+    double SurveyTime() const;
+    bool NoticeSupply(float Seconds,bool AtShelf);
+    bool CanCallResident() const;
+    bool AtSupplySite() const;
+    FVector SupplySite() const;
     bool SurveyVisible=false;
     int SurveyStation() const;
     bool SurveyCanCare() const;

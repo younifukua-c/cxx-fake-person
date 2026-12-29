@@ -34,6 +34,9 @@ void APineveilController::InspectScene(AHUD& Hud,float W,float Scale) const
     {
         Rows.Add(TEXT("住户  ")+ResidentRoute.Summary());
         Rows.Add(TEXT("点地  ")+ClickRoute.Summary());
+        Rows.Add(FString::Printf(TEXT("查找 %s    末次定位 %.1f    站位 %.0f %.0f    暂停至 %.1f"),
+            *ErrandItemId.ToString(),ResidentRecall.Witnessed,double(ResidentRecall.Site.Stop.X),
+            double(ResidentRecall.Site.Stop.Y),ResidentRecall.AttendUntil));
     }
     if (Yard.IsSet())
     {

@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 新宅找物见 `ManorSurveyNotice.cpp` 和 `ManorRecollection.h`。`DefaultGame.ini` 绑定任务实例，`ManorSurveyResident` 根据个人目击确定接近点，`ManorSurveyCheckpoint` 保存见闻与短时注意。见[仓储对照](requests/原生PC主线.md#新宅仓储任务的三个对照)。
+
 - 新宅的 `ManorNavigation` 在 UE Recast 上保留每名行走者的路径与少量统计。`ManorSurveyResident` 只给目的地，`ManorSurvey` 处理点地和手动接管，门椅与读档在原入口通知缓存失效。见[动态通行复验](requests/原生PC主线.md#n01-动态通行复验)。
 
 - 新宅 `ManorSurveyResident.cpp` 读取已挂接的实际工位，`ManorService.h` 按抵达结果调用共享家庭规则。照护和视线读取现场，`PineveilHUD.cpp` 复用体感、移动和照护提示。跨场景规则由 `ManorFamily.cpp` 处理。

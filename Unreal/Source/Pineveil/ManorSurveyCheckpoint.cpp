@@ -68,6 +68,13 @@ void APineveilController::SurveyCheckpoint(bool Read)
         if (!SupportedHere(Record->Position) || !SupportedHere(Record->ResidentPosition)) return;
         Record->Facing={Game.Player.Facing.X,Game.Player.Facing.Y};
         Record->ResidentFacing={Game.Father.Facing.X,Game.Father.Facing.Y};
+        if (!ResidentRecall.Valid(SurveyTime())) return;
+        Record->Requested=ErrandItemId;
+        Record->LastSeen={ResidentRecall.Seen.X,ResidentRecall.Seen.Y};
+        Record->LastStand={ResidentRecall.Site.Stop.X,ResidentRecall.Site.Stop.Y};
+        Record->Witnessed=ResidentRecall.Witnessed;
+        Record->AttendUntil=ResidentRecall.AttendUntil;
+        Record->QuietUntil=ResidentRecall.QuietUntil;
         Record->bHeld=Game.CanReadPlan();
         Record->bWatching=Game.Watching;
         if (!StoreYard(Record->OutdoorData)) return;
@@ -99,6 +106,23 @@ void APineveilController::SurveyCheckpoint(bool Read)
     if (Record->OutdoorData.Num()!=YardCount) return;
     if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
         !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
+    Manor::Recollection Recall;
+    auto* Store=ServicePoints[Routine::Store].Get();
+    if (!Store || !Store->GetAttachParentActor()) return;
+    const auto Shelf=Store->GetActorLocation();
+    const auto Front=Store->GetActorForwardVector();
+    Recall.Site={{float(Shelf.X),float(Shelf.Y)},{float(Front.X),float(Front.Y)}};
+    if (!Record->Requested.IsNone())
+    {
+        if (Record->Requested!=ErrandItemId || Record->LastSeen.ContainsNaN() ||
+            Record->LastStand.ContainsNaN()) return;
+        Recall.AttendUntil=Record->AttendUntil;
+        Recall.QuietUntil=Record->QuietUntil;
+        if (Record->Witnessed!=-1 && !Recall.Witness(
+            {float(Record->LastSeen.X),float(Record->LastSeen.Y)},
+            {float(Record->LastStand.X),float(Record->LastStand.Y)},Record->Witnessed,true)) return;
+        if (!Recall.Valid((Saved.Day-1)*1440.+Saved.Minute)) return;
+    }
     // Validate against the recorded furniture positions. A failed load must not
     // move the current occupants or leave an opened door behind.
     TMap<FName,FTransform> Before;
@@ -140,6 +164,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
     }
     WalkTo.Reset();
     Game=Saved;
+    ResidentRecall=Recall;
+    NoticeDelay=0;
+    CheckingSupply=false;
     ResidentRoute.Cancel();
     ClickRoute.Cancel();
     Game.Watching=!Legacy && Record->bWatching;

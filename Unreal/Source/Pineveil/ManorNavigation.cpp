@@ -47,6 +47,7 @@ void FManorNavigation::Cancel()
     Failures=0;
     Retry=0;
     AwaitingBuild=false;
+    Attempted=false;
 }
 
 void FManorNavigation::ObstacleChanged()
@@ -67,12 +68,14 @@ void FManorNavigation::Failed()
 
 FString FManorNavigation::Summary() const
 {
-    return FString::Printf(TEXT("nav queries=%u changed=%u invalid=%u stalled=%u rejected=%u waiting=%d"),
-        Queries,Changes,Invalidated,Stalls,Rejected,int(Waiting()));
+    return FString::Printf(TEXT("nav goals=%u query=%u retry=%u reuse=%u change=%u invalid=%u stall=%u reject=%u wait=%d"),
+        Goals,Queries,Replans,Reused,Changes,Invalidated,Stalls,Rejected,int(Waiting()));
 }
 
 void FManorNavigation::Request(ACharacter& Who)
 {
+    if (Attempted) ++Replans;
+    Attempted=true;
     auto* World=Who.GetWorld();
     auto* Nav=UNavigationSystemV1::GetCurrent(World);
     const FVector Feet=Who.GetNavAgentLocation();
@@ -126,6 +129,7 @@ FVector FManorNavigation::Direction(ACharacter& Who,const FVector& Destination,f
     if (!Target.IsSet() || !Target->Equals(Destination,.5))
     {
         Cancel();
+        ++Goals;
         Target=Destination;
     }
     if (Retry>0 && (Retry-=Dt)>0) return FVector::ZeroVector;
@@ -141,6 +145,7 @@ FVector FManorNavigation::Direction(ACharacter& Who,const FVector& Destination,f
         AwaitingBuild=false;
         Failures=0;
     }
+    if (Path || Direct) ++Reused;
     if (Pending)
     {
         if (!Pending->Ready && (Elapsed+=Dt)<3.f) return FVector::ZeroVector;

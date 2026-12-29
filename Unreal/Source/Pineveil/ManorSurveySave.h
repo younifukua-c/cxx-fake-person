@@ -41,4 +41,19 @@ public:
     FVector ResidentPosition=FVector::ZeroVector;
     UPROPERTY(SaveGame)
     FVector2D ResidentFacing=FVector2D(0,-1);
+
+    // Only the resident's evidence. Do not save paths or infer a new sighting
+    // from a prop's current location during a load.
+    UPROPERTY(SaveGame)
+    FName Requested;
+    UPROPERTY(SaveGame)
+    FVector2D LastSeen=FVector2D::ZeroVector;
+    UPROPERTY(SaveGame)
+    FVector2D LastStand=FVector2D::ZeroVector;
+    UPROPERTY(SaveGame)
+    double Witnessed=-1;
+    UPROPERTY(SaveGame)
+    double AttendUntil=0;
+    UPROPERTY(SaveGame)
+    double QuietUntil=0;
 };
