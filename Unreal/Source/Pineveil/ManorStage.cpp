@@ -14,6 +14,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
@@ -50,10 +51,37 @@ void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
 }
 }
 
-void APineveilController::PrepareSurveyBody(UAnimSequence* Clip)
+bool APineveilController::BindTablePreview()
 {
+    // Both maps still use a trial rig. Never derive the player's body,
+    // dimensions or clothing from the current resident or a future replacement.
+    auto* Body=LoadObject<USkeletalMesh>(nullptr,
+        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table.Table"));
+    auto* Clip=LoadObject<UAnimSequence>(nullptr,
+        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
+    if (!Body || !Clip || !Son || !Father) return false;
+    // This scale belongs to the measured stride in ManorStride.h, never a
+    // production subject. A missing independent subject is not a family match.
+    constexpr double TableScale=.88;
+    Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
+    Son->SetActorScale3D(FVector(TableScale));
+    if (InSurvey())
+    {
+        Father->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
+        Father->SetActorScale3D(FVector(TableScale));
+    }
+    else
+    {
+        // The imported right-hand take belongs only to Table. The grip and
+        // the cup section are on separate instances, so validate both.
+        if (!Cup || !Son->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("Hand_R")) ||
+            !Cup->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("EnamelCup"))) return false;
+        PrepareBody(Cup,Clip,true);
+    }
     PrepareBody(Son,Clip,false);
     PrepareBody(Father,Clip,false);
+    UE_LOG(LogTemp,Display,TEXT("PINEVEIL player rig=Table preview only"));
+    return true;
 }
 
 bool APineveilController::SurveySight(double Height) const
@@ -153,19 +181,8 @@ bool APineveilController::BindStage()
         }
     }
     if (Bedrooms!=3 || !Lens || !Father || !Cup || !Front || !SillTrim || !Sun || !Sky) return false;
-    auto* Clip=LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
-    auto* Source=Father->GetSkeletalMeshComponent();
-    if (!Clip || !Source->DoesSocketExist(TEXT("Hand_R")) || !Source->DoesSocketExist(TEXT("EnamelCup"))) return false;
-    // Temporary Dusk proxy until a separate skinned player is delivered.
-    // Never possess the household actor or let its animation drive the player's feet.
     Son=World->SpawnActor<ASkeletalMeshActor>();
-    if (!Son) return false;
-    Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
-    Son->SetActorScale3D(Father->GetActorScale3D());
-    PrepareBody(Father,Clip,false);
-    PrepareBody(Son,Clip,false);
-    PrepareBody(Cup,Clip,true);
+    if (!BindTablePreview()) return false;
     if (!Dining || !ManorDecor::FinishRoom(World,Dining)) return false;
     // Resolve after the chairs have been drawn out, before checking support.
     // These fitted parts currently use level, full-size meshes. Reject an

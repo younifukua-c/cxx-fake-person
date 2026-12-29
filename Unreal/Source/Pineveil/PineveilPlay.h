@@ -13,7 +13,6 @@
 #include "ManorPenStation.h"
 #include "PineveilPlay.generated.h"
 
-class UAnimSequence;
 class ACharacter;
 class ACameraActor;
 class ASkeletalMeshActor;
@@ -161,7 +160,7 @@ private:
     bool BindSurvey();
     void SurveyInput(float Dt);
     void SurveyCheckpoint(bool Read);
-    void PrepareSurveyBody(UAnimSequence* Clip);
+    bool BindTablePreview();
     void SurveyPose();
     void SurveyView();
     TOptional<FVector> WalkTo;

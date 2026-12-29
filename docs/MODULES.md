@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 两宅试走统一由 `ManorStage.cpp::BindTablePreview` 选择现有 Table 代理及步幅比例，Dusk 不再复制父亲当前网格。模型读入与正式人物审批独立。
+
 - 原生 Development 隔离试玩中，`ManorRunCheck.cpp` 复用现有计时缓冲。F8 记录手动段，`ManorFrame.h` 汇总控制器帧时，手动结果与离屏自动 PASS 分开。
 
 - N01 单栏由 `ManorPenStation.h/.cpp` 在装配时绑定实际工作面与蛋架，`ManorPen.h` 处理单项意图和中断，结果交回 `ManorEcology` 与 `ManorSurveyCheckpoint`。测试入口 `ManorPenChecks.h` 随原生生态规则执行。缺场景组件时禁用。

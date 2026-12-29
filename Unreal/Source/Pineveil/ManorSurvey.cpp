@@ -3,13 +3,10 @@
 #include "ManorMeterBar.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
-#include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -81,11 +78,6 @@ bool APineveilController::BindSurvey()
     MorningYaw=Sun->GetComponentRotation().Yaw;
     KeyLux=Sun->Intensity;
     AmbientScale=Sky->Intensity;
-    auto* Body=LoadObject<USkeletalMesh>(nullptr,
-        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table.Table"));
-    auto* Clip=LoadObject<UAnimSequence>(nullptr,
-        TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
-    if (!Body || !Clip) return false;
     bAutoManageActiveCameraTarget=false;
     SurveyPawn=GetWorld()->SpawnActor<ACharacter>(Start->GetActorLocation(),Start->GetActorRotation());
     Son=GetWorld()->SpawnActor<ASkeletalMeshActor>();
@@ -116,14 +108,10 @@ bool APineveilController::BindSurvey()
     Walk->SetMovementMode(MOVE_Walking);
     Game.Father.Feet={float(Origin.X),float(Origin.Y)};
     Game.Rest=Manor::Service::Duration[0];
-    Father->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
-    Father->SetActorScale3D(FVector(.88));
+    if (!BindTablePreview()) return false;
     auto* Motion=SurveyPawn->GetCharacterMovement();
     Motion->MaxWalkSpeed=160;
     Possess(SurveyPawn);
-    Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
-    Son->SetActorScale3D(FVector(.88));
-    PrepareSurveyBody(Clip);
     Lens->GetRootComponent()->SetMobility(EComponentMobility::Movable);
     SetViewTarget(Lens);
     const auto Entry=SurveyPawn->GetActorLocation();

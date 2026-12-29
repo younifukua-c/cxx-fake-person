@@ -85,6 +85,17 @@ test('原生运行目标禁带原型运行时，计时用未截短帧间隔，�
   assert.ok(check.includes('PINEVEIL saved-state='))
 })
 
+test('住宅试走模型共用显式来源，主角不复制父亲身体和缩放',async()=>{
+  const [stage,survey]=await Promise.all(['ManorStage.cpp','ManorSurvey.cpp'].map(f=>text('Source/Pineveil/'+f)))
+  for(const file of [stage,survey]) assert.ok(file.includes('if (!BindTablePreview()) return false;'))
+  const all=stage+survey
+  assert.equal(all.match(/Table\.Table"/g)?.length,1)
+  assert.equal(all.match(/Table_Anim\.Table_Anim"/g)?.length,1)
+  assert.doesNotMatch(all,/Son->SetActorScale3D\(Father|SetSkeletalMeshAsset\([^;]*GetSkeletalMeshAsset/)
+  assert.ok(stage.includes('Son->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("Hand_R"))'))
+  assert.ok(stage.includes('Cup->GetSkeletalMeshComponent()->DoesSocketExist(TEXT("EnamelCup"))'))
+})
+
 test('手动性能采样仅限隔离 QA 进程，按段计时且不写画质和模拟状态',async()=>{
   const [play,run,header,rules,automation]=await Promise.all([
     'Source/Pineveil/PineveilPlay.cpp','Source/Pineveil/ManorRunCheck.cpp','Source/Pineveil/ManorFrame.h',
