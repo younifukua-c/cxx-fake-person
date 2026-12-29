@@ -149,12 +149,19 @@ test('N01 门廊上缘命中横梁时按棚组剖切，角色隐私和遮雨仍�
   assert.match(level,/set_cast_hidden_shadow\(True\)/)
   assert.match(check,/ComponentMobility\.STATIC[^]*BlockAll[^]*set_actor_hidden_in_game\(True\)[^]*expect\(ray\([^]*unbound porch beam/)
   const cut=view.slice(view.indexOf('void APineveilController::SurveyView()'))
-  assert.match(cut,/Game.Watching && SurveyVisible/)
+  assert.match(cut,/Watched=VisibleWatch\(\);[^]*Subject \? Watched->GetActorLocation\(\) : Player/)
+  assert.match(stage,/HousemateVisible=Other && SurveySight\(\*Other,70\)/)
+  assert.match(view,/if \(Person==SurveyResident.Get\(\)\) return SurveyVisible \? Person : nullptr;[^]*Person==Housemate.Get\(\) && HousemateVisible \? Person : nullptr/)
+  assert.match(stage,/InSurvey\(\) \? VisibleWatch\(\) : nullptr;[^]*Watched->GetActorLocation\(\)/)
   assert.match(cut,/GetAttachParentActor\(\)[^]*Include\(Root\)[^]*GetAttachedActors\(Children,true,false\)[^]*Child->ActorHasTag\(TEXT\("Role.Canopy"\)\)\) Include\(Child\)/)
   assert.match(cut,/!Next\.Contains\(Weak\)[^]*!Cutaway\.Contains\(Weak\)/)
   assert.doesNotMatch(cut,/SetActorEnableCollision|SetCollision|Role.Joinery|Role.Leaf/)
   assert.match(stage,/SurveyVisible=PrivateWashUser\(\)!=SurveyResident.Get\(\) && SurveySight\(70\)/)
-  assert.doesNotMatch(stage.split('::SurveySight(double Height) const')[1].split('\n}')[0],/Cutaway/)
+  const sight=stage.split('::SurveySight(const ACharacter& Person,double Height) const')[1].split('\n}')[0]
+  assert.doesNotMatch(sight,/Cutaway/)
+  assert.match(sight,/PrivateWashUser\(\)==&Person[^]*Ray.AddIgnoredActor\(&Person\)[^]*Person.GetActorLocation\(\)\+OffsetZ/)
+  assert.match(view,/if \(Game.Watching\) return WatchTarget.Get\(\);[^]*!CanPick \|\| !PickSurvey\(Hit\)/)
+  assert.match(stage,/!WatchTarget.IsValid\(\)\) WatchResident\(nullptr\)/)
   assert.match(ground,/OpenSky[^]*ECC_WorldStatic/)
 })
 
@@ -526,7 +533,7 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
   assert.ok(stage.includes('SunAt(Game.Day,Game.Minute)'))
   const checkpoint=await source('ManorSurveyCheckpoint.cpp')
   assert.match(checkpoint,/Record->bWatching=Game.Watching;[^]*Game.Watching=!Legacy && Record->bWatching;/)
-  assert.match(checkpoint,/SurveyPose\(\);[^]*CareContact\([^]*Game.Watching && SurveyVisible/)
+  assert.match(checkpoint,/SurveyPose\(\);[^]*CareContact\([^]*Watched=VisibleWatch\(\)[^]*Watched->GetActorLocation\(\)/)
 })
 test('户外单栏产蛋受年龄、当日进食与身体状况限制，独立反例必须随规则交付',async()=>{
   const [code,cases]=await Promise.all([text('Source/Pineveil/ManorEcology.cpp'),text('Tests/ManorEcologyRules.cpp')])
@@ -693,18 +700,66 @@ test('N01 家庭一天按真实第二角色绑定，个人进度、视线和读�
   assert.doesNotMatch(walk,/SpawnActor|SetActorLocation|SetActorScale/)
   assert.equal(walk.match(/Routine::AdvanceGroup\(/g).length,1)
   assert.equal(walk.match(/SettleYard\(\)/g).length,1)
-  assert.match(walk,/Other \? CheckStation\(\*Other,Seconds,false\) : INDEX_NONE/)
+  assert.match(walk,/Other && HousemateRecall.Listening\(Now,[^]*CanCallResident\(\*Other\)/)
+  assert.match(walk,/Other \? CheckStation\(\*Other,Seconds,OtherListening\) : INDEX_NONE/)
+  assert.ok(walk.includes('WalkResident(*Other,Seconds,Second,OtherListening)'))
+  assert.ok(walk.includes('Listening && (Other ? HousemateShift.Task : Game.Home.Task)'))
+  assert.match(level,/Person=ResidentTarget\([^]*Person==Housemate.Get\(\) \? HousemateRecall : ResidentRecall;[^]*Memory.Call\(SurveyTime\(\),CanCallResident\(\*Person\)\)/)
+  assert.match(look,/WashUser.Get\(\)==&Person[^]*HousemateShift.Task : Game.Home.Task[^]*DistSquared\([^]*Square\(180\.\)[^]*SurveySight\(Person,70\)/)
+  assert.match(save,/Record->OtherAttendUntil=HousemateRecall.AttendUntil;[^]*Record->OtherQuietUntil=HousemateRecall.QuietUntil;/)
+  assert.match(save,/SecondMemory.AttendUntil=Record->OtherAttendUntil;[^]*SecondMemory.QuietUntil=Record->OtherQuietUntil;[^]*!SecondMemory.Valid\(/)
+  assert.match(save,/Record->bWatchingOther=Game.Watching && WatchTarget.Get\(\)==Companion;[^]*Record->bWatchingOther \? Companion : SurveyResident.Get\(\)/)
+  assert.match(level,/Press\(EKeys::T\) && !Press\(EKeys::O\) && !Press\(EKeys::LeftMouseButton\)/)
+  assert.ok(bind.includes('ClassPath.IsEmpty()') && bind.includes('Actor.Tags[1].IsNone()'))
   assert.match(walk,/HousemateShift,HousemateShift.Stop,HousemateShift.Rest,Second/)
   for(const term of ['Other ? Manor::SecondFit : Game.ResidentFit','Other ? HousemateShift.Resident : Game.Home.Resident',
     'Person.GetActorLocation()','Other ? HousemateDelay : NoticeDelay']) assert.ok(look.includes(term))
   const before=save.slice(0,save.indexOf('Game=Saved;'))
-  for(const term of ['Record->OtherId!=HousemateId','!Second.Read(','!SecondMemory.Valid(','!SupportedHere(Start)',
-    'Record->PlayerSoiled','Record->ResidentSoiled','Second.ServedDay=Saved.Day','!Record->OtherData.IsEmpty()'])
+  for(const term of ['Record->OtherId==HousemateId','!Second.Read(','!SecondMemory.Valid(','!SupportedHere(Start)',
+    'Record->PlayerSoiled','Record->ResidentSoiled','Second.ServedDay=Saved.Day','Record->OtherData.IsEmpty()'])
     assert.ok(before.includes(term),term)
   assert.match(save,/Game=Saved;[^]*HousemateShift=Second;[^]*HousemateRecall=SecondMemory;[^]*PlaceWalker\(\*Companion,HousemateBody/)
   assert.doesNotMatch(shift,/Portions|Drinks|SetMinute|Player\./)
   assert.ok(checks.includes('ResidentShift::Fields-1,Break') && checks.includes('Loaded.Resident.HandsSoiled'))
 })
+test('N01 跟看保留单人入口，双人点选不能穿透摇杆、误触或让受遮挡者露出',async()=>{
+  const [level,actions,walk,wash,save,checks]=await Promise.all([
+    'ManorSurvey.cpp','ManorSurveyActions.cpp','ManorSurveyResident.cpp','ManorSurveyWash.cpp',
+    'ManorSurveyCheckpoint.cpp','../../Tests/ManorServiceChecks.h'
+  ].map(file=>text('Source/Pineveil/'+file)))
+  const pick=actions.split('::ResidentTarget(bool CanPick) const')[1].split('\n}')[0]
+  assert.match(pick,/if \(Game.Watching\) return WatchTarget.Get\(\);\s*if \(HousemateId.IsNone\(\)\) return SurveyResident.Get\(\);/)
+  assert.match(pick,/if \(!CanPick \|\| !PickSurvey\(Hit\)\) return nullptr;/)
+  assert.match(level,/CanPick=Cursor && !OverStats && !OnStick && Stick.Size\(\)>80;\s*if \(Press\(EKeys::O\) && !\(Mouse && !OnStick\)\)/)
+  assert.equal(level.match(/ResidentTarget\(CanPick\)/g).length,2)
+  assert.match(level,/SurveyInteract\(Mouse\);\s*SurveyPose\(\);[^]*Press\(EKeys::F5\)\) SurveyCheckpoint\(false\)/)
+  assert.match(wash,/Hide\(Private\);[^]*!HousemateVisible && Housemate.Get\(\)!=Private\) Hide\(Housemate.Get\(\)\)/)
+  assert.doesNotMatch(wash,/SetActorHiddenInGame/)
+  assert.match(walk,/!Game.Watching \|\| WatchTarget.Get\(\)==SurveyResident.Get\(\)/)
+  assert.match(checks,/PeerRecall.Listening\(561,true\) && !Recall.Listening\(561,true\)/)
+  assert.match(save,/focus=%s visible=%d otherId=%s otherFeet=/)
+})
+
+test('N01 身份缺失、版本不兼容时阻止覆盖，旧单人观察不会转给新住户',async()=>{
+  const [load,walk,save,cfg]=await Promise.all(['Source/Pineveil/ManorSurvey.cpp',
+    'Source/Pineveil/ManorSurveyResident.cpp','Source/Pineveil/ManorSurveyCheckpoint.cpp','Config/DefaultGame.ini'].map(text))
+  const keys=['HousemateClass','HousemateBodyMesh','HousemateAnimClass']
+  const entries=keys.map(k=>cfg.match(new RegExp('^'+k+'=(.+)$','m'))?.[1])
+  assert.ok(entries.every(x=>!x) || entries.every(x=>x?.startsWith('/Game/') && !/\/(Developers|Preview)\//i.test(x)))
+  for(const key of keys){
+    assert.ok(load.includes('TEXT("'+key+'")') && walk.includes('TEXT("'+key+'")'))
+  }
+  assert.match(load,/if \(!Housemate.IsValid\(\)\)[^]*N01 missing configured Role.Resident[^]*return false;/)
+  assert.match(walk,/!ProjectAsset\(BodyPath\) \|\| !ProjectAsset\(AnimationPath\)/)
+  assert.match(walk,/GetSkeletalMeshAsset\(\)->GetPathName\(\)!=BodyPath[^]*GetAnimInstance\(\)->GetClass\(\)->GetPathName\(\)!=AnimationPath/)
+  const guard=save.split('bool CompatibleHousehold(')[1].split('\n}')[0]
+  assert.match(guard,/HouseholdVersion<WithFocus && \(Record->bWatchingOther[^]*OtherQuietUntil!=0/)
+  assert.match(guard,/HouseholdVersion<2\)\s*return Record->OtherId.IsNone\(\) && Record->OtherData.IsEmpty\(\)/)
+  assert.match(guard,/!HousemateId.IsNone\(\) && Record->OtherId==HousemateId/)
+  assert.match(save,/DoesSaveGameExist\(Name,0\)[^]*!CompatibleHousehold\(Cast<UManorSurveySave>\(UGameplayStatics::LoadGameFromSlot\(Name,0\)\),HousemateId\)[^]*return;[^]*SaveGameToSlot\(Record,Name,0\)/)
+  assert.match(save,/!CompatibleHousehold\(Record,HousemateId\)[^]*Game=Saved;[^]*Record->bWatchingOther \? Companion : SurveyResident.Get\(\)/)
+})
+
 test('N01 公卫从住宅分区绑定一对实体洁具，脱离占用与视线条件不结算',async()=>{
   const source=file=>text('Source/Pineveil/'+file)
   const [plan,fit,author,probe,access,residents,player,actions,save,checks]=await Promise.all([

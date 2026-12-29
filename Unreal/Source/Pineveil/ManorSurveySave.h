@@ -78,7 +78,7 @@ public:
     double QuietUntil=0;
 
     // Independent of the yard format. 0 predates this section, 1 is a
-    // single resident, 2 requires the other resident's complete record.
+    // single resident, 2 adds a companion, 3 tracks who was addressed and watched.
     UPROPERTY(SaveGame)
     int32 HouseholdVersion=0;
     UPROPERTY(SaveGame)
@@ -99,4 +99,11 @@ public:
     FVector2D OtherStand=FVector2D::ZeroVector;
     UPROPERTY(SaveGame)
     double OtherWitnessed=-1;
+    UPROPERTY(SaveGame)
+    double OtherAttendUntil=0;
+    UPROPERTY(SaveGame)
+    double OtherQuietUntil=0;
+    // OtherId is the persistent identity. Older observations always targeted the primary.
+    UPROPERTY(SaveGame)
+    bool bWatchingOther=false;
 };

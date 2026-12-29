@@ -1,7 +1,9 @@
 #include "PineveilPlay.h"
 #include "ManorService.h"
+#include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Misc/ConfigCacheIni.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -9,10 +11,19 @@
 bool APineveilController::BindHousemate(AActor& Actor)
 {
     auto* Person=Cast<ACharacter>(&Actor);
-    FString Key,ClassPath;
+    FString Key,ClassPath,BodyPath,AnimationPath;
+    const auto ProjectAsset=[](const FString& Path)
+    {
+        return Path.StartsWith(TEXT("/Game/")) && !Path.Contains(TEXT("/Developers/")) &&
+            !Path.Contains(TEXT("/Preview/"));
+    };
     if (!Person || !HousemateId.IsNone() || Actor.Tags.Num()<3 || Person->GetController() ||
         !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateId"),Key,GGameIni) || Key.IsEmpty() ||
         !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateClass"),ClassPath,GGameIni) ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateBodyMesh"),BodyPath,GGameIni) ||
+        !GConfig->GetString(TEXT("Pineveil.N01"),TEXT("HousemateAnimClass"),AnimationPath,GGameIni) ||
+        ClassPath.IsEmpty() || !ProjectAsset(ClassPath) || !ProjectAsset(BodyPath) || !ProjectAsset(AnimationPath) ||
+        Person->GetClass()==ACharacter::StaticClass() || Actor.Tags[1].IsNone() ||
         Person->GetClass()->GetPathName()!=ClassPath || Actor.Tags[1]!=FName(*Key) ||
         !Actor.GetActorScale3D().Equals(FVector::OneVector) || Actor.IsHidden() ||
         !Actor.GetActorEnableCollision()) return false;
@@ -22,7 +33,9 @@ bool APineveilController::BindHousemate(AActor& Actor)
     // The current Recast data and save support queries cover this profile only.
     // Never stretch a body or shrink its collision to admit a different rig.
     if (!Walk || !Mesh || !Mesh->IsVisible() || !Mesh->GetSkeletalMeshAsset() ||
-        !Mesh->GetAnimInstance() || !Shape || !Shape->IsQueryCollisionEnabled() ||
+        Mesh->GetSkeletalMeshAsset()->GetPathName()!=BodyPath || !Mesh->GetAnimInstance() ||
+        Mesh->GetAnimInstance()->GetClass()->GetPathName()!=AnimationPath ||
+        !Shape || !Shape->IsQueryCollisionEnabled() ||
         !FMath::IsNearlyEqual(Shape->GetScaledCapsuleRadius(),20.f) ||
         !FMath::IsNearlyEqual(Shape->GetScaledCapsuleHalfHeight(),88.f) ||
         Shape->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block) return false;
@@ -60,7 +73,8 @@ int APineveilController::SurveyStation(const ACharacter& Person) const
 
 bool APineveilController::SurveyCanCare() const
 {
-    return WashUser.Get()!=SurveyResident.Get() && SurveyVisible && Game.Home.CanHelp() &&
+    return (!Game.Watching || WatchTarget.Get()==SurveyResident.Get()) &&
+        WashUser.Get()!=SurveyResident.Get() && SurveyVisible && Game.Home.CanHelp() &&
         SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
         Manor::Service::CareContact(Game,SurveyStation(*SurveyResident),true) && SurveySight(0);
 }
@@ -90,12 +104,15 @@ void APineveilController::UpdateResident(float Seconds)
 {
     using Routine=Manor::Service;
     if (Seconds<=0) return;
-    const bool Listening=ResidentRecall.Listening(SurveyTime(),
-        ResidentRecall.AttendUntil>SurveyTime() && CanCallResident());
+    auto* Other=Housemate.Get();
+    const double Now=SurveyTime();
+    const bool Listening=ResidentRecall.Listening(Now,
+        ResidentRecall.AttendUntil>Now && CanCallResident(*SurveyResident));
+    const bool OtherListening=Other && HousemateRecall.Listening(Now,
+        HousemateRecall.AttendUntil>Now && CanCallResident(*Other));
     PlanWash();
     const int Contact=CheckStation(*SurveyResident,Seconds,Listening);
-    auto* Other=Housemate.Get();
-    const int Second=Other ? CheckStation(*Other,Seconds,false) : INDEX_NONE;
+    const int Second=Other ? CheckStation(*Other,Seconds,OtherListening) : INDEX_NONE;
     const bool Together=Game.Home.Helping && SurveyPawn->GetCharacterMovement()->IsMovingOnGround() &&
         SurveySight(70) && SurveySight(0);
     Routine::Attendance People[]={{Game.Home,Game.Stop,Game.Rest,Contact},{HousemateShift,HousemateShift.Stop,HousemateShift.Rest,Second}};
@@ -104,7 +121,7 @@ void APineveilController::UpdateResident(float Seconds)
     WalkResident(*SurveyResident,Seconds,Contact,Listening);
     if (Other)
     {
-        WalkResident(*Other,Seconds,Second,false);
+        WalkResident(*Other,Seconds,Second,OtherListening);
         const auto Facing=HousemateBody.Facing;
         const auto Turn=FVector(Facing.X,Facing.Y,0).Rotation();
         if (!Other->GetActorRotation().Equals(Turn,.05)) Other->SetActorRotation(Turn);
@@ -126,7 +143,7 @@ void APineveilController::WalkResident(ACharacter& Person,float Seconds,int Cont
         return;
     }
     const int Goal=Other ? Routine::Goal(HousemateShift,HousemateShift.Stop) : Routine::Goal(Game);
-    if (Listening && Game.Home.Task==Manor::Occupation::Errand)
+    if (Listening && (Other ? HousemateShift.Task : Game.Home.Task)==Manor::Occupation::Errand)
     {
         Walk->StopMovementImmediately();
         Body.Facing=(Game.Player.Feet-Body.Feet).Unit();

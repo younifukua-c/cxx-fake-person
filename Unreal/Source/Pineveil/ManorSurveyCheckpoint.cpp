@@ -17,7 +17,24 @@ constexpr int32 FamilyOnly=1;
 constexpr int32 FamilyWithYard=2;
 constexpr int32 FamilyWithPen=3;
 constexpr int32 FamilyWithReserve=4;
+constexpr int32 WithFocus=3;
 const FName SurveyEdition(TEXT("PV-01.N01.R2"));
+
+// Also check the previous slot on an explicit save. A fresh single-resident
+// session has no in-memory HousemateId to warn that a second identity is missing.
+bool CompatibleHousehold(const UManorSurveySave* Record,FName HousemateId)
+{
+    if (!Record || Record->Edition!=SurveyEdition || Record->FamilyVersion<0 ||
+        Record->FamilyVersion>FamilyWithReserve || Record->HouseholdVersion<0 ||
+        Record->HouseholdVersion>WithFocus || (!Record->FamilyVersion && Record->HouseholdVersion) ||
+        (Record->bWatchingOther && !Record->bWatching)) return false;
+    if (Record->HouseholdVersion<WithFocus && (Record->bWatchingOther ||
+        Record->OtherAttendUntil!=0 || Record->OtherQuietUntil!=0)) return false;
+    if (Record->HouseholdVersion<2)
+        return Record->OtherId.IsNone() && Record->OtherData.IsEmpty() && Record->OtherWitnessed==-1;
+    return !HousemateId.IsNone() && Record->OtherId==HousemateId &&
+        Record->OtherData.Num()==Manor::ResidentShift::Fields;
+}
 
 bool ValidFacing(const FVector2D& Facing)
 {
@@ -77,6 +94,12 @@ void APineveilController::SurveyCheckpoint(bool Read)
             Read?TEXT("restored"):TEXT("saved"),*SurveyEdition.ToString(),Game.Day,Game.Minute,
             *SurveyPawn->GetNavAgentLocation().ToString(),*SurveyResident->GetNavAgentLocation().ToString(),
             int32(Game.CanReadPlan()),*FString::Join(Adjusted,TEXT(",")));
+        const TCHAR* Target=!Game.Watching ? TEXT("none") :
+            (WatchTarget.Get()==SurveyResident.Get() ? TEXT("primary") : TEXT("other"));
+        const FString Feet=Companion ? Companion->GetNavAgentLocation().ToString() : TEXT("-");
+        UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 focus=%s visible=%d otherId=%s otherFeet=(%s) primaryCall=(%.6f,%.6f) otherCall=(%.6f,%.6f)"),
+            Target,int32(VisibleWatch()!=nullptr),*HousemateId.ToString(),*Feet,
+            ResidentRecall.AttendUntil,ResidentRecall.QuietUntil,HousemateRecall.AttendUntil,HousemateRecall.QuietUntil);
     };
     if (ManualQA)
         UE_LOG(LogTemp,Display,TEXT("PINEVEIL N01 request=%s"),Read?TEXT("read"):TEXT("write"));
@@ -99,7 +122,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
         Record->Witnessed=ResidentRecall.Witnessed;
         Record->AttendUntil=ResidentRecall.AttendUntil;
         Record->QuietUntil=ResidentRecall.QuietUntil;
-        Record->HouseholdVersion=Companion ? 2 : 1;
+        if (Game.Watching && (!WatchTarget.IsValid() ||
+            (WatchTarget.Get()!=SurveyResident.Get() && WatchTarget.Get()!=Companion))) return;
+        Record->HouseholdVersion=Companion ? WithFocus : 1;
         Record->PlayerSoiled=Game.Home.Player.HandsSoiled;
         Record->ResidentSoiled=Game.Home.Resident.HandsSoiled;
         if (Companion)
@@ -114,6 +139,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
             Record->OtherData.SetNumUninitialized(Manor::ResidentShift::Fields);
             HousemateShift.Write(Record->OtherData.GetData());
             Record->OtherWitnessed=HousemateRecall.Witnessed;
+            Record->OtherAttendUntil=HousemateRecall.AttendUntil;
+            Record->OtherQuietUntil=HousemateRecall.QuietUntil;
+            Record->bWatchingOther=Game.Watching && WatchTarget.Get()==Companion;
             Record->OtherSeen={HousemateRecall.Seen.X,HousemateRecall.Seen.Y};
             Record->OtherStand={HousemateRecall.Site.Stop.X,HousemateRecall.Site.Stop.Y};
         }
@@ -145,6 +173,12 @@ void APineveilController::SurveyCheckpoint(bool Read)
         for (const auto& Pair : Fixtures)
             if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
                 Record->Adjusted.Add(Pair.Key);
+        if (UGameplayStatics::DoesSaveGameExist(Name,0) &&
+            !CompatibleHousehold(Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0)),HousemateId))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("N01 preserved incompatible household slot"));
+            return;
+        }
         if (!UGameplayStatics::SaveGameToSlot(Record,Name,0))
         {
             UE_LOG(LogTemp,Error,TEXT("N01 save failed"));
@@ -156,7 +190,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
         return;
     }
     auto* Record=Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
-    if (!Record || Record->Edition!=SurveyEdition || Record->Position.ContainsNaN() ||
+    if (!CompatibleHousehold(Record,HousemateId) || Record->Position.ContainsNaN() ||
         !ValidFacing(Record->Facing)) return;
     for (FName Id : Record->Adjusted)
         if (Id==PrintId || !Fixtures.Contains(Id)) return;
@@ -216,9 +250,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
             {float(Record->LastStand.X),float(Record->LastStand.Y)},Record->Witnessed,true)) return;
         if (!Recall.Valid((Saved.Day-1)*1440.+Saved.Minute)) return;
     }
-    const bool Two=Record->HouseholdVersion==2;
-    if (Record->HouseholdVersion<0 || Record->HouseholdVersion>2 ||
-        (Legacy && Record->HouseholdVersion!=0)) return;
+    const bool Two=Record->HouseholdVersion>=2;
     Saved.Home.Player.HandsSoiled=Record->PlayerSoiled;
     Saved.Home.Resident.HandsSoiled=Record->ResidentSoiled;
     Manor::ResidentShift Second;
@@ -227,7 +259,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     FVector2D Facing(0,-1);
     if (Two)
     {
-        if (!Companion || Record->OtherId!=HousemateId || Record->Requested!=ErrandItemId ||
+        if (!Companion || Record->Requested!=ErrandItemId ||
             !ValidFacing(Record->OtherFacing) || Record->OtherPosition.ContainsNaN() ||
             Record->OtherSeen.ContainsNaN() || Record->OtherStand.ContainsNaN() ||
             !Second.Read(Record->OtherData.GetData(),Record->OtherData.Num(),Saved)) return;
@@ -236,11 +268,12 @@ void APineveilController::SurveyCheckpoint(bool Read)
         if (Record->OtherWitnessed!=-1 && !SecondMemory.Witness(
             {float(Record->OtherSeen.X),float(Record->OtherSeen.Y)},
             {float(Record->OtherStand.X),float(Record->OtherStand.Y)},Record->OtherWitnessed,true)) return;
+        SecondMemory.AttendUntil=Record->OtherAttendUntil;
+        SecondMemory.QuietUntil=Record->OtherQuietUntil;
         if (!SecondMemory.Valid((Saved.Day-1)*1440.+Saved.Minute)) return;
     }
     else
     {
-        if (!Record->OtherData.IsEmpty() || !Record->OtherId.IsNone() || Record->OtherWitnessed!=-1) return;
         if (Companion)
         {
             Start=HousemateStart.GetLocation();
@@ -307,6 +340,7 @@ void APineveilController::SurveyCheckpoint(bool Read)
     ResidentRoute.Cancel();
     ClickRoute.Cancel();
     Game.Watching=!Legacy && Record->bWatching;
+    WatchTarget=Game.Watching ? (Record->bWatchingOther ? Companion : SurveyResident.Get()) : nullptr;
     Obscured=0;
     PlaceWalker(*SurveyPawn,Game.Player,At,Record->Facing);
     PlaceWalker(*SurveyResident,Game.Father,Other,Record->ResidentFacing);
@@ -331,8 +365,11 @@ void APineveilController::SurveyCheckpoint(bool Read)
     if (Yard.IsSet()) Crops.Update(Game,Yard.GetValue());
     if (Game.Home.Helping && !Routine::CareContact(Game,SurveyStation(*SurveyResident),SurveyVisible && SurveySight(0)))
         Game.Home.CancelCare();
-    if (Game.Watching && SurveyVisible)
-        Focus={Other.X,Other.Y};
+    if (const auto* Watched=VisibleWatch())
+    {
+        const auto Center=Watched->GetActorLocation();
+        Focus={Center.X,Center.Y};
+    }
     Aim(0);
     SurveyView();
 #if !UE_BUILD_SHIPPING

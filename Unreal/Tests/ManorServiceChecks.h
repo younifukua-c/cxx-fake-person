@@ -19,6 +19,14 @@ static int ServiceChecks()
     VERIFY(Recall.Site.Stop.X==130 && Recall.Valid(546) && !Recall.Valid(545));
     VERIFY(Recall.Call(558,true) && !Recall.Listening(559,false));
     VERIFY(!Recall.Listening(560,true) && !Recall.Call(560,true));
+    // A second witness can answer while the first is still cooling down.
+    Recollection PeerRecall;
+    VERIFY(PeerRecall.Witness(First,{-30,0},559,true) && PeerRecall.Call(560,true));
+    VERIFY(PeerRecall.Listening(561,true) && !Recall.Listening(561,true));
+    VERIFY(!PeerRecall.Listening(562,false) && !PeerRecall.Call(562,true));
+    VERIFY(PeerRecall.Seen.X==First.X && Recall.Seen.X==Other.X);
+    VERIFY(Recall.Call(573,true) && !PeerRecall.Call(573,true));
+    VERIFY(Recall.Valid(573) && PeerRecall.Valid(573));
     Session S;
     S.Playing=true;
     S.Rest=Service::Duration[0];

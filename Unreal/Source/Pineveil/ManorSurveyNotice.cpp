@@ -11,11 +11,13 @@ double APineveilController::SurveyTime() const
     return (Game.Day-1)*1440.+Game.Minute;
 }
 
-bool APineveilController::CanCallResident() const
+bool APineveilController::CanCallResident(const ACharacter& Person) const
 {
-    return WashUser.Get()!=SurveyResident.Get() && Game.Home.Task==Manor::Occupation::Errand && !Game.Home.Helping &&
-        FVector::DistSquared2D(SurveyResident->GetActorLocation(),SurveyPawn->GetActorLocation())<=FMath::Square(180.) &&
-        SurveySight(70);
+    const bool Other=&Person==Housemate.Get();
+    if ((!Other && (&Person!=SurveyResident.Get() || Game.Home.Helping)) || WashUser.Get()==&Person) return false;
+    return (Other ? HousemateShift.Task : Game.Home.Task)==Manor::Occupation::Errand &&
+        FVector::DistSquared(Person.GetActorLocation(),SurveyPawn->GetActorLocation())<=FMath::Square(180.) &&
+        SurveySight(Person,70);
 }
 
 FVector APineveilController::SupplySite(const ACharacter& Person) const

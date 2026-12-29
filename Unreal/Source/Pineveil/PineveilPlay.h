@@ -173,7 +173,13 @@ private:
     bool CheckingSupply=false;
     double SurveyTime() const;
     bool NoticeSupply(ACharacter& Person,float Seconds,bool AtShelf);
-    bool CanCallResident() const;
+    bool CanCallResident(const ACharacter& Person) const;
+    bool PickSurvey(FHitResult& Target) const;
+    ACharacter* ResidentTarget(bool CanPick) const;
+    void WatchResident(ACharacter* Person);
+    ACharacter* VisibleWatch() const;
+    TWeakObjectPtr<ACharacter> WatchTarget;
+    bool HousemateVisible=false;
     bool AtSupplySite(const ACharacter& Person) const;
     FVector SupplySite(const ACharacter& Person) const;
     bool SurveyVisible=false;
@@ -182,6 +188,7 @@ private:
     void WalkResident(ACharacter& Person,float Seconds,int Contact,bool Listening);
     bool SurveyCanCare() const;
     bool SurveySight(double Height) const;
+    bool SurveySight(const ACharacter& Person,double Height) const;
     void UpdateResident(float Seconds);
     double MorningYaw=49;
     float KeyLux=1.25f, AmbientScale=.36f;

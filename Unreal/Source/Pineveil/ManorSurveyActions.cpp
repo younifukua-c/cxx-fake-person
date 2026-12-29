@@ -96,20 +96,52 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
     return true;
 }
 
+bool APineveilController::PickSurvey(FHitResult& Target) const
+{
+    float X=0,Y=0;
+    FCollisionQueryParams Pick;
+    Pick.bTraceComplex=true;
+    Pick.AddIgnoredActor(SurveyPawn);
+    for (const auto& Weak : Cutaway)
+        if (Weak.IsValid()) Pick.AddIgnoredActor(Weak.Get());
+    return GetMousePosition(X,Y) &&
+        GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) && Target.GetActor();
+}
+
+ACharacter* APineveilController::ResidentTarget(bool CanPick) const
+{
+    // A missing or obscured target never redirects a call to the other resident.
+    if (Game.Watching) return WatchTarget.Get();
+    if (HousemateId.IsNone()) return SurveyResident.Get();
+    FHitResult Hit;
+    if (!CanPick || !PickSurvey(Hit)) return nullptr;
+    auto* Person=Cast<ACharacter>(Hit.GetActor());
+    return Person==SurveyResident.Get() || Person==Housemate.Get() ? Person : nullptr;
+}
+
+void APineveilController::WatchResident(ACharacter* Person)
+{
+    const bool Begin=Person && (!Game.Watching || Person!=WatchTarget.Get());
+    if (Begin && !SurveySight(*Person,70)) return;
+    Game.Watching=Begin;
+    WatchTarget=Begin ? Person : nullptr;
+    Obscured=0;
+}
+
+ACharacter* APineveilController::VisibleWatch() const
+{
+    auto* Person=WatchTarget.Get();
+    if (!Game.Watching || !Person) return nullptr;
+    if (Person==SurveyResident.Get()) return SurveyVisible ? Person : nullptr;
+    return Person==Housemate.Get() && HousemateVisible ? Person : nullptr;
+}
+
 void APineveilController::SurveyInteract(bool Mouse)
 {
     FHitResult Target;
     if (Mouse)
     {
-        float X=0,Y=0;
-        FCollisionQueryParams Pick;
-        Pick.bTraceComplex=true;
-        Pick.AddIgnoredActor(SurveyPawn);
-        for (const auto& Weak : Cutaway)
-            if (Weak.IsValid()) Pick.AddIgnoredActor(Weak.Get());
-        if (!GetMousePosition(X,Y) ||
-            !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
-            !Target.GetActor()) return;
+        if (!PickSurvey(Target)) return;
         auto* Hit=Target.GetActor();
         if (SelectWash(*Hit)) return;
         if (Crops.Owns(Hit))
@@ -129,10 +161,9 @@ void APineveilController::SurveyInteract(bool Mouse)
             }
             return;
         }
-        if (Hit==SurveyResident && SurveyVisible)
+        if (Hit==SurveyResident.Get() || Hit==Housemate.Get())
         {
-            Game.Watching=!Game.Watching;
-            Obscured=0;
+            WatchResident(Cast<ACharacter>(Hit));
             return;
         }
         if (Hit->ActorHasTag(TEXT("Role.Floor")) || Hit->ActorHasTag(TEXT("Role.Deck")) ||
@@ -217,11 +248,12 @@ void APineveilController::SurveyView()
     };
     const FVector Player=SurveyPawn->GetActorLocation();
     const FVector View=Lens->GetActorLocation()-FVector(Focus.X,Focus.Y,0);
-    const int Subjects=Game.Watching && SurveyVisible ? 2 : 1;
+    const auto* Watched=VisibleWatch();
+    const int Subjects=Watched ? 2 : 1;
     for (int Subject=0; Subject<Subjects; ++Subject)
     for (int Slice=-1; Slice<=1; ++Slice)
     {
-        const FVector Center=Subject ? SurveyResident->GetActorLocation() : Player;
+        const FVector Center=Subject ? Watched->GetActorLocation() : Player;
         const FVector Target=Center+FVector(0,0,Slice*62);
         for (int I=0; I<20; ++I)
         {

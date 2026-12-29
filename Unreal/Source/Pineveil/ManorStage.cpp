@@ -75,6 +75,8 @@ bool APineveilController::BindTablePreview()
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
         TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table_Anim.Table_Anim"));
     if (!Body || !Clip || !Son || !Father) return false;
+    if (const auto* Other=Housemate.Get(); Other && Other->GetMesh()->GetSkeletalMeshAsset()==Body)
+        return false;
     // Only the verified Table import combines a person and enamel cup.
     // Use the source materials checked by daily_map.py, independent of
     // component overrides, section order and additional LOD slots.
@@ -126,13 +128,21 @@ bool APineveilController::BindTablePreview()
 
 bool APineveilController::SurveySight(double Height) const
 {
+    return SurveySight(*SurveyResident,Height);
+}
+
+bool APineveilController::SurveySight(const ACharacter& Person,double Height) const
+{
+    if (Person.IsHidden() || PrivateWashUser()==&Person) return false;
+    if (&Person!=SurveyResident.Get() && (&Person!=Housemate.Get() ||
+        !Person.GetMesh() || !Person.GetMesh()->IsVisible())) return false;
     FCollisionQueryParams Ray;
     Ray.bTraceComplex=true;
     Ray.AddIgnoredActor(SurveyPawn);
-    Ray.AddIgnoredActor(SurveyResident);
+    Ray.AddIgnoredActor(&Person);
     const FVector OffsetZ(0,0,Height);
     return !GetWorld()->LineTraceTestByChannel(SurveyPawn->GetActorLocation()+OffsetZ,
-        SurveyResident->GetActorLocation()+OffsetZ,ECC_Visibility,Ray);
+        Person.GetActorLocation()+OffsetZ,ECC_Visibility,Ray);
 }
 
 void APineveilController::SurveyPose()
@@ -147,6 +157,9 @@ void APineveilController::SurveyPose()
     PoseActor(Son,PlayerMotion.ForPose(Game.Player),Game.Holding(),TOptional<double>(Foot(SurveyPawn)));
     if (Game.CanReadPlan()) ShowPlan();
     SurveyVisible=PrivateWashUser()!=SurveyResident.Get() && SurveySight(70);
+    if (Game.Watching && !WatchTarget.IsValid()) WatchResident(nullptr);
+    const auto* Other=Housemate.Get();
+    HousemateVisible=Other && SurveySight(*Other,70);
     Father->SetActorHiddenInGame(!SurveyVisible);
     if (SurveyVisible)
         PoseActor(Father,ResidentMotion.ForPose(Game.Father),Game.Dishes.Loan()>=0,TOptional<double>(Foot(SurveyResident)));
@@ -431,7 +444,14 @@ void APineveilController::Aim(float Dt)
     Orbit+=FMath::FindDeltaAngleDegrees(Orbit,DesiredOrbit)*Weight;
     const auto P=Game.Player.Feet;
     FVector2D Target(P.X,P.Y);
-    if (Game.Watching && (InSurvey()?SurveyVisible:Game.Visible()))
+    const auto* Watched=InSurvey() ? VisibleWatch() : nullptr;
+    if (Watched)
+    {
+        Obscured=0;
+        const auto At=Watched->GetActorLocation();
+        Target={At.X,At.Y};
+    }
+    else if (!InSurvey() && Game.Watching && Game.Visible())
     {
         Obscured=0;
         Target={Game.Father.Feet.X,Game.Father.Feet.Y};

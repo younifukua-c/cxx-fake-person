@@ -58,13 +58,19 @@ const ACharacter* APineveilController::PrivateWashUser() const
 void APineveilController::UpdateHiddenComponents(const FVector& ViewLocation,TSet<FPrimitiveComponentId>& HiddenPrimitives)
 {
     Super::UpdateHiddenComponents(ViewLocation,HiddenPrimitives);
-    const auto* Visitor=PrivateWashUser();
-    if (!Visitor) return;
-    // Authored residents own their components. SurveyPose also masks the
-    // separate body used by the first resident on the current map.
-    const TInlineComponentArray<UPrimitiveComponent*> Parts(Visitor,true);
-    for (const auto* Part : Parts)
-        if (Part && Part->IsRegistered()) HiddenPrimitives.Add(Part->GetPrimitiveSceneId());
+    if (!InSurvey()) return;
+    // Only mask this view. Hiding the actor would fail the next sight query
+    // even after the door opens. The first resident has a separate visual body.
+    const auto Hide=[&](const ACharacter* Visitor)
+    {
+        if (!Visitor) return;
+        const TInlineComponentArray<UPrimitiveComponent*> Parts(Visitor,true);
+        for (const auto* Part : Parts)
+            if (Part && Part->IsRegistered()) HiddenPrimitives.Add(Part->GetPrimitiveSceneId());
+    };
+    const auto* Private=PrivateWashUser();
+    Hide(Private);
+    if (!HousemateVisible && Housemate.Get()!=Private) Hide(Housemate.Get());
 }
 
 void APineveilController::EndWash(bool Blocked)
@@ -117,7 +123,8 @@ void APineveilController::PlanWash()
     };
     const double First=ResidentWashBlocked || Game.Home.Helping ||
         ResidentRecall.AttendUntil>SurveyTime() ? 0. : Priority(Game.Home);
-    const double Second=Housemate.IsValid() && !HousemateWashBlocked ? Priority(HousemateShift) : 0.;
+    const double Second=Housemate.IsValid() && !HousemateWashBlocked &&
+        HousemateRecall.AttendUntil<=SurveyTime() ? Priority(HousemateShift) : 0.;
     if (First<=0 && Second<=0) return;
     auto* Person=Second>First ? Housemate.Get() : SurveyResident.Get();
     if (!RoomClear(*Person))

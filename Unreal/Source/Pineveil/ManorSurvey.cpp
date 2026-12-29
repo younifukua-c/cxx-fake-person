@@ -40,7 +40,11 @@ bool APineveilController::BindSurvey()
         if (!A->ActorHasTag(TEXT("N01"))) continue;
         if (A->ActorHasTag(TEXT("Role.Resident")))
         {
-            if (!BindHousemate(*A)) return false;
+            if (!BindHousemate(*A))
+            {
+                UE_LOG(LogTemp,Error,TEXT("N01 rejected Role.Resident %s. Check HousemateId, HousemateClass, mesh, animation and collision. No substitute."),*A->GetName());
+                return false;
+            }
             continue;
         }
         if (A->Tags.Num()<3) continue;
@@ -103,6 +107,19 @@ bool APineveilController::BindSurvey()
         if (Fixtures.Contains(Id)) return false;
         Fixtures.Add(Id,A);
         AtRest.Add(Id,A->GetActorTransform());
+    }
+    // A packaged level must not silently downgrade a configured household.
+    if (!Housemate.IsValid())
+    {
+        for (const auto* Setting : {TEXT("HousemateClass"),TEXT("HousemateBodyMesh"),TEXT("HousemateAnimClass")})
+        {
+            FString Expected;
+            if (GConfig->GetString(TEXT("Pineveil.N01"),Setting,Expected,GGameIni) && !Expected.IsEmpty())
+            {
+                UE_LOG(LogTemp,Error,TEXT("N01 missing configured Role.Resident for %s"),Setting);
+                return false;
+            }
+        }
     }
     for (const auto& Point : ServicePoints) if (!Point.IsValid()) return false;
     if (!Start || !Lens || !Sky || !Sun || !Paper || PrintId.IsNone()) return false;
@@ -209,30 +226,35 @@ void APineveilController::SurveyInput(float Dt)
         Press(EKeys::LeftMouseButton)) { Pen.Work.Cancel(); Crops.Cancel(); }
     if (Press(EKeys::Escape))
     {
-        if (Game.Watching) { Game.Watching=false; return; }
+        if (Game.Watching) { WatchResident(nullptr); return; }
         UGameplayStatics::OpenLevel(this,TEXT("/Game/Pineveil/Daily/Dusk"));
         return;
     }
-    if (Press(EKeys::O) && (Game.Watching || SurveyVisible))
-    {
-        Game.Watching=!Game.Watching;
-        Obscured=0;
-    }
-    if (Press(EKeys::F5)) SurveyCheckpoint(false);
-    if (Press(EKeys::F9)) { SurveyCheckpoint(true); return; }
-    if (Press(EKeys::T)) ResidentRecall.Call(SurveyTime(),CanCallResident());
-    if (Press(EKeys::Q)) DesiredOrbit-=45;
-    if (Press(EKeys::R)) DesiredOrbit+=45;
-    if (Press(EKeys::Home)) ResetLens();
     const bool OverStats=Cursor && (Manor::MeterBar(float(W),Scale).Hit(X,Y)>=0 ||
         (X>=20*Scale && X<=338*Scale && Y>=20*Scale && Y<=62*Scale));
-    const int Wheel=OverStats ? 0 : int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
-    Zoom=FMath::Clamp(Zoom*FMath::Pow(1.16f,float(Wheel)),.65f,8.f);
+    if (Press(EKeys::F9)) { SurveyCheckpoint(true); return; }
     const FVector2D Pixel(X,Y);
     const FVector2D Stick=(Pixel-FVector2D(115*Scale,H-115*Scale))/Scale;
     const bool Mouse=Cursor && !OverStats && Press(EKeys::LeftMouseButton);
     if (Mouse) OnStick=Stick.Size()<=80;
-    if (!Cursor || !IsInputKeyDown(EKeys::LeftMouseButton)) OnStick=false;
+    else if (!Cursor || !IsInputKeyDown(EKeys::LeftMouseButton)) OnStick=false;
+    const bool CanPick=Cursor && !OverStats && !OnStick && Stick.Size()>80;
+    if (Press(EKeys::O) && !(Mouse && !OnStick))
+        WatchResident(Game.Watching ? nullptr : ResidentTarget(CanPick));
+    // A simultaneous click or watch toggle changes focus, never call the previous target.
+    if (Press(EKeys::T) && !Press(EKeys::O) && !Press(EKeys::LeftMouseButton))
+    {
+        if (auto* Person=ResidentTarget(CanPick))
+        {
+            auto& Memory=Person==Housemate.Get() ? HousemateRecall : ResidentRecall;
+            Memory.Call(SurveyTime(),CanCallResident(*Person));
+        }
+    }
+    if (Press(EKeys::Q)) DesiredOrbit-=45;
+    if (Press(EKeys::R)) DesiredOrbit+=45;
+    if (Press(EKeys::Home)) ResetLens();
+    const int Wheel=OverStats ? 0 : int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
+    Zoom=FMath::Clamp(Zoom*FMath::Pow(1.16f,float(Wheel)),.65f,8.f);
     if (WashUser.Get()==SurveyPawn.Get() && (Mouse || Press(EKeys::E) || Press(EKeys::C))) EndWash(false);
     FVector2D At;
     if (Press(EKeys::C) || (Mouse && !OnStick && CareAt(At,Scale) && (At-Pixel).Size()<=20*Scale))
@@ -245,6 +267,8 @@ void APineveilController::SurveyInput(float Dt)
         SurveyInteract(Mouse);
         SurveyPose();
     }
+    // Capture the final focus for this input frame, including a click and F5 together.
+    if (Press(EKeys::F5)) SurveyCheckpoint(false);
     FVector Step(int(IsInputKeyDown(EKeys::D))-int(IsInputKeyDown(EKeys::A)),
         int(IsInputKeyDown(EKeys::S))-int(IsInputKeyDown(EKeys::W)),0);
     if (OnStick && Stick.Size()>10) Step=FVector(Stick.X,Stick.Y,0);
