@@ -93,7 +93,8 @@ bool EcologySave::ReadReserve(const double* V,int Count,bool Legacy,int Balance,
 bool EcologySave::Restore(const double* V,int Count,const Session& Clock,unsigned& WorldSeed,Ecology& Yard)
 {
     using namespace FarmArchive;
-    if (!V || Count!=Fields || V[Schema]!=Version || Clock.Day<1 ||
+    const bool Old=Count==LegacyFields;
+    if (!V || (!Old && Count!=Fields) || V[Schema]!=(Old ? 1 : Version) || Clock.Day<1 ||
         !(Clock.Minute>=0 && Clock.Minute<1440) || !Within(V[Seed],4294967295.) ||
         V[Seed]!=unsigned(V[Seed])) return false;
     const unsigned SavedSeed=unsigned(V[Seed]);
@@ -115,6 +116,20 @@ bool EcologySave::Restore(const double* V,int Count,const Session& Clock,unsigne
     Next.Valve=V[Valve]!=0;
     Next.Harvested=int(V[Cut]);
     Next.EggTaken=int(V[Egg]);
+    // A v1 meal is not evidence of a laid egg or a pending lay.
+    if (!Old)
+    {
+        if (!Whole(V[NestDay],Day) || !Whole(V[Layer],Next.Bird.Generation) ||
+            !Whole(V[Phase],int(EggPhase::Lost))) return false;
+        Next.Nest={int(V[NestDay]),int(V[Layer]),EggPhase(int(V[Phase]))};
+        const auto& Slot=Next.Nest;
+        const bool Empty=Slot.Phase==EggPhase::Empty;
+        if (Empty!=(Slot.Day==0) || Empty!=(Slot.Layer==0)) return false;
+        if (!Empty && ((Slot.Phase==EggPhase::Taken)!=(Next.EggTaken>=Slot.Day) ||
+            (Slot.Layer==Next.Bird.Generation && Next.Bird.LastMeal<Slot.Day))) return false;
+        if (Slot.Phase==EggPhase::Pending && (Slot.Day!=Day || Slot.Layer!=Next.Bird.Generation ||
+            !Next.Bird.Alive() || Next.Trough>0)) return false;
+    }
     Next.CanCharges=int(V[Charges]);
     Next.Tomatoes={V[TomatoWater],V[TomatoGrowth],V[TomatoChill]};
     Next.Greens={V[GreensWater],V[GreensGrowth],V[GreensChill]};
@@ -135,6 +150,9 @@ bool EcologySave::Store(double* Out,int Count,const Session& Clock,unsigned Worl
         A.Moisture,A.Growth,A.Chill,B.Moisture,B.Growth,B.Chill
     };
     if (!WriteHen(V+Generation,HenFields,WorldSeed,Clock.Day,Clock.Day,H)) return false;
+    V[NestDay]=Yard.Nest.Day;
+    V[Layer]=Yard.Nest.Layer;
+    V[Phase]=int(Yard.Nest.Phase);
     Ecology Check=Yard;
     unsigned CheckSeed=0;
     if (!Restore(V,Count,Clock,CheckSeed,Check) || H.LifespanDays!=Check.Bird.LifespanDays ||

@@ -10,6 +10,8 @@ namespace
 // Dusk keeps its v10 float payload intact. The outer header never reaches
 // the legacy dish/cleaning migrations in Session::Restore.
 constexpr uint32 DuskEnvelope[]={0x50564459u,1,Manor::Session::Fields,Manor::EcologySave::Fields};
+constexpr uint32 OldDuskEnvelope[]={0x50564459u,1,Manor::Session::Fields,Manor::EcologySave::LegacyFields};
+constexpr int32 OldYardBytes=Manor::EcologySave::LegacyFields*sizeof(double);
 constexpr int32 YardBytes=Manor::EcologySave::Fields*sizeof(double);
 constexpr int32 HeaderBytes=sizeof(DuskEnvelope);
 }
@@ -37,6 +39,7 @@ bool APineveilController::StoreYard(TArray<double>& Values) const
 {
     Values.Reset();
     if (!Yard.IsSet()) return true;
+    if (Yard->Nest.Phase!=Manor::EggPhase::Empty && (!InSurvey() || Pen.Id.IsNone())) return false;
     Values.SetNumUninitialized(Manor::EcologySave::Fields);
     return Manor::EcologySave::Store(Values.GetData(),Values.Num(),Game,WorldSeed,Yard.GetValue());
 }
@@ -91,7 +94,9 @@ bool APineveilController::ReadSlot()
     const int32 Payload=Bytes.Num()-int32(sizeof(Crc));
     if (Payload<int32(sizeof(uint32))) return false;
     const bool Extended=FMemory::Memcmp(Bytes.GetData(),DuskEnvelope,sizeof(uint32))==0;
-    if (Extended && (Payload!=HeaderBytes+int32(sizeof(Fields))+YardBytes ||
+    const bool Old=Extended && Payload==HeaderBytes+int32(sizeof(Fields))+OldYardBytes &&
+        FMemory::Memcmp(Bytes.GetData(),OldDuskEnvelope,HeaderBytes)==0;
+    if (Extended && !Old && (Payload!=HeaderBytes+int32(sizeof(Fields))+YardBytes ||
         FMemory::Memcmp(Bytes.GetData(),DuskEnvelope,HeaderBytes)!=0)) return false;
     const int32 Size=Extended ? int32(sizeof(Fields)) : Payload;
     if (Size!=int32(sizeof(Fields)) && Size!=Manor::Session::DigestFields*int32(sizeof(float)) &&
@@ -111,8 +116,9 @@ bool APineveilController::ReadSlot()
     TArray<double> Values;
     if (Extended)
     {
-        Values.SetNumUninitialized(Manor::EcologySave::Fields);
-        FMemory::Memcpy(Values.GetData(),Core+Size,YardBytes);
+        Values.SetNumUninitialized(Old ? Manor::EcologySave::LegacyFields : int32(Manor::EcologySave::Fields));
+        FMemory::Memcpy(Values.GetData(),Core+Size,Old ? OldYardBytes : YardBytes);
+        if (!Old && Values[Manor::EcologySave::Phase]!=0) return false; // Dusk has no bound pen.
     }
     if (!RestoreYard(Saved,Values)) return false;
     Game=Saved;

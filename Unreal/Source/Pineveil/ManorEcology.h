@@ -30,6 +30,15 @@ struct Hen
     bool Lays(unsigned Seed,int Day,Quarter Season) const;
 };
 
+// Single nest on the installed pen. Only Laid occupies the socket.
+// Pending is a completed feed awaiting water, never a collectible egg.
+enum class EggPhase { Empty, Pending, Laid, Taken, Lost };
+struct NestSlot
+{
+    int Day=0, Layer=0;
+    EggPhase Phase=EggPhase::Empty;
+};
+
 // One hen's share of the barn, one covered cistern and two outdoor beds.
 // Caller owns the Session clock, seed and household stores. Only completed
 // work and transfers enter here. Advancing the camera never calls these.
@@ -38,6 +47,7 @@ struct Ecology
     static constexpr double CisternCapacity=112, TroughCapacity=38, GrainCapacity=124;
     OutdoorBed Tomatoes, Greens;
     Hen Bird;
+    NestSlot Nest;
     double SurfaceWetness=0, Cistern=42, Trough=15, Grain=4;
     bool Valve=false;
     int Harvested=0, EggTaken=0, CanCharges=0;
@@ -47,9 +57,10 @@ struct Ecology
     bool AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other=nullptr,double* Bowl=nullptr,
         Cultivation* Garden=nullptr);
     bool SetValve(bool Open);
-    bool Scatter();
+    bool Scatter(unsigned Seed);
     bool EggAvailable(unsigned Seed) const;
     bool TakeEgg(unsigned Seed);
+    bool LoseEgg(int Day,int Layer);
     bool Clear();
     bool Replace(unsigned Seed,int& StockHens);
     bool HarvestMargin(unsigned Seed,double CompletedFood);
@@ -62,6 +73,7 @@ struct Ecology
     }
 private:
     int Today() const { return int(Through/1440)+1; }
+    void ResolveLay(unsigned Seed,Quarter Season);
     void RainAndDrain(const OutdoorAir& Air);
 };
 }

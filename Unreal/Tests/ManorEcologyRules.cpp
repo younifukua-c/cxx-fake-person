@@ -115,21 +115,22 @@ static int Rations()
             EXPECT(Unfed.Grain==4 && Unfed.Bird.Generation==1 && Unfed.EggTaken==0);
         }
     }
-    EXPECT(Yard.Scatter() && !Yard.Scatter() && Yard.Grain==3 && Yard.Bird.Hunger==0);
+    EXPECT(Yard.Scatter(Seed) && !Yard.Scatter(Seed) && Yard.Grain==3 && Yard.Bird.Hunger==0);
     {
         Ecology Check=Yard;
+        const auto CanLay=[&]{ return Check.Bird.Lays(Seed,Clock.Day,Outdoors(Seed,Clock.Day).Season); };
         Check.Bird.AgeDays=182;
-        EXPECT(!Check.TakeEgg(Seed));
+        EXPECT(!CanLay() && Check.EggAvailable(Seed));
         Check.Bird.AgeDays=Check.Bird.LastLayDays;
-        EXPECT(!Check.TakeEgg(Seed));
+        EXPECT(!CanLay() && Check.EggAvailable(Seed));
         Check.Bird.AgeDays=183;
         Check.Bird.Thirst=21;
-        EXPECT(!Check.TakeEgg(Seed));
+        EXPECT(!CanLay() && Check.EggAvailable(Seed));
         Check.Bird.Thirst=0;
         Check.Bird.Illness=25;
-        EXPECT(!Check.TakeEgg(Seed));
+        EXPECT(!CanLay() && Check.EggAvailable(Seed));
         Check.Bird.Illness=0;
-        EXPECT(Check.TakeEgg(Seed));
+        EXPECT(CanLay() && Check.TakeEgg(Seed));
     }
     EXPECT(Yard.TakeEgg(Seed) && !Yard.TakeEgg(Seed));
     Yard.Cistern=.5;
@@ -156,7 +157,7 @@ static int Rations()
     unsigned Key=0;
     EXPECT(EcologySave::Store(Payload,EcologySave::Fields,Clock,Seed,Yard));
     EXPECT(EcologySave::Restore(Payload,EcologySave::Fields,Replay,Key,Small));
-    EXPECT(Key==Seed && !Small.TakeEgg(Key) && !Small.Scatter());
+    EXPECT(Key==Seed && !Small.TakeEgg(Key) && !Small.Scatter(Key));
     for (int I=0; I<1440; ++I)
     {
         Replay.SetMinute(Replay.Minute+1);
@@ -176,7 +177,7 @@ static int Rations()
         EXPECT(Yard.AdvanceTo(Clock,Seed));
     }
     EXPECT(Yard.Bird.Cause==HenLoss::Deprivation && Yard.Grain==3);
-    EXPECT(!Yard.TakeEgg(Seed) && !Yard.Scatter());
+    EXPECT(!Yard.TakeEgg(Seed) && !Yard.Scatter(Seed));
     int Hens=1;
     EXPECT(!Yard.Replace(Seed,Hens) && Hens==1);
     EXPECT(Yard.Clear());
@@ -197,7 +198,7 @@ static int Archive()
     Ecology Yard(Clock,Large),Before(Clock,Seed);
     int Water=1;
     EXPECT(Yard.Irrigate(Plant::Tomato,Water) && !Water && Yard.SetValve(true));
-    EXPECT(Yard.HarvestMargin(Large,3) && Yard.Scatter());
+    EXPECT(Yard.HarvestMargin(Large,3) && Yard.Scatter(Large));
     double V[Save::Fields];
     unsigned Key=Seed;
     EXPECT(Save::Store(V,Save::Fields,Clock,Large,Yard));
@@ -210,13 +211,14 @@ static int Archive()
         V[Index]=Original;
         return !Accepted && Key==Seed && Before.Grain==4 && Before.CanCharges==0;
     };
-    EXPECT(Reject(Save::Schema,2) && Reject(Save::Through,Yard.Through-1));
+    EXPECT(Reject(Save::Schema,Save::Version+1) && Reject(Save::Through,Yard.Through-1));
+    EXPECT(Reject(Save::NestDay,2) && Reject(Save::Layer,2) && Reject(Save::Phase,.5));
     EXPECT(Reject(Save::Age,.5) && Reject(Save::Charges,4) && Reject(Save::Generation,0));
     EXPECT(Reject(Save::Cleared,1) && Reject(Save::Valve,2) && Reject(Save::Health,0));
     EXPECT(Reject(Save::Meal,2) && Reject(Save::Grain,-1) && Reject(Save::Surface,1.01));
     EXPECT(Save::Restore(V,Save::Fields,Clock,Key,Before) && Key==Large);
     EXPECT(Before.Valve && Before.CanCharges==3 && Before.Tomatoes.Moisture==100);
-    EXPECT(!Before.Scatter() && !Before.HarvestMargin(Key,4) && !Before.Irrigate(Plant::Tomato,Water));
+    EXPECT(!Before.Scatter(Key) && !Before.HarvestMargin(Key,4) && !Before.Irrigate(Plant::Tomato,Water));
     EXPECT(Before.AdvanceTo(Clock,Key) && Before.Grain==Yard.Grain && Before.Trough==Yard.Trough);
     Clock.Minute+=1;
     EXPECT(!Save::Store(V,Save::Fields,Clock,Key,Before));
@@ -239,7 +241,7 @@ static int LongRun()
             EXPECT(Yard.Replace(Seed,Hens));
             Replaced=Clock.Day;
         }
-        EXPECT(Yard.Scatter());
+        EXPECT(Yard.Scatter(Seed));
         if (Yard.TakeEgg(Seed)) ++Eggs;
         EXPECT(!Yard.TakeEgg(Seed));
         EXPECT(!Yard.HarvestMargin(Seed,0));

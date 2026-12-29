@@ -164,6 +164,7 @@ bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bo
         while (Through<End && Minute<1440)
         {
             RainAndDrain(Sky.At(Minute+.5));
+            if (Nest.Phase==EggPhase::Pending && Trough>0) ResolveLay(Seed,Sky.Season);
             const auto BedAir=Sky.At((Minute/15)*15+7.5);
             if (Garden) Garden->Grow(BedAir);
             else
@@ -177,6 +178,7 @@ bool Ecology::AdvanceTo(const Session& Clock,unsigned Seed,Hen* Other,double* Bo
             {
                 const OutdoorAir Air=Sky.At(Minute==1440?1320:Minute);
                 Bird.Round(Air,Day,Minute==1440,Trough);
+                if (Nest.Phase==EggPhase::Pending && (Minute==1440 || !Bird.Alive())) Nest={};
                 if (Other) Other->Round(Air,Day,Minute==1440,*Bowl);
             }
         }
@@ -200,26 +202,51 @@ bool Hen::Feed(int Day,double& Grain)
     return true;
 }
 
-bool Ecology::Scatter()
+bool Ecology::Scatter(unsigned Seed)
 {
-    return Bird.Feed(Today(),Grain);
+    const int Day=Today();
+    if (!Bird.Feed(Day,Grain)) return false;
+    // Feeding continues with a full nest. Never bank a second egg.
+    if (Nest.Phase!=EggPhase::Laid && Nest.Day<Day && EggTaken<Day)
+    {
+        Nest={Day,Bird.Generation,EggPhase::Pending};
+        if (Trough>0) ResolveLay(Seed,Outdoors(Seed,Day).Season);
+    }
+    return true;
 }
 
-bool Ecology::EggAvailable(unsigned Seed) const
+void Ecology::ResolveLay(unsigned Seed,Quarter Season)
 {
-    return Trough>0 && EggTaken!=Today() && Bird.Lays(Seed,Today(),Outdoors(Seed,Today()).Season);
+    if (Nest.Phase!=EggPhase::Pending) return;
+    if (Nest.Day==Today() && Nest.Layer==Bird.Generation && Trough>0 && Bird.Lays(Seed,Nest.Day,Season))
+        Nest.Phase=EggPhase::Laid;
+    else Nest={};
+}
+
+bool Ecology::EggAvailable(unsigned) const
+{
+    return Nest.Phase==EggPhase::Laid;
 }
 
 bool Ecology::TakeEgg(unsigned Seed)
 {
     if (!EggAvailable(Seed)) return false;
+    Nest.Phase=EggPhase::Taken;
     EggTaken=Today();
+    return true;
+}
+
+bool Ecology::LoseEgg(int Day,int Layer)
+{
+    if (Nest.Phase!=EggPhase::Laid || Nest.Day!=Day || Nest.Layer!=Layer) return false;
+    Nest.Phase=EggPhase::Lost;
     return true;
 }
 
 bool Ecology::Clear()
 {
     if (Bird.Alive() || Bird.Cleared) return false;
+    if (Nest.Phase==EggPhase::Pending) Nest={};
     Bird.Cleared=Today();
     return true;
 }

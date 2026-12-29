@@ -145,7 +145,9 @@ void APineveilController::SurveyCheckpoint(bool Read)
     const bool WithYard=WithPen || Record->FamilyVersion==FamilyWithYard;
     if (Legacy ? !Record->FamilyData.IsEmpty() : (!WithYard && Record->FamilyVersion!=FamilyOnly)) return;
     const int32 YardCount=WithYard ? int32(Manor::EcologySave::Fields) : 0;
-    if (Record->OutdoorData.Num()!=YardCount) return;
+    const bool OldYard=WithYard && Record->OutdoorData.Num()==Manor::EcologySave::LegacyFields;
+    if (!OldYard && Record->OutdoorData.Num()!=YardCount) return;
+    if (WithYard && !OldYard && !WithPen && Record->OutdoorData[Manor::EcologySave::Phase]!=0) return;
     if (!Garden.Accepts(Record->SoilLayout,Record->SoilFilm,
         WithYard ? Record->OutdoorData[Manor::EcologySave::Through] : -1.)) return;
     Manor::PenStock Stored;

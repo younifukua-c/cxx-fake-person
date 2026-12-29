@@ -109,7 +109,7 @@ private:
     {
         switch (Use)
         {
-        case PenUse::Scatter: return Y.Scatter();
+        case PenUse::Scatter: return Y.Scatter(Seed);
         case PenUse::Open: return Y.SetValve(true);
         case PenUse::Shut: return Y.SetValve(false);
         case PenUse::Collect:

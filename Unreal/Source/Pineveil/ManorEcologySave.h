@@ -8,15 +8,16 @@ struct PenStock;
 // Pass individual numbers through the archive. Never dump the object layout.
 struct EcologySave
 {
-    static constexpr int Version=1;
+    static constexpr int Version=2;
     enum Field : int
     {
         Schema, Seed, Through, Surface, Tank, Tub, Grain, Valve, Cut, Egg, Charges,
         TomatoWater, TomatoGrowth, TomatoChill, GreensWater, GreensGrowth, GreensChill,
         Generation, Age, Hunger, Thirst, Health, Illness, Cold, Heat, Damage,
-        Meal, Death, Cleared, Cause, Fields
+        Meal, Death, Cleared, Cause, NestDay, Layer, Phase, Fields
     };
-    static constexpr int HenFields=Fields-Generation;
+    static constexpr int LegacyFields=NestDay;
+    static constexpr int HenFields=Cause-Generation+1;
     static bool ReadHen(const double* V,int Count,unsigned SavedSeed,int Day,int Limit,Hen& Out);
     static bool WriteHen(double* V,int Count,unsigned SavedSeed,int Day,int Limit,const Hen& H);
     // The v3 balance is replaced, never added to the current pen. A v4

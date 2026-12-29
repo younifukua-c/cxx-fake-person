@@ -3,7 +3,7 @@
 
 // Part of the ordinary ecology rule executable. Real visibility, input,
 // support, map bindings and engine archive I/O need separate scene tests.
-static int PenChecks()
+extern "C" int PenChecks()
 {
     constexpr unsigned Key=19;
     Session S;
@@ -42,13 +42,33 @@ static int PenChecks()
     EXPECT(Start(PenUse::Scatter));
     S.Minute+=2;
     EXPECT(!Job.Continue(S,Y,Key,Box,1,true) && Y.Grain==4);
+    Y.Trough=0; // Dry before feeding, not after an egg has already been laid.
     EXPECT(Y.AdvanceTo(S,Key,Box.Occupied()?&Box.Reserve:nullptr,Box.Occupied()?&Box.Bowl:nullptr) && Start(PenUse::Scatter) && Hold(1.5));
     EXPECT(Y.Grain==3 && Y.Bird.LastMeal==1 && !Start(PenUse::Scatter));
     EXPECT(Box.Reserve.LastMeal==0 && Box.Reserve.Hunger==32 && Box.Bowl==0);
-    Y.Trough=0;
     EXPECT(!Y.EggAvailable(Key) && !Start(PenUse::Collect) && !Y.EggTaken);
+    using Save=EcologySave;
+    double Archive[Save::Fields];
+    unsigned ReadKey=0;
+    EXPECT(Save::Store(Archive,Save::Fields,S,Key,Y));
+    EXPECT(Save::Restore(Archive,Save::Fields,S,ReadKey,Y) && ReadKey==Key && !Y.EggAvailable(Key));
+    // Yesterday's feed cannot turn into an egg after water returns tomorrow.
+    Session Tomorrow=S;
+    Ecology Dry=Y;
+    EXPECT(Dry.Nest.Phase==EggPhase::Pending && Tomorrow.SetMinute(1440));
+    EXPECT(Dry.AdvanceTo(Tomorrow,Key) && Dry.Nest.Phase==EggPhase::Empty);
+    EXPECT(Dry.SetValve(true));
+    Tomorrow.SetMinute(1);
+    EXPECT(Dry.AdvanceTo(Tomorrow,Key) && Dry.Trough>0 && !Dry.EggAvailable(Key));
     EXPECT(Start(PenUse::Open) && Hold(.5) && Y.Valve);
     EXPECT(Start(PenUse::Shut) && Hold(1) && !Y.Valve && Y.Trough>0);
+    EXPECT(Save::Store(Archive,Save::Fields,S,Key,Y));
+    Ecology Old(S,0);
+    EXPECT(!Save::Restore(Archive,Save::LegacyFields,S,ReadKey,Old));
+    Archive[Save::Schema]=1;
+    EXPECT(!Save::Restore(Archive,Save::Fields,S,ReadKey,Old));
+    EXPECT(Save::Restore(Archive,Save::LegacyFields,S,ReadKey,Old) && !Old.EggAvailable(Key));
+    EXPECT(!Old.Scatter(Key) && !Old.TakeEgg(Key));
     EXPECT(Start(PenUse::Collect));
     EXPECT(!Hold(1,false) && Box.Eggs==0 && !Y.EggTaken);
     EXPECT(!Job.Begin(PenUse::Collect,S,Y,Key,Box,0,true));
@@ -126,7 +146,31 @@ static int PenChecks()
     EXPECT(EcologySave::ReadReserve(&Box.Bowl,1,false,0,Key,S.Day,Saved));
     EXPECT(EcologySave::ReadReserve(&Box.Bowl,1,false,0,Key,S.Day,Saved));
     EXPECT(!Saved.Occupied() && Saved.Bowl==Box.Bowl && Saved.Fits(1,2,1) && !Saved.Transfer(Y));
-    double Archive[EcologySave::Fields];
-    EXPECT(EcologySave::Store(Archive,EcologySave::Fields,S,Key,Y));
+    // The day-two egg was laid by the previous occupant. The single
+    // rack place is full. Neither a dry night nor feeding its successor
+    // can replace it. Restore into a new yard before attempting collection.
+    Y.Trough=0;
+    EXPECT(Y.EggAvailable(Key) && S.SetMinute(S.Minute+1440) && Y.AdvanceTo(S,Key));
+    EXPECT(Start(PenUse::Scatter) && Hold(1.5) && !Start(PenUse::Collect));
+    EXPECT(EcologySave::Store(Archive,Save::Fields,S,Key,Y));
+    Ecology Loaded(S,0);
+    EXPECT(Save::Restore(Archive,Save::Fields,S,ReadKey,Loaded) && ReadKey==Key);
+    EXPECT(Loaded.Trough==0 && Loaded.Bird.Generation==2 && Loaded.EggAvailable(Key));
+    EXPECT(Loaded.Nest.Day==2 && Loaded.Nest.Layer==1 && Box.Eggs==1);
+    Archive[Save::Egg]=2; // A receipt for that day contradicts a still occupied nest.
+    EXPECT(!Save::Restore(Archive,Save::Fields,S,ReadKey,Loaded));
+    EXPECT(Loaded.EggTaken==1 && Loaded.EggAvailable(Key));
+    Ecology Broken=Loaded;
+    EXPECT(!Broken.LoseEgg(2,2) && Broken.LoseEgg(2,1) && !Broken.LoseEgg(2,1));
+    EXPECT(Save::Store(Archive,Save::Fields,S,Key,Broken));
+    EXPECT(Save::Restore(Archive,Save::Fields,S,ReadKey,Broken) && !Broken.TakeEgg(Key) && Broken.EggTaken==1);
+    // Same inventory, now with a second free rack socket in the fixture.
+    EXPECT(Job.Begin(PenUse::Collect,S,Loaded,Key,Box,2,true));
+    S.SetMinute(S.Minute+1);
+    EXPECT(Loaded.AdvanceTo(S,Key) && Job.Continue(S,Loaded,Key,Box,2,true));
+    EXPECT(Save::Store(Archive,Save::Fields,S,Key,Loaded));
+    EXPECT(Save::Restore(Archive,Save::Fields,S,ReadKey,Y));
+    EXPECT(!Job.Begin(PenUse::Collect,S,Y,Key,Box,2,true) && !Y.TakeEgg(Key));
+    EXPECT(Y.EggTaken==S.Day && Box.Eggs==2 && !Y.EggAvailable(Key));
     return 0;
 }

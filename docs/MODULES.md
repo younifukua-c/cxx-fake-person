@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- [单巢与蛋架](requests/巢蛋存续.md) 由 ManorEcology 保存已产蛋，ManorPen 完成连续拾取，ManorEcologySave 校验户外 v1/v2。
+
 - ManorStride::GroundMotion 保存各人当次实走距离，ManorStage 只采样。ManorCropContact 提供当前身体的手持快照，ManorCropStation 和开发检查共用实际握点与负重。ManorFamily 按生理状态分段恢复。
 
 - subject_binding.py 只在量体模式列出发色候选槽，subject_skin.py 从本人原件和已绑定材质读取肤色、眼部、材质输入及关节距离。只读，不生成身体或修改材质。
