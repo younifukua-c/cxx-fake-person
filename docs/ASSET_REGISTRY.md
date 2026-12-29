@@ -1,5 +1,20 @@
 # 视觉素材与资产登记
 
+## N01 动作来源与上线条件
+
+人物组交给主组的六项输入清单摘要为 `1683e6b7ec52ea1c9ccfd8845585447df87c5af107663fe721b6b8e616fc4ec6`。已核小脚本原件 subject_motion / subject_reach 前缀 e9771e8fef48、e2f41b7a5221，已合并双腕和导入检查。以下大件摘要来自交接，未复核原字节，未授权发布、未随此批上传。
+
+| 本地原件 | 交接 SHA-256 |
+|---|---|
+| Unreal/MotionSources/AS_MH_ZhouJianshan_chair_layered.json | 0f7226af57c791bd355b6c5e60d7575f17b1f86d2db814ee7c0d96806bedf941 |
+| Unreal/WardrobeSources/SK_MH_ZhouJianshan_BlackBoots.glb | 4c58e3a548df4718a14c53d4615ae2190b85899b3eb702ffa128138f15df8f33 |
+| Unreal/WardrobeSources/SK_MH_ZhouJianshan_CardiganFit.glb | 40a4bb18b9c44de8a2a44f0a315731970141ed91388002bfa456b2f93c6558c2 |
+| Unreal/WardrobeSources/SK_MH_ZhouJianshan_WorkTrousers.glb | cd76e269490036360f3c7bed9fc1590ff74fd6c4694c7d46a9ea9b40b4051d29 |
+
+1. 先在获准工位完成人工权属与姿态审查。开衫 114 仍在试配，裤鞋尺码、本人 WI、唯一 Optimized Actor、批准的基础步态、实际碗取放源和周野本人源均待齐。父亲握持样本只作校准。复用 garments.json 固定尺码与绑定、household.json 的 wardrobe_items、本人 DNA 登记和身体实测关节。禁止为通过检查改授权。登记 DNA 还须与实际导出核对。
+2. 试演只写 /Game/Developers/Pineveil/Actions。正式申请只接受 chair_layered 或 reach。按人物在 household.json 的 game_motion 登记 /Game/Pineveil/Actions/角色资产/AS_角色资产_后缀，取放后缀为 reach_ 加源摘要前 12 位，源放在 Unreal/MotionSources 同名 JSON。motion_approvals 下按动作登记 release 为 Steam-Win64、source_sha256、body_dna_sha256、actor、body_mesh、face_mesh、skeleton、wardrobe_items、按类的 clothing_meshes 全对象路径及 clothing_sha256。权属与适配分别用 rights_ref、fit_ref，两项真实编号必须和角色资产、动作及完整源摘要以空格分隔同列在本登记的一行。审核完成前保持缺省拒绝。
+3. 经批准的隔离工位用项目现有 -ExecutePythonScript 指向 subject_release.py，传 `-PineveilRole=father -PineveilDaily=chair_layered -PineveilRevision=<完整提交> -PineveilCreateApproved`。全新进程改用 `-PineveilCheckOnly`，回读序列包名、源摘要、提交和项目名。取放另传 reach，逐手校对相对变换。不可重写同名包。仅凭编辑器读回不能进入发行清单。待正式蓝图消费动作后按精确包名进入 Cook 并验包内骨架、压缩曲线、换手、动作中断和物权。当前未扩 Cook、未替换 N01 代理。
+
 - [农土原件与绑定](requests/农土原件与绑定.md)和[草穗原件与绑定](requests/草穗原件与绑定.md)沿用 estate-scan-index.json 中的 Poly Haven CC0 原件。草穗另需 [同源 8K 灰度遮罩](https://dl.polyhaven.org/file/ph-assets/Models/png/8k/grass_medium_01/grass_medium_01_alpha_8k.png)，授权缓存挂在 public/art/estate/detail/grass-alpha.png，5,333,669 字节，登记 SHA-256 为 `6c661131e4cbea2ff7309937b67a380df3f3cc3fa55be3c99d1247f24b6916f9`。仅交接脚本和登记，二进制另需核准。
 
 ## 试走原件与正式量体分界

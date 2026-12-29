@@ -126,7 +126,11 @@ def write_keys(ue, sequence, keys, curves):
         times = [i/60 for i in range(count)]
         for name, values in curves.items():
             api.add_curve(sequence, name)
-            api.add_float_curve_keys(sequence, name, times, values)
+            # Scalars are clip constants. Sample these on the source, not the blended pose.
+            if isinstance(values, float):
+                api.add_float_curve_keys(sequence, name, [0.0], [values])
+            else:
+                api.add_float_curve_keys(sequence, name, times, values)
     finally:
         controller.close_bracket(False)
 
@@ -134,12 +138,19 @@ def write_keys(ue, sequence, keys, curves):
 def read_back(ue, sequence, keys, curves):
     count = len(next(iter(keys.values())))
     data = sequence.get_editor_property("data_model_interface")
-    if data.get_number_of_keys() != count or abs(sequence.get_play_length()-(count-1)/60) > .0001:
+    if count < 2 or data.get_number_of_keys() != count or not abs(sequence.get_play_length()-(count-1)/60) < .0001:
         raise RuntimeError("Wrong number of frames or frame rate")
+    names = ue.AnimationLibrary.get_animation_curve_names(sequence, ue.RawCurveTrackTypes.RCT_FLOAT)
+    for actual, expected in ((data.get_bone_track_names(), keys), (names, curves)):
+        if sorted(str(name).casefold() for name in actual) != sorted(name.casefold() for name in expected):
+            raise RuntimeError("Unexpected animation tracks or curves")
     for name, samples in curves.items():
         times, values = ue.AnimationLibrary.get_float_keys(sequence, name)
-        if len(values) != count or len(times) != count or any(
-                not (abs(times[i]-i/60) < .00001 and abs(values[i]-samples[i]) < .0001) for i in range(count)):
+        expected = 1 if isinstance(samples, float) else count
+        if isinstance(samples, float):
+            samples = [samples]
+        if len(samples) != expected or len(values) != expected or len(times) != expected or any(
+                not (abs(times[i]-i/60) < .00001 and abs(values[i]-samples[i]) < .0001) for i in range(expected)):
             raise RuntimeError("UE changed the frame or value of "+name)
     api = ue.AnimPoseExtensions
     options = ue.AnimPoseEvaluationOptions()
@@ -148,10 +159,11 @@ def read_back(ue, sequence, keys, curves):
         pose = api.get_anim_pose_at_frame(sequence, i, options)
         for bone, samples in keys.items():
             actual = api.get_bone_pose(pose, bone, ue.AnimPoseSpaces.LOCAL)
-            p, q = actual.translation, actual.rotation
+            p, q, s = actual.translation, actual.rotation, actual.scale3d
             src = samples[i]
             dot = sum(x*y for x, y in zip((q.x, q.y, q.z, q.w), src[3:]))
-            if not (math.dist(src[:3], (p.x, p.y, p.z)) < .01 and abs(abs(dot)-1) < .00001):
+            if not (math.dist(src[:3], (p.x, p.y, p.z)) < .01 and abs(abs(dot)-1) < .00001
+                    and math.dist((1, 1, 1), (s.x, s.y, s.z)) < .0001):
                 raise RuntimeError(f"Unexpected {bone} key {i} in {sequence.get_path_name()}")
 
 
@@ -181,20 +193,28 @@ def import_source(ue):
 
 
 def publish(ue, args, asset_name, skeleton, keys, curves):
-    lib = ue.EditorAssetLibrary
+    if "-PineveilCreateApproved" in args:
+        raise ValueError("Use subject_release.py for approved sources")
     if "-PineveilCreateDaily" not in args:
         ue.log(f"PINEVEIL {asset_name} {len(next(iter(keys.values())))} samples, no writes")
         return
     if "-PineveilCheckOnly" in args:
         raise ValueError("Cannot create a take in check mode")
-    path = OUTPUT+"/"+asset_name
+    save_sequence(ue, OUTPUT, asset_name, skeleton, keys, curves)
+
+
+def save_sequence(ue, folder, asset_name, skeleton, keys, curves):
+    """Same verified writer for preview and explicitly approved source imports."""
+    lib = ue.EditorAssetLibrary
+    path = folder+"/"+asset_name
     if lib.does_asset_exist(path):
         raise RuntimeError("Preserving "+path)
     factory = ue.AnimSequenceFactory()
     factory.set_editor_property("target_skeleton", skeleton)
     tool = ue.AssetToolsHelpers.get_asset_tools()
-    sequence = tool.create_asset(asset_name, OUTPUT, ue.AnimSequence, factory)
-    if not sequence or sequence.get_path_name().split(".")[0] != path:
+    sequence = tool.create_asset(asset_name, folder, ue.AnimSequence, factory)
+    if (not sequence or sequence.get_path_name() != path+"."+asset_name
+            or sequence.get_editor_property("skeleton") != skeleton):
         raise RuntimeError("Could not create "+path)
     write_keys(ue, sequence, keys, curves)
     read_back(ue, sequence, keys, curves)
