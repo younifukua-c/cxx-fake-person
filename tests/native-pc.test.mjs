@@ -160,7 +160,11 @@ test('N01 家庭一天的作息变化使用同一份有序时刻，三餐与昼�
     rules.includes('Minute>='+key)||rules.includes('Minute<'+key),key)
   const windows=['Breakfast','Lunch','Supper'].map(key=>[times[key],times[key+'End']])
   assert.deepEqual(windows,[[390,520],[720,855],[1080,1215]])
-  assert.match(service,/Family::NextChange\(S.Minute\)[^]*?AtStation\(S,Slice\/Session::MinutesPerSecond,Contact,Clear\);[^]*?S.SetMinute\([^]*?S.Home.Plan\(S.Day,S.Minute,false\);/)
+  assert.match(service,/Group\[I\].Person.Choose\(S.Home,S.Day,S.Minute,false\);[^]*?Family::NextChange\(S.Minute\)[^]*?AtStation\(S,Span,A,Clear\);[^]*?S.SetMinute\([^]*?Plan\(\);/)
+  assert.equal(service.match(/S\.SetMinute\(/g)?.length,1)
+  assert.ok(service.includes('Priority(B)>Priority(A)') && service.includes('A.Slot==B.Slot'))
+  assert.ok(service.includes('else Home.Settle(S.Home,Minutes,There,OnDuty)'))
+  assert.ok(rules.includes('Arrived && Task==Occupation::Rest && !Working'))
   assert.ok(rules.includes('Task==Occupation::Drink && !Drinks') && rules.includes('!Portions || ServedDay!=Day'))
 })
 
@@ -424,7 +428,7 @@ test('N01 日常工位落在对应生活区，站立胶囊不越过房间边界'
   }
   const resident=await source('ManorSurveyResident.cpp')
   assert.match(resident,/Routine::Advance\(Game,Seconds,Contact,Together\);\s*SettleYard\(\);\s*if \(Contact==INDEX_NONE\)/)
-  assert.match(input,/UpdateResident\(Dt\);\s*SurveyPose\(\);/)
+  assert.match(input,/UpdateResident\(Dt\);\s*if \(Yard.IsSet\(\)\) Garden.SampleFeet\([^;]+;\s*SurveyPose\(\);/)
   assert.ok(input.includes('Game.Home.BeginCare(SurveyCanCare())') && input.includes('CareAt(At,Scale)'))
   const stage=await source('ManorStage.cpp')
   assert.match(stage,/SurveyPose\(\)\s*\{\s*UpdateDaylight\(\);/)

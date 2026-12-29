@@ -222,5 +222,88 @@ static int ServiceChecks()
     Service::Advance(Night,2,Service::Prep);
     VERIFY(Night.Day==2 && Night.Minute==2 && Night.Home.ServedDay==2);
     VERIFY(!Night.Home.Drinks && !Night.Home.Done && Night.Home.Task==Occupation::Sleep);
+
+    // One accepted interval, one player metabolism, two distinct jobs. A
+    // call removes contact only from its recipient. Watching changes neither.
+    Session Both;
+    Both.Playing=true;
+    Both.Watching=true;
+    Both.Rest=Service::Duration[0];
+    Session Solo=Both;
+    ResidentDay OtherDay;
+    int OtherStop=0;
+    float OtherRest=Service::Duration[0];
+    Service::Attendance Group[]={{Both.Home,Both.Stop,Both.Rest,Service::Count},
+        {OtherDay,OtherStop,OtherRest,Service::Store,1}};
+    Service::AdvanceGroup(Both,2,Group,2);
+    Service::Advance(Solo,2,Service::Count);
+    VERIFY(Both.Minute==543 && Both.Home.Player.Water==Solo.Home.Player.Water);
+    VERIFY(Both.Home.Work==0 && Both.Rest==6 && OtherDay.Work==3 && OtherRest==4);
+    Group[0].Contact=Service::Store;
+    for (int I=0; I<2; ++I) Service::AdvanceGroup(Both,2,Group,2);
+    VERIFY(Both.Rest==2 && Both.Stop==0 && OtherRest==14 && OtherStop==1);
+    VERIFY(Both.Home.Work==6 && OtherDay.Work==9 && Both.Minute==549);
+
+    // Next morning one is thirsty while the other eats. A duplicate entry
+    // must be rejected before mutating needs, the clock or the shared stock.
+    Both.Day=2;
+    Both.Minute=Family::Breakfast;
+    Both.Home.Drinks=Both.Home.Portions=1;
+    OtherDay.Resident.Water=50;
+    Group[0].Contact=Service::Serve;
+    Group[1].Contact=Service::Prep;
+    Service::Attendance Duplicate[]={Group[0],Group[1],Group[1]};
+    Service::AdvanceGroup(Both,2,Duplicate,3);
+    VERIFY(Both.Minute==Family::Breakfast && Both.Home.Drinks==1 && OtherDay.Resident.Water==50);
+    Service::AdvanceGroup(Both,2,Group,2);
+    VERIFY(Both.Minute==393 && Both.Home.Done==3 && !Both.Home.Drinks);
+    VERIFY(OtherDay.Resident.LiquidLoad>0 && Both.Home.Resident.LiquidLoad==0);
+    VERIFY(OtherDay.Task==Occupation::Eat && !OtherDay.Done);
+    Group[1].Contact=Service::Serve;
+    for (int I=0; I<5; ++I) Service::AdvanceGroup(Both,2,Group,2);
+    VERIFY(Both.Home.Meals==1 && !Both.Home.Portions && Both.Home.Resident.FoodLoad>0);
+    VERIFY(!OtherDay.Meals && !OtherDay.Done && !OtherDay.Resident.FoodLoad);
+
+    // One physical place cannot pay two people for the same work.
+    Session Only;
+    Only.Playing=true;
+    Only.Rest=Service::Duration[0];
+    int StopB=0;
+    float RestB=Only.Rest;
+    ResidentDay DayB;
+    Service::Attendance Pair[]={{DayB,StopB,RestB,Service::Store},
+        {Only.Home,Only.Stop,Only.Rest,Service::Store}};
+    VERIFY(Service::AdvanceGroup(Only,1,Pair,2) && Only.Home.Work==1.5 && !DayB.Work);
+    Service::Attendance Aliased[]={{DayB,StopB,Only.Rest,Service::Store},Pair[1]};
+    VERIFY(!Service::AdvanceGroup(Only,1,Aliased,2) && Only.Minute==541.5);
+    // At two seats, the one due first gets the final portion. A slow
+    // frame and the opposite enumeration order must agree.
+    for (int I=0;I<2;++I)
+    {
+        Session Dinner;
+        Dinner.Playing=true;
+        Dinner.Minute=Family::Supper;
+        Dinner.Home.Portions=1;
+        ResidentDay Guest;
+        Dinner.Home.Plan(1,Dinner.Minute,false);
+        Guest.Choose(Dinner.Home,1,Dinner.Minute,false);
+        Dinner.Home.Done=16.5;
+        Guest.Done=17.8;
+        Service::Attendance A{Dinner.Home,Dinner.Stop,Dinner.Rest,Service::Serve};
+        Service::Attendance B{Guest,StopB,RestB,Service::Serve,1};
+        Service::Attendance Seats[]={I?B:A,I?A:B};
+        const int Frames=I?10:1;
+        for (int J=0;J<Frames;++J)
+            VERIFY(Service::AdvanceGroup(Dinner,1./Frames,Seats,2));
+        VERIFY(Guest.Meals==4 && !Dinner.Home.Meals && !Dinner.Home.Portions && !Dinner.Home.Done);
+    }
+    Session Break;
+    Break.Playing=true;
+    Break.Home.Trips=1;
+    const double BeforeBreak=Break.Home.Resident.Sleepiness;
+    Service::Advance(Break,1,Service::Pause);
+    VERIFY(Break.Home.Resident.Sleepiness==BeforeBreak);
+    Service::Advance(Break,1,Service::Count);
+    VERIFY(Break.Home.Resident.Sleepiness>BeforeBreak);
     return 0;
 }

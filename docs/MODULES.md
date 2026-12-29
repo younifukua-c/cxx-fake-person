@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- `ManorFamily` 内的 `ResidentDay` 仅保存本人的需要和进度，`Family` 管唯一餐水与照护。`ManorService` 按 N01 当前接触整组推进。`Unreal/Tests/ManorServiceChecks.h` 含分帧、同工位和末份争用反例。
+
 - `subject_binding.py` 按角色读取 `subject_fit.py` 关节和接触面，以及 `subject_lod.py` 的模板映射。`daily_motion.py` 复用 `table_carry.py` 中 Table 导入来源。运行时试走遮罩在 `ManorStage.cpp` 绑定一次。短检查为 `tests/ue-pair.py`、`tests/ue-subject-lod.py` 与 `tests/native-pc.test.mjs` 的 Table 项。
 
 - N01 菜畦由 `ManorCrops` 和 `ManorCropSave` 处理实物、按畦成长和存档。`ManorCropBind` 读实体，`ManorCropContact` 接交互，`ManorCropStation` 同步表现。`ManorWorkPoint` 共用鸡栏和菜畦的接触核验。轻量检查 `tests/n01-crops.test.mjs`，原生待跑 `Unreal/Tests/ManorCropChecks.h`。
