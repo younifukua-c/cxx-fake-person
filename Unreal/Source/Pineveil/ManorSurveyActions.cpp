@@ -61,6 +61,7 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
     if (!Restore)
     {
         FCollisionQueryParams Query;
+        Query.bTraceComplex=true;
         Query.AddIgnoredActor(A);
         if (Hinged)
         {
@@ -88,7 +89,6 @@ bool APineveilController::AdjustFixture(FName Id,bool Active,bool Restore)
 
 void APineveilController::SurveyInteract(bool Mouse)
 {
-    WalkTo.Reset();
     FHitResult Target;
     if (Mouse)
     {
@@ -102,6 +102,12 @@ void APineveilController::SurveyInteract(bool Mouse)
             !GetHitResultAtScreenPosition(FVector2D(X,Y),ECC_Visibility,Pick,Target) ||
             !Target.GetActor()) return;
         auto* Hit=Target.GetActor();
+        if (Hit==SurveyResident && SurveyVisible)
+        {
+            Game.Watching=!Game.Watching;
+            Obscured=0;
+            return;
+        }
         if (Hit->ActorHasTag(TEXT("Role.Floor")) || Hit->ActorHasTag(TEXT("Role.Deck")) ||
             Hit->ActorHasTag(TEXT("Role.Soil")) || Hit->ActorHasTag(TEXT("Role.Stair")))
         {
@@ -145,6 +151,7 @@ void APineveilController::SurveyInteract(bool Mouse)
         if (Reach>=Best || Game.PlayerFit.Test(Print?Manor::PaperEdge:Manor::WoodenShaft,
             float(Reach),Game.Day,Game.Home.Player.Fatigue)!=Manor::Access::Ready) continue;
         FCollisionQueryParams Sight;
+        Sight.bTraceComplex=true;
         Sight.AddIgnoredActor(SurveyPawn);
         Sight.AddIgnoredActor(A);
         if (GetWorld()->LineTraceTestByChannel(Here,Where,ECC_Visibility,Sight)) continue;
@@ -152,12 +159,14 @@ void APineveilController::SurveyInteract(bool Mouse)
         Selected=Pair.Key;
     }
     if (Selected.IsNone()) return;
+    WalkTo.Reset();
     auto* A=Fixtures.FindChecked(Selected).Get();
     const auto& Home=AtRest.FindChecked(Selected);
     if (Paper->GetOwner()==A)
     {
         const bool Held=Game.CanReadPlan();
         Game.Dishes.Items[Manor::Storage::Plan].Place=Held?Manor::BowlPlace::Shelf:Manor::BowlPlace::Held;
+        Paper->SetCollisionEnabled(Held?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
         if (Held) A->SetActorTransform(Home);
         else ShowPlan();
     }
@@ -170,12 +179,16 @@ void APineveilController::SurveyView()
         if (Weak.IsValid()) Weak->SetActorHiddenInGame(false);
     Cutaway.Reset();
     FCollisionQueryParams Query;
+    Query.bTraceComplex=true;
     Query.AddIgnoredActor(SurveyPawn);
     const FVector Player=SurveyPawn->GetActorLocation();
     const FVector View=Lens->GetActorLocation()-FVector(Focus.X,Focus.Y,0);
+    const int Subjects=Game.Watching && SurveyVisible ? 2 : 1;
+    for (int Subject=0; Subject<Subjects; ++Subject)
     for (int Slice=-1; Slice<=1; ++Slice)
     {
-        const FVector Target=Player+FVector(0,0,Slice*62);
+        const FVector Center=Subject ? SurveyResident->GetActorLocation() : Player;
+        const FVector Target=Center+FVector(0,0,Slice*62);
         for (int I=0; I<20; ++I)
         {
             FHitResult Hit;

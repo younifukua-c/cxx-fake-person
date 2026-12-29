@@ -249,7 +249,8 @@ void APineveilController::PlayerTick(float Dt)
     }
     if (InSurvey())
     {
-        if (Clock.Accept(Foreground,false,Dt)) SurveyInput(Dt);
+        const float Elapsed=GetWorld()->GetTime().GetDeltaRealTimeSeconds();
+        if (Clock.Accept(Foreground,false,Elapsed)) SurveyInput(Elapsed);
         return;
     }
     int32 W=0,H=0;

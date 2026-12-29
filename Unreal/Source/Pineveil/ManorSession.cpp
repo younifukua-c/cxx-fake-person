@@ -331,14 +331,7 @@ void Session::Step(float Seconds, Point Input)
     {
         const double End=I<Whole ? I+1 : Due;
         const float Dt=float((End-I)/StepsPerSecond);
-        Minute=Start+End*(MinutesPerSecond/StepsPerSecond)-Midnights*1440.;
-        if (Minute>=1440.-1.e-8)
-        {
-            ++Day;
-            ++Midnights;
-            Minute-=1440;
-            if (Minute<0) Minute=0;
-        }
+        if (SetMinute(Start+End*(MinutesPerSecond/StepsPerSecond)-Midnights*1440.)) ++Midnights;
         const bool Blocked=Entry::Swept(Player.Feet) || Entry::Swept(Father.Feet);
         if (!Blocked) Opening=Door ? Min(1,Opening+Dt*2) : Max(0,Opening-Dt*2);
         Map.Swinging=Opening>0 && Opening<1;

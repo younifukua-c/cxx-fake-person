@@ -15,6 +15,8 @@
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
 
 namespace
 {
@@ -51,11 +53,26 @@ void PrepareBody(ASkeletalMeshActor* Body,UAnimSequence* Clip,bool CupOnly)
 void APineveilController::PrepareSurveyBody(UAnimSequence* Clip)
 {
     PrepareBody(Son,Clip,false);
+    PrepareBody(Father,Clip,false);
 }
 
-void APineveilController::SurveyPose(double Z)
+void APineveilController::SurveyPose()
 {
-    PoseActor(Son,Game.Player,false,TOptional<double>(Z));
+    UpdateDaylight();
+    const auto Foot=[](const ACharacter* Who)
+    {
+        return Who->GetActorLocation().Z-Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    };
+    PoseActor(Son,Game.Player,false,TOptional<double>(Foot(SurveyPawn)));
+    FCollisionQueryParams Ray;
+    Ray.bTraceComplex=true;
+    Ray.AddIgnoredActor(SurveyPawn);
+    Ray.AddIgnoredActor(SurveyResident);
+    const FVector Eye(0,0,70);
+    SurveyVisible=!GetWorld()->LineTraceTestByChannel(SurveyPawn->GetActorLocation()+Eye,
+        SurveyResident->GetActorLocation()+Eye,ECC_Visibility,Ray);
+    Father->SetActorHiddenInGame(!SurveyVisible);
+    if (SurveyVisible) PoseActor(Father,Game.Father,false,TOptional<double>(Foot(SurveyResident)));
 }
 
 bool APineveilController::BindStage()
@@ -236,7 +253,7 @@ FVector APineveilController::HandlePosition() const
     return DoorLeaf->GetActorTransform().TransformPosition({Manor::Entry::Knob,Manor::Outside(Game.Player.Feet)?7.:-7.,94});
 }
 
-void APineveilController::SyncStage()
+void APineveilController::UpdateDaylight()
 {
     // The Dusk key is calibrated at 09:00 on day one. Keep the original
     // bearing at that instant and move both light sources with simulation time.
@@ -245,9 +262,14 @@ void APineveilController::SyncStage()
     const float Elevation=FMath::Cos(Phase*HALF_PI)*Arc.PeakRadians;
     const float Direct=FMath::SmoothStep(0.f,.32f,Elevation);
     const float Ambient=FMath::SmoothStep(-.105f,.15f,Elevation);
-    Sun->SetWorldRotation(FRotator(-FMath::RadiansToDegrees(Elevation),49.+90.*(Phase+6./11.),0));
-    Sun->SetIntensity(1.25f*Direct);
-    Sky->SetIntensity(.06f+.30f*Ambient);
+    Sun->SetWorldRotation(FRotator(-FMath::RadiansToDegrees(Elevation),MorningYaw+90.*(Phase+6./11.),0));
+    Sun->SetIntensity(KeyLux*Direct);
+    Sky->SetIntensity(AmbientScale*(1.f+5.f*Ambient)/6.f);
+}
+
+void APineveilController::SyncStage()
+{
+    UpdateDaylight();
     PoseActor(Father,Game.Father,Game.Dishes.Loan()>=0);
     PoseActor(Son,Game.Player,Game.Holding());
     ShowDishes();
@@ -343,7 +365,7 @@ void APineveilController::Aim(float Dt)
     Orbit+=FMath::FindDeltaAngleDegrees(Orbit,DesiredOrbit)*Weight;
     const auto P=Game.Player.Feet;
     FVector2D Target(P.X,P.Y);
-    if (Game.Watching && Game.Visible())
+    if (Game.Watching && (InSurvey()?SurveyVisible:Game.Visible()))
     {
         Obscured=0;
         Target={Game.Father.Feet.X,Game.Father.Feet.Y};

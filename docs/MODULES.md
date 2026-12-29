@@ -2,6 +2,8 @@
 
 ## 原生 PC 主线
 
+- 新宅共用 `ManorFamily` 和 `ManorSession` 的时间、需求与库存。`ManorService.h` 处理目的地与到位结算，`ManorSurveyResident.cpp` 连接关卡家具挂点和 UE 角色移动，`ManorSurveyCheckpoint.cpp` 负责 N01 双人恢复。无画面地图碰撞由 `n01_check.py` 验证，日程由 `ManorServiceChecks.h` 验证。
+
 - 新宅家具离线导入从 `tools/n01-furniture.mjs`、`n01-equipment.mjs` 和 `n01-desk.mjs` 到 `Unreal/Content/Python/n01_stock.py`，共用 `furniture_parts.py`。N01Stock 在 N01Build 之前运行。`n01_interiors.json` 提供局部摆位，固定结构仍在 `homestead_n01.json`。
 
 - N01 的试走代码在 `ManorSurvey.cpp`、`ManorSurveyActions.cpp` 与 `ManorSurveySave.h`，从 PineveilPlay 分派，复用 ManorStage 的角色采样和 ManorPlan 的翻页。启动、存档隔离和限制见[原生验收](requests/原生PC主线.md)。

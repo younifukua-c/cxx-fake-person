@@ -110,6 +110,17 @@ public:
     bool Take();
     bool Put(Point Destination);
     void Step(float Seconds, Point Input={});
+    // Both movement adapters use the same boundary for rolling over a day.
+    bool SetMinute(double Value)
+    {
+        Minute=Value;
+        if (Minute<1440.-1.e-8) return false;
+        ++Day;
+        Minute-=1440;
+        if (Minute<0) Minute=0;
+        return true;
+    }
+    static constexpr float ResidentPace=105;
     void Start();
     // Versioned value data only. No UE objects, callbacks or raw struct memory.
     static constexpr int Version=10;
@@ -128,7 +139,6 @@ public:
     bool Restore(const float (&Data)[Fields]) { return Restore(Data,Fields); }
     bool Restore(const float* Data,int Count);
 private:
-    static constexpr float ResidentPace=105;
     Point LastSeen=Father.Feet;
     float Repath=0;
     Point Drop;

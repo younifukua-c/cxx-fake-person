@@ -112,7 +112,8 @@ def check():
         service[use] = point(node.get_actor_location())
     def service_route(a,b):
         route(tuple(t*10 for t in service[a][:2]),tuple(t*10 for t in service[b][:2]),a+" to "+b)
-    for a,b in (("Store","Prep"),("Prep","Serve"),("Serve","Pause"),("Store","Serve")):
+    legs = (("Store","Prep"),("Prep","Serve"),("Serve","Pause"),("Store","Serve"))
+    for a,b in legs:
         service_route(a,b)
     chair = by_id["pcChair"]
     origin = chair.get_actor_transform()
@@ -131,12 +132,53 @@ def check():
         p,q = [line(axis,n,t+w*.25,s) for s in (-190,190)]
         expect(not ray((*p,h+z*.36),(*q,h+z*.36)),ident+" pane")
         expect(ray((*p,h/2),(*q,h/2)),ident+" below")
+    # Use a real engine Pawn profile as well as the visibility-channel
+    # queries. This exercises scene collision, not PC input or locomotion.
+    initial = by_id["arrival"].get_actor_transform()
+    # These UFUNCTIONs have no generated Python methods in UE 5.9.
+    spawn = ue.get_default_object(ue.GameplayStatics).call_method
+    pawn = spawn("BeginDeferredActorSpawnFromClass",(world,ue.Character,initial,
+                 ue.SpawnActorCollisionHandlingMethod.ALWAYS_SPAWN,None,
+                 ue.SpawnActorScaleMethod.MULTIPLY_WITH_ROOT))
+    spawn("FinishSpawningActor",(pawn,initial,ue.SpawnActorScaleMethod.MULTIPLY_WITH_ROOT))
+    capsule = pawn.get_component_by_class(ue.CapsuleComponent)
+    capsule.set_capsule_size(20,88,True)
+    probes = dict(closed=0,open=0,journey=0,work=0,seat=0)
+    baseline = []
+    # Engine.GameModeBase adds one extra pawn on the porch. PineveilMode
+    # sets DefaultPawnClass=nullptr, so retain this one as a moving blocker
+    # for the negative control, then move it away for the normal walk.
+    visitor = spawn("GetPlayerPawn",(world,0))
+    expect(isinstance(visitor,ue.DefaultPawn),"unexpected pawn in probe world")
+    original_pawn = visitor.get_actor_transform()
+    def sweep(p,q,kind,clear=True):
+        start,finish = [vec((*a,902)) for a in (p,q)]
+        capsule.set_editor_property("trace_complex_on_move",False)
+        pawn.set_actor_location(start,False,True)
+        move = pawn.set_actor_location(finish,True,False)
+        short = (pawn.get_actor_location()-finish).length()
+        if clear and short>.25:
+            hit = move[0] if isinstance(move,tuple) else move
+            what = spawn("BreakHitResult",(hit,))[9]
+            baseline.append([kind,p,q,round(short,2),str(what.tags[1]) if what.actor_has_tag("N01") else what.get_name()])
+        capsule.set_editor_property("trace_complex_on_move",True)
+        pawn.set_actor_location(start,False,True)
+        pawn.set_actor_location(finish,True,False)
+        delta = (pawn.get_actor_location()-finish).length()
+        if (delta<.25 if clear else delta>10):
+            probes[kind]+=1
+        else:
+            errors.append([kind,p,q,round(delta,2)])
+        pawn.set_actor_transform(initial,False,True)
+
     for ident,k,t,w,sign,side,_ in plan["doors"]:
         axis,n = walls[k]
         p,q = [line(axis,n,t+w/2,s) for s in (-400,400)]
         if sign:
             door = by_id[ident]
             expect(blocked(p,q),ident+" closed")
+            sweep(p,q,"closed",False)
+            sweep(q,p,"closed",False)
             pivot = t if sign>0 else t+w
             end = ("X" if axis=="x" else "Y")+("Min" if sign>0 else "Max")
             expect(door.actor_has_tag("Pivot."+end),ident+" axis")
@@ -147,9 +189,22 @@ def check():
             rot = ue.Rotator(yaw=(90 if axis=="x" else -90)*sign*side)
             door.set_actor_location_and_rotation(vec((*pos,plan["heights"]["door"]/2)),rot,False,True)
         route(p,q,ident)
+        sweep(p,q,"open")
+        sweep(q,p,"open")
+    probes["occupied"] = 0
+    start,finish = fit["trips"][0][:2]
+    sweep(start,finish,"occupied",False)
+    sweep(finish,start,"occupied",False)
+    visitor.set_actor_location(vec((-2000,-2000,550)),False,True)
     for i,trip in enumerate(fit["trips"]):
         for p,q in zip(trip,trip[1:]):
             route(p,q,"route"+str(i+1))
+            sweep(p,q,"journey")
+            sweep(q,p,"journey")
+    for a,b in legs:
+        p,q = [tuple(t*10 for t in service[key][:2]) for key in (a,b)]
+        sweep(p,q,"work")
+        sweep(q,p,"work")
     chair = by_id["dining_near"]
     start = chair.get_actor_transform()
     chair.set_actor_location(chair.get_actor_location()+ue.Vector(0,45,0),False,True)
@@ -157,11 +212,15 @@ def check():
     expect(record(by_id["pcChair"])==items["pcChair"] and record(by_id["dining_east"])==items["dining_east"],"linked instances")
     chair.set_actor_location_and_rotation(vec((12000,8200,0)),ue.Rotator(yaw=73),False,True)
     expect(blocked((12000,8900),(12000,7450)),"chair did not block")
+    sweep((12000,8900),(12000,7450),"seat",False)
     expect(record(by_id["pcChair"])==items["pcChair"],"rotation affected another seat")
     chair.set_actor_transform(start,False,True)
     expect(not blocked((12000,8900),(12000,7450)),"chair still blocks after return")
     expect(record(chair)==items["dining_near"],"return failed")
-    result = dict(actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
+    sweep((12000,8900),(12000,7450),"seat")
+    visitor.set_actor_transform(original_pawn,False,True)
+    pawn.destroy_actor()
+    result = dict(simpleCollision=baseline,pawnSweeps=probes,actors=len(by_id),openings=len(plan["doors"]),windows=len(plan["windows"]),
                   routes=len(fit["trips"]),errors=errors,items=items,lights=lamp,contacts=contact,
                   mounts=mounted,service=service,furnishing=fit["furnishing"])
     expect(len(contact)==22,"missing support checks")

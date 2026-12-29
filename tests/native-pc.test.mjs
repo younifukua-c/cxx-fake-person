@@ -293,3 +293,21 @@ test('落盘地图的回读记录与 N01 房屋版本、家具局部轴和实际
   assert.equal(Object.keys(log.contacts).length,22)
   assert.ok(Object.values(log.contacts).every(Boolean))
 })
+
+test('N01 用角色胶囊核对闭门、开口、占道、住宅路线与家庭活动，碰撞策略与控制器一致',async()=>{
+  const log=JSON.parse(await text('../output/pdf/PV-01-N01-scene.json'))
+  const plan=JSON.parse(await text('Content/Python/homestead_n01.json'))
+  const fit=JSON.parse(await text('Content/Python/n01_interiors.json'))
+  const live=await text('Source/Pineveil/ManorSurvey.cpp')
+  assert.deepEqual(log.pawnSweeps,{
+    closed:2*plan.doors.filter(d=>d[4]).length,open:2*plan.doors.length,
+    journey:2*fit.trips.reduce((n,path)=>n+path.length-1,0),work:8,seat:2,occupied:2
+  })
+  // Preserve the initial simple collision failures as diagnostic history.
+  // Future assets may make the convex hulls accurate enough to retire this fallback.
+  for(const [,a,b,gap,id] of log.simpleCollision){
+    assert.ok(log.items[id] && gap>0 && a.length===2 && b.length===2)
+  }
+  assert.ok(live.includes('Capsule->bTraceComplexOnMove=true') && live.includes('Capsule->SetCapsuleSize(20,88)'))
+  for(const [id] of fit.service)assert.ok(live.includes('"use.'+id+'"'))
+})

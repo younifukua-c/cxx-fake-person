@@ -12,6 +12,94 @@
   },
   "level": "/Game/Pineveil/Daily/N01",
   "revision": 2,
+  "simpleCollision": [
+    [
+      "open",
+      [
+        4270,
+        5060
+      ],
+      [
+        4270,
+        4260
+      ],
+      16.16,
+      "parents"
+    ],
+    [
+      "journey",
+      [
+        4180,
+        6500
+      ],
+      [
+        4180,
+        3610
+      ],
+      78.66,
+      "parents"
+    ],
+    [
+      "journey",
+      [
+        2500,
+        3610
+      ],
+      [
+        4180,
+        3610
+      ],
+      97.81,
+      "parents"
+    ],
+    [
+      "journey",
+      [
+        6040,
+        2020
+      ],
+      [
+        11000,
+        2020
+      ],
+      199.62,
+      "kitchen"
+    ],
+    [
+      "journey",
+      [
+        11000,
+        2020
+      ],
+      [
+        6040,
+        2020
+      ],
+      468.11,
+      "kitchen"
+    ],
+    [
+      "journey",
+      [
+        13700,
+        8730
+      ],
+      [
+        15650,
+        8730
+      ],
+      33.24,
+      "guest"
+    ]
+  ],
+  "pawnSweeps": {
+    "closed": 24,
+    "open": 26,
+    "journey": 58,
+    "work": 8,
+    "seat": 2,
+    "occupied": 2
+  },
   "actors": 685,
   "openings": 13,
   "windows": 14,

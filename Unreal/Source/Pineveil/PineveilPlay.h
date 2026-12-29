@@ -123,6 +123,14 @@ private:
     bool BindStage();
     UPROPERTY(Transient)
     TObjectPtr<ACharacter> SurveyPawn;
+    UPROPERTY(Transient)
+    TObjectPtr<ACharacter> SurveyResident;
+    TArray<TWeakObjectPtr<AActor>> ServicePoints;
+    bool SurveyVisible=false;
+    void UpdateResident(float Seconds);
+    double MorningYaw=49;
+    float KeyLux=1.25f, AmbientScale=.36f;
+    void UpdateDaylight();
     TMap<FName,TWeakObjectPtr<AActor>> Fixtures;
     TMap<FName,FTransform> AtRest;
     FName PrintId;
@@ -131,7 +139,7 @@ private:
     void SurveyInput(float Dt);
     void SurveyCheckpoint(bool Read);
     void PrepareSurveyBody(UAnimSequence* Clip);
-    void SurveyPose(double Z);
+    void SurveyPose();
     void SurveyView();
     TOptional<FVector> WalkTo;
     void SurveyInteract(bool Mouse);

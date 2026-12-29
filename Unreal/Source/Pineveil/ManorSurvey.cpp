@@ -1,5 +1,7 @@
 #include "PineveilPlay.h"
-#include "ManorSurveySave.h"
+#include "ManorService.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
@@ -15,16 +17,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "CollisionQueryParams.h"
 #include "Components/SceneComponent.h"
-#include "Misc/CommandLine.h"
-
-namespace
-{
-const FName SurveyEdition(TEXT("PV-01.N01.R2"));
-}
 
 bool APineveilController::BindSurvey()
 {
     APlayerStart* Start=nullptr;
+    const FName Stations[]={TEXT("use.Store"),TEXT("use.Prep"),TEXT("use.Serve"),TEXT("use.Pause")};
+    static_assert(UE_ARRAY_COUNT(Stations)==Manor::Service::Count);
+    ServicePoints.SetNum(Manor::Service::Count);
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         auto* A=*It;
@@ -32,20 +31,31 @@ bool APineveilController::BindSurvey()
         if (A->ActorHasTag(TEXT("Role.View"))) Lens=Cast<ACameraActor>(A);
         if (A->ActorHasTag(TEXT("Role.Entry"))) Start=Cast<APlayerStart>(A);
         const FName Id=A->Tags[1];
+        if (A->ActorHasTag(TEXT("Role.Sun"))) Sun=A->FindComponentByClass<UDirectionalLightComponent>();
+        if (A->ActorHasTag(TEXT("Role.Sky"))) Sky=A->FindComponentByClass<USkyLightComponent>();
+        if (A->ActorHasTag(TEXT("Role.Service")) && A->GetAttachParentActor())
+            for (int I=0; I<ServicePoints.Num(); ++I)
+                if (Id==Stations[I]) ServicePoints[I]=A;
         if (Id.ToString().EndsWith(TEXT(".packet")))
         {
             Paper=A->FindComponentByClass<UStaticMeshComponent>();
             if (!Paper) return false;
             PrintId=Id;
             Paper->SetMobility(EComponentMobility::Movable);
-            Paper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Paper->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Paper->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+            Paper->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
         }
         else if (!A->ActorHasTag(TEXT("Role.Leaf")) && !A->ActorHasTag(TEXT("Role.Seat"))) continue;
         if (Fixtures.Contains(Id)) return false;
         Fixtures.Add(Id,A);
         AtRest.Add(Id,A->GetActorTransform());
     }
-    if (!Start || !Lens || !Paper || PrintId.IsNone()) return false;
+    for (const auto& Point : ServicePoints) if (!Point.IsValid()) return false;
+    if (!Start || !Lens || !Sky || !Sun || !Paper || PrintId.IsNone()) return false;
+    MorningYaw=Sun->GetComponentRotation().Yaw;
+    KeyLux=Sun->Intensity;
+    AmbientScale=Sky->Intensity;
     auto* Body=LoadObject<USkeletalMesh>(nullptr,
         TEXT("/Game/Pineveil/Preview/Table_9106952c0a25/Table/SkeletalMeshes/Table.Table"));
     auto* Clip=LoadObject<UAnimSequence>(nullptr,
@@ -54,11 +64,34 @@ bool APineveilController::BindSurvey()
     bAutoManageActiveCameraTarget=false;
     SurveyPawn=GetWorld()->SpawnActor<ACharacter>(Start->GetActorLocation(),Start->GetActorRotation());
     Son=GetWorld()->SpawnActor<ASkeletalMeshActor>();
-    if (!SurveyPawn || !Son) return false;
-    SurveyPawn->GetCapsuleComponent()->SetCapsuleSize(20,88);
+    const auto* Pantry=ServicePoints[Manor::Service::Store].Get();
+    FActorSpawnParameters Params;
+    // Spawn at the swept anchor, then apply the same capsule used in the clearance test.
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const auto Origin=Pantry->GetActorLocation()+FVector(0,0,90);
+    SurveyResident=GetWorld()->SpawnActor<ACharacter>(Origin,Pantry->GetActorRotation(),Params);
+    Father=GetWorld()->SpawnActor<ASkeletalMeshActor>();
+    if (!SurveyPawn || !SurveyResident || !Son || !Father) return false;
+    // These imported beds and counters have convex hulls across open
+    // floor. Keep both body sizes, test their sweeps against actual surfaces.
+    for (auto* Person : {SurveyPawn.Get(),SurveyResident.Get()})
+    {
+        auto* Capsule=Person->GetCapsuleComponent();
+        Capsule->SetCapsuleSize(20,88);
+        Capsule->bTraceComplexOnMove=true;
+        Capsule->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Person->GetCharacterMovement()->MaxStepHeight=20;
+    }
+    auto* Walk=SurveyResident->GetCharacterMovement();
+    Walk->bRunPhysicsWithNoController=true;
+    Walk->MaxWalkSpeed=Manor::Session::ResidentPace;
+    Walk->SetMovementMode(MOVE_Walking);
+    Game.Father.Feet={float(Origin.X),float(Origin.Y)};
+    Game.Rest=Manor::Service::Duration[0];
+    Father->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
+    Father->SetActorScale3D(FVector(.88));
     auto* Motion=SurveyPawn->GetCharacterMovement();
     Motion->MaxWalkSpeed=160;
-    Motion->MaxStepHeight=20;
     Possess(SurveyPawn);
     Son->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Body);
     Son->SetActorScale3D(FVector(.88));
@@ -71,7 +104,9 @@ bool APineveilController::BindSurvey()
     Game.Playing=true;
     ResetLens();
     Aim(0);
-    SurveyPose(Entry.Z-88);
+    UpdateResident(0);
+    SurveyPose();
+    SurveyView();
     return true;
 }
 
@@ -81,7 +116,8 @@ void APineveilController::SurveyInput(float Dt)
     auto& Actor=Game.Player;
     Actor.Moving=false;
     Actor.Move({float(P.X)-Actor.Feet.X,float(P.Y)-Actor.Feet.Y});
-    SurveyPose(P.Z-SurveyPawn->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    UpdateResident(Dt);
+    SurveyPose();
     if (Game.CanReadPlan()) ShowPlan();
     float X=0,Y=0;
     int32 W=0,H=0;
@@ -95,8 +131,14 @@ void APineveilController::SurveyInput(float Dt)
     auto Press=[this](FKey Key){ return WasInputKeyJustPressed(Key); };
     if (Press(EKeys::Escape))
     {
+        if (Game.Watching) { Game.Watching=false; return; }
         UGameplayStatics::OpenLevel(this,TEXT("/Game/Pineveil/Daily/Dusk"));
         return;
+    }
+    if (Press(EKeys::O) && (Game.Watching || SurveyVisible))
+    {
+        Game.Watching=!Game.Watching;
+        Obscured=0;
     }
     if (Press(EKeys::F5)) SurveyCheckpoint(false);
     if (Press(EKeys::F9)) { SurveyCheckpoint(true); return; }
@@ -106,7 +148,11 @@ void APineveilController::SurveyInput(float Dt)
     const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
     Zoom=FMath::Clamp(Zoom*FMath::Pow(1.16f,float(Wheel)),.65f,8.f);
     const bool Mouse=Cursor && Press(EKeys::LeftMouseButton);
-    if (Mouse || Press(EKeys::E)) SurveyInteract(Mouse);
+    if (Mouse || Press(EKeys::E))
+    {
+        SurveyInteract(Mouse);
+        SurveyPose();
+    }
     FVector Step(int(IsInputKeyDown(EKeys::D))-int(IsInputKeyDown(EKeys::A)),
         int(IsInputKeyDown(EKeys::S))-int(IsInputKeyDown(EKeys::W)),0);
     Step=FRotator(0,Orbit,0).RotateVector(Step);
@@ -120,51 +166,4 @@ void APineveilController::SurveyInput(float Dt)
     SurveyPawn->AddMovementInput(Step.GetSafeNormal());
     Aim(Dt);
     SurveyView();
-}
-
-void APineveilController::SurveyCheckpoint(bool Read)
-{
-    const FString Name=FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck")) ?
-        TEXT("Pineveil_N01_QA") : TEXT("Pineveil_N01_PC");
-    if (!Read)
-    {
-        if (!SurveyPawn->GetCharacterMovement()->IsMovingOnGround()) return;
-        FHitResult Floor;
-        const FVector Here=SurveyPawn->GetActorLocation();
-        if (!GetWorld()->LineTraceSingleByChannel(Floor,Here,Here-FVector(0,0,98),ECC_Visibility)
-            || Floor.Distance<85) return;
-        auto* Record=NewObject<UManorSurveySave>();
-        Record->Edition=SurveyEdition;
-        Record->Position=SurveyPawn->GetActorLocation();
-        Record->Facing={Game.Player.Facing.X,Game.Player.Facing.Y};
-        Record->bHeld=Game.CanReadPlan();
-        for (const auto& Pair : Fixtures)
-            if (Pair.Key!=PrintId && Pair.Value.IsValid() &&
-                !Pair.Value->GetActorTransform().Equals(AtRest.FindChecked(Pair.Key),.01))
-                Record->Adjusted.Add(Pair.Key);
-        if (!UGameplayStatics::SaveGameToSlot(Record,Name,0))
-            UE_LOG(LogTemp,Error,TEXT("N01 save failed"));
-        return;
-    }
-    auto* Record=Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
-    if (!Record || Record->Edition!=SurveyEdition || Record->Position.ContainsNaN() ||
-        Record->Facing.ContainsNaN() || !FMath::IsNearlyEqual(Record->Facing.SizeSquared(),1.,.001)) return;
-    for (FName Id : Record->Adjusted)
-        if (Id==PrintId || !Fixtures.Contains(Id)) return;
-    FHitResult Support;
-    const FVector At=Record->Position;
-    if (!GetWorld()->LineTraceSingleByChannel(Support,At,At-FVector(0,0,98),ECC_Visibility)
-        || Support.Distance<85) return;
-    WalkTo.Reset();
-    SurveyPawn->GetCharacterMovement()->StopMovementImmediately();
-    for (const auto& Pair : Fixtures)
-        if (Pair.Key!=PrintId) AdjustFixture(Pair.Key,Record->Adjusted.Contains(Pair.Key),true);
-    SurveyPawn->SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
-    Game.Player={{float(At.X),float(At.Y)},{float(Record->Facing.X),float(Record->Facing.Y)}};
-    Focus={At.X,At.Y};
-    Game.Dishes.Items[Manor::Storage::Plan].Place=Record->bHeld?Manor::BowlPlace::Held:Manor::BowlPlace::Shelf;
-    if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
-    SurveyPose(At.Z-88);
-    if (Record->bHeld) ShowPlan();
-    Aim(0);
 }

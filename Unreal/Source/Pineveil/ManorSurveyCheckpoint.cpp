@@ -1,0 +1,141 @@
+#include "PineveilPlay.h"
+#include "ManorSurveySave.h"
+#include "ManorService.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Misc/CommandLine.h"
+
+namespace
+{
+constexpr int32 CurrentFamilyVersion=1;
+const FName SurveyEdition(TEXT("PV-01.N01.R2"));
+
+bool ValidFacing(const FVector2D& Facing)
+{
+    return !Facing.ContainsNaN() && FMath::IsNearlyEqual(Facing.SizeSquared(),1.,.001);
+}
+
+void PlaceWalker(ACharacter& Pawn,Manor::Walker& Body,const FVector& At,const FVector2D& Facing)
+{
+    Pawn.ConsumeMovementInputVector();
+    Pawn.GetCharacterMovement()->StopMovementImmediately();
+    Pawn.SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
+    Body={{float(At.X),float(At.Y)},{float(Facing.X),float(Facing.Y)}};
+}
+}
+
+void APineveilController::SurveyCheckpoint(bool Read)
+{
+    using Routine=Manor::Service;
+    const FString Name=FParse::Param(FCommandLine::Get(),TEXT("PineveilCheck")) ?
+        TEXT("Pineveil_N01_QA") : TEXT("Pineveil_N01_PC");
+    FCollisionQueryParams Query;
+    Query.bTraceComplex=true;
+    Query.AddIgnoredActor(SurveyPawn);
+    Query.AddIgnoredActor(SurveyResident);
+    const auto SupportedHere=[&](const FVector& At)
+    {
+        FHitResult Hit;
+        if (At.ContainsNaN() || !GetWorld()->LineTraceSingleByChannel(Hit,At,At-FVector(0,0,98),
+            ECC_Visibility,Query) || Hit.Distance<85 || !Hit.GetActor()) return false;
+        const auto* A=Hit.GetActor();
+        if (!(A->ActorHasTag(TEXT("Role.Floor")) || A->ActorHasTag(TEXT("Role.Deck")) ||
+              A->ActorHasTag(TEXT("Role.Soil")) || A->ActorHasTag(TEXT("Role.Stair")))) return false;
+        // Leave a thin skin for normal floor contact while rejecting a bed,
+        // moved seat or closed leaf at the saved body position.
+        return !GetWorld()->OverlapBlockingTestByChannel(At,FQuat::Identity,ECC_Pawn,
+            FCollisionShape::MakeCapsule(19.9f,84),Query);
+    };
+    const auto Changed=[&](FName Id)
+    {
+        return !Fixtures.FindChecked(Id)->GetActorTransform().Equals(AtRest.FindChecked(Id),.01);
+    };
+    if (!Read)
+    {
+        if (!SurveyPawn->GetCharacterMovement()->IsMovingOnGround() ||
+            !SurveyResident->GetCharacterMovement()->IsMovingOnGround()) return;
+        auto* Record=NewObject<UManorSurveySave>();
+        Record->Edition=SurveyEdition;
+        Record->Position=SurveyPawn->GetActorLocation();
+        Record->ResidentPosition=SurveyResident->GetActorLocation();
+        if (!SupportedHere(Record->Position) || !SupportedHere(Record->ResidentPosition)) return;
+        Record->Facing={Game.Player.Facing.X,Game.Player.Facing.Y};
+        Record->ResidentFacing={Game.Father.Facing.X,Game.Father.Facing.Y};
+        Record->bHeld=Game.CanReadPlan();
+        Record->FamilyVersion=CurrentFamilyVersion;
+        Record->Day=Game.Day;
+        Record->Minute=Game.Minute;
+        Record->FamilyData.SetNumUninitialized(Routine::StateFields);
+        Routine::Write(Game,Record->FamilyData.GetData());
+        for (const auto& Pair : Fixtures)
+            if (Pair.Key!=PrintId && Pair.Value.IsValid() && Changed(Pair.Key))
+                Record->Adjusted.Add(Pair.Key);
+        if (!UGameplayStatics::SaveGameToSlot(Record,Name,0))
+            UE_LOG(LogTemp,Error,TEXT("N01 save failed"));
+        return;
+    }
+    auto* Record=Cast<UManorSurveySave>(UGameplayStatics::LoadGameFromSlot(Name,0));
+    if (!Record || Record->Edition!=SurveyEdition || Record->Position.ContainsNaN() ||
+        !ValidFacing(Record->Facing)) return;
+    for (FName Id : Record->Adjusted)
+        if (Id==PrintId || !Fixtures.Contains(Id)) return;
+
+    Manor::Session Saved;
+    Saved.Rest=Routine::Duration[0];
+    Saved.Playing=true;
+    const bool Legacy=Record->FamilyVersion==0;
+    if (Legacy ? !Record->FamilyData.IsEmpty() : Record->FamilyVersion!=CurrentFamilyVersion) return;
+    if (!Legacy && (!ValidFacing(Record->ResidentFacing) || Record->ResidentPosition.ContainsNaN() ||
+        !Routine::Read(Saved,Record->Day,Record->Minute,Record->FamilyData.GetData(),Record->FamilyData.Num()))) return;
+    // Validate against the recorded furniture positions. A failed load must not
+    // move the current occupants or leave an opened door behind.
+    TMap<FName,FTransform> Before;
+    const auto Rollback=[&]()
+    {
+        for (const auto& Pair : Before)
+            Fixtures.FindChecked(Pair.Key)->SetActorTransform(Pair.Value);
+    };
+    for (const auto& Pair : Fixtures)
+    {
+        if (Pair.Key==PrintId) continue;
+        const bool Active=Record->Adjusted.Contains(Pair.Key);
+        if (Pair.Value.IsValid() && Active==Changed(Pair.Key)) continue;
+        if (!Pair.Value.IsValid()) { Rollback(); return; }
+        Before.Add(Pair.Key,Pair.Value->GetActorTransform());
+        if (!AdjustFixture(Pair.Key,Active,true)) { Rollback(); return; }
+    }
+    const FVector At=Record->Position;
+    FVector Other=Record->ResidentPosition;
+    if (Legacy)
+    {
+        // Single-person saves predate this resident. Leave the player's position intact.
+        for (const auto& Station : ServicePoints)
+        {
+            if (!Station.IsValid()) continue;
+            Other=Station->GetActorLocation()+FVector(0,0,90);
+            if (FVector::Dist2D(Other,At)>=40 && SupportedHere(Other)) break;
+        }
+    }
+    if (FVector::Dist2D(Other,At)<40 || !SupportedHere(At) || !SupportedHere(Other))
+    {
+        Rollback();
+        return;
+    }
+    WalkTo.Reset();
+    Game=Saved;
+    PlaceWalker(*SurveyPawn,Game.Player,At,Record->Facing);
+    PlaceWalker(*SurveyResident,Game.Father,Other,Record->ResidentFacing);
+    Focus={At.X,At.Y};
+    Game.Dishes.Items[Manor::Storage::Plan].Place=Record->bHeld?Manor::BowlPlace::Held:Manor::BowlPlace::Shelf;
+    Paper->SetCollisionEnabled(Record->bHeld?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryOnly);
+    if (!Record->bHeld) Paper->GetOwner()->SetActorTransform(AtRest.FindChecked(PrintId));
+    SurveyPose();
+    if (Record->bHeld) ShowPlan();
+    Aim(0);
+    SurveyView();
+}
